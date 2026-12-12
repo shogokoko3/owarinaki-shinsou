@@ -14,7 +14,7 @@ let selCls = CLS[SAVE.last] ? SAVE.last : 'warrior';
 // ---------- セーブ（この端末のブラウザだけに残る）----------
 function loadSave() {
   // evos: { 職業: { 道のid: 到達した段階 } } / autoSalv: 自動分解する品質（-1 はしない）/ keepUp: 強そうな品は分解しない
-  const def = { mastery: {}, best: {}, evos: {}, sound: true, music: true, last: 'warrior', autoSalv: -1, keepUp: true };
+  const def = { mastery: {}, best: {}, evos: {}, bestiary: {}, sound: true, music: true, last: 'warrior', autoSalv: -1, keepUp: true };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (s && typeof s === 'object') {
@@ -27,6 +27,14 @@ function loadSave() {
   return def;
 }
 const evoGot = (clsId, pathId) => ((SAVE.evos[clsId] || {})[pathId]) || 0;
+function recordMonster(id, defeated = false) {
+  const prev = SAVE.bestiary[id];
+  if (prev !== undefined && !defeated) return;
+  SAVE.bestiary[id] = (prev || 0) + Number(defeated);
+  // Avoid synchronous storage on every hit. Flush new discoveries immediately.
+  if (!prev) writeSave();
+}
+addEventListener('pagehide', () => { if (P) writeSave(); });
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { /* 無視 */ } }
 
 // ---------- 効果音（WebAudioで合成）----------
@@ -98,7 +106,9 @@ function fmtMod(m) {
 }
 function showScreen(name) {
   $('title').hidden = name !== 'title';
+  if (name === 'title') for (const b of $('titleHeroes').children) b.setAttribute('aria-pressed', b.dataset.job === selCls);
   $('select').hidden = name !== 'select';
+  if (name === 'select') $('select').scrollTop = 0;
   $('over').hidden = name !== 'over';
   $('hud').hidden = name !== 'game';
   for (const m of ['levelup', 'bag', 'pause', 'evolve']) $(m).hidden = true;
@@ -124,8 +134,8 @@ function toast(msg, c = '#f1ebe1') {
 function renderSelect() {
   $('classGrid').innerHTML = CLASSES.map(c => {
     const m = masteryLevel(c.id), on = c.id === selCls;
-    return `<button class="ccard${on ? ' on' : ''}" data-id="${c.id}" aria-pressed="${on}">
-      <canvas width="128" height="128" data-hero="${c.id}"></canvas>
+    return `<button class="ccard${on ? ' on' : ''}" data-id="${c.id}" style="--tint:${Art.accent(c.id)}" aria-pressed="${on}">
+      <canvas width="200" height="200" data-hero="${c.id}"></canvas>
       <b>${c.name}</b><span class="affs">${c.aff.map(badge).join('')}</span><small>熟練 Lv${m.lv}</small></button>`;
   }).join('');
   for (const c of $('classGrid').querySelectorAll('canvas')) paintHero(c, c.dataset.hero);
@@ -137,9 +147,7 @@ function renderDetail() {
   const aff = m.lv >= 3 ? AFF_DMG_M : AFF_DMG, axp = m.lv >= 8 ? AFF_XP_M : AFF_XP;
   const stats = [['体力', c.base.hp, 180], ['防御', c.base.armor, 7], ['速さ', c.base.spd, 175], ['会心', Math.round(c.base.crit * 100), 16]];
   $('classDetail').innerHTML = `
-    <div class="dhead"><canvas width="176" height="176" id="detailHero"></canvas>
-      <div><h3>${c.name}</h3><p class="role">${c.role}</p><p class="affline">得意属性 ${c.aff.map(badgeName).join('')}</p></div></div>
-    <p class="desc">${c.desc}</p>
+    ${Gallery.panel(c)}
     <p class="affnote">得意属性の攻撃は <b>ダメージ×${aff}</b>。得意属性でとどめを刺すと <b>経験値×${axp}</b>。</p>
     <div class="cols">
       <section><h4>能力</h4>${stats.map(([n, v, mx]) => `<div class="stat"><span>${n}</span><i><b style="width:${Math.min(100, v / mx * 100)}%"></b></i><em>${v}</em></div>`).join('')}</section>
@@ -163,7 +171,7 @@ function renderDetail() {
     <ul class="perks">${MASTERY_PERKS.map(p => `<li class="${m.lv >= p.lv ? 'got' : ''}"><span>Lv${p.lv}</span>${p.text}</li>`).join('')}</ul>
     <h4>最高記録</h4>
     <p class="best">${b ? `ウェーブ ${b.floor}・${fmtTime(b.time)}・Lv${b.lv}・${b.kills}体撃破` : 'まだ記録がない'}</p>`;
-  paintHero($('detailHero'), c.id);
+  Gallery.select();
   for (const cv of $('classDetail').querySelectorAll('canvas[data-evo]')) paintHero(cv, c.id, 0, EVOS[c.id][+cv.dataset.evo], +cv.dataset.s);
   $('btnGo').textContent = `${c.name}で挑む`;
 }
@@ -207,6 +215,7 @@ function evoMeterHtml() {
 
 // ---------- 冒険の開始 ----------
 function startGame(id) {
+  Art.prepare(id);
   unlockAudio();
   bgmStop(0.2);
   selCls = id; SAVE.last = id; writeSave();
@@ -214,6 +223,7 @@ function startGame(id) {
   hudCache = {};
   newRun(id);
   $('skillName').textContent = P.cls.skill.name;
+  $('btnSkill').classList.toggle('long-name', P.cls.skill.name.length > 4);
   renderSubIcons(); markBag();
   KEYS.clear(); JOY.on = false;
 }
@@ -331,6 +341,7 @@ function openEvolve(ev) {
     `<span class="evp${e === ev ? ' on' : ''}" style="--c:${e.look.aura}">${e.names[0]} <b>${sc[i]}</b></span>`).join('');
   paintHero($('evoFrom'), P.cls.id, 0, s > 1 ? ev : null, s - 1);
   paintHero($('evoTo'), P.cls.id, 0, ev, s);
+  $('evolve').style.setProperty('--aura', ev.look.aura);
   $('evolve').hidden = false;
   const rec = SAVE.evos[P.cls.id] = SAVE.evos[P.cls.id] || {};
   if ((rec[ev.id] || 0) < s) { rec[ev.id] = s; writeSave(); }
@@ -578,11 +589,10 @@ function frame(now) {
       readInput();
       update(dt);
       if (S.mode === 'play' && S.pending > 0) openLevelUp();
-    } else if (S.mode === 'title') updateDemo(dt);
-    else if (S.mode === 'dead') updateFx(dt);
-    draw();
+    } else if (S.mode === 'dead') updateFx(dt);
+    if (S.mode !== 'title') draw();
     if (P && S.mode !== 'title' && !$('hud').hidden) updateHUD();
-    if (!$('title').hidden) for (const c of TITLE_HEROES) paintHero(c, c.dataset.hero, S.t + c.dataset.i * 0.4);
+    if (S.mode === 'title') Gallery.draw(now / 1000);
     if (S.mode === 'evolve' && P && P.evo) paintHero($('evoTo'), P.cls.id, now / 1000, P.evo, P.evoS);
   }
   bgmTick();
@@ -590,13 +600,11 @@ function frame(now) {
 }
 
 // ---------- ボタン ----------
-let TITLE_HEROES = [];
 function init() {
   resize();
   addEventListener('resize', resize);
   initDemo();
-  $('titleHeroes').innerHTML = CLASSES.map((c, i) => `<figure><canvas width="112" height="112" data-hero="${c.id}" data-i="${i}"></canvas><figcaption>${c.name}</figcaption></figure>`).join('');
-  TITLE_HEROES = [...$('titleHeroes').querySelectorAll('canvas')];
+  Gallery.heroes();
   showScreen('title');
 
   $('btnStart').onclick = () => { unlockAudio(); renderSelect(); showScreen('select'); };

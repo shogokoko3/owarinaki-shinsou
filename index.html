@@ -7,7 +7,7 @@
 <meta name="claude:search" content="8つの職業から1人を選び、魔物が押し寄せる地下迷宮で何ウェーブ生き残れるかを競う、見下ろし型のハクスラ・サバイバルゲーム。決められた数の敵を倒すとウェーブ突破で、落とし物が手元に集まり、少し休んでから次のウェーブが来る。敵を倒して経験値を稼ぎ、レベルアップで能力やサブ武器を選び、落ちた装備で強くなる。職業ごとに得意な属性があり、得意属性で戦うとダメージと経験値が増える。Lv10で、それまでに選んだ強化とサブ武器に応じて職業ごとに3つの道のどれかへ進化し、Lv50まで5段階に姿が変わる。装備はかばんでダブルタップするとすぐ装備でき、拾った装備は品質ごとに自動で分解したり、まとめて分解したりできる。5ウェーブごとに、段に応じた12種類のボスから1体が現れ、落下物・光線・跳びかかり・瞬間移動などの攻撃を予告つきで仕掛けてくる。ボスごとに専用の曲が流れ、怒ると曲も速くなる。進んだウェーブに応じて職業の熟練度がたまる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,7 +18,7 @@
   <div class="hud-top">
     <div class="hud-l">
       <div class="bar hp"><i id="hpFill"></i><span id="hpTxt"></span></div>
-      <div class="bar xp"><i id="xpFill"></i><span id="lvTxt"></span></div>
+      <div class="level-line"><span id="lvTxt"></span><div class="bar xp"><i id="xpFill"></i></div></div>
       <div id="subIcons" class="subicons"></div>
     </div>
     <div class="hud-r">
@@ -39,25 +39,39 @@
 
 <!-- タイトル -->
 <section id="title" class="screen">
+  <div class="gateway" aria-hidden="true">
+    <canvas id="featured" width="512" height="512"></canvas>
+  </div>
   <div class="tbox">
+    <div class="logotype">THE ENDLESS DEPTHS</div>
     <h1>終わりなき深層</h1>
-    <p class="lead">魔物が押し寄せる地下迷宮。8つの職業から1人を選び、倒して、鍛えて、何ウェーブ生き残れるか。</p>
-    <div class="heroes" id="titleHeroes"></div>
-    <button class="btn primary big" id="btnStart" type="button">冒険を始める</button>
-    <p class="keys">PC：WASD・矢印で移動／Space でスキル／E で装備／Esc で一時停止<br>スマホ：画面をなぞって移動／右下のボタンでスキル</p>
+    <p class="lead">魔物を討ち、力を選び、まだ見ぬ姿へ。</p>
+    <div class="heroes" id="titleHeroes" aria-label="冒険者を選ぶ"></div>
+    <div class="title-actions">
+      <button class="btn primary big" id="btnStart" type="button">冒険を始める<span aria-hidden="true"> →</span></button>
+      <button class="btn big" id="openBook" type="button">魔物図鑑</button>
+    </div>
+    <p class="keys desktop">WASD・矢印　移動　　 Space　スキル　　 E　装備　　 Esc　一時停止</p>
+    <p class="keys touch">スワイプで移動　／　右下のボタンでスキル</p>
   </div>
 </section>
+
+<dialog id="book" aria-labelledby="bookHeading">
+  <header class="mhead"><h2 id="bookHeading">魔物図鑑</h2><button class="btn ghost" type="button" id="closeBook">閉じる</button></header>
+  <div id="bookPage"></div>
+  <div id="bookGrid" class="bestiary"></div>
+</dialog>
 
 <!-- 職業選び -->
 <section id="select" class="screen" hidden>
   <header class="sel-head">
     <button class="btn ghost" id="selBack" type="button">戻る</button>
-    <h2>職業を選ぶ</h2>
+    <h2>職業を選ぶ</h2><button class="btn ghost" id="selectBook" type="button">魔物図鑑</button>
   </header>
   <div class="sel-wrap">
     <div class="grid-col">
       <div id="classGrid" class="class-grid"></div>
-      <aside id="typeChart" class="typechart"></aside>
+      <details class="chart"><summary>属性と相性</summary><aside id="typeChart" class="typechart"></aside></details>
     </div>
     <div class="detail-col">
       <article id="classDetail" class="detail"></article>
@@ -83,7 +97,7 @@
     <div class="evopics">
       <canvas id="evoFrom" width="120" height="120"></canvas>
       <span class="evoarrow" aria-hidden="true">▶</span>
-      <canvas id="evoTo" width="168" height="168"></canvas>
+      <canvas id="evoTo" width="288" height="288"></canvas>
     </div>
     <h2 id="evoTitle"></h2>
     <p id="evoDesc" class="evodesc"></p>
@@ -154,8 +168,10 @@
 
 <script src="js/data.js"></script>
 <script src="js/core.js"></script>
+<script src="js/art.js"></script>
 <script src="js/render.js"></script>
 <script src="js/music.js"></script>
+<script src="js/gallery.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

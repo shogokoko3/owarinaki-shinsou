@@ -40,7 +40,7 @@ function freshState(mode) {
     isBoss: false, boss: null, bossSpawned: false, breakT: 0, breakMax: 1, flash: 0,
     enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], decor: [], hz: [], bossSeen: [],
     theme: THEMES[0], cam: { x: ROOM / 2, y: ROOM / 2 }, shake: 0, spawnT: 1, pending: 0,
-    gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
+    reward: null, gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
   };
 }
 
@@ -295,6 +295,7 @@ function spawnEnemy(id, o = {}) {
   };
   e.maxHp = e.hp = Math.round(d.hp * hpScale(F) * (elite ? 3.5 : 1));
   S.enemies.push(e);
+  recordMonster(e.id);
   return e;
 }
 // 深い階ほど加速度的に強くなる（いつかは必ず倒れる）
@@ -339,6 +340,7 @@ function spawnBoss() {
   };
   e.maxHp = e.hp = Math.round(b.hp * hpScale(F));
   S.enemies.push(e);
+  recordMonster(e.id);
   S.boss = e; S.bossSpawned = true;
   banner(b.name, b.title + 'が姿を現した', true);
   sfx('boss');
@@ -410,6 +412,7 @@ function bossAI(e, dt, dx, dy) {
   }
 }
 function startPat(e, p, dx, dy) {
+  e.attackUntil = S.t + .36;
   const c = e.def.c;
   if (p === 'summon') {
     const n = e.def.mn || 5;
@@ -487,7 +490,7 @@ function updateHazards(dt) {
     h.dead = true;
     if (h.k === 'circle') {
       if (d2(h.x, h.y, P.x, P.y) < (h.r + P.r * 0.4) ** 2) hurtPlayer(h.dmg);
-      S.fx.push({ k: 'boom', x: h.x, y: h.y, R: h.r, c: h.c, t: 0, dur: 0.35 });
+      S.fx.push({ k: 'hostileBlast', x: h.x, y: h.y, R: h.r, c: h.c, t: 0, dur: 0.35 });
     } else {
       if (segDist(h.x, h.y, h.x2, h.y2, P.x, P.y) < h.w / 2 + P.r * 0.4) hurtPlayer(h.dmg);
       S.fx.push({ k: 'line', x: h.x, y: h.y, x2: h.x2, y2: h.y2, w: h.w, c: h.c, t: 0, dur: 0.3 });
@@ -615,6 +618,11 @@ function hitEnemy(e, base, dtype, o = {}) {
   if (crit) d *= 2;
   d = Math.max(1, Math.round(d * rand(0.92, 1.08)));
   e.hp -= d; e.flash = 0.1;
+  if (!o.dot && S.fx.length < 95) {
+    const origin = o.from || P;
+    S.fx.push({ k:'impact', x:e.x, y:e.y, c:DT[dtype].c, a:Math.atan2(e.y-origin.y,e.x-origin.x),
+      t:0, dur:crit ? 0.31 : 0.18, crit, r:e.r });
+  }
   if (dtype === 'ice') e.slow = Math.max(e.slow, 2);
   if (dtype === 'fire' && !o.dot) { e.burnDps = e.burn > 0 ? Math.max(e.burnDps, d * 0.2) : d * 0.2; e.burn = 2.5; }
   const kb = (o.kb != null ? o.kb : dtype === 'blunt' ? 150 : 40) * e.kbRes;
@@ -628,7 +636,7 @@ function hitEnemy(e, base, dtype, o = {}) {
     P.lb -= h; P.hp = Math.min(st.maxHp, P.hp + h);
   }
   const col = tag < 0 ? '#8f8798' : DT[dtype].c;
-  addText(e.x, e.y - e.r - 4, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
+  addText(e.x, e.y - e.r - 6, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
   sfx('hit');
   if (e.hp <= 0) kill(e, dtype);
   return d;
@@ -636,10 +644,19 @@ function hitEnemy(e, base, dtype, o = {}) {
 function kill(e, dtype) {
   if (e.dead) return;
   e.dead = true;
+  recordMonster(e.id, true);
+  if (S.fx.length < 115 || e.boss) {
+    S.fx.push({ k:'vanish', id:e.id, x:e.x,y:e.y, r:e.r,boss:e.boss, c:e.def.c, left:P.x<e.x,
+      t:0, dur:e.boss ? .8 : .29 });
+  }
   const aff = isAff(dtype);
   const xp = Math.max(1, Math.round(e.xp * (aff ? P.st.affXp : 1) * (1 + P.st.xp)));
   gainXp(xp);
-  addText(e.x, e.y - e.r - 16, (aff ? '★+' : '+') + xp, aff ? '#f3c34f' : '#cfc6b2', aff ? 14 : 11);
+  // Group only the feedback. Every kill has already granted its own XP.
+  const last = S.reward;
+  S.reward = last && last.life > .48
+    ? { kills: last.kills+1, xp: last.xp+xp, aff: last.aff||aff, life: .85 }
+    : { kills: 1, xp, aff, life: .85 };
   S.kills++;
   if (!e.boss && !e.minion) S.floorKills++;
   if (aff) S.affKills++;
@@ -725,7 +742,7 @@ function updatePlayer(dt) {
       if (e.dead || ds.hit.has(e)) continue;
       if (segDist(P.x, P.y, nx, ny, e.x, e.y) < ds.w + e.r) { ds.hit.add(e); hitEnemy(e, ds.dmg, ds.dtype, { kb: 120 }); }
     }
-    S.fx.push({ k: 'line', x: P.x, y: P.y, x2: nx, y2: ny, w: 14, c: DT[ds.dtype].c, t: 0, dur: 0.3 });
+    ds.trail.x2 = nx; ds.trail.y2 = ny;
     P.x = nx; P.y = ny; ds.t -= step;
     if (ds.t <= 0) P.dash = null;
     return;
@@ -737,6 +754,15 @@ function updatePlayer(dt) {
     P.x = clamp(P.x + mx / m * k * P.st.spd * dt, P.r, ROOM - P.r);
     P.y = clamp(P.y + my / m * k * P.st.spd * dt, P.r, ROOM - P.r);
     P.face = { x: mx / m, y: my / m };
+    if (Math.abs(mx) > .04) P.facing = Math.sign(mx);
+    // Space footsteps by distance so a slow swipe never leaves a pile of dust.
+    P.stride = (P.stride || 0) + k * P.st.spd * dt;
+    if (P.stride >= 28) {
+      P.stride %= 28;
+      P.stepSide = -(P.stepSide || 1);
+      S.fx.push({k:'step', x:P.x - P.face.x*8 + P.stepSide*5, y:P.y + 14 - P.face.y*10,
+        c:P.evo?.look.aura, t:0, dur:P.evo ? .32 : .18 });
+    }
   }
 }
 
@@ -747,7 +773,7 @@ function explodeAt(x, y, R, dmg, ty, o = {}) {
   for (const e of S.enemies) {
     if (!e.dead && d2(x, y, e.x, e.y) < (R + e.r) ** 2) hitEnemy(e, dmg, ty, { kb: o.kb, from: { x, y }, dot: o.dot });
   }
-  S.fx.push({ k: o.fx || 'boom', x, y, R, c: DT[ty].c, t: 0, dur: o.fx === 'quake' ? 0.55 : 0.3 });
+  S.fx.push({ k: o.fx || 'boom', x, y, R, ty, c: DT[ty].c, t: 0, dur: o.fx === 'quake' ? 0.55 : 0.3 });
 }
 const ATTACKS = {
   cleave(dt) {
@@ -818,7 +844,7 @@ const ATTACKS = {
     for (const e of S.enemies) {
       if (!e.dead && segDist(P.x, P.y, ex, ey, e.x, e.y) < wd + e.r) hitEnemy(e, W().dmg, W().dtype, { kb: 90 });
     }
-    S.fx.push({ k: 'line', x: P.x, y: P.y, x2: ex, y2: ey, w: 9, c: DT[W().dtype].c, t: 0, dur: 0.24 });
+    S.fx.push({ k: 'iai', x: P.x, y: P.y, x2: ex, y2: ey, w: 9, c: DT[W().dtype].c, t: 0, dur: 0.3 });
     P.atkT = atkCd(); sfx('swing');
   },
   flask(dt) {
@@ -844,7 +870,9 @@ function updateMinions(dt) {
     if (m.st === 'idle' || m.st === 'back') {
       if (m.cd <= 0) {
         const t = nearest(m.x, m.y, m.st === 'idle' ? (m.big ? 360 : 300) : 220);
-        if (t) { m.tgt = t; m.st = 'dash'; return; }
+        if (t) { m.tgt = t; m.st = 'dash';
+          if (P.swing <= 0 && P.cls.id === 'summoner') aimAt(t);
+          return; }
       }
       const dx = ox - m.x, dy = oy - m.y, dd = Math.hypot(dx, dy);
       if (m.st === 'idle' || dd < 14) { m.st = 'idle'; m.x += dx * Math.min(1, dt * 8); m.y += dy * Math.min(1, dt * 8); }
@@ -914,7 +942,9 @@ function dashSkill(dist, dmg, ty, dur) {
     if (t) { dx = t.x - P.x; dy = t.y - P.y; } else { dx = P.face.x; dy = P.face.y; }
   }
   const m = Math.hypot(dx, dy) || 1;
-  P.dash = { vx: dx / m * dist / dur, vy: dy / m * dist / dur, t: dur, dmg, dtype: ty, w: 34, hit: new Set() };
+  const trail = { k:'dash', x:P.x, y:P.y, x2:P.x, y2:P.y, ty, c:DT[ty].c, t:0, dur:dur+.21 };
+  S.fx.push(trail);
+  P.dash = { trail, vx: dx / m * dist / dur, vy: dy / m * dist / dur, t: dur, dmg, dtype: ty, w: 34, hit: new Set() };
   P.face = { x: dx / m, y: dy / m };
   P.inv = Math.max(P.inv, dur + 0.3);
 }
@@ -924,6 +954,8 @@ function useSkill() {
   const sx = P.x, sy = P.y;
   if (SKILLS[P.cls.skill.id]() === false) return;
   P.skillT = skillCd();
+  P.castAt = S.t;
+  S.fx.push({k:'seal',x:sx,y:sy,t:0,dur:.48,c:DT[P.cls.skill.dtype].c});
   for (const tr of P.trs) {
     if (tr.k !== 'skillnova') continue;
     explodeAt(sx, sy, tr.R * areaM(), W().dmg * tr.mult * sk(), tr.dt, { kb: 200 });
@@ -1087,6 +1119,7 @@ function evolve() {
     const dx = e.x - P.x, dy = e.y - P.y, m = Math.hypot(dx, dy) || 1;
     if (m < R) { e.kx += dx / m * 520 * e.kbRes; e.ky += dy / m * 520 * e.kbRes; }
   }
+  S.fx.push({ k:'seal', x:P.x, y:P.y, t:0, dur:1, c:ev.look.aura });
   S.fx.push({ k: 'ring', x: P.x, y: P.y, R, c: ev.look.aura, t: 0, dur: 0.9 });
   S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 150, c: '#ffffff', t: 0, dur: 0.6 });
   burst(P.x, P.y, ev.look.aura, 50 + 10 * P.evoS);
@@ -1247,6 +1280,7 @@ function burst(x, y, c, n) {
   }
 }
 function updateFx(dt) {
+  if (S.reward && (S.reward.life -= dt) <= 0) S.reward = null;
   for (const f of S.fx) f.t += dt;
   S.fx = S.fx.filter(f => f.t < f.dur);
   const fr = Math.exp(-5 * dt);
@@ -1286,23 +1320,7 @@ function update(dt) {
   S.cam.x = P.x; S.cam.y = P.y;
 }
 
-// ---------- タイトル画面の背景 ----------
 function initDemo() {
-  S = freshState('title'); P = null;
-  S.decor = makeDecor();
-  for (let i = 0; i < 28; i++) {
-    const id = pick(['slime', 'slime', 'bat', 'goblin', 'skeleton', 'ghost', 'wisp']), d = ENEMIES[id];
-    S.enemies.push({ def: d, id, x: rand(500, ROOM - 500), y: rand(500, ROOM - 500), r: d.r, hp: 1, maxHp: 1, ph: Math.random() * TAU, wa: Math.random() * TAU, flash: 0, slow: 0, burn: 0, elite: Math.random() < 0.08 });
-  }
-}
-function updateDemo(dt) {
-  S.t += dt;
-  S.cam.x = ROOM / 2 + Math.cos(S.t * 0.07) * 260;
-  S.cam.y = ROOM / 2 + Math.sin(S.t * 0.1) * 200;
-  for (const e of S.enemies) {
-    e.wa += rand(-1, 1) * dt * 2;
-    const sp = e.def.spd * 0.35;
-    e.x = clamp(e.x + Math.cos(e.wa) * sp * dt, 60, ROOM - 60);
-    e.y = clamp(e.y + Math.sin(e.wa) * sp * dt, 60, ROOM - 60);
-  }
+  S = freshState('title');
+  P = null;
 }
