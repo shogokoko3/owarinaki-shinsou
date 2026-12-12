@@ -1083,10 +1083,10 @@ function evoScores() {
   });
 }
 // いちばん点の高い道（同点なら最後に選んだ道、それもなければ先の道）
-function evoLead() {
-  const sc = evoScores(), mx = Math.max(...sc);
+function evoLead(sc = evoScores(), last = P.evoLast) {
+  const mx = Math.max(...sc);
   const tied = sc.map((v, i) => (v === mx ? i : -1)).filter(i => i >= 0);
-  return tied.includes(P.evoLast) ? P.evoLast : tied[0];
+  return tied.includes(last) ? last : tied[0];
 }
 // レベルアップの選択を反映する
 function applyChoice(o) {

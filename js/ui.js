@@ -203,7 +203,7 @@ function evoCardHtml(c, ev, i) {
     </div>
   </div>`;
 }
-// 進化の行き先の目盛り（レベルアップ画面と一時停止画面で使う）
+// 進化の行き先の目盛り（一時停止画面）
 function evoMeterHtml() {
   if (P.evo) {
     const ev = P.evo, s = P.evoS;
@@ -224,7 +224,9 @@ function startGame(id) {
   bgmStop(0.2);
   selCls = id; SAVE.last = id; writeSave();
   showScreen('game');
+  $('hud').inert = false;
   hudCache = {};
+  $('moveHint').hidden = movedByTouch;
   newRun(id);
   $('skillName').textContent = P.cls.skill.name;
   $('btnSkill').classList.toggle('long-name', P.cls.skill.name.length > 4);
@@ -233,29 +235,47 @@ function startGame(id) {
 }
 
 // ---------- HUD ----------
-let hudCache = {};
+let hudCache = {}, movedByTouch = false;
 function setTxt(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function setW(id, f) {
   const v = Math.round(clamp(f, 0, 1) * 1000) / 10 + '%';
   if (hudCache[id] !== v) { hudCache[id] = v; $(id).style.width = v; }
 }
 function updateHUD() {
-  setW('hpFill', P.hp / P.st.maxHp); setTxt('hpTxt', `${Math.ceil(P.hp)} / ${P.st.maxHp}`);
-  setW('xpFill', P.xp / P.need); setTxt('lvTxt', `Lv ${P.lv}`);
-  setTxt('floorTxt', `ウェーブ ${S.floor}`); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
-  let pt, pf;
-  if (S.breakT > 0) { pt = `次のウェーブまで ${Math.ceil(S.breakT)}`; pf = 1 - S.breakT / S.breakMax; }
-  else if (S.isBoss && S.boss) { pt = 'ボスを倒せ'; pf = 1; }
-  else { pt = `${S.isBoss ? 'ボス出現まで' : '突破まで'} ${Math.min(S.floorKills, S.quota)}/${S.quota}`; pf = S.floorKills / S.quota; }
-  setTxt('progTxt', pt); setW('progFill', pf);
-  const b = S.boss, hasB = b ? '1' : '';
-  if (hudCache.boss !== hasB) { hudCache.boss = hasB; $('bossBar').hidden = !b; }
-  if (b) { setTxt('bossName', b.def.name); setW('bossFill', b.hp / b.maxHp); }
-  const cd = P.skillT > 0 ? P.skillT / skillCd() : 0, v = cd.toFixed(3);
-  if (hudCache.cd !== v) {
-    hudCache.cd = v;
-    $('btnSkill').style.setProperty('--cd', v);
-    $('btnSkill').classList.toggle('ready', cd === 0);
+  const hp = P.hp / P.st.maxHp;
+  setW('hpFill', hp); setTxt('hpTxt', `${Math.max(0, Math.ceil(P.hp))} / ${P.st.maxHp}`);
+  if (hudCache.low !== (hp < .3)) {
+    hudCache.low = hp < .3;
+    $('hud').classList.toggle('critical', hudCache.low);
+  }
+  setW('xpFill', P.xp / P.need); setTxt('xpTxt', `${Math.floor(P.xp)} / ${P.need}`);
+  setTxt('lvTxt', `Lv.${P.lv}`);
+  setTxt('floorTxt', `WAVE ${S.floor}`); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
+  const b = S.boss;
+  if (hudCache.boss !== !!b) {
+    hudCache.boss = !!b;
+    $('bossBar').hidden = !b;
+    $('waveGoal').hidden = !!b;
+  }
+  if (b) {
+    setTxt('bossName', b.def.name); setW('bossFill', b.hp / b.maxHp);
+  } else if (S.breakT > 0) {
+    setTxt('progTxt', `次まで ${Math.ceil(S.breakT)}秒`); setW('progFill', 1 - S.breakT / S.breakMax);
+  } else {
+    setTxt('progTxt', `${S.isBoss ? 'ボスまで' : '突破まで'} ${Math.min(S.floorKills, S.quota)}/${S.quota}`);
+    setW('progFill', S.floorKills / S.quota);
+  }
+  const cd = P.skillT > 0 ? Math.min(1, P.skillT / skillCd()) : 0;
+  const remaining = Math.ceil(P.skillT);
+  setTxt('skillTime', remaining ? `${remaining}秒` : '');
+  if (hudCache.cd !== cd) {
+    hudCache.cd = cd;
+    $('btnSkill').style.setProperty('--cd', cd.toFixed(3));
+  }
+  if (hudCache.ready !== !remaining) {
+    hudCache.ready = !remaining;
+    $('btnSkill').classList.toggle('ready', !remaining);
+    $('btnSkill').setAttribute('aria-disabled', String(!!remaining));
   }
 }
 function renderSubIcons() {
@@ -284,42 +304,86 @@ function rollChoices() {
   if (!out.length) out.push({ type: 'heal' });
   return out;
 }
-function card(i, icon, name, sub, desc, tag, o) {
-  const k = P.evo ? -1 : evoPathOf(o), ev = k >= 0 ? EVOS[P.cls.id][k] : null;
-  const et = ev ? `<span class="etag" style="--c:${ev.look.aura}">進化の道：${ev.names[0]}</span>` : '';
-  return `<button class="card" data-i="${i}">${tag ? `<em class="tag">${tag}</em>` : ''}
-    <div class="ch">${icon}<div><b>${name}</b><small>${sub}</small></div></div><p>${desc}</p>${et}<kbd>${i + 1}</kbd></button>`;
-}
 function choiceHtml(o, i) {
+  let name, glyph, type, desc, color = '#ffc977', affinity = false;
   if (o.type === 'up') {
     const u = o.u, n = P.upN[u.id] || 0;
-    const desc = u.aff ? `${P.aff.map(k => DT[k].name).join('・')}の与ダメージ +15%` : u.desc;
-    return card(i, `<span class="ic">${u.icon}</span>`, u.name, `能力の強化　${n}/${u.max}`, desc, u.aff ? '得意' : '', o);
+    name = u.name; glyph = u.icon; type = `能力 ${n + 1}/${u.max}`;
+    affinity = u.aff;
+    desc = u.aff ? `${P.aff.map(k => DT[k].name).join('・')}の与ダメージ +15%` : u.desc;
+  } else if (o.type === 'sub') {
+    const d = SUBS[o.id], lv = P.subs.find(x => x.id === o.id)?.lv || 0, dt = DT[d.dtype];
+    name = d.name; glyph = dt.k; color = dt.c; affinity = isAff(d.dtype);
+    type = lv ? `サブ Lv${lv} → ${lv + 1}` : '新規サブ武器';
+    desc = d.lvText[lv];
+  } else {
+    name = '休息'; glyph = '癒'; type = '回復'; desc = 'HPを全回復する';
   }
-  if (o.type === 'sub') {
-    const d = SUBS[o.id], s = P.subs.find(x => x.id === o.id), lv = s ? s.lv : 0, k = d.dtype;
-    const sub = `${DT[k].name}属性のサブ武器　${lv ? `Lv${lv} → Lv${lv + 1}` : '新しく覚える'}`;
-    return card(i, `<span class="ic" style="--c:${DT[k].c}">${DT[k].k}</span>`, d.name, sub, d.lvText[lv], isAff(k) ? '得意' : '', o);
-  }
-  return card(i, '<span class="ic">癒</span>', '休息', 'これ以上強化できない', 'HPを全回復する', '', o);
+  const ev = !P.evo && EVOS[P.cls.id][evoPathOf(o)];
+  return `<button type="button" class="card" data-i="${i}" aria-pressed="false" style="--tone:${color}">
+    <span class="rune">${glyph}</span>
+    <span class="choice-info">
+      <span class="choice-title"><b>${name}</b>${affinity ? '<em>得意</em>' : ''}</span>
+      <span class="choice-desc">${desc}</span>
+      <span class="choice-type">${type}${ev ? `<span style="color:${ev.look.aura}">${ev.names[0]} +1</span>` : ''}</span>
+    </span>
+    <kbd aria-hidden="true">${i + 1}</kbd>
+  </button>`;
 }
-let luLvNow = 1;
+
+// 選択中の1点を仮に加算。確定するまでは能力・進化の状態を変えない。
+function levelForecast(choice) {
+  if (P.evo) {
+    const next = P.evoS < EVO_MAX;
+    return `<p>${next ? `次の進化　Lv.${EVO_LVS[P.evoS]}` : '最終進化'}<b style="color:${P.evo.look.aura}">${evoName(P.evo, P.evoS + (next ? 1 : 0))}</b></p>`;
+  }
+  const paths = EVOS[P.cls.id], scores = evoScores(), path = evoPathOf(choice);
+  if (path >= 0) scores[path]++;
+  const lead = scores.some(Boolean) ? evoLead(scores, path >= 0 ? path : P.evoLast) : -1;
+  const name = lead < 0 ? '未定' : paths[lead].names[0];
+  return `<p>Lv.${EVO_LVS[0]} の進化予想<b>${name}</b></p>
+    <div class="path-scores">${paths.map((ev, i) =>
+      `<span class="${lead === i ? 'leading' : ''}" style="--tone:${ev.look.aura}">${ev.names[0]} <b>${scores[i]}</b></span>`).join('')}</div>`;
+}
+let luLvNow = 1, luSelected = -1, luTimer;
+function selectChoice(i) {
+  if (S.mode !== 'levelup' || !luChoices[i]) return;
+  luSelected = i;
+  const cards = $('luCards').children;
+  for (let k = 0; k < cards.length; k++) cards[k].setAttribute('aria-pressed', k === i);
+  $('luEvo').innerHTML = levelForecast(luChoices[i]);
+  $('luConfirm').textContent = cards[i].querySelector('b').textContent + 'に決定';
+  $('luConfirm').disabled = !luReady;
+}
 function openLevelUp() {
   S.mode = 'levelup'; S.pending--;
   KEYS.clear(); JOY.on = false;
   luChoices = rollChoices();
   luLvNow = P.lv - S.pending;
-  $('luLv').textContent = `Lv ${luLvNow}`;
-  $('luEvo').innerHTML = evoMeterHtml();
+  luSelected = -1; luReady = false;
+  $('luLv').textContent = `Lv.${luLvNow - 1} → ${luLvNow}`;
+  $('luHint').textContent = S.pending ? `このあとも ${S.pending} 回強化できます` : '強化を1つ選びましょう';
+  $('luKeys').textContent = luChoices.length > 1 ? `1〜${luChoices.length}` : '1';
+  $('luEvo').innerHTML = levelForecast();
   $('luCards').innerHTML = luChoices.map(choiceHtml).join('');
+  $('luConfirm').textContent = '強化を選んでください';
+  $('luConfirm').disabled = true;
+  $('hud').inert = true;
   $('levelup').hidden = false;
-  luReady = false;
-  setTimeout(() => { luReady = true; }, 280);
+  $('luCards').scrollTop = 0;
+  $('levelup').focus({preventScroll:true});
+  clearTimeout(luTimer);
+  luTimer = setTimeout(() => {
+    luReady = true;
+    $('luConfirm').disabled = luSelected === -1;
+  }, 280);
 }
 function choose(i) {
   if (!luReady || S.mode !== 'levelup') return;
   const o = luChoices[i];
   if (!o) return;
+  luReady = false;
+  $('hud').inert = false;
   applyChoice(o);
   $('levelup').hidden = true;
   renderSubIcons();
@@ -347,6 +411,7 @@ function openEvolve(ev) {
   paintHero($('evoTo'), P.cls.id, 0, ev, s);
   $('evolve').style.setProperty('--aura', ev.look.aura);
   $('evolve').hidden = false;
+  $('evolve').querySelector('.evobox').scrollTop = 0;
   const rec = SAVE.evos[P.cls.id] = SAVE.evos[P.cls.id] || {};
   if ((rec[ev.id] || 0) < s) { rec[ev.id] = s; writeSave(); }
   sfx('evolve');
@@ -371,6 +436,7 @@ function openPause() {
   $('pauseStats').innerHTML = [
     ['職業', P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}・進化${EVO_ROMAN[P.evoS]}）` : P.cls.name], ['ウェーブ', `${S.floor}`], ['レベル', P.lv], ['撃破', S.kills + '体'],
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
+    ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('pauseEvo').innerHTML = evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
@@ -378,6 +444,7 @@ function openPause() {
   $('btnMusic').textContent = 'ボス戦の曲：' + (SAVE.music ? 'オン' : 'オフ');
   giveUpArm = false; $('btnGiveUp').textContent = '冒険をあきらめる';
   $('pause').hidden = false;
+  $('pauseBody').scrollTop = 0;
 }
 function resume() { $('pause').hidden = true; S.mode = 'play'; }
 
@@ -448,7 +515,7 @@ addEventListener('keydown', e => {
   if (!S || $('salvageDialog').open || $('book').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
-  if (S.mode === 'levelup') { if (k >= '1' && k <= '4') choose(+k - 1); return; }
+  if (S.mode === 'levelup') { if (!e.repeat && /^[1-4]$/.test(k)) choose(+k - 1); return; }
   if (S.mode === 'evolve') { if (k === 'Enter' || k === ' ') { e.preventDefault(); closeEvolve(); } return; }
   if (S.mode === 'play' && (k === ' ' || e.code === 'KeyK' || e.code === 'KeyJ')) { e.preventDefault(); useSkill(); return; }
   if (k === 'Escape' || e.code === 'KeyP') {
@@ -474,11 +541,13 @@ cv.addEventListener('pointermove', e => {
   if (!JOY.on || e.pointerId !== JOY.id) return;
   JOY.x = e.clientX; JOY.y = e.clientY;
   const dx = JOY.x - JOY.ox, dy = JOY.y - JOY.oy, m = Math.hypot(dx, dy);
+  if (m > 8 && !movedByTouch) { movedByTouch = true; $('moveHint').hidden = true; }
   if (m > 70) { JOY.ox = JOY.x - dx / m * 70; JOY.oy = JOY.y - dy / m * 70; }
 });
 const joyEnd = e => { if (e.pointerId === JOY.id) JOY.on = false; };
 cv.addEventListener('pointerup', joyEnd);
 cv.addEventListener('pointercancel', joyEnd);
+cv.addEventListener('lostpointercapture', joyEnd);
 
 // ---------- メインループ ----------
 let last = performance.now();
@@ -504,6 +573,7 @@ function frame(now) {
 // ---------- ボタン ----------
 function init() {
   resize();
+  if ('ResizeObserver' in window) observeHUD();
   addEventListener('resize', resize);
   initDemo();
   Gallery.heroes();
@@ -522,6 +592,7 @@ function init() {
   $('btnPause').onclick = () => openPause();
   $('btnBag').onclick = () => openBag('play');
   $('btnSkill').addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); useSkill(); });
+  $('btnSkill').onclick = e => { if (e.detail === 0) useSkill(); };
   $('btnResume').onclick = resume;
   $('btnOpenBag').onclick = () => openBag('paused');
   $('btnSound').onclick = () => {
@@ -536,7 +607,8 @@ function init() {
     if (!giveUpArm) { giveUpArm = true; $('btnGiveUp').textContent = 'もう一度押すと冒険を終える'; return; }
     onDeath(true);
   };
-  $('luCards').onclick = e => { const b = e.target.closest('.card'); if (b) choose(+b.dataset.i); };
+  $('luCards').onclick = e => { const b = e.target.closest('.card'); if (b) selectChoice(+b.dataset.i); };
+  $('luConfirm').onclick = () => choose(luSelected);
   $('btnEvoOk').onclick = closeEvolve;
   initInventory();
   $('btnRetry').onclick = () => startGame(P.cls.id);

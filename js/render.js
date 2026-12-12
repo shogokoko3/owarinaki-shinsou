@@ -577,9 +577,26 @@ function drawMinion(m,t) {
 }
 
 // ---------- 画面の外にある目標を指す矢印 ----------
+// HUDの寸法は表示内容や画面の向きが変わった時だけ測る。
+let indicatorInsets = { side:40, top:110, bottom:120 };
+function observeHUD() {
+  const top = document.querySelector('.hud-top'), icons = document.getElementById('subIcons');
+  const skill = document.getElementById('btnSkill');
+  const observer = new ResizeObserver(() => {
+    const bounds = top.getBoundingClientRect();
+    if (!bounds.width) return;
+    indicatorInsets = {
+      side: Math.max(40, bounds.left + 21, VW - bounds.right + 21),
+      top: Math.max(bounds.bottom, icons.getBoundingClientRect().bottom) + 21,
+      bottom: VH - skill.getBoundingClientRect().top + 21,
+    };
+  });
+  for (const el of [top, icons, skill, document.getElementById('hud')]) observer.observe(el);
+}
 function indicator(wx, wy, col, label) {
   const sx = VW / 2 + (wx - S.cam.x) * SCALE, sy = VH / 2 + (wy - S.cam.y) * SCALE;
-  const m = 40, top = 110, bot = 120;
+  const m = Math.min(VW * .3, indicatorInsets.side);
+  const top = Math.min(VH * .38, indicatorInsets.top), bot = Math.min(VH * .38, indicatorInsets.bottom);
   if (sx > m && sx < VW - m && sy > top && sy < VH - bot) return;
   const cx = VW / 2, cy = (top + VH - bot) / 2;
   const a = Math.atan2(sy - cy, sx - cx);
@@ -687,8 +704,22 @@ function draw() {
   // スマホ用の仮想スティック
   if (JOY.on && S.mode === 'play') {
     const dx = JOY.x - JOY.ox, dy = JOY.y - JOY.oy, m = Math.hypot(dx, dy), k = m > 55 ? 55 / m : 1;
-    g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 3;
-    g.beginPath(); g.arc(JOY.ox, JOY.oy, 55, 0, TAU); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.3)'; circ(g, JOY.ox + dx * k, JOY.oy + dy * k, 24);
+    g.save();
+    g.translate(JOY.ox, JOY.oy);
+    g.fillStyle = '#0a192755'; circ(g, 0, 0, 55);
+    g.strokeStyle = '#cef6ff99'; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, 55, 0, TAU); g.stroke();
+    if (m > 8) {
+      const a = Math.atan2(dy, dx);
+      g.strokeStyle = '#91f6de'; g.lineWidth = 4;
+      g.beginPath(); g.arc(0, 0, 55, a - .65, a + .65); g.stroke();
+      g.save(); g.rotate(a);
+      g.fillStyle = '#c2ffeb'; g.beginPath();
+      g.moveTo(89, 0); g.lineTo(78, -8); g.lineTo(78, 8); g.closePath(); g.fill();
+      g.restore();
+    }
+    g.fillStyle = '#a7eada77'; circ(g, dx*k, dy*k, 22);
+    g.strokeStyle = '#e2fffa'; g.lineWidth = 2; g.stroke();
+    g.restore();
   }
 }

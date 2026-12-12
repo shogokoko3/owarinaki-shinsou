@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>終わりなき深層</title>
+<meta name="theme-color" content="#0b151f">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="claude:search" content="8つの職業から1人を選び、魔物が押し寄せる地下迷宮で何ウェーブ生き残れるかを競う、見下ろし型のハクスラ・サバイバルゲーム。決められた数の敵を倒すとウェーブ突破で、落とし物が手元に集まり、少し休んでから次のウェーブが来る。敵を倒して経験値を稼ぎ、レベルアップで能力やサブ武器を選び、落ちた装備で強くなる。職業ごとに得意な属性があり、得意属性で戦うとダメージと経験値が増える。Lv10で、それまでに選んだ強化とサブ武器に応じて職業ごとに3つの道のどれかへ進化し、Lv50まで5段階に姿が変わる。装備はかばんでダブルタップするとすぐ装備でき、拾った装備は品質ごとに自動で分解したり、まとめて分解したりできる。5ウェーブごとに、段に応じた12種類のボスから1体が現れ、落下物・光線・跳びかかり・瞬間移動などの攻撃を予告つきで仕掛けてくる。ボスごとに専用の曲が流れ、怒ると曲も速くなる。進んだウェーブに応じて職業の熟練度がたまる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=ui2">
+<link rel="stylesheet" href="style.css?v=ui3">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -16,23 +20,37 @@
 <!-- 戦闘中の表示 -->
 <div id="hud" hidden>
   <div class="hud-top">
-    <div class="hud-l">
-      <div class="bar hp"><i id="hpFill"></i><span id="hpTxt"></span></div>
-      <div class="level-line"><span id="lvTxt"></span><div class="bar xp"><i id="xpFill"></i></div></div>
-      <div id="subIcons" class="subicons"></div>
-    </div>
-    <div class="hud-r">
-      <div class="floor" id="floorTxt"></div>
-      <div class="meta"><span id="timeTxt"></span>・<span id="killTxt"></span></div>
-      <div class="prog"><span id="progTxt"></span><i><b id="progFill"></b></i></div>
-      <div class="hud-btns">
-        <button id="btnBag" type="button">装備<em id="bagDot" hidden></em></button>
-        <button id="btnPause" type="button" aria-label="一時停止"><svg viewBox="0 0 20 20" width="18" height="18"><rect x="4" y="3" width="4" height="14" fill="currentColor"/><rect x="12" y="3" width="4" height="14" fill="currentColor"/></svg></button>
+    <div class="hud-vitals">
+      <span id="lvTxt"></span>
+      <div class="meters">
+        <div class="hp"><span>HP</span><strong id="hpTxt"></strong><i><b id="hpFill"></b></i></div>
+        <div class="xp"><span>EXP</span><strong id="xpTxt"></strong><i><b id="xpFill"></b></i></div>
       </div>
     </div>
+    <div class="hud-btns">
+      <button id="btnBag" type="button" aria-label="装備を開く">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5V3h6v2M5 20h14a2 2 0 0 0 2-2v-8c0-3-2-5-5-5H8c-3 0-5 2-5 5v8a2 2 0 0 0 2 2ZM4 11h16M7 20v-5h10v5M12 10v3"/></svg>
+        装備<em id="bagDot" hidden></em>
+      </button>
+      <button id="btnPause" type="button" aria-label="一時停止">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+        停止
+      </button>
+    </div>
+    <div class="wave-status">
+      <strong id="floorTxt"></strong>
+      <div id="waveGoal"><span id="progTxt"></span><i><b id="progFill"></b></i></div>
+      <div id="bossBar" hidden><span id="bossName"></span><i><b id="bossFill"></b></i></div>
+      <span class="run-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><span id="timeTxt"></span></span>
+      <span class="run-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20v-3a8 8 0 1 1 8 0v3ZM12 20v-2"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/></svg><span id="killTxt"></span></span>
+    </div>
   </div>
-  <div id="bossBar" class="bossbar" hidden><span id="bossName"></span><i><b id="bossFill"></b></i></div>
-  <button id="btnSkill" class="skillbtn ready" type="button"><b id="skillName"></b><small>Space</small></button>
+  <div id="subIcons" class="subicons"></div>
+  <div id="moveHint"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m12 7 4-4 4 4M12 25l4 4 4-4M7 12l-4 4 4 4M25 12l4 4-4 4"/><circle cx="16" cy="16" r="5"/></svg>スライドで移動</div>
+  <button id="btnSkill" class="skillbtn ready" type="button">
+    <svg viewBox="0 0 36 32" aria-hidden="true"><path d="m18 1 4 11 12 4-12 4-4 11-4-11-12-4 12-4Z" fill="currentColor"/><path d="m6 4 5 5m14 0 5-5M6 28l5-5m14 0 5 5"/></svg>
+    <span id="skillTime"></span><b id="skillName"></b><small>Space</small>
+  </button>
 </div>
 <div id="banner"></div>
 <div id="toasts"></div>
@@ -87,12 +105,17 @@
 </section>
 
 <!-- レベルアップ -->
-<section id="levelup" class="modal" hidden>
-  <div class="mbox">
-    <h2>レベルアップ <span id="luLv" class="gold"></span></h2>
-    <p class="sub">強化を1つ選ぶ（キー 1〜4 でも選べる）。<span class="gold">得意</span>の印は職業の得意属性。</p>
-    <div id="luEvo"></div>
-    <div id="luCards" class="cards"></div>
+<section id="levelup" class="modal" tabindex="-1" hidden role="dialog" aria-modal="true" aria-labelledby="luTitle">
+  <div class="lu-panel">
+    <header class="lu-head">
+      <h2 id="luTitle">レベルアップ</h2>
+      <strong id="luLv"></strong>
+      <p id="luHint"></p>
+    </header>
+    <div id="luCards" role="group" aria-label="強化候補"></div>
+    <div id="luEvo" aria-live="polite"></div>
+    <button id="luConfirm" class="btn primary" type="button" disabled>強化を選んでください</button>
+    <p class="lu-keys">数字キーで即決 <span id="luKeys"></span></p>
   </div>
 </section>
 
@@ -164,18 +187,22 @@
 </section>
 
 <!-- 一時停止 -->
-<section id="pause" class="modal" hidden>
-  <div class="mbox narrow">
-    <h2>一時停止</h2>
-    <div id="pauseStats" class="kv"></div>
-    <div id="pauseEvo"></div>
-    <div class="stackbtn">
-      <button class="btn primary" id="btnResume" type="button">再開する</button>
-      <button class="btn" id="btnOpenBag" type="button">装備を見る</button>
-      <button class="btn" id="btnSound" type="button">効果音：オン</button>
-      <button class="btn" id="btnMusic" type="button">ボス戦の曲：オン</button>
-      <button class="btn danger" id="btnGiveUp" type="button">冒険をあきらめる</button>
+<section id="pause" class="modal" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+  <div class="pause-panel">
+    <h2 id="pauseTitle">一時停止</h2>
+    <div id="pauseBody">
+      <div id="pauseStats" class="kv"></div>
+      <div id="pauseEvo"></div>
+      <div class="pause-options">
+        <button class="btn" id="btnSound" type="button">効果音：オン</button>
+        <button class="btn" id="btnMusic" type="button">ボス戦の曲：オン</button>
+        <button class="btn danger" id="btnGiveUp" type="button">冒険をあきらめる</button>
+      </div>
     </div>
+    <footer class="pause-actions">
+      <button class="btn" id="btnOpenBag" type="button">装備を見る</button>
+      <button class="btn primary" id="btnResume" type="button">再開する</button>
+    </footer>
   </div>
 </section>
 
@@ -196,12 +223,12 @@
 </section>
 
 <script src="js/data.js"></script>
-<script src="js/core.js"></script>
+<script src="js/core.js?v=ui3"></script>
 <script src="js/art.js"></script>
-<script src="js/render.js"></script>
+<script src="js/render.js?v=ui3"></script>
 <script src="js/music.js"></script>
-<script src="js/gallery.js?v=ui2"></script>
-<script src="js/inventory.js?v=ui2"></script>
-<script src="js/ui.js?v=ui2"></script>
+<script src="js/gallery.js?v=ui3"></script>
+<script src="js/inventory.js?v=ui3"></script>
+<script src="js/ui.js?v=ui3"></script>
 </body>
 </html>
