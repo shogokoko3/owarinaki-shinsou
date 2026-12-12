@@ -37,7 +37,7 @@ let P = null; // プレイヤー
 function freshState(mode) {
   return {
     mode, t: 0, floor: 1, floorT: 0, kills: 0, floorKills: 0, affKills: 0, quota: 0,
-    isBoss: false, boss: null, bossSpawned: false, stairs: null,
+    isBoss: false, boss: null, bossSpawned: false, breakT: 0, breakMax: 1, flash: 0,
     enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], decor: [], hz: [], bossSeen: [],
     theme: THEMES[0], cam: { x: ROOM / 2, y: ROOM / 2 }, shake: 0, spawnT: 1, pending: 0,
     gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
@@ -198,21 +198,31 @@ const areaM = () => 1 + P.st.area;
 const isAff = t => P.aff.includes(t);
 const sk = () => 1 + P.st.skill;
 
-// ---------- 階層 ----------
-function startFloor(F) {
-  S.floor = F; S.floorT = 0; S.floorKills = 0;
-  S.boss = null; S.bossSpawned = false; S.stairs = null;
-  S.isBoss = F % 5 === 0;
-  S.quota = S.isBoss ? 15 + F * 2 : 22 + F * 7;
+// ---------- ウェーブ ----------
+// S.floor はウェーブの番号（敵の強さ・ボス・熟練度はこの番号で決まる）。
+// 決められた数を倒すとウェーブ突破：残った敵は退き、落とし物は手元に集まり、少し休んでから次のウェーブが来る。
+// 5の倍数のウェーブはボス戦。5ウェーブごとに区域（床の見た目）が変わる。
+const WAVE_BREAK = 3, BOSS_BREAK = 4.5; // 突破してから次のウェーブまでの秒数
+function startFloor(F) { // 冒険の最初だけ：部屋を作り、真ん中から始める
   S.enemies = []; S.shots = []; S.eshots = []; S.zones = []; S.pickups = []; S.fx = []; S.parts = []; S.texts = []; S.hz = [];
   S.theme = THEMES[Math.floor((F - 1) / 5) % THEMES.length];
   S.decor = makeDecor();
   P.x = ROOM / 2; P.y = ROOM / 2; P.dash = null;
   S.cam.x = P.x; S.cam.y = P.y;
   for (const m of S.minions) { m.x = P.x; m.y = P.y; m.st = 'idle'; m.tgt = null; }
+  beginWave(F);
+}
+function beginWave(F) {
+  S.floor = F; S.floorT = 0; S.floorKills = 0; S.breakT = 0;
+  S.boss = null; S.bossSpawned = false;
+  S.isBoss = F % 5 === 0;
+  S.quota = S.isBoss ? 15 + F * 2 : 22 + F * 7;
+  const th = THEMES[Math.floor((F - 1) / 5) % THEMES.length];
+  if (th !== S.theme) { S.theme = th; S.decor = makeDecor(); S.flash = 1; } // 新しい区域へ
   S.spawnT = 1.2;
   for (let i = 0; i < 6; i++) spawnEnemy();
-  banner(`地下 ${F} 階`, S.theme.name + (S.isBoss ? '・強大な気配がする' : ''));
+  banner(`ウェーブ ${F}`, S.theme.name + (S.isBoss ? '・強大な気配がする' : ''));
+  if (F > 1) sfx('wave');
 }
 function makeDecor() {
   const d = [];
@@ -224,31 +234,23 @@ function makeDecor() {
   for (let i = 0; i < 5; i++) d.push({ k: 'rune', x: rand(250, ROOM - 250), y: rand(250, ROOM - 250), a: Math.random() * TAU });
   return d;
 }
-function checkFloor() {
-  if (!S.isBoss) {
-    if (!S.stairs && S.floorKills >= S.quota) placeStairs();
-  } else if (!S.bossSpawned && S.floorKills >= S.quota) spawnBoss();
-  if (S.stairs && S.stairs.t > 0.6 && d2(P.x, P.y, S.stairs.x, S.stairs.y) < 38 * 38) descend();
+function checkFloor(dt) {
+  if (S.breakT > 0) { if ((S.breakT -= dt) <= 0) beginWave(S.floor + 1); return; }
+  if (!S.isBoss) { if (S.floorKills >= S.quota) clearWave(); }
+  else if (!S.bossSpawned && S.floorKills >= S.quota) spawnBoss();
 }
-function placeStairs(x, y, quiet) {
-  if (x == null) {
-    for (let i = 0; i < 40; i++) {
-      x = rand(160, ROOM - 160); y = rand(160, ROOM - 160);
-      if (d2(x, y, P.x, P.y) > 480 * 480) break;
-    }
-  }
-  S.stairs = { x: clamp(x, 90, ROOM - 90), y: clamp(y, 90, ROOM - 90), t: 0 };
-  if (!quiet) banner('階段が現れた', '光る矢印の先へ進もう');
-  sfx('stairs');
-}
-function descend() {
-  const gain = floorMastery(S.floor);
+// ウェーブ突破（boss は、ボスを倒して突破したとき）
+function clearWave(boss) {
+  const F = S.floor, gain = floorMastery(F);
   S.gain += gain; S.gainFloors += gain;
-  const done = S.floor;
+  for (const e of S.enemies) if (!e.dead) { e.dead = true; burst(e.x, e.y, e.def.c, 6); } // 残った敵は退く
+  S.eshots = []; S.hz = [];
+  for (const p of S.pickups) p.pull = true; // 落とし物は手元に集まる
   P.hp = Math.min(P.st.maxHp, P.hp + P.st.maxHp * 0.25);
-  startFloor(S.floor + 1);
-  toast(`地下${done}階を踏破　熟練度 +${gain}`, '#f3c34f');
-  sfx('descend');
+  S.breakT = S.breakMax = boss ? BOSS_BREAK : WAVE_BREAK;
+  if (boss) toast(`ウェーブ ${F} 突破　熟練度 +${gain}`, '#f3c34f');
+  else banner(`ウェーブ ${F} 突破`, `熟練度 +${gain}　次のウェーブまで少し休める`);
+  sfx('clear');
 }
 
 // ---------- 敵の出現 ----------
@@ -296,14 +298,15 @@ function spawnEnemy(id, o = {}) {
   return e;
 }
 // 深い階ほど加速度的に強くなる（いつかは必ず倒れる）
-// 熟練度なしで地下10階前後、熟練度を極めても地下15階前後で倒れるくらいの伸び方
+// 熟練度なしでウェーブ10前後、熟練度を極めてもウェーブ15前後で倒れるくらいの伸び方
 const FOE_GROW = { hp: 0.3, hpE: 1.18, dmg: 0.16, dmgE: 1.12 };
 const hpScale = F => (1 + FOE_GROW.hp * (F - 1)) * Math.pow(FOE_GROW.hpE, F - 1);
 const dmgScale = F => (1 + FOE_GROW.dmg * (F - 1)) * Math.pow(FOE_GROW.dmgE, F - 1);
 function updateSpawns(dt) {
+  if (S.breakT > 0) return; // ウェーブの合間は湧かない
   if ((S.spawnT -= dt) > 0) return;
   const F = S.floor;
-  const heat = 1 + S.floorT / 50 + (S.stairs ? 0.6 : 0);
+  const heat = 1 + S.floorT / 50;
   S.spawnT = Math.max(0.16, (1.05 - F * 0.035) / heat) * (S.boss ? 1.8 : 1);
   const n = 1 + Math.floor(Math.random() * Math.min(5, 1 + F / 3 + S.floorT / 45));
   for (let i = 0; i < n && S.enemies.length < ENEMY_CAP; i++) spawnEnemy();
@@ -316,7 +319,7 @@ function updateSpawns(dt) {
 }
 
 // ---------- ボス ----------
-// 5階ごとのボスは、その深さの候補からまだ会っていないものを選ぶ（4段目より深いと全員が候補）
+// 5ウェーブごとのボスは、その段の候補からまだ会っていないものを選ぶ（4段目より先は全員が候補）
 function pickBoss(k) {
   const ids = k < BOSS_TIERS.length ? BOSS_TIERS[k] : Object.keys(BOSS_BY_ID);
   const fresh = ids.filter(id => !S.bossSeen.includes(id));
@@ -649,14 +652,8 @@ function kill(e, dtype) {
     bgmStop(2, true);
     S.gain += BOSS_MASTERY; S.gainBoss += BOSS_MASTERY;
     S.shake = 18;
-    // 階段はボスがいた場所に出す。足元すぎると戦利品を拾う前に降りてしまうので少し離す
-    let sx = e.x, sy = e.y - 60;
-    if (d2(sx, sy, P.x, P.y) < 160 * 160) {
-      const a = Math.atan2(sy - P.y, sx - P.x) || -Math.PI / 2;
-      sx = P.x + Math.cos(a) * 180; sy = P.y + Math.sin(a) * 180;
-    }
-    placeStairs(sx, sy, true);
     banner('撃破！', `${e.def.name}を倒した　熟練度 +${BOSS_MASTERY}`, true);
+    clearWave(true);
   } else {
     if (Math.random() < (e.elite ? 1 : 0.022)) dropItem(e.x, e.y, rollRarity(e.elite ? 1 : 0));
     if (Math.random() < (e.elite ? 0.6 : 0.025)) S.pickups.push({ type: 'heal', x: e.x + rand(-10, 10), y: e.y + rand(-10, 10), t: 0 });
@@ -1197,7 +1194,10 @@ function updatePickups(dt) {
   for (const p of S.pickups) {
     p.t += dt;
     const q = d2(p.x, p.y, P.x, P.y);
-    if (q < 95 * 95) {
+    if (p.pull) { // ウェーブ突破のあとは、どこにあっても手元へ飛んでくる
+      const dd = Math.sqrt(q) || 1, sp = Math.min(dd, (500 + p.t * 400) * dt);
+      p.x += (P.x - p.x) / dd * sp; p.y += (P.y - p.y) / dd * sp;
+    } else if (q < 95 * 95) {
       const dd = Math.sqrt(q) || 1, sp = Math.min(dd, 280 * dt);
       p.x += (P.x - p.x) / dd * sp; p.y += (P.y - p.y) / dd * sp;
     }
@@ -1256,7 +1256,7 @@ function updateFx(dt) {
   for (const t of S.texts) { t.y += t.vy * dt; t.vy *= tf; t.life -= dt; }
   S.texts = S.texts.filter(t => t.life > 0);
   S.shake = Math.max(0, S.shake - dt * 30);
-  if (S.stairs) S.stairs.t += dt;
+  if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 1.6);
 }
 
 // ---------- 1フレームの更新 ----------
@@ -1282,7 +1282,7 @@ function update(dt) {
   updatePickups(dt);
   updateFx(dt);
   S.enemies = S.enemies.filter(e => !e.dead);
-  if (S.mode === 'play') checkFloor();
+  if (S.mode === 'play') checkFloor(dt);
   S.cam.x = P.x; S.cam.y = P.y;
 }
 

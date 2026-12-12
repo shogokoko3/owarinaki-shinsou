@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>終わりなき深層</title>
-<meta name="claude:search" content="8つの職業から1人を選び、魔物が湧き続ける地下迷宮をどこまで深く潜れるかを競う、見下ろし型のハクスラ・サバイバルゲーム。敵を倒して経験値を稼ぎ、レベルアップで能力やサブ武器を選び、落ちた装備で強くなる。職業ごとに得意な属性があり、得意属性で戦うとダメージと経験値が増える。Lv10で、それまでに選んだ強化とサブ武器に応じて職業ごとに3つの道のどれかへ進化し、Lv50まで5段階に姿が変わる。拾った装備は品質ごとに自動で分解したり、まとめて分解したりできる。5階ごとに、深さに応じた12種類のボスから1体が現れ、落下物・光線・跳びかかり・瞬間移動などの攻撃を予告つきで仕掛けてくる。ボスごとに専用の曲が流れ、怒ると曲も速くなる。潜った深さで職業の熟練度がたまる。">
+<meta name="claude:search" content="8つの職業から1人を選び、魔物が押し寄せる地下迷宮で何ウェーブ生き残れるかを競う、見下ろし型のハクスラ・サバイバルゲーム。決められた数の敵を倒すとウェーブ突破で、落とし物が手元に集まり、少し休んでから次のウェーブが来る。敵を倒して経験値を稼ぎ、レベルアップで能力やサブ武器を選び、落ちた装備で強くなる。職業ごとに得意な属性があり、得意属性で戦うとダメージと経験値が増える。Lv10で、それまでに選んだ強化とサブ武器に応じて職業ごとに3つの道のどれかへ進化し、Lv50まで5段階に姿が変わる。装備はかばんでダブルタップするとすぐ装備でき、拾った装備は品質ごとに自動で分解したり、まとめて分解したりできる。5ウェーブごとに、段に応じた12種類のボスから1体が現れ、落下物・光線・跳びかかり・瞬間移動などの攻撃を予告つきで仕掛けてくる。ボスごとに専用の曲が流れ、怒ると曲も速くなる。進んだウェーブに応じて職業の熟練度がたまる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
@@ -41,7 +41,7 @@
 <section id="title" class="screen">
   <div class="tbox">
     <h1>終わりなき深層</h1>
-    <p class="lead">魔物が湧き続ける地下迷宮。8つの職業から1人を選び、倒して、鍛えて、どこまで深く潜れるか。</p>
+    <p class="lead">魔物が押し寄せる地下迷宮。8つの職業から1人を選び、倒して、鍛えて、何ウェーブ生き残れるか。</p>
     <div class="heroes" id="titleHeroes"></div>
     <button class="btn primary big" id="btnStart" type="button">冒険を始める</button>
     <p class="keys">PC：WASD・矢印で移動／Space でスキル／E で装備／Esc で一時停止<br>スマホ：画面をなぞって移動／右下のボタンでスキル</p>
@@ -61,7 +61,7 @@
     </div>
     <div class="detail-col">
       <article id="classDetail" class="detail"></article>
-      <div class="gobar"><button id="btnGo" class="btn primary big" type="button">潜る</button></div>
+      <div class="gobar"><button id="btnGo" class="btn primary big" type="button">挑む</button></div>
     </div>
   </div>
 </section>

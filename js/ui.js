@@ -54,8 +54,8 @@ const SFX = {
   item: (c, t) => { tone(c, t, 784, 0.08, 'triangle', 0.04); tone(c, t + 0.08, 1175, 0.12, 'triangle', 0.04); },
   heal: (c, t) => tone(c, t, 600, 0.16, 'sine', 0.05, 950),
   skill: (c, t) => tone(c, t, 140, 0.3, 'sawtooth', 0.045, 520),
-  stairs: (c, t) => [392, 523, 659].forEach((f, i) => tone(c, t + i * 0.1, f, 0.2, 'triangle', 0.04)),
-  descend: (c, t) => [659, 523, 392, 262].forEach((f, i) => tone(c, t + i * 0.08, f, 0.16, 'triangle', 0.04)),
+  clear: (c, t) => [392, 523, 659, 784].forEach((f, i) => tone(c, t + i * 0.09, f, 0.22, 'triangle', 0.04)),
+  wave: (c, t) => { tone(c, t, 147, 0.28, 'sawtooth', 0.035); tone(c, t + 0.26, 196, 0.45, 'sawtooth', 0.04); },
   boss: (c, t) => { tone(c, t, 90, 0.9, 'sawtooth', 0.06, 45); tone(c, t + 0.2, 70, 0.9, 'square', 0.04, 40); },
   dead: (c, t) => [392, 330, 262, 196].forEach((f, i) => tone(c, t + i * 0.16, f, 0.3, 'triangle', 0.05)),
   evolve: (c, t) => {
@@ -159,13 +159,13 @@ function renderDetail() {
     <div class="evolist">${EVOS[c.id].map((ev, i) => evoCardHtml(c, ev, i)).join('')}</div>
     <h4>熟練度 <span class="mlv">Lv ${m.lv}</span></h4>
     <div class="mbar"><i style="width:${m.need ? m.pts / m.need * 100 : 100}%"></i><span>${m.need ? `${m.pts} / ${m.need}` : '最大'}</span></div>
-    <p class="small">深く潜るほど熟練度がたまる（階層の踏破・ボス撃破・倒れた階の進み具合）。${MASTERY_EACH}。</p>
+    <p class="small">先のウェーブへ進むほど熟練度がたまる（ウェーブの突破・ボス撃破・倒れたウェーブの進み具合）。${MASTERY_EACH}。</p>
     <ul class="perks">${MASTERY_PERKS.map(p => `<li class="${m.lv >= p.lv ? 'got' : ''}"><span>Lv${p.lv}</span>${p.text}</li>`).join('')}</ul>
     <h4>最高記録</h4>
-    <p class="best">${b ? `地下${b.floor}階・${fmtTime(b.time)}・Lv${b.lv}・${b.kills}体撃破` : 'まだ記録がない'}</p>`;
+    <p class="best">${b ? `ウェーブ ${b.floor}・${fmtTime(b.time)}・Lv${b.lv}・${b.kills}体撃破` : 'まだ記録がない'}</p>`;
   paintHero($('detailHero'), c.id);
   for (const cv of $('classDetail').querySelectorAll('canvas[data-evo]')) paintHero(cv, c.id, 0, EVOS[c.id][+cv.dataset.evo], +cv.dataset.s);
-  $('btnGo').textContent = `${c.name}で潜る`;
+  $('btnGo').textContent = `${c.name}で挑む`;
 }
 const UP_NAME = Object.fromEntries(UPGRADES.map(u => [u.id, u.name]));
 const subChip = id => { const k = SUBS[id].dtype; return `<span class="dtn" style="--c:${DT[k].c}"><i>${DT[k].k}</i>${SUBS[id].name}</span>`; };
@@ -228,11 +228,11 @@ function setW(id, f) {
 function updateHUD() {
   setW('hpFill', P.hp / P.st.maxHp); setTxt('hpTxt', `${Math.ceil(P.hp)} / ${P.st.maxHp}`);
   setW('xpFill', P.xp / P.need); setTxt('lvTxt', `Lv ${P.lv}`);
-  setTxt('floorTxt', `地下${S.floor}階`); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
+  setTxt('floorTxt', `ウェーブ ${S.floor}`); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
   let pt, pf;
-  if (S.stairs) { pt = '階段が開いた'; pf = 1; }
+  if (S.breakT > 0) { pt = `次のウェーブまで ${Math.ceil(S.breakT)}`; pf = 1 - S.breakT / S.breakMax; }
   else if (S.isBoss && S.boss) { pt = 'ボスを倒せ'; pf = 1; }
-  else { pt = `${S.isBoss ? 'ボス出現' : '階段'}まで ${Math.min(S.floorKills, S.quota)}/${S.quota}`; pf = S.floorKills / S.quota; }
+  else { pt = `${S.isBoss ? 'ボス出現まで' : '突破まで'} ${Math.min(S.floorKills, S.quota)}/${S.quota}`; pf = S.floorKills / S.quota; }
   setTxt('progTxt', pt); setW('progFill', pf);
   const b = S.boss, hasB = b ? '1' : '';
   if (hudCache.boss !== hasB) { hudCache.boss = hasB; $('bossBar').hidden = !b; }
@@ -349,6 +349,7 @@ function closeEvolve() {
 
 // ---------- 装備（かばん）----------
 let bagSel = null, bagFrom = 'play';
+let lastTap = { k: null, t: 0 }; // かばんの品のダブルタップ（ダブルクリック）を見分ける
 function tile(it, key, label) {
   const up = key.startsWith('bag:') && isUpgrade(it);
   return `<button class="tile${bagSel === key ? ' sel' : ''}" data-k="${key}" style="--r:${RARITY[it.rar].c}">
@@ -367,7 +368,7 @@ function itemLines(it) {
 }
 function renderItemDetail() {
   const box = $('itemDetail');
-  if (!bagSel) { box.innerHTML = '<p class="hint">装備やかばんの品を選ぶと、詳しい情報が出る。▲ は今の装備より強そうな品。</p>'; return; }
+  if (!bagSel) { box.innerHTML = '<p class="hint">装備やかばんの品を選ぶと、詳しい情報が出る。▲ は今の装備より強そうな品。かばんの品をダブルタップ（ダブルクリック）すると、すぐに装備する。</p>'; return; }
   const [where, k] = bagSel.split(':');
   const it = where === 'eq' ? P[k] : P.bag[+k];
   if (!it) { bagSel = null; renderItemDetail(); return; }
@@ -432,7 +433,7 @@ function bulkSalvage(r) {
 }
 function openBag(from) {
   if (!S || (S.mode !== 'play' && S.mode !== 'paused')) return;
-  bagFrom = from; S.mode = 'bag'; KEYS.clear(); JOY.on = false; bagSel = null; bulkArm = -1;
+  bagFrom = from; S.mode = 'bag'; KEYS.clear(); JOY.on = false; bagSel = null; bulkArm = -1; lastTap.k = null;
   $('pause').hidden = true;
   renderBag();
   $('bag').hidden = false;
@@ -465,7 +466,7 @@ function openPause() {
   S.mode = 'paused'; KEYS.clear(); JOY.on = false;
   const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
   $('pauseStats').innerHTML = [
-    ['職業', P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}・進化${EVO_ROMAN[P.evoS]}）` : P.cls.name], ['いる階層', `地下${S.floor}階`], ['レベル', P.lv], ['撃破', S.kills + '体'],
+    ['職業', P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}・進化${EVO_ROMAN[P.evoS]}）` : P.cls.name], ['ウェーブ', `${S.floor}`], ['レベル', P.lv], ['撃破', S.kills + '体'],
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('pauseEvo').innerHTML = evoMeterHtml() + (P.trs.length
@@ -501,9 +502,9 @@ function onDeath(gaveUp) {
 function showOver(o) {
   const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
   $('overTitle').textContent = o.gaveUp ? '地上へ引き返した' : '力尽きた…';
-  $('overSub').textContent = `${P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}）` : P.cls.name}・地下${S.floor}階・${S.theme.name}`;
+  $('overSub').textContent = `${P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}）` : P.cls.name}・ウェーブ ${S.floor}・${S.theme.name}`;
   $('overStats').innerHTML = [
-    ['到達', `地下${S.floor}階`], ['生存時間', fmtTime(S.t)], ['レベル', P.lv],
+    ['到達', `ウェーブ ${S.floor}`], ['生存時間', fmtTime(S.t)], ['レベル', P.lv],
     ['撃破', S.kills + '体'], ['得意属性でのとどめ', rate + '%'], ['ボス撃破', S.bossKills + '体'],
     ['進化', P.evo ? `${evoName(P.evo, P.evoS)}（${EVO_ROMAN[P.evoS]}）` : `まだ（Lv${EVO_LVS[0]}で進化）`],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('') + (o.rec ? '<p class="rec">この職業の最高記録を更新！</p>' : '');
@@ -511,7 +512,7 @@ function showOver(o) {
   const perks = MASTERY_PERKS.filter(p => p.lv > o.before.lv && p.lv <= m.lv);
   $('overMastery').innerHTML = `
     <h3>${P.cls.name}の熟練度 <b>+${S.gain}</b></h3>
-    <p class="small">内訳：階層の踏破 +${S.gainFloors}・ボス撃破 +${S.gainBoss}・倒れた階の進み具合 +${o.partial}</p>
+    <p class="small">内訳：ウェーブの突破 +${S.gainFloors}・ボス撃破 +${S.gainBoss}・倒れたウェーブの進み具合 +${o.partial}</p>
     <div class="mbar"><i style="width:${m.need ? m.pts / m.need * 100 : 100}%"></i><span>Lv ${m.lv}　${m.need ? `${m.pts} / ${m.need}` : '最大'}</span></div>
     ${up ? `<p class="mup">熟練度レベルアップ！ Lv${o.before.lv} → Lv${m.lv}</p>` : ''}
     ${perks.length ? `<ul class="perks">${perks.map(p => `<li class="got"><span>Lv${p.lv}</span>${p.text}</li>`).join('')}</ul>` : ''}`;
@@ -635,7 +636,13 @@ function init() {
     if (e.target.closest('.chk')) return;
     if (bulkArm >= 0) { bulkArm = -1; renderSalvage(); }
     const t = e.target.closest('[data-k]');
-    if (t) { bagSel = t.dataset.k; renderBag(); return; }
+    if (t) {
+      const k = t.dataset.k, now = performance.now();
+      // 同じ品を続けて2回押したら、その場で装備する
+      if (k.startsWith('bag:') && lastTap.k === k && now - lastTap.t < 450) { lastTap.k = null; bagSel = k; equipSel(); return; }
+      lastTap = { k, t: now };
+      bagSel = k; renderBag(); return;
+    }
     if (e.target.closest('#btnEquip')) equipSel();
     else if (e.target.closest('#btnSalvage')) salvageSel();
   };

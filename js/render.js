@@ -565,21 +565,6 @@ function drawDecor(d, t, th) {
   }
   g.restore();
 }
-function drawStairs(st, t) {
-  const { x, y } = st;
-  glow(g, x, y, 110, '#f3c34f', 0.28 + Math.sin(t * 3) * 0.08);
-  g.fillStyle = '#6a5842'; g.fillRect(x - 32, y - 32, 64, 64);
-  for (let i = 0; i < 5; i++) {
-    const v = 46 - i * 9;
-    g.fillStyle = `rgb(${v},${v - 8},${v - 12})`;
-    g.fillRect(x - 27 + i * 2, y - 27 + i * 10.6, 54 - i * 4, 10.6);
-  }
-  g.strokeStyle = hexA('#f3c34f', 0.75); g.lineWidth = 3;
-  const p = (t * 0.8) % 1;
-  g.globalAlpha = 1 - p; g.beginPath(); g.arc(x, y, 40 + p * 40, 0, TAU); g.stroke(); g.globalAlpha = 1;
-  g.font = '15px "DotGothic16", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText('下り階段', x, y - 48); g.fillStyle = '#f3c34f'; g.fillText('下り階段', x, y - 48);
-}
 
 // ---------- 弾・効果 ----------
 // ボスの範囲攻撃の予告（満ちたら当たる）と、燃える床
@@ -788,7 +773,6 @@ function draw() {
   g.fillRect(fx0, fy0, Math.min(ROOM, x1) - fx0, Math.min(ROOM, y1) - fy0);
   drawWalls(th);
   for (const d of S.decor) if (inV(d.x, d.y)) drawDecor(d, t, th);
-  if (S.stairs) drawStairs(S.stairs, S.stairs.t);
   for (const z of S.zones) if (inV(z.x, z.y)) drawZone(z, t);
   for (const p of S.pickups) if (inV(p.x, p.y)) drawPickup(p, t);
   for (const h of S.hz) drawHazard(h, t);
@@ -844,6 +828,7 @@ function draw() {
   g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
   if (P && S.mode !== 'title') {
     if (P.hurt > 0) { g.fillStyle = `rgba(200,30,30,${P.hurt * 0.5})`; g.fillRect(0, 0, VW, VH); }
+    if (S.flash > 0) { g.fillStyle = `rgba(255,246,225,${S.flash * 0.7})`; g.fillRect(0, 0, VW, VH); } // 新しい区域に変わった瞬間
     if (S.mode === 'play' && P.hp / P.st.maxHp < 0.3) {
       const al = 0.28 + Math.sin(t * 6) * 0.12;
       const lg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, R1);
@@ -851,7 +836,6 @@ function draw() {
       g.fillStyle = lg; g.fillRect(0, 0, VW, VH);
     }
     if (S.mode === 'play' || S.mode === 'levelup') {
-      if (S.stairs) indicator(S.stairs.x, S.stairs.y, '#f3c34f', '階段');
       if (S.boss) indicator(S.boss.x, S.boss.y, '#ff5a4a', 'ボス');
     }
   }

@@ -138,7 +138,7 @@ const CLASSES = [
 const CLS = Object.fromEntries(CLASSES.map(c => [c.id, c]));
 
 // ---- 敵 ----
-// xp: 倒したときの基本経験値（敵ごとに違う） / from: 出現し始める階層 / w: 出やすさ
+// xp: 倒したときの基本経験値（敵ごとに違う） / from: 出現し始めるウェーブ / w: 出やすさ
 const ENEMIES = {
   slime:    { name: 'スライム',   hp: 14,  spd: 52,  dmg: 6,  xp: 1,  r: 13, c: '#5cc46a', weak: ['fire'], resist: [], from: 1, w: 10 },
   bat:      { name: 'コウモリ',   hp: 9,   spd: 115, dmg: 5,  xp: 2,  r: 10, c: '#8b6cc0', weak: ['thunder', 'pierce'], resist: [], from: 1, w: 7 },
@@ -153,8 +153,8 @@ const ENEMIES = {
 };
 
 // ---- ボス（5階ごと）----
-// tier: 出てくる深さ（0=地下5階・1=10階・2=15階・3=20階）。同じ深さの3体からまだ会っていないものが選ばれ、
-// 地下25階より深いと全員が候補になる。hp・dmg は雑魚と同じ伸び方（hpScale・dmgScale）を掛ける前の値。
+// tier: 出てくるウェーブ（0=5・1=10・2=15・3=20）。同じ段の3体からまだ会っていないものが選ばれ、
+// ウェーブ25からは全員が候補になる。hp・dmg は雑魚と同じ伸び方（hpScale・dmgScale）を掛ける前の値。
 // pat（攻撃の型）
 //  summon: 手下を呼ぶ / charge: 予告して突進 / trail: 燃える跡を残して突進 / ring: 全方位に弾 / spiral: 渦巻きの弾
 //  fan: 扇状の弾を数回 / meteor: 足元に落下物 / nova: 力をためて周りを吹き飛ばす / lines: 光線を数本
@@ -176,7 +176,7 @@ const BOSSES = [
 const BOSS_BY_ID = Object.fromEntries(BOSSES.map(b => [b.id, b]));
 const BOSS_TIERS = [0, 1, 2, 3].map(k => BOSSES.filter(b => b.tier === k).map(b => b.id));
 
-// ---- 階層の見た目（5階ごとに変わる）----
+// ---- 区域の見た目（5ウェーブごとに変わる）----
 const THEMES = [
   { name: '石の回廊',   f1: '#2c2731', f2: '#312b37', line: '#1a161e', wall: '#4a4152', wallTop: '#5d5367', light: '#ffb45e' },
   { name: '骨の墓所',   f1: '#2e2b25', f2: '#34302a', line: '#1b1915', wall: '#5b5444', wallTop: '#706852', light: '#cfe87e' },
@@ -457,8 +457,8 @@ const MASTERY_PERKS = [
   { lv: 6,  text: 'スキルの再使用時間 -15%' },
   { lv: 7,  text: '一度だけ、倒れてもHP50%で立ち上がる' },
   { lv: 8,  text: '得意属性の経験値倍率が 1.5倍 → 1.8倍' },
-  { lv: 9,  text: '得意属性のサブ武器を1つ持って潜る' },
+  { lv: 9,  text: '得意属性のサブ武器を1つ持って始める' },
   { lv: 10, text: '極み：全ダメージ +10%' },
 ];
-const floorMastery = F => 10 + 3 * F;   // 階層を踏破したときの熟練度
+const floorMastery = F => 10 + 3 * F;   // ウェーブを突破したときの熟練度
 const BOSS_MASTERY = 60;                 // ボス撃破の熟練度
