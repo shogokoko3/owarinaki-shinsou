@@ -153,11 +153,28 @@ const ENEMIES = {
 };
 
 // ---- ボス（5階ごと）----
+// tier: 出てくる深さ（0=地下5階・1=10階・2=15階・3=20階）。同じ深さの3体からまだ会っていないものが選ばれ、
+// 地下25階より深いと全員が候補になる。hp・dmg は雑魚と同じ伸び方（hpScale・dmgScale）を掛ける前の値。
+// pat（攻撃の型）
+//  summon: 手下を呼ぶ / charge: 予告して突進 / trail: 燃える跡を残して突進 / ring: 全方位に弾 / spiral: 渦巻きの弾
+//  fan: 扇状の弾を数回 / meteor: 足元に落下物 / nova: 力をためて周りを吹き飛ばす / lines: 光線を数本
+//  leap: 跳びかかる / blink: 消えてそばに現れ、全方位に弾 / wall: すき間のある弾の壁
 const BOSSES = [
-  { id: 'skelking',   name: '骸骨王',     hp: 1500, spd: 62, dmg: 24, xp: 220, r: 34, c: '#efe6cc', weak: ['blunt', 'holy'], resist: ['dark'], pat: ['summon', 'charge', 'ring'], minion: 'skeleton' },
-  { id: 'flamebeast', name: '業火の魔獣', hp: 2800, spd: 72, dmg: 30, xp: 420, r: 38, c: '#ff6a2e', weak: ['ice'], resist: ['fire'], pat: ['ring', 'charge', 'summon'], minion: 'wisp' },
-  { id: 'abysseye',   name: '深淵の眼',   hp: 4400, spd: 46, dmg: 30, xp: 700, r: 36, c: '#9b5cff', weak: ['holy'], resist: ['dark'], pat: ['spiral', 'summon', 'ring'], minion: 'ghost' },
+  { id: 'skelking',    tier: 0, name: '骸骨王',       title: '死者を統べる王',   hp: 340, spd: 62, dmg: 9, xp: 150, r: 34, c: '#efe6cc', weak: ['blunt', 'holy'], resist: ['dark'], pat: ['summon', 'charge', 'ring'], minion: 'skeleton' },
+  { id: 'slimequeen',  tier: 0, name: 'スライムの女王', title: '沼の底の女王',   hp: 380, spd: 55, dmg: 8, xp: 150, r: 38, c: '#4fbf6a', weak: ['fire', 'ice'], resist: ['blunt'], pat: ['leap', 'summon', 'ring'], minion: 'slime', mn: 7 },
+  { id: 'goblinking',  tier: 0, name: 'ゴブリンの頭目', title: '略奪団の頭',     hp: 320, spd: 80, dmg: 9, xp: 150, r: 32, c: '#86b03c', weak: ['slash', 'dark'], resist: [], pat: ['fan', 'summon', 'charge'], minion: 'goblin' },
+  { id: 'flamebeast',  tier: 1, name: '業火の魔獣',   title: '坑道を焼く獣',     hp: 280, spd: 72, dmg: 8, xp: 220, r: 38, c: '#ff6a2e', weak: ['ice'], resist: ['fire'], pat: ['trail', 'ring', 'summon', 'meteor'], minion: 'wisp' },
+  { id: 'colossus',    tier: 1, name: '岩窟の巨人',   title: '山を背負う者',     hp: 340, spd: 45, dmg: 9, xp: 220, r: 40, c: '#9a8a74', weak: ['thunder', 'blunt'], resist: ['slash', 'pierce'], pat: ['nova', 'meteor', 'charge'], minion: 'golem' },
+  { id: 'frostwyrm',   tier: 1, name: '氷晶竜',       title: '凍てつく息の竜',   hp: 290, spd: 65, dmg: 8, xp: 220, r: 38, c: '#8fd4f0', weak: ['fire', 'thunder'], resist: ['ice'], pat: ['lines', 'fan', 'spiral'], minion: 'wisp' },
+  { id: 'abysseye',    tier: 2, name: '深淵の眼',     title: '闇から覗くもの',   hp: 260, spd: 46, dmg: 8, xp: 300, r: 36, c: '#9b5cff', weak: ['holy'], resist: ['dark'], pat: ['spiral', 'lines', 'summon', 'ring'], minion: 'ghost' },
+  { id: 'thunderbird', tier: 2, name: '雷鳴の怪鳥',   title: '嵐を連れてくる鳥', hp: 240, spd: 95, dmg: 8, xp: 300, r: 36, c: '#ffe24b', weak: ['pierce', 'ice'], resist: ['thunder'], pat: ['blink', 'meteor', 'fan'], minion: 'bat' },
+  { id: 'deathknight', tier: 2, name: '首なし騎士',   title: '主を失った騎士',   hp: 290, spd: 70, dmg: 9, xp: 300, r: 34, c: '#7a8090', weak: ['holy', 'blunt'], resist: ['dark', 'slash'], pat: ['charge', 'lines', 'summon', 'nova'], minion: 'skeleton' },
+  { id: 'demonlord',   tier: 3, name: '魔界の公爵',   title: '深淵の玉座の主',   hp: 270, spd: 60, dmg: 9, xp: 400, r: 40, c: '#c93c3c', weak: ['holy', 'ice'], resist: ['fire', 'dark'], pat: ['meteor', 'wall', 'summon', 'spiral'], minion: 'fiend', mn: 3 },
+  { id: 'hydra',       tier: 3, name: '多頭の大蛇',   title: '毒の沼の主',       hp: 300, spd: 55, dmg: 8, xp: 400, r: 42, c: '#4f9a6a', weak: ['fire', 'slash'], resist: ['ice', 'pierce'], pat: ['fan', 'trail', 'ring', 'wall'], minion: 'slime' },
+  { id: 'fallen',      tier: 3, name: '堕ちた熾天使', title: '光を捨てた天の使い', hp: 260, spd: 75, dmg: 9, xp: 400, r: 36, c: '#d8d0e8', weak: ['dark'], resist: ['holy', 'thunder'], pat: ['lines', 'blink', 'nova', 'wall'], minion: 'ghost' },
 ];
+const BOSS_BY_ID = Object.fromEntries(BOSSES.map(b => [b.id, b]));
+const BOSS_TIERS = [0, 1, 2, 3].map(k => BOSSES.filter(b => b.tier === k).map(b => b.id));
 
 // ---- 階層の見た目（5階ごとに変わる）----
 const THEMES = [

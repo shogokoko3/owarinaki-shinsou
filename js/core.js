@@ -38,7 +38,7 @@ function freshState(mode) {
   return {
     mode, t: 0, floor: 1, floorT: 0, kills: 0, floorKills: 0, affKills: 0, quota: 0,
     isBoss: false, boss: null, bossSpawned: false, stairs: null,
-    enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], decor: [],
+    enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], decor: [], hz: [], bossSeen: [],
     theme: THEMES[0], cam: { x: ROOM / 2, y: ROOM / 2 }, shake: 0, spawnT: 1, pending: 0,
     gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
   };
@@ -204,7 +204,7 @@ function startFloor(F) {
   S.boss = null; S.bossSpawned = false; S.stairs = null;
   S.isBoss = F % 5 === 0;
   S.quota = S.isBoss ? 15 + F * 2 : 22 + F * 7;
-  S.enemies = []; S.shots = []; S.eshots = []; S.zones = []; S.pickups = []; S.fx = []; S.parts = []; S.texts = [];
+  S.enemies = []; S.shots = []; S.eshots = []; S.zones = []; S.pickups = []; S.fx = []; S.parts = []; S.texts = []; S.hz = [];
   S.theme = THEMES[Math.floor((F - 1) / 5) % THEMES.length];
   S.decor = makeDecor();
   P.x = ROOM / 2; P.y = ROOM / 2; P.dash = null;
@@ -316,34 +316,54 @@ function updateSpawns(dt) {
 }
 
 // ---------- ボス ----------
+// 5階ごとのボスは、その深さの候補からまだ会っていないものを選ぶ（4段目より深いと全員が候補）
+function pickBoss(k) {
+  const ids = k < BOSS_TIERS.length ? BOSS_TIERS[k] : Object.keys(BOSS_BY_ID);
+  const fresh = ids.filter(id => !S.bossSeen.includes(id));
+  const id = pick(fresh.length ? fresh : ids);
+  S.bossSeen.push(id);
+  return BOSS_BY_ID[id];
+}
 function spawnBoss() {
-  const F = S.floor, k = Math.floor(F / 5) - 1;
-  const b = BOSSES[k % BOSSES.length], cyc = Math.floor(k / BOSSES.length);
-  const home = 5 * (k % BOSSES.length + 1); // ボスの数値はこの階を基準にしている
+  const F = S.floor, b = pickBoss(Math.floor(F / 5) - 1);
   const pos = spawnPos();
   const e = {
     def: b, id: b.id, boss: true, x: pos.x, y: pos.y, r: b.r, spd: b.spd,
-    dmg: b.dmg * dmgScale(F) / dmgScale(home), xp: b.xp * (1 + cyc), elite: false,
+    dmg: b.dmg * dmgScale(F), xp: b.xp * (1 + 0.1 * (F - 1)), elite: false,
     kx: 0, ky: 0, kbRes: 0.08, slow: 0, burn: 0, burnDps: 0, burnAcc: 0, flash: 0,
-    ph: 0, dead: false, minion: false, st: 'chase', stT: 0, patT: 3, pi: 0,
+    ph: 0, dead: false, minion: false, st: 'chase', stT: 0, patT: 2.5, pi: Math.floor(Math.random() * b.pat.length),
+    h: 0, alpha: 1, rage: false,
   };
-  e.maxHp = e.hp = Math.round(b.hp * hpScale(F) / hpScale(home));
+  e.maxHp = e.hp = Math.round(b.hp * hpScale(F));
   S.enemies.push(e);
   S.boss = e; S.bossSpawned = true;
-  banner(b.name, 'が姿を現した', true);
+  banner(b.name, b.title + 'が姿を現した', true);
   sfx('boss');
 }
 function bossAI(e, dt, dx, dy) {
-  const sp = e.spd * (e.slow > 0 ? 0.7 : 1);
+  // HPが半分を切ると怒り、動きと攻撃の間隔が速くなる
+  if (!e.rage && e.hp < e.maxHp * 0.5) {
+    e.rage = true;
+    S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 160, c: '#ff3b3b', t: 0, dur: 0.6 });
+    toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
+  }
+  const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? 1.2 : 1);
   if (e.st === 'chase') {
     e.x += dx * sp * dt; e.y += dy * sp * dt;
-    if ((e.patT -= dt) <= 0) startPat(e, e.def.pat[e.pi++ % e.def.pat.length], dx, dy);
-  } else if (e.st === 'tele') {
-    if ((e.stT -= dt) <= 0) { e.st = 'charge'; e.stT = 0.6; }
+    if ((e.patT -= dt * (e.rage ? 1.4 : 1)) <= 0) startPat(e, e.def.pat[e.pi++ % e.def.pat.length], dx, dy);
+  } else if (e.st === 'tele' || e.st === 'still') {
+    if ((e.stT -= dt) <= 0) {
+      if (e.st === 'tele') { e.st = 'charge'; e.stT = 0.6; } else e.st = 'chase';
+    }
   } else if (e.st === 'charge') {
     e.x += e.cvx * dt; e.y += e.cvy * dt;
     if (Math.random() < 0.6) burst(e.x, e.y, e.def.c, 1);
-    if ((e.stT -= dt) <= 0) { e.st = 'chase'; e.patT = 2.2; }
+    // 通った跡に燃える床を残す
+    if (e.trail && (e.trT -= dt) <= 0) {
+      e.trT = 0.07;
+      addHz({ k: 'pool', x: e.x, y: e.y, r: 34, life: 3.2, dmg: e.dmg * 0.45, c: e.def.c });
+    }
+    if ((e.stT -= dt) <= 0) { e.st = 'chase'; e.patT = 2.2; e.trail = false; }
   } else if (e.st === 'spiral') {
     e.x += dx * sp * 0.3 * dt; e.y += dy * sp * 0.3 * dt;
     if ((e.sT -= dt) <= 0) {
@@ -351,27 +371,124 @@ function bossAI(e, dt, dx, dy) {
       for (let i = 0; i < 3; i++) { const a = e.sa + i * TAU / 3; eshoot(e.x, e.y, Math.cos(a), Math.sin(a), 165, e.dmg * 0.55, e.def.c, 8); }
     }
     if ((e.stT -= dt) <= 0) { e.st = 'chase'; e.patT = 2.6; }
+  } else if (e.st === 'fan') {
+    // プレイヤーへ扇状に弾を撃つ（数回に分けて）
+    if ((e.vT -= dt) <= 0) {
+      e.vT = 0.34; e.vN--;
+      const a0 = Math.atan2(P.y - e.y, P.x - e.x), n = 7;
+      for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * 0.17; eshoot(e.x, e.y, Math.cos(a), Math.sin(a), 210, e.dmg * 0.55, e.def.c, 8); }
+      if (e.vN <= 0) e.st = 'chase';
+    }
+  } else if (e.st === 'leap') {
+    // 狙った場所へ跳びかかる（着地点は予告される）
+    e.lt += dt;
+    const f = Math.min(1, e.lt / e.ldur);
+    e.x = e.sx + (e.lx - e.sx) * f; e.y = e.sy + (e.ly - e.sy) * f;
+    e.h = Math.sin(f * Math.PI) * 80;
+    if (f >= 1) { e.st = 'chase'; e.h = 0; S.shake = Math.min(14, S.shake + 8); burst(e.x, e.y, e.def.c, 20); }
+  } else if (e.st === 'blink') {
+    // 消えて、プレイヤーのそばに現れ、全方位に弾を放つ
+    e.stT -= dt;
+    if (!e.blinked && e.stT < 0.35) {
+      e.blinked = true;
+      burst(e.x, e.y, e.def.c, 16);
+      const a = Math.random() * TAU;
+      e.x = clamp(P.x + Math.cos(a) * 190, 40, ROOM - 40); e.y = clamp(P.y + Math.sin(a) * 190, 40, ROOM - 40);
+      burst(e.x, e.y, e.def.c, 16);
+    }
+    e.alpha = e.blinked ? 1 - 0.8 * Math.max(0, e.stT) / 0.35 : Math.max(0.15, (e.stT - 0.35) / 0.35);
+    if (e.stT <= 0) {
+      e.st = 'chase'; e.alpha = 1;
+      const n = e.rage ? 18 : 14, off = Math.random();
+      for (let i = 0; i < n; i++) { const a = off + i / n * TAU; eshoot(e.x, e.y, Math.cos(a), Math.sin(a), 185, e.dmg * 0.55, e.def.c, 8); }
+    }
   }
 }
 function startPat(e, p, dx, dy) {
+  const c = e.def.c;
   if (p === 'summon') {
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * TAU;
+    const n = e.def.mn || 5;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU;
       const m = spawnEnemy(e.def.minion, { pos: { x: clamp(e.x + Math.cos(a) * 80, 30, ROOM - 30), y: clamp(e.y + Math.sin(a) * 80, 30, ROOM - 30) }, elite: false });
       m.minion = true; m.xp *= 0.5;
     }
-    S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 120, c: e.def.c, t: 0, dur: 0.5 });
+    S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 120, c, t: 0, dur: 0.5 });
     e.patT = 4;
-  } else if (p === 'charge') {
+  } else if (p === 'charge' || p === 'trail') {
     e.st = 'tele'; e.stT = 0.75; e.cvx = dx * 560; e.cvy = dy * 560;
+    e.trail = p === 'trail'; e.trT = 0;
   } else if (p === 'ring') {
-    const n = 20, off = Math.random();
-    for (let i = 0; i < n; i++) { const a = off + i / n * TAU; eshoot(e.x, e.y, Math.cos(a), Math.sin(a), 175, e.dmg * 0.6, e.def.c, 9); }
-    S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 90, c: e.def.c, t: 0, dur: 0.4 });
+    const n = e.rage ? 26 : 20, off = Math.random();
+    for (let i = 0; i < n; i++) { const a = off + i / n * TAU; eshoot(e.x, e.y, Math.cos(a), Math.sin(a), 175, e.dmg * 0.6, c, 9); }
+    S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 90, c, t: 0, dur: 0.4 });
     e.patT = 3;
   } else if (p === 'spiral') {
     e.st = 'spiral'; e.stT = 2.4; e.sT = 0; e.sa = Math.random() * TAU;
+  } else if (p === 'fan') {
+    e.st = 'fan'; e.vN = e.rage ? 4 : 3; e.vT = 0.25; e.patT = 2.4;
+  } else if (p === 'meteor') {
+    // プレイヤーの足元と周りに落下（予告の円が満ちたら当たる）
+    const n = e.rage ? 7 : 5;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, d = i === 0 ? 0 : rand(70, 250);
+      addHz({ k: 'circle', x: clamp(P.x + Math.cos(a) * d, 40, ROOM - 40), y: clamp(P.y + Math.sin(a) * d, 40, ROOM - 40), r: 62, delay: 1.1 + i * 0.12, dmg: e.dmg * 1.2, c });
+    }
+    e.patT = 3;
+  } else if (p === 'nova') {
+    // 足を止めて力をため、周りを一気に吹き飛ばす
+    e.st = 'still'; e.stT = 1.05;
+    addHz({ k: 'circle', x: e.x, y: e.y, r: 220, delay: 1.05, dmg: e.dmg * 1.5, c, follow: e });
+    e.patT = 2.6;
+  } else if (p === 'lines') {
+    // 足を止めて、自分から何本もの光線を放つ
+    e.st = 'still'; e.stT = 0.95;
+    const n = e.rage ? 6 : 4, a0 = Math.atan2(P.y - e.y, P.x - e.x) + (Math.random() < 0.5 ? 0 : Math.PI / n);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i * TAU / n;
+      addHz({ k: 'line', x: e.x, y: e.y, x2: e.x + Math.cos(a) * 760, y2: e.y + Math.sin(a) * 760, w: 40, delay: 0.95, dmg: e.dmg * 1.2, c });
+    }
+    e.patT = 2.6;
+  } else if (p === 'leap') {
+    e.st = 'leap'; e.lt = 0; e.ldur = 0.95; e.sx = e.x; e.sy = e.y; e.lx = P.x; e.ly = P.y;
+    addHz({ k: 'circle', x: P.x, y: P.y, r: 95, delay: 0.95, dmg: e.dmg * 1.5, c });
+    e.patT = 2.6;
+  } else if (p === 'blink') {
+    e.st = 'blink'; e.stT = 0.7; e.blinked = false; e.patT = 2.6;
+  } else if (p === 'wall') {
+    // すき間のある弾の壁を押し出す
+    const px = -dy, py = dx, n = 19, gap = Math.floor(rand(3, n - 6));
+    for (let i = 0; i < n; i++) {
+      if (i >= gap && i < gap + 3) continue;
+      const o = (i - (n - 1) / 2) * 34;
+      eshoot(e.x + px * o - dx * 30, e.y + py * o - dy * 30, dx, dy, 150, e.dmg * 0.6, c, 9);
+    }
+    S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 70, c, t: 0, dur: 0.35 });
+    e.patT = 3;
   }
+}
+// ボスの範囲攻撃（予告つき）。circle/line は時間がたつと一度だけ当たり、pool はしばらく残って触れると傷つく
+function addHz(o) { S.hz.push(Object.assign({ t: 0 }, o)); }
+function updateHazards(dt) {
+  for (const h of S.hz) {
+    h.t += dt;
+    if (h.follow && !h.follow.dead) { h.x = h.follow.x; h.y = h.follow.y; }
+    if (h.k === 'pool') {
+      if (d2(h.x, h.y, P.x, P.y) < (h.r + P.r * 0.4) ** 2) hurtPlayer(h.dmg);
+      if (h.t >= h.life) h.dead = true;
+      continue;
+    }
+    if (h.t < h.delay) continue;
+    h.dead = true;
+    if (h.k === 'circle') {
+      if (d2(h.x, h.y, P.x, P.y) < (h.r + P.r * 0.4) ** 2) hurtPlayer(h.dmg);
+      S.fx.push({ k: 'boom', x: h.x, y: h.y, R: h.r, c: h.c, t: 0, dur: 0.35 });
+    } else {
+      if (segDist(h.x, h.y, h.x2, h.y2, P.x, P.y) < h.w / 2 + P.r * 0.4) hurtPlayer(h.dmg);
+      S.fx.push({ k: 'line', x: h.x, y: h.y, x2: h.x2, y2: h.y2, w: h.w, c: h.c, t: 0, dur: 0.3 });
+    }
+  }
+  S.hz = S.hz.filter(h => !h.dead);
 }
 
 // ---------- 敵の更新 ----------
@@ -449,7 +566,8 @@ function updateEnemies(dt) {
       if (Math.abs(e.kx) + Math.abs(e.ky) < 3) e.kx = e.ky = 0;
     }
     e.x = clamp(e.x, e.r, ROOM - e.r); e.y = clamp(e.y, e.r, ROOM - e.r);
-    if (dd < e.r + P.r - 3) hurtPlayer(e.dmg);
+    // 跳んでいる・消えているボスには触れない
+    if (dd < e.r + P.r - 3 && e.st !== 'leap' && !(e.st === 'blink' && !e.blinked)) hurtPlayer(e.dmg);
   }
   separate();
 }
@@ -525,7 +643,7 @@ function kill(e, dtype) {
     dropItem(e.x - 26, e.y, rollRarity(2));
     dropItem(e.x + 26, e.y, rollRarity(3));
     S.pickups.push({ type: 'heal', big: true, x: e.x, y: e.y + 30, t: 0 });
-    S.boss = null; S.bossKills++;
+    S.boss = null; S.bossKills++; S.hz = [];
     S.gain += BOSS_MASTERY; S.gainBoss += BOSS_MASTERY;
     S.shake = 18;
     // 階段はボスがいた場所に出す。足元すぎると戦利品を拾う前に降りてしまうので少し離す
@@ -1156,6 +1274,7 @@ function update(dt) {
   updateEnemies(dt);
   updateShots(dt);
   updateEShots(dt);
+  updateHazards(dt);
   updateZones(dt);
   updatePickups(dt);
   updateFx(dt);
