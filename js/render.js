@@ -5,11 +5,13 @@
 
 const cv = document.getElementById('cv');
 const g = cv.getContext('2d');
-let DPR = 1, VW = 0, VH = 0, SCALE = 1;
+let DPR = 1, VW = 0, VH = 0, SCALE = 1, canvasLeft = 0;
 
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  VW = window.innerWidth; VH = window.innerHeight;
+  const bounds = cv.getBoundingClientRect();
+  canvasLeft = bounds.left;
+  VW = bounds.width; VH = bounds.height;
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
   // 短い辺に約500〜640ドット分の世界が映るように（スマホでは少し寄る）
   SCALE = clamp(Math.min(VW, VH) / (Math.min(VW, VH) < 600 ? 500 : 640), 0.7, 1.5);
@@ -586,7 +588,7 @@ function observeHUD() {
     const bounds = top.getBoundingClientRect();
     if (!bounds.width) return;
     indicatorInsets = {
-      side: Math.max(40, bounds.left + 21, VW - bounds.right + 21),
+      side: Math.max(40, bounds.left - canvasLeft + 21, VW + canvasLeft - bounds.right + 21),
       top: Math.max(bounds.bottom, icons.getBoundingClientRect().bottom) + 21,
       bottom: VH - skill.getBoundingClientRect().top + 21,
     };

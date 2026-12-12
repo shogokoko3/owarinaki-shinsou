@@ -88,10 +88,6 @@ function openBag(from) {
   if(!S || (S.mode!=='play' && S.mode!=='paused'))return;
   bagFrom=from;S.mode='bag';KEYS.clear();JOY.on=false;bagSel=null;
   $('pause').hidden=true;
-  if(matchMedia('(min-width:821px)').matches) {
-    const best=P.bag.findIndex(isUpgrade);
-    bagSel=best>=0?'bag:'+best:P.bag.length?'bag:0':'eq:weapon';
-  }
   $('bagJob').textContent=P.cls.name+'　Lv.'+P.lv;
   $('bagClose').textContent=from==='paused'?'戻る':'戦闘に戻る';
   $('bulkSalv').value='0';
@@ -111,7 +107,7 @@ function equipSel(){
   if(!it || !bagSel.startsWith('bag:'))return;
   const i=Number(bagSel.split(':')[1]);
   P.bag[i]=P[it.slot];P[it.slot]=it;
-  recalc();bagSel=matchMedia('(min-width:821px)').matches?'eq:'+it.slot:null;lastTap=null;renderBag();sfx('item');
+  recalc();bagSel=null;lastTap=null;renderBag();sfx('item');
   sayBag(it.name+'を装備しました');
 }
 

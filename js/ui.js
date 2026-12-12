@@ -511,7 +511,32 @@ function readInput() {
   }
   INPUT.x = x; INPUT.y = y;
 }
+// 横向きの端末では案内だけを表示。戦闘の再開はプレイヤーに任せる。
+const landscapePhone = matchMedia([
+  '(orientation: landscape) and (any-pointer: coarse)',
+  '(orientation: landscape) and (hover: none)',
+  '(orientation: landscape) and (max-width: 960px) and (max-height: 540px)'
+].join(', '));
+function syncOrientation() {
+  const notice = $('turnPhone');
+  if (landscapePhone.matches) {
+    if (notice.open) return;
+    KEYS.clear();
+    JOY.on = false;
+    INPUT.x = INPUT.y = 0;
+    if (S?.mode === 'play') openPause();
+    $('turnInfo').textContent = S?.mode === 'paused'
+      ? '戦闘を一時停止しました。縦に戻してから再開できます。'
+      : 'このゲームは縦画面専用です。';
+    notice.showModal();
+    return;
+  }
+  if (notice.open) notice.close();
+  resize();
+}
+
 addEventListener('keydown', e => {
+  if ($('turnPhone').open) { e.preventDefault(); return; }
   if (!S || $('salvageDialog').open || $('book').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
@@ -533,13 +558,13 @@ addEventListener('keyup', e => KEYS.delete(e.code));
 addEventListener('blur', () => { KEYS.clear(); JOY.on = false; if (S && S.mode === 'play') openPause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.mode === 'play') openPause(); });
 cv.addEventListener('pointerdown', e => {
-  if (!S || S.mode !== 'play' || JOY.on) return;
-  JOY.on = true; JOY.id = e.pointerId; JOY.ox = JOY.x = e.clientX; JOY.oy = JOY.y = e.clientY;
+  if ($('turnPhone').open || !S || S.mode !== 'play' || JOY.on) return;
+  JOY.on = true; JOY.id = e.pointerId; JOY.ox = JOY.x = e.clientX - canvasLeft; JOY.oy = JOY.y = e.clientY;
   try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 無視 */ }
 });
 cv.addEventListener('pointermove', e => {
   if (!JOY.on || e.pointerId !== JOY.id) return;
-  JOY.x = e.clientX; JOY.y = e.clientY;
+  JOY.x = e.clientX - canvasLeft; JOY.y = e.clientY;
   const dx = JOY.x - JOY.ox, dy = JOY.y - JOY.oy, m = Math.hypot(dx, dy);
   if (m > 8 && !movedByTouch) { movedByTouch = true; $('moveHint').hidden = true; }
   if (m > 70) { JOY.ox = JOY.x - dx / m * 70; JOY.oy = JOY.y - dy / m * 70; }
@@ -554,7 +579,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
-  if (S) {
+  if (S && !$('turnPhone').open) {
     if (S.mode === 'play') {
       readInput();
       update(dt);
@@ -572,12 +597,14 @@ function frame(now) {
 
 // ---------- ボタン ----------
 function init() {
-  resize();
   if ('ResizeObserver' in window) observeHUD();
-  addEventListener('resize', resize);
+  addEventListener('resize', syncOrientation);
+  landscapePhone.addEventListener('change', syncOrientation);
+  $('turnPhone').addEventListener('cancel', e => e.preventDefault());
   initDemo();
   Gallery.heroes();
   showScreen('title');
+  syncOrientation();
 
   $('btnStart').onclick = () => { unlockAudio(); renderSelect(); showScreen('select'); };
   $('selBack').onclick = () => showScreen('title');
