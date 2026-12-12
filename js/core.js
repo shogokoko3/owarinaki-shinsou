@@ -339,6 +339,7 @@ function spawnBoss() {
   S.boss = e; S.bossSpawned = true;
   banner(b.name, b.title + 'が姿を現した', true);
   sfx('boss');
+  bgmPlay(b.id);
 }
 function bossAI(e, dt, dx, dy) {
   // HPが半分を切ると怒り、動きと攻撃の間隔が速くなる
@@ -346,6 +347,7 @@ function bossAI(e, dt, dx, dy) {
     e.rage = true;
     S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 160, c: '#ff3b3b', t: 0, dur: 0.6 });
     toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
+    bgmRage();
   }
   const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? 1.2 : 1);
   if (e.st === 'chase') {
@@ -644,6 +646,7 @@ function kill(e, dtype) {
     dropItem(e.x + 26, e.y, rollRarity(3));
     S.pickups.push({ type: 'heal', big: true, x: e.x, y: e.y + 30, t: 0 });
     S.boss = null; S.bossKills++; S.hz = [];
+    bgmStop(2, true);
     S.gain += BOSS_MASTERY; S.gainBoss += BOSS_MASTERY;
     S.shake = 18;
     // 階段はボスがいた場所に出す。足元すぎると戦利品を拾う前に降りてしまうので少し離す

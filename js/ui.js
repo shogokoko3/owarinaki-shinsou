@@ -14,7 +14,7 @@ let selCls = CLS[SAVE.last] ? SAVE.last : 'warrior';
 // ---------- セーブ（この端末のブラウザだけに残る）----------
 function loadSave() {
   // evos: { 職業: { 道のid: 到達した段階 } } / autoSalv: 自動分解する品質（-1 はしない）/ keepUp: 強そうな品は分解しない
-  const def = { mastery: {}, best: {}, evos: {}, sound: true, last: 'warrior', autoSalv: -1, keepUp: true };
+  const def = { mastery: {}, best: {}, evos: {}, sound: true, music: true, last: 'warrior', autoSalv: -1, keepUp: true };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (s && typeof s === 'object') {
@@ -208,6 +208,7 @@ function evoMeterHtml() {
 // ---------- 冒険の開始 ----------
 function startGame(id) {
   unlockAudio();
+  bgmStop(0.2);
   selCls = id; SAVE.last = id; writeSave();
   showScreen('game');
   hudCache = {};
@@ -470,6 +471,7 @@ function openPause() {
   $('pauseEvo').innerHTML = evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
   $('btnSound').textContent = '効果音：' + (SAVE.sound ? 'オン' : 'オフ');
+  $('btnMusic').textContent = 'ボス戦の曲：' + (SAVE.music ? 'オン' : 'オフ');
   giveUpArm = false; $('btnGiveUp').textContent = '冒険をあきらめる';
   $('pause').hidden = false;
 }
@@ -493,6 +495,7 @@ function onDeath(gaveUp) {
   writeSave();
   burst(P.x, P.y, P.cls.look.body, 30);
   sfx('dead');
+  bgmStop(1.5);
   setTimeout(() => showOver({ before, after, partial, gaveUp, rec }), gaveUp ? 150 : 1100);
 }
 function showOver(o) {
@@ -581,6 +584,7 @@ function frame(now) {
     if (!$('title').hidden) for (const c of TITLE_HEROES) paintHero(c, c.dataset.hero, S.t + c.dataset.i * 0.4);
     if (S.mode === 'evolve' && P && P.evo) paintHero($('evoTo'), P.cls.id, now / 1000, P.evo, P.evoS);
   }
+  bgmTick();
   requestAnimationFrame(frame);
 }
 
@@ -612,6 +616,10 @@ function init() {
     SAVE.sound = !SAVE.sound; writeSave(); unlockAudio();
     $('btnSound').textContent = '効果音：' + (SAVE.sound ? 'オン' : 'オフ');
   };
+  $('btnMusic').onclick = () => {
+    SAVE.music = !SAVE.music; writeSave(); unlockAudio();
+    $('btnMusic').textContent = 'ボス戦の曲：' + (SAVE.music ? 'オン' : 'オフ');
+  };
   $('btnGiveUp').onclick = () => {
     if (!giveUpArm) { giveUpArm = true; $('btnGiveUp').textContent = 'もう一度押すと冒険を終える'; return; }
     onDeath(true);
@@ -633,7 +641,7 @@ function init() {
   };
   $('keepUp').onchange = () => { SAVE.keepUp = $('keepUp').checked; writeSave(); bulkArm = -1; renderBag(); };
   $('btnRetry').onclick = () => startGame(P.cls.id);
-  $('btnToSelect').onclick = () => { initDemo(); renderSelect(); showScreen('select'); };
+  $('btnToSelect').onclick = () => { bgmStop(0.3); initDemo(); renderSelect(); showScreen('select'); };
   requestAnimationFrame(frame);
 }
 init();

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>終わりなき深層</title>
-<meta name="claude:search" content="8つの職業から1人を選び、魔物が湧き続ける地下迷宮をどこまで深く潜れるかを競う、見下ろし型のハクスラ・サバイバルゲーム。敵を倒して経験値を稼ぎ、レベルアップで能力やサブ武器を選び、落ちた装備で強くなる。職業ごとに得意な属性があり、得意属性で戦うとダメージと経験値が増える。Lv10で、それまでに選んだ強化とサブ武器に応じて職業ごとに3つの道のどれかへ進化し、Lv50まで5段階に姿が変わる。拾った装備は品質ごとに自動で分解したり、まとめて分解したりできる。5階ごとに、深さに応じた12種類のボスから1体が現れ、落下物・光線・跳びかかり・瞬間移動などの攻撃を予告つきで仕掛けてくる。潜った深さで職業の熟練度がたまる。">
+<meta name="claude:search" content="8つの職業から1人を選び、魔物が湧き続ける地下迷宮をどこまで深く潜れるかを競う、見下ろし型のハクスラ・サバイバルゲーム。敵を倒して経験値を稼ぎ、レベルアップで能力やサブ武器を選び、落ちた装備で強くなる。職業ごとに得意な属性があり、得意属性で戦うとダメージと経験値が増える。Lv10で、それまでに選んだ強化とサブ武器に応じて職業ごとに3つの道のどれかへ進化し、Lv50まで5段階に姿が変わる。拾った装備は品質ごとに自動で分解したり、まとめて分解したりできる。5階ごとに、深さに応じた12種類のボスから1体が現れ、落下物・光線・跳びかかり・瞬間移動などの攻撃を予告つきで仕掛けてくる。ボスごとに専用の曲が流れ、怒ると曲も速くなる。潜った深さで職業の熟練度がたまる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
@@ -132,6 +132,7 @@
       <button class="btn primary" id="btnResume" type="button">再開する</button>
       <button class="btn" id="btnOpenBag" type="button">装備を見る</button>
       <button class="btn" id="btnSound" type="button">効果音：オン</button>
+      <button class="btn" id="btnMusic" type="button">ボス戦の曲：オン</button>
       <button class="btn danger" id="btnGiveUp" type="button">冒険をあきらめる</button>
     </div>
   </div>
@@ -154,6 +155,7 @@
 <script src="js/data.js"></script>
 <script src="js/core.js"></script>
 <script src="js/render.js"></script>
+<script src="js/music.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
