@@ -1,0 +1,1186 @@
+'use strict';
+/* =========================================================
+   終わりなき深層 — ゲームの中身（状態・戦闘・敵・成長）
+   ========================================================= */
+
+const TAU = Math.PI * 2;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const d2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
+function angDiff(a, b) {
+  let d = (a - b) % TAU;
+  if (d > Math.PI) d -= TAU;
+  if (d < -Math.PI) d += TAU;
+  return Math.abs(d);
+}
+function wpick(list) {
+  let s = 0;
+  for (const o of list) s += o.w;
+  let r = Math.random() * s;
+  for (const o of list) { r -= o.w; if (r <= 0) return o; }
+  return list[list.length - 1];
+}
+function segDist(ax, ay, bx, by, px, py) {
+  const vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy || 1;
+  const t = clamp(((px - ax) * vx + (py - ay) * vy) / L, 0, 1);
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+}
+
+const ROOM = 2200;
+const ENEMY_CAP = 220;
+let UID = 0;
+
+let S = null; // 進行中の状態
+let P = null; // プレイヤー
+
+function freshState(mode) {
+  return {
+    mode, t: 0, floor: 1, floorT: 0, kills: 0, floorKills: 0, affKills: 0, quota: 0,
+    isBoss: false, boss: null, bossSpawned: false, stairs: null,
+    enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], decor: [],
+    theme: THEMES[0], cam: { x: ROOM / 2, y: ROOM / 2 }, shake: 0, spawnT: 1, pending: 0,
+    gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
+  };
+}
+
+// ---------- 熟練度 ----------
+function masteryLevel(id) {
+  let pts = (SAVE.mastery && SAVE.mastery[id]) || 0, lv = 1;
+  while (lv < MASTERY_MAX && pts >= masteryNeed(lv)) { pts -= masteryNeed(lv); lv++; }
+  return { lv, pts, need: lv < MASTERY_MAX ? masteryNeed(lv) : 0 };
+}
+
+// ---------- 装備 ----------
+function modPool(cls, dtype) {
+  return Object.keys(MODS).filter(k => {
+    if (k === 'summon') return cls.id === 'summoner';
+    if (k.startsWith('dt_')) { const t = k.slice(3); return cls.aff.includes(t) || t === dtype; }
+    return true;
+  });
+}
+function rollMod(s, F, rar) {
+  const m = MODS[s];
+  let v = rand(m.r[0], m.r[1]) * (1 + 0.15 * rar);
+  if (m.pct) return Math.round(v * 100) / 100;
+  if (s === 'summon') return 1;
+  v *= 1 + 0.08 * (F - 1);
+  return m.dec ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v));
+}
+function addMods(it, n, cls, F) {
+  const pool = modPool(cls, it.dtype).filter(k => !it.mods.some(m => m.s === k));
+  for (let i = 0; i < n && pool.length; i++) {
+    const s = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    it.mods.push({ s, v: rollMod(s, F, it.rar) });
+  }
+}
+function makeItem(slot, F, rar, cls) {
+  const R = RARITY[rar], fs = 1 + 0.14 * (F - 1);
+  const it = { uid: ++UID, slot, rar, mods: [], fl: F };
+  if (slot === 'weapon') {
+    const w = cls.start.weapon;
+    it.dtype = Math.random() < 0.55 ? pick(cls.aff) : pick(DT_KEYS);
+    it.dmg = Math.max(1, Math.round(w.dmg * fs * R.mult * rand(0.9, 1.1)));
+    it.cd = Math.round(w.cd * rand(0.9, 1.08) * 100) / 100;
+    it.name = DT_PREFIX[it.dtype] + cls.wkind;
+  } else if (slot === 'armor') {
+    it.hp = Math.round((8 + 5 * F) * R.mult * rand(0.85, 1.15));
+    it.arm = Math.round((1 + F * 0.35) * R.mult * rand(0.8, 1.2));
+    it.name = pick(ARMOR_NAMES);
+  } else {
+    it.name = pick(ACC_PRE) + pick(ACC_NAMES);
+  }
+  addMods(it, R.mods + (slot === 'acc' ? 1 : 0), cls, F);
+  return it;
+}
+function startItems(cls, mlv) {
+  const s = cls.start, rar = mlv >= 5 ? 2 : 0;
+  const w = { uid: ++UID, slot: 'weapon', rar, name: s.weapon.name, dtype: s.weapon.dtype, dmg: s.weapon.dmg, cd: s.weapon.cd, mods: [], fl: 1 };
+  const a = { uid: ++UID, slot: 'armor', rar, name: s.armor.name, hp: s.armor.hp, arm: s.armor.arm, mods: [], fl: 1 };
+  const c = { uid: ++UID, slot: 'acc', rar: Math.max(1, rar), name: s.acc.name, mods: s.acc.mods.map(m => ({ ...m })), fl: 1 };
+  if (rar) { addMods(w, 2, cls, 1); addMods(a, 2, cls, 1); addMods(c, 1, cls, 1); }
+  return [w, a, c];
+}
+function rollRarity(min = 0) {
+  const F = S.floor;
+  const w = [Math.max(14, 62 - F * 3), 25, 9 + F, 3 + F * 0.6, 0.8 + F * 0.25];
+  let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
+  for (; i < w.length - 1; i++) { r -= w[i]; if (r <= 0) break; }
+  return Math.max(min, i);
+}
+function dropItem(x, y, rar) {
+  const slot = pick(['weapon', 'weapon', 'armor', 'acc']);
+  S.pickups.push({ type: 'item', item: makeItem(slot, S.floor, rar, P.cls), x, y, t: 0 });
+}
+const salvageXp = it => Math.round(4 * Math.pow(it.rar + 1, 1.5) * (1 + 0.15 * ((it.fl || 1) - 1)));
+function modScore(m) { const d = MODS[m.s]; return d ? m.v / d.r[1] : 0.5; }
+function itemPower(it) {
+  const ms = it.mods.reduce((a, m) => a + modScore(m), 0);
+  if (it.slot === 'weapon') return it.dmg / it.cd * (isAff(it.dtype) ? P.st.affMult : 1) * (1 + 0.08 * ms);
+  if (it.slot === 'armor') return (it.hp + it.arm * 6) * (1 + 0.08 * ms);
+  return ms;
+}
+// 今の装備と比べた強さの目安（+0.1 なら1割強そう）
+function upRatio(it) {
+  const pc = itemPower(P[it.slot]);
+  return (itemPower(it) - pc) / Math.max(0.01, pc);
+}
+const isUpgrade = it => upRatio(it) > 0.02;
+
+// ---------- 新しい冒険 ----------
+function newRun(clsId) {
+  const cls = CLS[clsId];
+  const mlv = masteryLevel(clsId).lv;
+  S = freshState('play');
+  const [w, a, c] = startItems(cls, mlv);
+  P = {
+    cls, x: ROOM / 2, y: ROOM / 2, r: 14, face: { x: 1, y: 0 }, moving: false, aim: 0, swing: 0,
+    lv: 1, xp: 0, need: xpNeed(1), weapon: w, armor: a, acc: c, bag: [],
+    up: { atk: 0, aspd: 0, hp: 0, spd: 0, area: 0, crit: 0, cdr: 0, leech: 0, xp: 0, armor: 0, regen: 0, affdmg: 0, skill: 0 },
+    upN: {}, subs: [], mastery: mlv, revive: mlv >= 7,
+    aff: cls.aff.slice(), evo: null, evoI: -1, evoS: 0, evoLast: -1, trs: [],
+    atkT: 0.4, skillT: 0, inv: 0, hurt: 0, dash: null, st: null, hp: null,
+  };
+  recalc();
+  P.hp = P.st.maxHp;
+  if (mlv >= 9) {
+    const ids = Object.keys(SUBS).filter(k => cls.aff.includes(SUBS[k].dtype));
+    addSub(pick(ids));
+  }
+  startFloor(1);
+}
+const xpNeed = lv => Math.floor(6 + 6 * lv + 0.5 * lv * lv + 0.012 * lv * lv * lv);
+
+function recalc() {
+  const c = P.cls, u = P.up, m = P.mastery;
+  const st = { atk: 0, aspd: 0, area: 0, crit: c.base.crit, xp: 0, cdr: 0, leech: 0, affdmg: 0, summon: 0, regen: c.base.regen, armor: c.base.armor, skill: 0, dt: {} };
+  for (const k of DT_KEYS) st.dt[k] = 0;
+  let hp = c.base.hp, spd = 0;
+  for (const it of [P.weapon, P.armor, P.acc]) {
+    if (!it) continue;
+    if (it.hp) hp += it.hp;
+    if (it.arm) st.armor += it.arm;
+    for (const md of it.mods) {
+      if (md.s.startsWith('dt_')) st.dt[md.s.slice(3)] += md.v;
+      else if (md.s === 'hp') hp += md.v;
+      else if (md.s === 'spd') spd += md.v;
+      else st[md.s] += md.v;
+    }
+  }
+  const peak = P.evoS >= EVO_MAX;
+  if (P.evo) {
+    const em = EVO_ST_M[P.evoS];
+    for (const [k, v0] of Object.entries(P.evo.st)) {
+      const v = k === 'summon' ? v0 : v0 * em;
+      if (k === 'hp') hp += v; else if (k === 'spd') spd += v; else st[k] += v;
+    }
+    if (peak) st.atk += EVO_PEAK.atk;
+  }
+  st.atk += u.atk + 0.03 * (m - 1) + (m >= 10 ? 0.10 : 0);
+  st.aspd += u.aspd; st.area += u.area; st.crit += u.crit;
+  st.cdr += u.cdr + (m >= 6 ? 0.15 : 0);
+  st.leech += u.leech; st.xp += u.xp + (m >= 2 ? 0.10 : 0);
+  st.armor += u.armor; st.regen += u.regen; st.affdmg += u.affdmg; st.skill += u.skill;
+  hp += u.hp;
+  st.maxHp = Math.round(hp * (1 + 0.03 * (m - 1)) * (peak ? 1 + EVO_PEAK.hp : 1));
+  st.spd = c.base.spd * (1 + spd + u.spd);
+  st.affMult = (m >= 3 ? AFF_DMG_M : AFF_DMG) + st.affdmg;
+  st.affXp = m >= 8 ? AFF_XP_M : AFF_XP;
+  st.cdr = Math.min(0.6, st.cdr);
+  st.crit = Math.min(0.75, st.crit);
+  const old = P.st ? P.st.maxHp : st.maxHp;
+  P.st = st;
+  if (P.hp != null) P.hp = clamp(P.hp + Math.max(0, st.maxHp - old), 1, st.maxHp);
+}
+const W = () => P.weapon;
+const atkCd = () => P.weapon.cd / (1 + P.st.aspd);
+const areaM = () => 1 + P.st.area;
+const isAff = t => P.aff.includes(t);
+const sk = () => 1 + P.st.skill;
+
+// ---------- 階層 ----------
+function startFloor(F) {
+  S.floor = F; S.floorT = 0; S.floorKills = 0;
+  S.boss = null; S.bossSpawned = false; S.stairs = null;
+  S.isBoss = F % 5 === 0;
+  S.quota = S.isBoss ? 15 + F * 2 : 22 + F * 7;
+  S.enemies = []; S.shots = []; S.eshots = []; S.zones = []; S.pickups = []; S.fx = []; S.parts = []; S.texts = [];
+  S.theme = THEMES[Math.floor((F - 1) / 5) % THEMES.length];
+  S.decor = makeDecor();
+  P.x = ROOM / 2; P.y = ROOM / 2; P.dash = null;
+  S.cam.x = P.x; S.cam.y = P.y;
+  for (const m of S.minions) { m.x = P.x; m.y = P.y; m.st = 'idle'; m.tgt = null; }
+  S.spawnT = 1.2;
+  for (let i = 0; i < 6; i++) spawnEnemy();
+  banner(`地下 ${F} 階`, S.theme.name + (S.isBoss ? '・強大な気配がする' : ''));
+}
+function makeDecor() {
+  const d = [];
+  for (let x = 180; x < ROOM; x += 330) { d.push({ k: 'torch', x, y: -6 }); d.push({ k: 'torch', x, y: ROOM + 6, low: true }); }
+  for (let y = 180; y < ROOM; y += 330) { d.push({ k: 'torch', x: -6, y }); d.push({ k: 'torch', x: ROOM + 6, y }); }
+  for (let i = 0; i < 80; i++) {
+    d.push({ k: pick(['bones', 'rubble', 'rubble', 'crack', 'skull', 'crack']), x: rand(60, ROOM - 60), y: rand(60, ROOM - 60), a: Math.random() * TAU, s: rand(0.7, 1.3) });
+  }
+  for (let i = 0; i < 5; i++) d.push({ k: 'rune', x: rand(250, ROOM - 250), y: rand(250, ROOM - 250), a: Math.random() * TAU });
+  return d;
+}
+function checkFloor() {
+  if (!S.isBoss) {
+    if (!S.stairs && S.floorKills >= S.quota) placeStairs();
+  } else if (!S.bossSpawned && S.floorKills >= S.quota) spawnBoss();
+  if (S.stairs && S.stairs.t > 0.6 && d2(P.x, P.y, S.stairs.x, S.stairs.y) < 38 * 38) descend();
+}
+function placeStairs(x, y, quiet) {
+  if (x == null) {
+    for (let i = 0; i < 40; i++) {
+      x = rand(160, ROOM - 160); y = rand(160, ROOM - 160);
+      if (d2(x, y, P.x, P.y) > 480 * 480) break;
+    }
+  }
+  S.stairs = { x: clamp(x, 90, ROOM - 90), y: clamp(y, 90, ROOM - 90), t: 0 };
+  if (!quiet) banner('階段が現れた', '光る矢印の先へ進もう');
+  sfx('stairs');
+}
+function descend() {
+  const gain = floorMastery(S.floor);
+  S.gain += gain; S.gainFloors += gain;
+  const done = S.floor;
+  P.hp = Math.min(P.st.maxHp, P.hp + P.st.maxHp * 0.25);
+  startFloor(S.floor + 1);
+  toast(`地下${done}階を踏破　熟練度 +${gain}`, '#f3c34f');
+  sfx('descend');
+}
+
+// ---------- 敵の出現 ----------
+function pickType() {
+  const F = S.floor, list = [];
+  for (const id in ENEMIES) {
+    const d = ENEMIES[id];
+    if (d.from > F) continue;
+    let w = d.w;
+    if (F - d.from > 6) w *= 0.45;
+    else if (F - d.from < 3) w *= 1.25;
+    list.push({ id, w });
+  }
+  return wpick(list).id;
+}
+function spawnPos() {
+  const R = Math.hypot(S.viewW / 2, S.viewH / 2) + 40;
+  for (let i = 0; i < 10; i++) {
+    const a = Math.random() * TAU;
+    const x = P.x + Math.cos(a) * R, y = P.y + Math.sin(a) * R;
+    if (x > 30 && y > 30 && x < ROOM - 30 && y < ROOM - 30) return { x, y };
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() * TAU;
+    const x = clamp(P.x + Math.cos(a) * R, 30, ROOM - 30), y = clamp(P.y + Math.sin(a) * R, 30, ROOM - 30);
+    if (d2(x, y, P.x, P.y) > 300 * 300) return { x, y };
+  }
+  return { x: P.x < ROOM / 2 ? ROOM - 40 : 40, y: P.y < ROOM / 2 ? ROOM - 40 : 40 };
+}
+function spawnEnemy(id, o = {}) {
+  id = id || pickType();
+  const d = ENEMIES[id], F = S.floor;
+  const pos = o.pos || spawnPos();
+  const elite = o.elite != null ? o.elite : Math.random() < 0.02 + 0.004 * F;
+  const e = {
+    def: d, id, x: pos.x, y: pos.y, r: d.r * (elite ? 1.3 : 1),
+    spd: d.spd * rand(0.9, 1.1) * (elite ? 1.08 : 1),
+    dmg: d.dmg * dmgScale(F) * (elite ? 1.4 : 1),
+    xp: d.xp * (1 + 0.1 * (F - 1)) * (elite ? 4 : 1),
+    elite, kx: 0, ky: 0, kbRes: d.kb || 1, slow: 0, burn: 0, burnDps: 0, burnAcc: 0, flash: 0,
+    shootT: rand(1, 3), ph: Math.random() * TAU, dead: false, boss: false, minion: false,
+  };
+  e.maxHp = e.hp = Math.round(d.hp * hpScale(F) * (elite ? 3.5 : 1));
+  S.enemies.push(e);
+  return e;
+}
+// 深い階ほど加速度的に強くなる（いつかは必ず倒れる）
+// 熟練度なしで地下10階前後、熟練度を極めても地下15階前後で倒れるくらいの伸び方
+const FOE_GROW = { hp: 0.3, hpE: 1.18, dmg: 0.16, dmgE: 1.12 };
+const hpScale = F => (1 + FOE_GROW.hp * (F - 1)) * Math.pow(FOE_GROW.hpE, F - 1);
+const dmgScale = F => (1 + FOE_GROW.dmg * (F - 1)) * Math.pow(FOE_GROW.dmgE, F - 1);
+function updateSpawns(dt) {
+  if ((S.spawnT -= dt) > 0) return;
+  const F = S.floor;
+  const heat = 1 + S.floorT / 50 + (S.stairs ? 0.6 : 0);
+  S.spawnT = Math.max(0.16, (1.05 - F * 0.035) / heat) * (S.boss ? 1.8 : 1);
+  const n = 1 + Math.floor(Math.random() * Math.min(5, 1 + F / 3 + S.floorT / 45));
+  for (let i = 0; i < n && S.enemies.length < ENEMY_CAP; i++) spawnEnemy();
+  if (Math.random() < 0.05 + F * 0.004) {
+    const pos = spawnPos(), id = pickType();
+    for (let i = 0; i < 5 + F / 2 && S.enemies.length < ENEMY_CAP; i++) {
+      spawnEnemy(id, { pos: { x: clamp(pos.x + rand(-60, 60), 20, ROOM - 20), y: clamp(pos.y + rand(-60, 60), 20, ROOM - 20) }, elite: false });
+    }
+  }
+}
+
+// ---------- ボス ----------
+function spawnBoss() {
+  const F = S.floor, k = Math.floor(F / 5) - 1;
+  const b = BOSSES[k % BOSSES.length], cyc = Math.floor(k / BOSSES.length);
+  const home = 5 * (k % BOSSES.length + 1); // ボスの数値はこの階を基準にしている
+  const pos = spawnPos();
+  const e = {
+    def: b, id: b.id, boss: true, x: pos.x, y: pos.y, r: b.r, spd: b.spd,
+    dmg: b.dmg * dmgScale(F) / dmgScale(home), xp: b.xp * (1 + cyc), elite: false,
+    kx: 0, ky: 0, kbRes: 0.08, slow: 0, burn: 0, burnDps: 0, burnAcc: 0, flash: 0,
+    ph: 0, dead: false, minion: false, st: 'chase', stT: 0, patT: 3, pi: 0,
+  };
+  e.maxHp = e.hp = Math.round(b.hp * hpScale(F) / hpScale(home));
+  S.enemies.push(e);
+  S.boss = e; S.bossSpawned = true;
+  banner(b.name, 'が姿を現した', true);
+  sfx('boss');
+}
+function bossAI(e, dt, dx, dy) {
+  const sp = e.spd * (e.slow > 0 ? 0.7 : 1);
+  if (e.st === 'chase') {
+    e.x += dx * sp * dt; e.y += dy * sp * dt;
+    if ((e.patT -= dt) <= 0) startPat(e, e.def.pat[e.pi++ % e.def.pat.length], dx, dy);
+  } else if (e.st === 'tele') {
+    if ((e.stT -= dt) <= 0) { e.st = 'charge'; e.stT = 0.6; }
+  } else if (e.st === 'charge') {
+    e.x += e.cvx * dt; e.y += e.cvy * dt;
+    if (Math.random() < 0.6) burst(e.x, e.y, e.def.c, 1);
+    if ((e.stT -= dt) <= 0) { e.st = 'chase'; e.patT = 2.2; }
+  } else if (e.st === 'spiral') {
+    e.x += dx * sp * 0.3 * dt; e.y += dy * sp * 0.3 * dt;
+    if ((e.sT -= dt) <= 0) {
+      e.sT = 0.08; e.sa += 0.42;
+      for (let i = 0; i < 3; i++) { const a = e.sa + i * TAU / 3; eshoot(e.x, e.y, Math.cos(a), Math.sin(a), 165, e.dmg * 0.55, e.def.c, 8); }
+    }
+    if ((e.stT -= dt) <= 0) { e.st = 'chase'; e.patT = 2.6; }
+  }
+}
+function startPat(e, p, dx, dy) {
+  if (p === 'summon') {
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * TAU;
+      const m = spawnEnemy(e.def.minion, { pos: { x: clamp(e.x + Math.cos(a) * 80, 30, ROOM - 30), y: clamp(e.y + Math.sin(a) * 80, 30, ROOM - 30) }, elite: false });
+      m.minion = true; m.xp *= 0.5;
+    }
+    S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 120, c: e.def.c, t: 0, dur: 0.5 });
+    e.patT = 4;
+  } else if (p === 'charge') {
+    e.st = 'tele'; e.stT = 0.75; e.cvx = dx * 560; e.cvy = dy * 560;
+  } else if (p === 'ring') {
+    const n = 20, off = Math.random();
+    for (let i = 0; i < n; i++) { const a = off + i / n * TAU; eshoot(e.x, e.y, Math.cos(a), Math.sin(a), 175, e.dmg * 0.6, e.def.c, 9); }
+    S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 90, c: e.def.c, t: 0, dur: 0.4 });
+    e.patT = 3;
+  } else if (p === 'spiral') {
+    e.st = 'spiral'; e.stT = 2.4; e.sT = 0; e.sa = Math.random() * TAU;
+  }
+}
+
+// ---------- 敵の更新 ----------
+const GRID = 56;
+const grid = new Map();
+function buildGrid() {
+  grid.clear();
+  for (const e of S.enemies) {
+    if (e.dead) continue;
+    const k = ((e.x / GRID) | 0) + ((e.y / GRID) | 0) * 1000;
+    let c = grid.get(k);
+    if (!c) grid.set(k, (c = []));
+    c.push(e);
+  }
+}
+function separate() {
+  for (const e of S.enemies) {
+    if (e.dead) continue;
+    const cx = (e.x / GRID) | 0, cy = (e.y / GRID) | 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const c = grid.get(cx + i + (cy + j) * 1000);
+      if (!c) continue;
+      for (const o of c) {
+        if (o === e || o.dead) continue;
+        let dx = e.x - o.x, dy = e.y - o.y;
+        const rr = e.r + o.r - 4, q = dx * dx + dy * dy;
+        if (q >= rr * rr) continue;
+        if (q < 0.01) { dx = rand(-1, 1); dy = rand(-1, 1); }
+        const d = Math.sqrt(dx * dx + dy * dy) || 1, push = (rr - Math.sqrt(q)) * 0.25;
+        const w = e.boss ? 0.08 : o.boss ? 1.6 : 1;
+        e.x += dx / d * push * w; e.y += dy / d * push * w;
+      }
+    }
+  }
+}
+function eshoot(x, y, dx, dy, sp, dmg, c, r = 7) {
+  S.eshots.push({ x, y, vx: dx * sp, vy: dy * sp, dmg, c, r, life: 4.5 });
+}
+function updateEnemies(dt) {
+  buildGrid();
+  for (const e of S.enemies) {
+    if (e.dead) continue;
+    e.flash -= dt; e.slow -= dt;
+    if (e.burn > 0) {
+      e.burn -= dt;
+      const bd = e.burnDps * dt;
+      e.hp -= bd; e.burnAcc += bd;
+      if (e.burnAcc >= 4) { addText(e.x, e.y - e.r, '' + Math.round(e.burnAcc), DT.fire.c, 11); e.burnAcc = 0; }
+      if (e.hp <= 0) { kill(e, 'fire'); continue; }
+    }
+    let dx = P.x - e.x, dy = P.y - e.y;
+    const dd = Math.hypot(dx, dy) || 1;
+    dx /= dd; dy /= dd;
+    const sp = e.spd * (e.slow > 0 ? 0.5 : 1);
+    if (e.boss) bossAI(e, dt, dx, dy);
+    else if (e.def.ranged) {
+      const R = e.def.ranged.range;
+      let mx = dx, my = dy;
+      if (dd < R * 0.6) { mx = -dx; my = -dy; } else if (dd < R) { mx = -dy * 0.6; my = dx * 0.6; }
+      e.x += mx * sp * dt; e.y += my * sp * dt;
+      if ((e.shootT -= dt) <= 0 && dd < R + 80) {
+        e.shootT = e.def.ranged.cd * rand(0.8, 1.2);
+        eshoot(e.x, e.y, dx, dy, e.def.ranged.spd, e.dmg * 0.8, '#c08bff');
+      }
+    } else if (e.id === 'bat') {
+      const w = Math.sin(S.t * 6 + e.ph) * 0.8;
+      e.x += (dx - dy * w) * sp * dt; e.y += (dy + dx * w) * sp * dt;
+    } else {
+      e.x += dx * sp * dt; e.y += dy * sp * dt;
+    }
+    if (e.kx || e.ky) {
+      e.x += e.kx * dt; e.y += e.ky * dt;
+      const f = Math.exp(-9 * dt);
+      e.kx *= f; e.ky *= f;
+      if (Math.abs(e.kx) + Math.abs(e.ky) < 3) e.kx = e.ky = 0;
+    }
+    e.x = clamp(e.x, e.r, ROOM - e.r); e.y = clamp(e.y, e.r, ROOM - e.r);
+    if (dd < e.r + P.r - 3) hurtPlayer(e.dmg);
+  }
+  separate();
+}
+function updateEShots(dt) {
+  for (const s of S.eshots) {
+    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    if (s.life <= 0 || s.x < -40 || s.y < -40 || s.x > ROOM + 40 || s.y > ROOM + 40) s.dead = true;
+    else if (d2(s.x, s.y, P.x, P.y) < (s.r + P.r - 3) ** 2) { s.dead = true; hurtPlayer(s.dmg); }
+  }
+  S.eshots = S.eshots.filter(s => !s.dead);
+}
+
+// ---------- ダメージ ----------
+function nearest(x, y, R, skip) {
+  let best = null, bd = R * R;
+  for (const e of S.enemies) {
+    if (e.dead || (skip && skip.has(e))) continue;
+    const d = d2(x, y, e.x, e.y);
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
+}
+function enemiesInView() {
+  const hw = S.viewW / 2 - 20, hh = S.viewH / 2 - 20;
+  return S.enemies.filter(e => !e.dead && Math.abs(e.x - P.x) < hw && Math.abs(e.y - P.y) < hh);
+}
+function hitEnemy(e, base, dtype, o = {}) {
+  if (e.dead) return 0;
+  const st = P.st, aff = isAff(dtype);
+  let d = base * (1 + st.atk + st.dt[dtype]);
+  if (aff) d *= st.affMult;
+  for (const tr of P.trs) {
+    if (tr.k === 'execute' && e.hp < e.maxHp * tr.th) d *= tr.mult;
+    else if (tr.k === 'rage') d *= 1 + tr.max * (1 - P.hp / st.maxHp);
+  }
+  let tag = 0;
+  if (e.def.weak.includes(dtype)) { d *= WEAK_MULT; tag = 1; }
+  else if (e.def.resist.includes(dtype)) { d *= RESIST_MULT; tag = -1; }
+  const crit = Math.random() < st.crit + (o.crit || 0);
+  if (crit) d *= 2;
+  d = Math.max(1, Math.round(d * rand(0.92, 1.08)));
+  e.hp -= d; e.flash = 0.1;
+  if (dtype === 'ice') e.slow = Math.max(e.slow, 2);
+  if (dtype === 'fire' && !o.dot) { e.burnDps = e.burn > 0 ? Math.max(e.burnDps, d * 0.2) : d * 0.2; e.burn = 2.5; }
+  const kb = (o.kb != null ? o.kb : dtype === 'blunt' ? 150 : 40) * e.kbRes;
+  if (kb > 0) {
+    const src = o.from || P;
+    const dx = e.x - src.x, dy = e.y - src.y, m = Math.hypot(dx, dy) || 1;
+    e.kx += dx / m * kb; e.ky += dy / m * kb;
+  }
+  if (st.leech && P.lb > 0) {
+    const h = Math.min(d * st.leech, P.lb);
+    P.lb -= h; P.hp = Math.min(st.maxHp, P.hp + h);
+  }
+  const col = tag < 0 ? '#8f8798' : DT[dtype].c;
+  addText(e.x, e.y - e.r - 4, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
+  sfx('hit');
+  if (e.hp <= 0) kill(e, dtype);
+  return d;
+}
+function kill(e, dtype) {
+  if (e.dead) return;
+  e.dead = true;
+  const aff = isAff(dtype);
+  const xp = Math.max(1, Math.round(e.xp * (aff ? P.st.affXp : 1) * (1 + P.st.xp)));
+  gainXp(xp);
+  addText(e.x, e.y - e.r - 16, (aff ? '★+' : '+') + xp, aff ? '#f3c34f' : '#cfc6b2', aff ? 14 : 11);
+  S.kills++;
+  if (!e.boss && !e.minion) S.floorKills++;
+  if (aff) S.affKills++;
+  burst(e.x, e.y, e.def.c, e.boss ? 50 : e.elite ? 20 : 8);
+  if (e.boss) {
+    dropItem(e.x - 26, e.y, rollRarity(2));
+    dropItem(e.x + 26, e.y, rollRarity(3));
+    S.pickups.push({ type: 'heal', big: true, x: e.x, y: e.y + 30, t: 0 });
+    S.boss = null; S.bossKills++;
+    S.gain += BOSS_MASTERY; S.gainBoss += BOSS_MASTERY;
+    S.shake = 18;
+    // 階段はボスがいた場所に出す。足元すぎると戦利品を拾う前に降りてしまうので少し離す
+    let sx = e.x, sy = e.y - 60;
+    if (d2(sx, sy, P.x, P.y) < 160 * 160) {
+      const a = Math.atan2(sy - P.y, sx - P.x) || -Math.PI / 2;
+      sx = P.x + Math.cos(a) * 180; sy = P.y + Math.sin(a) * 180;
+    }
+    placeStairs(sx, sy, true);
+    banner('撃破！', `${e.def.name}を倒した　熟練度 +${BOSS_MASTERY}`, true);
+  } else {
+    if (Math.random() < (e.elite ? 1 : 0.022)) dropItem(e.x, e.y, rollRarity(e.elite ? 1 : 0));
+    if (Math.random() < (e.elite ? 0.6 : 0.025)) S.pickups.push({ type: 'heal', x: e.x + rand(-10, 10), y: e.y + rand(-10, 10), t: 0 });
+  }
+  for (const tr of P.trs) {
+    if (tr.k === 'raise' && Math.random() < tr.p && S.minions.filter(m => m.temp && !m.dead).length < tr.max) {
+      const m = newMinion(false);
+      m.x = e.x; m.y = e.y; m.temp = true; m.life = tr.life;
+      S.minions.push(m);
+      burst(e.x, e.y, '#7ee08a', 10);
+    } else if (tr.k === 'vamp' && P.lb > 0) {
+      const h = Math.min(tr.heal, P.lb);
+      P.lb -= h; P.hp = Math.min(P.st.maxHp, P.hp + h);
+    }
+  }
+  sfx('kill');
+}
+function gainXp(x) {
+  P.xp += x;
+  while (P.xp >= P.need) {
+    P.xp -= P.need; P.lv++; P.need = xpNeed(P.lv); S.pending++;
+    S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 90, c: '#f3c34f', t: 0, dur: 0.6 });
+    sfx('lvl');
+  }
+}
+function hurtPlayer(d) {
+  if (P.inv > 0 || P.dash || S.mode !== 'play') return;
+  const red = P.st.armor / (P.st.armor + 25);
+  d = Math.max(1, Math.round(d * (1 - red)));
+  P.hp -= d; P.inv = 0.55; P.hurt = 0.3;
+  S.shake = Math.min(12, S.shake + 6);
+  addText(P.x, P.y - 28, '-' + d, '#ff5a4a', 17);
+  sfx('hurt');
+  for (const tr of P.trs) {
+    if (tr.k === 'retaliate' && P.hp > 0) {
+      S.zones.push({ k: 'ring', x: P.x, y: P.y, r: 0, R: tr.R * areaM(), life: 0.3, dmg: W().dmg * tr.mult, ty: tr.dt, hit: new Set() });
+    }
+  }
+  if (P.hp <= 0) {
+    if (P.revive) {
+      P.revive = false;
+      P.hp = Math.round(P.st.maxHp * 0.5); P.inv = 2.5;
+      for (const e of S.enemies) {
+        const dx = e.x - P.x, dy = e.y - P.y, m = Math.hypot(dx, dy) || 1;
+        if (m < 260) { e.kx += dx / m * 500 * e.kbRes; e.ky += dy / m * 500 * e.kbRes; }
+      }
+      S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 260, c: '#fff3b0', t: 0, dur: 0.7 });
+      banner('不屈', '熟練の力で立ち上がった', true);
+    } else {
+      P.hp = 0;
+      onDeath(false);
+    }
+  }
+}
+
+// ---------- プレイヤー ----------
+function updatePlayer(dt) {
+  P.inv = Math.max(0, P.inv - dt);
+  P.hurt = Math.max(0, P.hurt - dt);
+  P.skillT = Math.max(0, P.skillT - dt);
+  P.swing = Math.max(0, P.swing - dt);
+  if (P.hp < P.st.maxHp) P.hp = Math.min(P.st.maxHp, P.hp + P.st.regen * dt);
+  // 吸収で回復できる量は1秒に最大HPの4%まで
+  P.lb = Math.min(P.st.maxHp * 0.04, (P.lb || 0) + P.st.maxHp * 0.04 * dt);
+  if (P.dash) {
+    const ds = P.dash, step = Math.min(dt, ds.t);
+    const nx = clamp(P.x + ds.vx * step, P.r, ROOM - P.r), ny = clamp(P.y + ds.vy * step, P.r, ROOM - P.r);
+    for (const e of S.enemies) {
+      if (e.dead || ds.hit.has(e)) continue;
+      if (segDist(P.x, P.y, nx, ny, e.x, e.y) < ds.w + e.r) { ds.hit.add(e); hitEnemy(e, ds.dmg, ds.dtype, { kb: 120 }); }
+    }
+    S.fx.push({ k: 'line', x: P.x, y: P.y, x2: nx, y2: ny, w: 14, c: DT[ds.dtype].c, t: 0, dur: 0.3 });
+    P.x = nx; P.y = ny; ds.t -= step;
+    if (ds.t <= 0) P.dash = null;
+    return;
+  }
+  const mx = INPUT.x, my = INPUT.y, m = Math.hypot(mx, my);
+  P.moving = m > 0.1;
+  if (P.moving) {
+    const k = Math.min(1, m);
+    P.x = clamp(P.x + mx / m * k * P.st.spd * dt, P.r, ROOM - P.r);
+    P.y = clamp(P.y + my / m * k * P.st.spd * dt, P.r, ROOM - P.r);
+    P.face = { x: mx / m, y: my / m };
+  }
+}
+
+// ---------- 通常攻撃（職業ごと）----------
+function aimAt(t) { P.aim = Math.atan2(t.y - P.y, t.x - P.x); P.swing = 0.25; return P.aim; }
+function shoot(o) { S.shots.push(Object.assign({ life: 1.2, r: 5, pierce: 0, hit: new Set(), k: 'arrow' }, o)); }
+function explodeAt(x, y, R, dmg, ty, o = {}) {
+  for (const e of S.enemies) {
+    if (!e.dead && d2(x, y, e.x, e.y) < (R + e.r) ** 2) hitEnemy(e, dmg, ty, { kb: o.kb, from: { x, y }, dot: o.dot });
+  }
+  S.fx.push({ k: o.fx || 'boom', x, y, R, c: DT[ty].c, t: 0, dur: o.fx === 'quake' ? 0.55 : 0.3 });
+}
+const ATTACKS = {
+  cleave(dt) {
+    if ((P.atkT -= dt) > 0) return;
+    const R = 105 * areaM(), t = nearest(P.x, P.y, R + 30);
+    if (!t) { P.atkT = 0.08; return; }
+    const a = aimAt(t), half = 1.1;
+    for (const e of S.enemies) {
+      if (e.dead) continue;
+      const dd = Math.sqrt(d2(P.x, P.y, e.x, e.y));
+      if (dd > R + e.r) continue;
+      if (dd > 18 && angDiff(Math.atan2(e.y - P.y, e.x - P.x), a) > half + e.r / dd) continue;
+      hitEnemy(e, W().dmg, W().dtype, { kb: 90 });
+    }
+    S.fx.push({ k: 'arc', x: P.x, y: P.y, a, half, R, c: DT[W().dtype].c, t: 0, dur: 0.22 });
+    P.atkT = atkCd(); sfx('swing');
+  },
+  spirits() {
+    const want = 3 + P.st.summon;
+    const normal = S.minions.filter(m => !m.big && !m.temp && !m.dead);
+    for (let i = normal.length; i < want; i++) S.minions.push(newMinion(false));
+    for (let i = want; i < normal.length; i++) normal[i].dead = true;
+  },
+  arrow(dt) {
+    if ((P.atkT -= dt) > 0) return;
+    const t = nearest(P.x, P.y, 560);
+    if (!t) { P.atkT = 0.08; return; }
+    const a = aimAt(t);
+    shoot({ k: 'arrow', x: P.x, y: P.y - 4, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, dmg: W().dmg, ty: W().dtype, pierce: 1, life: 1.0, r: 5 });
+    P.atkT = atkCd(); sfx('shoot');
+  },
+  fireball(dt) {
+    if ((P.atkT -= dt) > 0) return;
+    const t = nearest(P.x, P.y, 520);
+    if (!t) { P.atkT = 0.08; return; }
+    const a = aimAt(t);
+    shoot({ k: 'ball', x: P.x, y: P.y - 6, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, dmg: W().dmg, ty: W().dtype, life: 1.4, r: 8, boom: 58 * areaM() });
+    P.atkT = atkCd(); sfx('shoot');
+  },
+  smash(dt) {
+    if ((P.atkT -= dt) > 0) return;
+    const t = nearest(P.x, P.y, 125 * areaM());
+    if (!t) { P.atkT = 0.08; return; }
+    const a = aimAt(t);
+    explodeAt(P.x + Math.cos(a) * 42, P.y + Math.sin(a) * 42, 72 * areaM(), W().dmg, W().dtype, { kb: 220, fx: 'slam' });
+    S.shake = Math.min(10, S.shake + 2);
+    P.atkT = atkCd(); sfx('swing');
+  },
+  stab(dt) {
+    if ((P.atkT -= dt) > 0) return;
+    const R = 80 * areaM(), t = nearest(P.x, P.y, R);
+    if (!t) { P.atkT = 0.06; return; }
+    aimAt(t);
+    hitEnemy(t, W().dmg, W().dtype, { kb: 30 });
+    S.fx.push({ k: 'stab', x: P.x, y: P.y, x2: t.x, y2: t.y, c: DT[W().dtype].c, t: 0, dur: 0.14 });
+    const t2 = nearest(P.x, P.y, R, new Set([t])) || t;
+    if (!t2.dead) {
+      hitEnemy(t2, W().dmg * 0.6, W().dtype, { kb: 30 });
+      S.fx.push({ k: 'stab', x: P.x, y: P.y, x2: t2.x + 4, y2: t2.y + 4, c: DT[W().dtype].c, t: 0, dur: 0.14 });
+    }
+    P.atkT = atkCd(); sfx('swing');
+  },
+  iai(dt) {
+    if ((P.atkT -= dt) > 0) return;
+    const L = 240 * areaM(), t = nearest(P.x, P.y, L);
+    if (!t) { P.atkT = 0.08; return; }
+    const a = aimAt(t), ex = P.x + Math.cos(a) * L, ey = P.y + Math.sin(a) * L, wd = 22 * areaM();
+    for (const e of S.enemies) {
+      if (!e.dead && segDist(P.x, P.y, ex, ey, e.x, e.y) < wd + e.r) hitEnemy(e, W().dmg, W().dtype, { kb: 90 });
+    }
+    S.fx.push({ k: 'line', x: P.x, y: P.y, x2: ex, y2: ey, w: 9, c: DT[W().dtype].c, t: 0, dur: 0.24 });
+    P.atkT = atkCd(); sfx('swing');
+  },
+  flask(dt) {
+    if ((P.atkT -= dt) > 0) return;
+    const t = nearest(P.x, P.y, 420);
+    if (!t) { P.atkT = 0.08; return; }
+    aimAt(t);
+    shoot({ k: 'lob', sx: P.x, sy: P.y - 8, gx: t.x, gy: t.y, x: P.x, y: P.y, t: 0, dur: 0.42, h: 0, dmg: W().dmg, ty: W().dtype, boom: 66 * areaM(), pool: true, life: 9 });
+    P.atkT = atkCd(); sfx('shoot');
+  },
+};
+function newMinion(big) {
+  return { x: P.x + rand(-20, 20), y: P.y + rand(-20, 20), big, st: 'idle', tgt: null, cd: rand(0, 0.6), ang: Math.random() * TAU, life: big ? 10 : Infinity, dead: false };
+}
+function updateMinions(dt) {
+  if (!S.minions.length) return;
+  const list = S.minions.filter(m => !m.dead), n = list.length;
+  list.forEach((m, i) => {
+    if ((m.life -= dt) <= 0) { m.dead = true; burst(m.x, m.y, DT.holy.c, 16); return; }
+    m.cd -= dt; m.ang += dt * 1.6;
+    const ox = P.x + Math.cos(m.ang + i * TAU / n) * (m.big ? 62 : 42);
+    const oy = P.y + Math.sin(m.ang + i * TAU / n) * (m.big ? 62 : 42) - 10;
+    if (m.st === 'idle' || m.st === 'back') {
+      if (m.cd <= 0) {
+        const t = nearest(m.x, m.y, m.st === 'idle' ? (m.big ? 360 : 300) : 220);
+        if (t) { m.tgt = t; m.st = 'dash'; return; }
+      }
+      const dx = ox - m.x, dy = oy - m.y, dd = Math.hypot(dx, dy);
+      if (m.st === 'idle' || dd < 14) { m.st = 'idle'; m.x += dx * Math.min(1, dt * 8); m.y += dy * Math.min(1, dt * 8); }
+      else { const sp = Math.min(dd, 400 * dt); m.x += dx / dd * sp; m.y += dy / dd * sp; }
+    } else {
+      const t = m.tgt;
+      if (!t || t.dead || d2(m.x, m.y, P.x, P.y) > 480 * 480) { m.st = 'back'; return; }
+      const dx = t.x - m.x, dy = t.y - m.y, dd = Math.hypot(dx, dy) || 1, sp = (m.big ? 470 : 430) * dt;
+      if (dd < t.r + 8 || dd < sp) {
+        if (m.big) explodeAt(t.x, t.y, 72 * areaM(), W().dmg * 2.6 * sk(), 'holy', { kb: 140 });
+        else hitEnemy(t, W().dmg, W().dtype, { kb: 70, from: m });
+        m.cd = m.big ? 0.55 : atkCd(); m.st = 'back';
+      } else { m.x += dx / dd * sp; m.y += dy / dd * sp; }
+    }
+  });
+  S.minions = S.minions.filter(m => !m.dead);
+}
+
+// ---------- スキル ----------
+const SKILLS = {
+  quake() { explodeAt(P.x, P.y, 175 * areaM(), W().dmg * 3 * sk(), 'blunt', { kb: 320, fx: 'quake' }); S.shake = 16; },
+  archon() { S.minions.push(newMinion(true)); S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 110, c: DT.holy.c, t: 0, dur: 0.5 }); },
+  frostrain() {
+    const n = 18;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU;
+      shoot({ k: 'arrow', x: P.x, y: P.y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, dmg: W().dmg * 1.3 * sk(), ty: 'ice', pierce: 3, life: 0.9, r: 6 });
+    }
+  },
+  chain() {
+    let t = nearest(P.x, P.y, 480);
+    if (!t) return false;
+    const hit = new Set(), pts = [[P.x, P.y - 12]];
+    for (let i = 0; i < 7 && t; i++) {
+      hit.add(t); pts.push([t.x, t.y]);
+      hitEnemy(t, W().dmg * 2.6 * sk(), 'thunder', { kb: 40 });
+      t = nearest(t.x, t.y, 230, hit);
+    }
+    S.fx.push({ k: 'bolt', pts: jag(pts), c: DT.thunder.c, t: 0, dur: 0.35 });
+  },
+  sanctuary() { S.zones.push({ k: 'area', x: P.x, y: P.y, r: 135 * areaM(), life: 6, tick: 0.5, tt: 0, dmg: W().dmg * 0.7 * sk(), ty: 'holy', follow: true, heal: 0.015 }); },
+  shadow() { dashSkill(250, W().dmg * 4 * sk(), 'dark', 0.18); },
+  raiko() { dashSkill(300, W().dmg * 3.5 * sk(), 'thunder', 0.2); },
+  frostfog() {
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * TAU + Math.random();
+      S.zones.push({ k: 'area', x: P.x + Math.cos(a) * 95, y: P.y + Math.sin(a) * 95, r: 95 * areaM(), life: 5, tick: 0.5, tt: 0, dmg: W().dmg * 0.45 * sk(), ty: 'ice', fog: true });
+    }
+  },
+};
+function jag(pts) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+    for (let k = 1; k <= 3; k++) {
+      const f = k / 4;
+      out.push([ax + (bx - ax) * f + rand(-10, 10), ay + (by - ay) * f + rand(-10, 10)]);
+    }
+    out.push([bx, by]);
+  }
+  return out;
+}
+function dashSkill(dist, dmg, ty, dur) {
+  let dx = INPUT.x, dy = INPUT.y;
+  if (Math.hypot(dx, dy) < 0.2) {
+    const t = nearest(P.x, P.y, 400);
+    if (t) { dx = t.x - P.x; dy = t.y - P.y; } else { dx = P.face.x; dy = P.face.y; }
+  }
+  const m = Math.hypot(dx, dy) || 1;
+  P.dash = { vx: dx / m * dist / dur, vy: dy / m * dist / dur, t: dur, dmg, dtype: ty, w: 34, hit: new Set() };
+  P.face = { x: dx / m, y: dy / m };
+  P.inv = Math.max(P.inv, dur + 0.3);
+}
+function skillCd() { return P.cls.skill.cd * (1 - P.st.cdr); }
+function useSkill() {
+  if (!S || S.mode !== 'play' || P.skillT > 0 || P.dash) return;
+  const sx = P.x, sy = P.y;
+  if (SKILLS[P.cls.skill.id]() === false) return;
+  P.skillT = skillCd();
+  for (const tr of P.trs) {
+    if (tr.k !== 'skillnova') continue;
+    explodeAt(sx, sy, tr.R * areaM(), W().dmg * tr.mult * sk(), tr.dt, { kb: 200 });
+    S.fx.push({ k: 'ring', x: sx, y: sy, R: tr.R * areaM() * 1.15, c: DT[tr.dt].c, t: 0, dur: 0.45 });
+  }
+  sfx('skill');
+}
+
+// ---------- サブ武器 ----------
+function addSub(id) {
+  const s = P.subs.find(x => x.id === id);
+  if (s) s.lv++;
+  else P.subs.push({ id, lv: 1, t: 0.6, a: 0, hit: new Map(), pos: [], R: 0 });
+}
+const lvGrow = () => 1 + 0.03 * (P.lv - 1);
+const lvM = s => (1 + 0.3 * (s.lv - 1)) * lvGrow();
+const SUBFN = {
+  blades(s, dt) {
+    const n = [1, 2, 2, 3, 4][s.lv - 1], R = 74 * areaM();
+    s.a += (s.lv >= 3 ? 4.2 : 3.4) * dt;
+    s.pos = [];
+    for (let i = 0; i < n; i++) {
+      const a = s.a + i * TAU / n, x = P.x + Math.cos(a) * R, y = P.y + Math.sin(a) * R;
+      s.pos.push([x, y, a]);
+      for (const e of S.enemies) {
+        if (e.dead || d2(x, y, e.x, e.y) > (e.r + 14) ** 2) continue;
+        if (S.t - (s.hit.get(e) || -9) < 0.45) continue;
+        s.hit.set(e, S.t);
+        hitEnemy(e, 8 * lvM(s), 'slash', { kb: 70 });
+      }
+    }
+  },
+  javelin(s, dt) {
+    if ((s.t -= dt) > 0) return;
+    const n = [1, 1, 2, 2, 3][s.lv - 1], pr = [2, 3, 3, 4, 5][s.lv - 1];
+    const t = nearest(P.x, P.y, 520);
+    if (!t) { s.t = 0.2; return; }
+    const a0 = Math.atan2(t.y - P.y, t.x - P.x);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i - (n - 1) / 2) * 0.2;
+      shoot({ k: 'jav', x: P.x, y: P.y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, dmg: 13 * lvM(s), ty: 'pierce', pierce: pr, life: 1.1, r: 6 });
+    }
+    s.t = [1.6, 1.5, 1.35, 1.25, 1.1][s.lv - 1];
+  },
+  shock(s, dt) {
+    if ((s.t -= dt) > 0) return;
+    S.zones.push({ k: 'ring', x: P.x, y: P.y, r: 0, R: [120, 135, 150, 165, 200][s.lv - 1] * areaM(), life: 0.35, dmg: 11 * lvM(s), ty: 'blunt', hit: new Set() });
+    s.t = [3.2, 2.9, 2.7, 2.4, 2.1][s.lv - 1];
+  },
+  pillar(s, dt) {
+    if ((s.t -= dt) > 0) return;
+    const n = [1, 2, 2, 3, 4][s.lv - 1], near = enemiesInView();
+    if (!near.length) { s.t = 0.3; return; }
+    for (let i = 0; i < n && near.length; i++) {
+      const e = near.splice(Math.floor(Math.random() * near.length), 1)[0];
+      S.zones.push({ k: 'delay', x: e.x, y: e.y, r: 50 * areaM(), delay: 0.35, dmg: 17 * lvM(s), ty: 'fire' });
+    }
+    s.t = [2.4, 2.2, 2.0, 1.8, 1.5][s.lv - 1];
+  },
+  shards(s, dt) {
+    if ((s.t -= dt) > 0) return;
+    const n = [3, 4, 5, 6, 8][s.lv - 1];
+    s.a += 0.5;
+    for (let i = 0; i < n; i++) {
+      const a = s.a + i * TAU / n;
+      shoot({ k: 'shard', x: P.x, y: P.y, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, dmg: 7 * lvM(s), ty: 'ice', life: 0.9, r: 6 });
+    }
+    s.t = [1.5, 1.4, 1.3, 1.2, 1.0][s.lv - 1];
+  },
+  bolt(s, dt) {
+    if ((s.t -= dt) > 0) return;
+    const n = [1, 2, 2, 3, 4][s.lv - 1], near = enemiesInView();
+    if (!near.length) { s.t = 0.3; return; }
+    for (let i = 0; i < n && near.length; i++) {
+      const e = near.splice(Math.floor(Math.random() * near.length), 1)[0];
+      S.fx.push({ k: 'bolt', pts: jag([[e.x + rand(-40, 40), e.y - 300], [e.x, e.y]]), c: DT.thunder.c, t: 0, dur: 0.25 });
+      hitEnemy(e, 20 * lvM(s), 'thunder', { kb: 20 });
+    }
+    s.t = [2.2, 2.0, 1.8, 1.6, 1.3][s.lv - 1];
+  },
+  halo(s, dt) {
+    s.R = [65, 76, 88, 100, 120][s.lv - 1] * areaM();
+    if ((s.t -= dt) > 0) return;
+    const dmg = [4, 5, 6.5, 8, 10.5][s.lv - 1] * lvGrow();
+    for (const e of S.enemies) {
+      if (!e.dead && d2(P.x, P.y, e.x, e.y) < (s.R + e.r) ** 2) hitEnemy(e, dmg, 'holy', { kb: 10 });
+    }
+    s.t = 0.5;
+  },
+  curse(s, dt) {
+    if ((s.t -= dt) > 0) return;
+    const n = [1, 2, 2, 3, 3][s.lv - 1], fast = s.lv >= 5;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, sp = fast ? 360 : 300;
+      shoot({ k: 'curse', x: P.x, y: P.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: 12 * lvM(s), ty: 'dark', life: 3, r: 7, homing: fast ? 9 : 6, sp });
+    }
+    s.t = [1.6, 1.5, 1.35, 1.25, 1.1][s.lv - 1];
+  },
+};
+function updateSubs(dt) {
+  for (const s of P.subs) {
+    SUBFN[s.id](s, dt);
+    if (s.hit.size > 500) s.hit.clear();
+  }
+}
+
+// ---------- 進化 ----------
+// 選択肢がどの進化先につながるか（つながらなければ -1）
+function evoPathOf(o) {
+  if (!o || o.type === 'heal') return -1;
+  const L = EVOS[P.cls.id];
+  for (let i = 0; i < L.length; i++) {
+    if (o.type === 'sub' && L[i].subs.includes(o.id)) return i;
+    if (o.type === 'up' && UP_GROUPS[L[i].grp].ups.includes(o.u.id)) return i;
+  }
+  return -1;
+}
+// 進化先ごとの点数（サブ武器はレベルの数、強化は選んだ回数）
+function evoScores() {
+  return EVOS[P.cls.id].map(ev => {
+    let n = 0;
+    for (const s of P.subs) if (ev.subs.includes(s.id)) n += s.lv;
+    for (const id of UP_GROUPS[ev.grp].ups) n += P.upN[id] || 0;
+    return n;
+  });
+}
+// いちばん点の高い道（同点なら最後に選んだ道、それもなければ先の道）
+function evoLead() {
+  const sc = evoScores(), mx = Math.max(...sc);
+  const tied = sc.map((v, i) => (v === mx ? i : -1)).filter(i => i >= 0);
+  return tied.includes(P.evoLast) ? P.evoLast : tied[0];
+}
+// レベルアップの選択を反映する
+function applyChoice(o) {
+  if (o.type === 'up') { o.u.f(P); P.upN[o.u.id] = (P.upN[o.u.id] || 0) + 1; recalc(); }
+  else if (o.type === 'sub') addSub(o.id);
+  else P.hp = P.st.maxHp;
+  const k = evoPathOf(o);
+  if (k >= 0) P.evoLast = k;
+}
+// 次の進化ができるか（lv: いま選び終えたレベル）
+const canEvolve = lv => P.evoS < EVO_MAX && lv >= EVO_LVS[P.evoS];
+// 段階に合わせて特性を作り直す（時間で発動する特性はそれぞれ自分の待ち時間を持つ）
+function buildTraits() {
+  const [a, b] = EVO_TR_LV[P.evoS], ev = P.evo, out = [];
+  if (a) out.push(Object.assign(trAt(ev.tr, a), { t: 1 }));
+  if (b) out.push(Object.assign(trAt(ev.tr2, b), { t: 1.6 }));
+  P.trs = out;
+}
+function evolve() {
+  if (!P.evo) { const i = evoLead(); P.evo = EVOS[P.cls.id][i]; P.evoI = i; }
+  const ev = P.evo;
+  P.evoS++;
+  if (P.evoS === 1 && ev.gain && !P.aff.includes(ev.dt)) P.aff.push(ev.dt);
+  buildTraits();
+  recalc();
+  P.hp = P.st.maxHp;
+  P.inv = Math.max(P.inv, 1.5);
+  const R = 240 + 20 * P.evoS;
+  for (const e of S.enemies) {
+    const dx = e.x - P.x, dy = e.y - P.y, m = Math.hypot(dx, dy) || 1;
+    if (m < R) { e.kx += dx / m * 520 * e.kbRes; e.ky += dy / m * 520 * e.kbRes; }
+  }
+  S.fx.push({ k: 'ring', x: P.x, y: P.y, R, c: ev.look.aura, t: 0, dur: 0.9 });
+  S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 150, c: '#ffffff', t: 0, dur: 0.6 });
+  burst(P.x, P.y, ev.look.aura, 50 + 10 * P.evoS);
+  S.shake = 12 + P.evoS * 2;
+  return ev;
+}
+// 時間で発動する特性（衝撃波・一撃・まとう力）
+function updateEvo(dt) {
+  for (const tr of P.trs) {
+    if (tr.k !== 'nova' && tr.k !== 'storm' && tr.k !== 'aura') continue;
+    if ((tr.t -= dt) > 0) continue;
+    const dmg = W().dmg * tr.mult;
+    if (tr.k === 'aura') {
+      const R = tr.R * areaM();
+      for (const e of S.enemies) {
+        if (!e.dead && d2(P.x, P.y, e.x, e.y) < (R + e.r) ** 2) hitEnemy(e, dmg, tr.dt, { kb: 0, dot: true });
+      }
+      tr.t = 0.5;
+      continue;
+    }
+    const near = enemiesInView();
+    if (!near.length) { tr.t = 0.3; continue; }
+    if (tr.k === 'nova') {
+      S.zones.push({ k: 'ring', x: P.x, y: P.y, r: 0, R: tr.R * areaM(), life: 0.4, dmg, ty: tr.dt, hit: new Set() });
+    } else {
+      for (let i = 0; i < tr.n && near.length; i++) {
+        const e = near.splice(Math.floor(Math.random() * near.length), 1)[0];
+        if (tr.dt === 'thunder') {
+          S.fx.push({ k: 'bolt', pts: jag([[e.x + rand(-40, 40), e.y - 300], [e.x, e.y]]), c: DT.thunder.c, t: 0, dur: 0.25 });
+          explodeAt(e.x, e.y, 45 * areaM(), dmg, 'thunder', { kb: 30 });
+        } else {
+          S.zones.push({ k: 'delay', x: e.x, y: e.y, r: 55 * areaM(), delay: 0.3, dmg, ty: tr.dt });
+        }
+      }
+    }
+    tr.t = tr.every;
+  }
+}
+
+// ---------- 弾・範囲 ----------
+function updateShots(dt) {
+  for (const s of S.shots) {
+    if (s.k === 'lob') {
+      s.t += dt;
+      const f = Math.min(1, s.t / s.dur);
+      s.x = s.sx + (s.gx - s.sx) * f; s.y = s.sy + (s.gy - s.sy) * f; s.h = Math.sin(f * Math.PI) * 60;
+      if (f >= 1) {
+        s.dead = true;
+        explodeAt(s.gx, s.gy, s.boom, s.dmg, s.ty);
+        if (s.pool) S.zones.push({ k: 'area', x: s.gx, y: s.gy, r: s.boom * 0.8, life: 2.2, tick: 0.45, tt: 0.3, dmg: s.dmg * 0.25, ty: s.ty });
+      }
+      continue;
+    }
+    if (s.homing) {
+      const t = nearest(s.x, s.y, 420);
+      if (t) {
+        const cur = Math.atan2(s.vy, s.vx);
+        let da = Math.atan2(t.y - s.y, t.x - s.x) - cur;
+        while (da > Math.PI) da -= TAU;
+        while (da < -Math.PI) da += TAU;
+        const na = cur + clamp(da, -s.homing * dt, s.homing * dt);
+        s.vx = Math.cos(na) * s.sp; s.vy = Math.sin(na) * s.sp;
+      }
+    }
+    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    if (s.life <= 0 || s.x < -50 || s.y < -50 || s.x > ROOM + 50 || s.y > ROOM + 50) { s.dead = true; continue; }
+    for (const e of S.enemies) {
+      if (e.dead || s.hit.has(e) || d2(s.x, s.y, e.x, e.y) > (e.r + s.r) ** 2) continue;
+      s.hit.add(e);
+      if (s.boom) { explodeAt(s.x, s.y, s.boom, s.dmg, s.ty); s.dead = true; break; }
+      hitEnemy(e, s.dmg, s.ty, { from: { x: s.x - s.vx, y: s.y - s.vy } });
+      if (--s.pierce < 0) { s.dead = true; break; }
+    }
+  }
+  S.shots = S.shots.filter(s => !s.dead);
+}
+function updateZones(dt) {
+  for (const z of S.zones) {
+    z.t = (z.t || 0) + dt;
+    if (z.k === 'ring') {
+      z.r = z.R * Math.min(1, z.t / z.life);
+      for (const e of S.enemies) {
+        if (!e.dead && !z.hit.has(e) && d2(z.x, z.y, e.x, e.y) < (z.r + e.r) ** 2) { z.hit.add(e); hitEnemy(e, z.dmg, z.ty, { kb: 220, from: z }); }
+      }
+      if (z.t >= z.life) z.dead = true;
+    } else if (z.k === 'delay') {
+      if (z.t >= z.delay) { explodeAt(z.x, z.y, z.r, z.dmg, z.ty, { fx: 'pillar', kb: 30 }); z.dead = true; }
+    } else {
+      if (z.follow) { z.x = P.x; z.y = P.y; }
+      if ((z.tt -= dt) <= 0) {
+        z.tt = z.tick;
+        for (const e of S.enemies) {
+          if (!e.dead && d2(z.x, z.y, e.x, e.y) < (z.r + e.r) ** 2) hitEnemy(e, z.dmg, z.ty, { kb: 0, dot: true });
+        }
+        if (z.heal) P.hp = Math.min(P.st.maxHp, P.hp + P.st.maxHp * z.heal);
+      }
+      if (z.t >= z.life) z.dead = true;
+    }
+  }
+  S.zones = S.zones.filter(z => !z.dead);
+}
+
+// ---------- 拾い物 ----------
+function updatePickups(dt) {
+  for (const p of S.pickups) {
+    p.t += dt;
+    const q = d2(p.x, p.y, P.x, P.y);
+    if (q < 95 * 95) {
+      const dd = Math.sqrt(q) || 1, sp = Math.min(dd, 280 * dt);
+      p.x += (P.x - p.x) / dd * sp; p.y += (P.y - p.y) / dd * sp;
+    }
+    if (q < (P.r + 12) ** 2) collect(p);
+  }
+  S.pickups = S.pickups.filter(p => !p.dead);
+}
+function collect(p) {
+  p.dead = true;
+  if (p.type === 'heal') {
+    const h = Math.round(P.st.maxHp * (p.big ? 0.5 : 0.2));
+    P.hp = Math.min(P.st.maxHp, P.hp + h);
+    addText(P.x, P.y - 30, '+' + h, '#7ee08a', 16);
+    sfx('heal');
+  } else gotItem(p.item);
+}
+// 拾った時点で自動で分解するか（品質の設定と「強そうな品は残す」設定による）
+function autoSalvages(it) {
+  if (it.rar > SAVE.autoSalv) return false;
+  return !(SAVE.keepUp && isUpgrade(it));
+}
+function gotItem(it) {
+  const auto = autoSalvages(it);
+  if (auto || P.bag.length >= BAG_MAX) {
+    const xp = salvageXp(it);
+    gainXp(xp);
+    S.salvN = (S.salvN || 0) + 1;
+    toast(`${auto ? '自動分解' : 'かばんが一杯で分解'}：${RARITY[it.rar].name}　${it.name}（経験値 +${xp}）`, RARITY[it.rar].c);
+  } else {
+    it.isNew = true;
+    P.bag.push(it);
+    toast(`${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c);
+    markBag();
+  }
+  sfx('item');
+}
+
+// ---------- 演出 ----------
+function addText(x, y, s, c, size = 13) {
+  if (S.texts.length > 110 && size < 15) return;
+  S.texts.push({ x: x + rand(-7, 7), y, s, c, size, life: 0.85, max: 0.85, vy: -55 });
+}
+function burst(x, y, c, n) {
+  for (let i = 0; i < n && S.parts.length < 450; i++) {
+    const a = Math.random() * TAU, sp = rand(40, 210);
+    S.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.25, 0.6), c, sz: rand(2, 4.5) });
+  }
+}
+function updateFx(dt) {
+  for (const f of S.fx) f.t += dt;
+  S.fx = S.fx.filter(f => f.t < f.dur);
+  const fr = Math.exp(-5 * dt);
+  for (const p of S.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= fr; p.vy *= fr; p.life -= dt; }
+  S.parts = S.parts.filter(p => p.life > 0);
+  const tf = Math.exp(-4 * dt);
+  for (const t of S.texts) { t.y += t.vy * dt; t.vy *= tf; t.life -= dt; }
+  S.texts = S.texts.filter(t => t.life > 0);
+  S.shake = Math.max(0, S.shake - dt * 30);
+  if (S.stairs) S.stairs.t += dt;
+}
+
+// ---------- 1フレームの更新 ----------
+function update(dt) {
+  S.t += dt; S.floorT += dt;
+  updatePlayer(dt);
+  const a0 = P.atkT;
+  ATTACKS[P.cls.attack.id](dt);
+  // 進化の特性「連撃」：攻撃が出た直後、確率でもう一度すぐに出る
+  if (P.trs.length && P.atkT > a0 + 0.01 && P.atkT > 0.09) {
+    const echo = P.trs.find(t => t.k === 'echo');
+    if (echo && Math.random() < echo.p) P.atkT = 0.1;
+  }
+  updateSubs(dt);
+  updateEvo(dt);
+  updateMinions(dt);
+  updateSpawns(dt);
+  updateEnemies(dt);
+  updateShots(dt);
+  updateEShots(dt);
+  updateZones(dt);
+  updatePickups(dt);
+  updateFx(dt);
+  S.enemies = S.enemies.filter(e => !e.dead);
+  if (S.mode === 'play') checkFloor();
+  S.cam.x = P.x; S.cam.y = P.y;
+}
+
+// ---------- タイトル画面の背景 ----------
+function initDemo() {
+  S = freshState('title'); P = null;
+  S.decor = makeDecor();
+  for (let i = 0; i < 28; i++) {
+    const id = pick(['slime', 'slime', 'bat', 'goblin', 'skeleton', 'ghost', 'wisp']), d = ENEMIES[id];
+    S.enemies.push({ def: d, id, x: rand(500, ROOM - 500), y: rand(500, ROOM - 500), r: d.r, hp: 1, maxHp: 1, ph: Math.random() * TAU, wa: Math.random() * TAU, flash: 0, slow: 0, burn: 0, elite: Math.random() < 0.08 });
+  }
+}
+function updateDemo(dt) {
+  S.t += dt;
+  S.cam.x = ROOM / 2 + Math.cos(S.t * 0.07) * 260;
+  S.cam.y = ROOM / 2 + Math.sin(S.t * 0.1) * 200;
+  for (const e of S.enemies) {
+    e.wa += rand(-1, 1) * dt * 2;
+    const sp = e.def.spd * 0.35;
+    e.x = clamp(e.x + Math.cos(e.wa) * sp * dt, 60, ROOM - 60);
+    e.y = clamp(e.y + Math.sin(e.wa) * sp * dt, 60, ROOM - 60);
+  }
+}
