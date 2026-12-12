@@ -108,7 +108,7 @@ function showScreen(name) {
   $('title').hidden = name !== 'title';
   if (name === 'title') for (const b of $('titleHeroes').children) b.setAttribute('aria-pressed', b.dataset.job === selCls);
   $('select').hidden = name !== 'select';
-  if (name === 'select') $('select').scrollTop = 0;
+  if (name === 'select') $('selectScroll').scrollTop = 0;
   $('over').hidden = name !== 'over';
   $('hud').hidden = name !== 'game';
   for (const m of ['levelup', 'bag', 'pause', 'evolve']) $(m).hidden = true;
@@ -131,49 +131,54 @@ function toast(msg, c = '#f1ebe1') {
 }
 
 // ---------- 職業選び ----------
-function renderSelect() {
+function renderSelect(reset=true) {
   $('classGrid').innerHTML = CLASSES.map(c => {
     const m = masteryLevel(c.id), on = c.id === selCls;
     return `<button class="ccard${on ? ' on' : ''}" data-id="${c.id}" style="--tint:${Art.accent(c.id)}" aria-pressed="${on}">
       <canvas width="200" height="200" data-hero="${c.id}"></canvas>
-      <b>${c.name}</b><span class="affs">${c.aff.map(badge).join('')}</span><small>熟練 Lv${m.lv}</small></button>`;
+      <b>${c.name}</b><small>熟練 Lv.${m.lv}</small></button>`;
   }).join('');
   for (const c of $('classGrid').querySelectorAll('canvas')) paintHero(c, c.dataset.hero);
-  renderDetail();
-  if (!$('typeChart').innerHTML) renderTypeChart();
+  renderDetail(reset);
+  renderTypeChart();
 }
-function renderDetail() {
-  const c = CLS[selCls], m = masteryLevel(c.id), b = SAVE.best[c.id], s = c.start;
-  const aff = m.lv >= 3 ? AFF_DMG_M : AFF_DMG, axp = m.lv >= 8 ? AFF_XP_M : AFF_XP;
-  const stats = [['体力', c.base.hp, 180], ['防御', c.base.armor, 7], ['速さ', c.base.spd, 175], ['会心', Math.round(c.base.crit * 100), 16]];
-  $('classDetail').innerHTML = `
+function masteryBar(m) {
+  const value=m.need?Math.round(m.pts/m.need*100):100;
+  return `<div class="xp-caption"><b>熟練 Lv.${m.lv}</b><span>${m.need?`${m.pts} / ${m.need}`:'最大レベル'}</span></div>
+    <div class="mbar" role="progressbar" aria-label="熟練度" aria-valuenow="${value}"><i style="width:${value}%"></i></div>`;
+}
+function renderDetail(reset) {
+  const c=CLS[selCls], m=masteryLevel(c.id), b=SAVE.best[c.id], s=c.start;
+  const aff=m.lv>=3?AFF_DMG_M:AFF_DMG, axp=m.lv>=8?AFF_XP_M:AFF_XP;
+  const stats=[['体力',c.base.hp,180],['防御',c.base.armor,7],['速さ',c.base.spd,175],['会心率',Math.round(c.base.crit*100),16]];
+  $('classDetail').innerHTML=`
     ${Gallery.panel(c)}
-    <p class="affnote">得意属性の攻撃は <b>ダメージ×${aff}</b>。得意属性でとどめを刺すと <b>経験値×${axp}</b>。</p>
-    <div class="cols">
-      <section><h4>能力</h4>${stats.map(([n, v, mx]) => `<div class="stat"><span>${n}</span><i><b style="width:${Math.min(100, v / mx * 100)}%"></b></i><em>${v}</em></div>`).join('')}</section>
-      <section><h4>初期装備</h4><ul class="gear">
+    <div class="profile-page" data-pages="overview">
+      <div class="aff-bonus"><span>得意属性</span><b>ダメージ ×${aff}</b><b>撃破経験値 ×${axp}</b></div>
+      <div class="move"><div><span>自動攻撃</span><strong>${c.attack.name}</strong></div><p>${c.attack.desc}</p></div>
+      <div class="move"><div><span>スキル</span><strong>${c.skill.name}</strong> ${badge(c.skill.dtype)}<small>再使用 ${c.skill.cd}秒</small></div><p>${c.skill.desc}</p></div>
+    </div>
+    <div class="profile-page" data-pages="loadout" hidden>
+      <h4>${c.name}の基本能力</h4>
+      <div class="stat-bars">${stats.map(([n,v,mx])=>`<div class="stat"><span>${n}</span><i><b style="width:${Math.min(100,v/mx*100)}%"></b></i><em>${v}${n==='会心率'?'%':''}</em></div>`).join('')}</div>
+      <h4>初期装備</h4>
+      <ul class="gear">
         <li><span class="slot">武器</span><b>${s.weapon.name}</b> ${badge(s.weapon.dtype)}<small>威力 ${s.weapon.dmg}・攻撃間隔 ${s.weapon.cd}秒</small></li>
         <li><span class="slot">防具</span><b>${s.armor.name}</b><small>最大HP +${s.armor.hp}・防御 +${s.armor.arm}</small></li>
         <li><span class="slot">装飾品</span><b>${s.acc.name}</b><small>${s.acc.mods.map(fmtMod).join('・')}</small></li>
-      </ul>${m.lv >= 5 ? '<p class="small gold">熟練度Lv5：初期装備はレア品質で始まる</p>' : ''}</section>
+      </ul>
+      ${m.lv>=5?'<p class="small gold">熟練Lv.5の特典でレア品質の初期装備になります。</p>':''}
+      <details class="fold"><summary>属性と相性</summary><aside id="typeChart" class="typechart"></aside></details>
     </div>
-    <h4>戦い方</h4>
-    <div class="moves">
-      <div><span class="tagl">通常攻撃（自動）</span><b>${c.attack.name}</b><p>${c.attack.desc}</p></div>
-      <div><span class="tagl">スキル</span><b>${c.skill.name}</b> ${badge(c.skill.dtype)}<small>再使用 ${c.skill.cd}秒</small><p>${c.skill.desc}</p></div>
-    </div>
-    <h4>進化 <span class="mlv">5段階</span></h4>
-    <p class="small">Lv${EVO_LVS.join('・')}で、5段階に進化する。レベルアップで選んだ強化とサブ武器は下の3つの道のどれかにつながっていて、1段階目（Lv${EVO_LVS[0]}）の強化を選び終えたとき、いちばん多く選んだ道に決まる（サブ武器はレベルの数だけ数える）。その後は同じ道のまま姿が変わり、段階ごとに能力と特性が伸びる。</p>
-    <div class="evolist">${EVOS[c.id].map((ev, i) => evoCardHtml(c, ev, i)).join('')}</div>
-    <h4>熟練度 <span class="mlv">Lv ${m.lv}</span></h4>
-    <div class="mbar"><i style="width:${m.need ? m.pts / m.need * 100 : 100}%"></i><span>${m.need ? `${m.pts} / ${m.need}` : '最大'}</span></div>
-    <p class="small">先のウェーブへ進むほど熟練度がたまる（ウェーブの突破・ボス撃破・倒れたウェーブの進み具合）。${MASTERY_EACH}。</p>
-    <ul class="perks">${MASTERY_PERKS.map(p => `<li class="${m.lv >= p.lv ? 'got' : ''}"><span>Lv${p.lv}</span>${p.text}</li>`).join('')}</ul>
-    <h4>最高記録</h4>
-    <p class="best">${b ? `ウェーブ ${b.floor}・${fmtTime(b.time)}・Lv${b.lv}・${b.kills}体撃破` : 'まだ記録がない'}</p>`;
-  Gallery.select();
-  for (const cv of $('classDetail').querySelectorAll('canvas[data-evo]')) paintHero(cv, c.id, 0, EVOS[c.id][+cv.dataset.evo], +cv.dataset.s);
-  $('btnGo').textContent = `${c.name}で挑む`;
+    <div class="profile-page" data-pages="mastery" hidden>
+      <h4>${c.name}の熟練度</h4>${masteryBar(m)}
+      <p class="evo-help">ウェーブの進み具合とボス撃破で熟練度が上がります。${MASTERY_EACH}。</p>
+      <h4>最高記録</h4><p class="best">${b?`ウェーブ ${b.floor}・${fmtTime(b.time)}・Lv.${b.lv}・${b.kills}体撃破`:'まだ記録がありません'}</p>
+      <h4>熟練度の特典</h4>
+      <ul class="perks">${MASTERY_PERKS.map(p=>`<li class="${m.lv>=p.lv?'got':''}"><span>Lv.${p.lv}</span>${p.text}</li>`).join('')}</ul>
+    </div>`;
+  Gallery.select(reset);
+  $('btnGo').textContent=c.name+'で挑む';
 }
 const UP_NAME = Object.fromEntries(UPGRADES.map(u => [u.id, u.name]));
 const subChip = id => { const k = SUBS[id].dtype; return `<span class="dtn" style="--c:${DT[k].c}"><i>${DT[k].k}</i>${SUBS[id].name}</span>`; };
@@ -185,7 +190,6 @@ function chainHtml(ev, reached, now) {
 function evoCardHtml(c, ev, i) {
   const got = evoGot(c.id, ev.id), g = UP_GROUPS[ev.grp];
   return `<div class="evocard" style="--c:${ev.look.aura}">
-    <canvas width="96" height="96" data-evo="${i}" data-s="${Math.max(1, got)}"></canvas>
     <div class="evobody">
       <p class="evname"><b>${evoPathName(ev)}</b>${badge(ev.dt)}${got ? `<em class="evgot">${EVO_ROMAN[got]}まで到達</em>` : ''}</p>
       ${chainHtml(ev, got, 0)}
@@ -358,118 +362,6 @@ function closeEvolve() {
   if (S.pending > 0) openLevelUp(); else S.mode = 'play';
 }
 
-// ---------- 装備（かばん）----------
-let bagSel = null, bagFrom = 'play';
-let lastTap = { k: null, t: 0 }; // かばんの品のダブルタップ（ダブルクリック）を見分ける
-function tile(it, key, label) {
-  const up = key.startsWith('bag:') && isUpgrade(it);
-  return `<button class="tile${bagSel === key ? ' sel' : ''}" data-k="${key}" style="--r:${RARITY[it.rar].c}">
-    <span class="slot">${label || SLOT_NAME[it.slot]}</span><b>${it.name}</b>
-    <span class="tmeta">${it.dtype ? badge(it.dtype) : ''}${up ? '<em class="up">▲</em>' : ''}${it.isNew ? '<em class="new">新</em>' : ''}</span></button>`;
-}
-function itemLines(it) {
-  const L = [];
-  if (it.slot === 'weapon') {
-    L.push(`<li>属性 ${badgeName(it.dtype)}${isAff(it.dtype) ? '<em class="aff">得意</em>' : ''}</li>`);
-    L.push(`<li>威力 <b>${it.dmg}</b>　攻撃間隔 <b>${it.cd}秒</b></li>`);
-  }
-  if (it.slot === 'armor') L.push(`<li>最大HP <b>+${it.hp}</b>　防御 <b>+${it.arm}</b></li>`);
-  for (const m of it.mods) L.push(`<li class="mod">${fmtMod(m)}</li>`);
-  return L.join('');
-}
-function renderItemDetail() {
-  const box = $('itemDetail');
-  if (!bagSel) { box.innerHTML = '<p class="hint">装備やかばんの品を選ぶと、詳しい情報が出る。▲ は今の装備より強そうな品。かばんの品をダブルタップ（ダブルクリック）すると、すぐに装備する。</p>'; return; }
-  const [where, k] = bagSel.split(':');
-  const it = where === 'eq' ? P[k] : P.bag[+k];
-  if (!it) { bagSel = null; renderItemDetail(); return; }
-  let cmp = '', btns = '';
-  if (where === 'bag') {
-    const cur = P[it.slot], d = upRatio(it);
-    cmp = `<div class="cmp"><p class="small">いまの${SLOT_NAME[it.slot]}：${cur.name}</p><ul>${itemLines(cur)}</ul>
-      <p class="${d >= 0 ? 'pos' : 'neg'}">強さの目安 ${d >= 0 ? '+' : ''}${Math.round(d * 100)}%</p></div>`;
-    btns = `<div class="row"><button class="btn primary" id="btnEquip">装備する</button><button class="btn" id="btnSalvage">分解する（経験値 +${salvageXp(it)}）</button></div>`;
-  }
-  box.innerHTML = `<div class="idet" style="--r:${RARITY[it.rar].c}"><p class="rar">${RARITY[it.rar].name}・${SLOT_NAME[it.slot]}</p>
-    <h3>${it.name}</h3><ul>${itemLines(it)}</ul></div>${cmp}${btns}`;
-}
-function renderStats() {
-  const st = P.st, pct = v => Math.round(v * 100) + '%';
-  const rows = [
-    ['最大HP', st.maxHp], ['防御', `${Math.round(st.armor)}（被ダメ -${pct(st.armor / (st.armor + 25))}）`],
-    ['攻撃力', '+' + pct(st.atk)], ['攻撃速度', '+' + pct(st.aspd)], ['会心率', pct(st.crit)],
-    ['攻撃範囲', '+' + pct(st.area)], ['移動速度', Math.round(st.spd)], ['HP再生', st.regen.toFixed(1) + '/秒'],
-    ['獲得経験値', '+' + pct(st.xp)], ['スキル短縮', pct(st.cdr)], ['与ダメ吸収', pct(st.leech)],
-    ['得意属性のダメージ', '×' + st.affMult.toFixed(2)], ['得意属性の経験値', '×' + st.affXp.toFixed(1)],
-  ];
-  for (const k of DT_KEYS) if (st.dt[k]) rows.push([DT[k].name + 'ダメージ', '+' + pct(st.dt[k])]);
-  $('statList').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
-}
-function renderBag() {
-  $('equipSlots').innerHTML = ['weapon', 'armor', 'acc'].map(sl => tile(P[sl], 'eq:' + sl, SLOT_NAME[sl])).join('');
-  $('bagGrid').innerHTML = Array.from({ length: BAG_MAX }, (_, i) => (P.bag[i] ? tile(P.bag[i], 'bag:' + i) : '<div class="tile empty"></div>')).join('');
-  $('bagCount').textContent = `${P.bag.length} / ${BAG_MAX}`;
-  renderItemDetail();
-  renderStats();
-  renderSalvage();
-}
-// ---------- 分解（自動・まとめて）----------
-const salvName = r => (r < 0 ? 'しない' : r === 0 ? RARITY[0].name : RARITY[r].name + '以下');
-let bulkArm = -1;
-const bulkList = r => P.bag.filter(it => it.rar <= r && !(SAVE.keepUp && isUpgrade(it)));
-function renderSalvage() {
-  $('autoSalv').innerHTML = [-1, 0, 1, 2, 3].map(r => {
-    const on = SAVE.autoSalv === r;
-    return `<button type="button" class="chip${on ? ' on' : ''}" data-auto="${r}" aria-pressed="${on}" style="--r:${r < 0 ? '#b9b0c4' : RARITY[r].c}">${salvName(r)}</button>`;
-  }).join('');
-  $('keepUp').checked = !!SAVE.keepUp;
-  $('bulkNote').textContent = `かばんの中をまとめて分解する（押したあと、もう一度押すと分解${SAVE.keepUp ? '。▲の品は残る' : ''}）`;
-  $('bulkSalv').innerHTML = [0, 1, 2, 3, 4].map(r => {
-    const L = bulkList(r), n = L.length, xp = L.reduce((a, it) => a + salvageXp(it), 0);
-    const lab = bulkArm === r ? `もう一度押すと${n}個を分解（経験値 +${xp}）` : `${r === 4 ? 'すべての品質' : salvName(r)}（${n}個）`;
-    return `<button type="button" class="chip${bulkArm === r ? ' arm' : ''}" data-bulk="${r}" style="--r:${RARITY[r].c}"${n ? '' : ' disabled'}>${lab}</button>`;
-  }).join('');
-}
-function bulkSalvage(r) {
-  if (bulkArm !== r) { bulkArm = r; renderSalvage(); return; }
-  bulkArm = -1;
-  const L = bulkList(r);
-  if (!L.length) { renderSalvage(); return; }
-  const xp = L.reduce((a, it) => a + salvageXp(it), 0);
-  P.bag = P.bag.filter(it => !L.includes(it));
-  gainXp(xp);
-  toast(`${L.length}個をまとめて分解（経験値 +${xp}）`, '#f3c34f');
-  sfx('item');
-  bagSel = null; renderBag(); markBag();
-}
-function openBag(from) {
-  if (!S || (S.mode !== 'play' && S.mode !== 'paused')) return;
-  bagFrom = from; S.mode = 'bag'; KEYS.clear(); JOY.on = false; bagSel = null; bulkArm = -1; lastTap.k = null;
-  $('pause').hidden = true;
-  renderBag();
-  $('bag').hidden = false;
-  for (const it of P.bag) it.isNew = false;
-  markBag();
-}
-function closeBag() {
-  $('bag').hidden = true;
-  S.mode = 'play';
-  if (bagFrom === 'paused') openPause();
-}
-function equipSel() {
-  const i = +bagSel.split(':')[1], it = P.bag[i], cur = P[it.slot];
-  P[it.slot] = it; P.bag[i] = cur;
-  recalc();
-  bagSel = 'eq:' + it.slot;
-  renderBag(); sfx('item');
-}
-function salvageSel() {
-  const i = +bagSel.split(':')[1], it = P.bag.splice(i, 1)[0], xp = salvageXp(it);
-  gainXp(xp);
-  toast(`${it.name}を分解（経験値 +${xp}）`, RARITY[it.rar].c);
-  bagSel = null; renderBag();
-}
-
 // ---------- 一時停止 ----------
 let giveUpArm = false;
 function openPause() {
@@ -511,23 +403,31 @@ function onDeath(gaveUp) {
   setTimeout(() => showOver({ before, after, partial, gaveUp, rec }), gaveUp ? 150 : 1100);
 }
 function showOver(o) {
-  const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
-  $('overTitle').textContent = o.gaveUp ? '地上へ引き返した' : '力尽きた…';
-  $('overSub').textContent = `${P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}）` : P.cls.name}・ウェーブ ${S.floor}・${S.theme.name}`;
-  $('overStats').innerHTML = [
-    ['到達', `ウェーブ ${S.floor}`], ['生存時間', fmtTime(S.t)], ['レベル', P.lv],
-    ['撃破', S.kills + '体'], ['得意属性でのとどめ', rate + '%'], ['ボス撃破', S.bossKills + '体'],
-    ['進化', P.evo ? `${evoName(P.evo, P.evoS)}（${EVO_ROMAN[P.evoS]}）` : `まだ（Lv${EVO_LVS[0]}で進化）`],
-  ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('') + (o.rec ? '<p class="rec">この職業の最高記録を更新！</p>' : '');
-  const m = o.after, up = m.lv > o.before.lv;
-  const perks = MASTERY_PERKS.filter(p => p.lv > o.before.lv && p.lv <= m.lv);
-  $('overMastery').innerHTML = `
-    <h3>${P.cls.name}の熟練度 <b>+${S.gain}</b></h3>
-    <p class="small">内訳：ウェーブの突破 +${S.gainFloors}・ボス撃破 +${S.gainBoss}・倒れたウェーブの進み具合 +${o.partial}</p>
-    <div class="mbar"><i style="width:${m.need ? m.pts / m.need * 100 : 100}%"></i><span>Lv ${m.lv}　${m.need ? `${m.pts} / ${m.need}` : '最大'}</span></div>
-    ${up ? `<p class="mup">熟練度レベルアップ！ Lv${o.before.lv} → Lv${m.lv}</p>` : ''}
-    ${perks.length ? `<ul class="perks">${perks.map(p => `<li class="got"><span>Lv${p.lv}</span>${p.text}</li>`).join('')}</ul>` : ''}`;
+  const rate=S.kills?Math.round(S.affKills/S.kills*100):0;
+  const c=P.cls, m=o.after, up=m.lv>o.before.lv;
+  const perks=MASTERY_PERKS.filter(p=>p.lv>o.before.lv && p.lv<=m.lv);
+  const name=P.evo?evoName(P.evo,P.evoS):c.name;
+  $('recordMark').hidden=!o.rec;
+  $('overTitle').textContent=o.gaveUp?'冒険を終了':'冒険の結果';
+  $('overSub').innerHTML=`<small>${S.theme.name} ・ ${o.gaveUp?'帰還':'力尽きた'}</small>
+    <h3>${name} <span>Lv.${P.lv}</span></h3>
+    <p>${P.evo?c.name+' ・ 進化 '+EVO_ROMAN[P.evoS]:'Lv.'+EVO_LVS[0]+'で初進化'}</p>`;
+  $('overStats').innerHTML=`<div class="run-metrics">
+    <div><span>ウェーブ</span><strong>${S.floor}</strong></div>
+    <div><span>生存時間</span><strong>${fmtTime(S.t)}</strong></div>
+    <div><span>撃破数</span><strong>${S.kills}</strong></div>
+    </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>`;
+  $('overMastery').innerHTML=`<div class="reward-title"><h3>${c.name}の熟練度</h3><b>+${S.gain}</b></div>
+    ${masteryBar(m)}
+    ${up?`<p class="rank-up">レベルアップ　Lv.${o.before.lv} → Lv.${m.lv}</p>
+      <ul class="perks">${perks.map(p=>`<li class="got"><span>Lv.${p.lv}</span>${p.text}</li>`).join('')}</ul>`:''}
+    <details class="fold"><summary>熟練度の内訳</summary>
+      <div class="gain-list"><span>ウェーブ突破 <b>+${S.gainFloors}</b></span><span>ボス撃破 <b>+${S.gainBoss}</b></span><span>最後のウェーブの進行 <b>+${o.partial}</b></span></div>
+    </details>`;
+  $('btnRetry').textContent=c.name+'で再挑戦';
   showScreen('over');
+  $('resultBody').scrollTop=0;
+  paintHero($('resultHero'),c.id,0,P.evo,P.evoS);
 }
 
 // ---------- 入力 ----------
@@ -545,7 +445,8 @@ function readInput() {
   INPUT.x = x; INPUT.y = y;
 }
 addEventListener('keydown', e => {
-  if (!S) return;
+  if (!S || $('salvageDialog').open || $('book').open) return;
+  if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
   if (S.mode === 'levelup') { if (k >= '1' && k <= '4') choose(+k - 1); return; }
   if (S.mode === 'evolve') { if (k === 'Enter' || k === ' ') { e.preventDefault(); closeEvolve(); } return; }
@@ -554,7 +455,7 @@ addEventListener('keydown', e => {
     if (S.mode === 'play') openPause(); else if (S.mode === 'paused') resume(); else if (S.mode === 'bag') closeBag();
     return;
   }
-  if (e.code === 'KeyE' || e.code === 'KeyI' || k === 'Tab') {
+  if (e.code === 'KeyE' || e.code === 'KeyI' || (k === 'Tab' && S.mode === 'play')) {
     if (S.mode === 'play') { e.preventDefault(); openBag('play'); } else if (S.mode === 'bag') { e.preventDefault(); closeBag(); }
     return;
   }
@@ -593,6 +494,7 @@ function frame(now) {
     if (S.mode !== 'title') draw();
     if (P && S.mode !== 'title' && !$('hud').hidden) updateHUD();
     if (S.mode === 'title') Gallery.draw(now / 1000);
+    if (!$('over').hidden) paintHero($('resultHero'),P.cls.id,now/1000,P.evo,P.evoS);
     if (S.mode === 'evolve' && P && P.evo) paintHero($('evoTo'), P.cls.id, now / 1000, P.evo, P.evoS);
   }
   bgmTick();
@@ -613,7 +515,8 @@ function init() {
     const b = e.target.closest('.ccard');
     if (!b) return;
     selCls = b.dataset.id;
-    renderSelect();
+    renderSelect(false);
+    $('classGrid').querySelector('.on').focus({preventScroll:true});
   };
   $('btnGo').onclick = () => startGame(selCls);
   $('btnPause').onclick = () => openPause();
@@ -635,26 +538,7 @@ function init() {
   };
   $('luCards').onclick = e => { const b = e.target.closest('.card'); if (b) choose(+b.dataset.i); };
   $('btnEvoOk').onclick = closeEvolve;
-  $('bagClose').onclick = closeBag;
-  $('bag').onclick = e => {
-    const a = e.target.closest('[data-auto]');
-    if (a) { SAVE.autoSalv = +a.dataset.auto; writeSave(); bulkArm = -1; renderSalvage(); return; }
-    const bk = e.target.closest('[data-bulk]');
-    if (bk) { bulkSalvage(+bk.dataset.bulk); return; }
-    if (e.target.closest('.chk')) return;
-    if (bulkArm >= 0) { bulkArm = -1; renderSalvage(); }
-    const t = e.target.closest('[data-k]');
-    if (t) {
-      const k = t.dataset.k, now = performance.now();
-      // 同じ品を続けて2回押したら、その場で装備する
-      if (k.startsWith('bag:') && lastTap.k === k && now - lastTap.t < 450) { lastTap.k = null; bagSel = k; equipSel(); return; }
-      lastTap = { k, t: now };
-      bagSel = k; renderBag(); return;
-    }
-    if (e.target.closest('#btnEquip')) equipSel();
-    else if (e.target.closest('#btnSalvage')) salvageSel();
-  };
-  $('keepUp').onchange = () => { SAVE.keepUp = $('keepUp').checked; writeSave(); bulkArm = -1; renderBag(); };
+  initInventory();
   $('btnRetry').onclick = () => startGame(P.cls.id);
   $('btnToSelect').onclick = () => { bgmStop(0.3); initDemo(); renderSelect(); showScreen('select'); };
   requestAnimationFrame(frame);

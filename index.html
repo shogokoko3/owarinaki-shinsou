@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=ui2">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -63,21 +63,27 @@
 </dialog>
 
 <!-- 職業選び -->
-<section id="select" class="screen" hidden>
+<section id="select" class="screen" hidden aria-labelledby="chooseTitle">
   <header class="sel-head">
-    <button class="btn ghost" id="selBack" type="button">戻る</button>
-    <h2>職業を選ぶ</h2><button class="btn ghost" id="selectBook" type="button">魔物図鑑</button>
+    <button class="btn ghost" id="selBack" type="button">‹ 戻る</button>
+    <h2 id="chooseTitle">職業を選ぶ</h2>
+    <button class="btn ghost" id="selectBook" type="button">魔物図鑑</button>
   </header>
-  <div class="sel-wrap">
+  <div class="sel-wrap" id="selectScroll">
     <div class="grid-col">
-      <div id="classGrid" class="class-grid"></div>
-      <details class="chart"><summary>属性と相性</summary><aside id="typeChart" class="typechart"></aside></details>
+      <div id="classGrid" class="class-grid" aria-label="職業一覧"></div>
     </div>
     <div class="detail-col">
+      <nav id="profileTabs" class="switcher" aria-label="職業の情報">
+        <button data-page="overview" aria-pressed="true">特徴</button>
+        <button data-page="loadout" aria-pressed="false">能力・装備</button>
+        <button data-page="evolution" aria-pressed="false">進化</button>
+        <button data-page="mastery" aria-pressed="false">熟練度</button>
+      </nav>
       <article id="classDetail" class="detail"></article>
-      <div class="gobar"><button id="btnGo" class="btn primary big" type="button">挑む</button></div>
     </div>
   </div>
+  <footer class="gobar"><button id="btnGo" class="btn primary big" type="button">挑む</button></footer>
 </section>
 
 <!-- レベルアップ -->
@@ -109,30 +115,51 @@
 </section>
 
 <!-- 装備 -->
-<section id="bag" class="modal" hidden>
-  <div class="mbox wide">
-    <header class="mhead"><h2>装備</h2><button class="btn ghost" id="bagClose" type="button">戻る（E）</button></header>
-    <div class="bagwrap">
-      <div>
-        <h3>身につけている物</h3>
+<section id="bag" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="bagTitle">
+  <div class="inventory">
+    <header class="bag-head">
+      <div><h2 id="bagTitle">装備管理</h2><span id="bagJob"></span></div>
+      <button class="btn ghost" id="bagClose" type="button">戻る</button>
+    </header>
+    <nav class="switcher" aria-label="装備メニュー" id="bagTabs">
+      <button data-bagtab="items" aria-pressed="true">かばん</button>
+      <button data-bagtab="stats" aria-pressed="false">能力</button>
+      <button data-bagtab="salvage" aria-pressed="false">分解</button>
+    </nav>
+    <div class="bagpane items-pane" data-bagpane="items">
+      <div id="inventoryList" class="bag-scroll">
+        <h3>装備中</h3>
         <div class="equip" id="equipSlots"></div>
-        <h3>かばん <span id="bagCount" class="muted"></span></h3>
-        <div class="baggrid" id="bagGrid"></div>
+        <div class="bag-label"><h3>かばん <span id="bagCount"></span></h3><span>▲ 強化候補</span></div>
+        <div id="bagGrid" class="baggrid"></div>
       </div>
-      <div class="bagside">
-        <div id="itemDetail" class="itemdetail"></div>
-        <h3>いまの能力</h3>
-        <div id="statList" class="statlist"></div>
-      </div>
+      <aside id="itemDetail" class="itemdetail" aria-live="polite"></aside>
+    </div>
+    <div class="bagpane bag-scroll" data-bagpane="stats" hidden><div id="statList"></div></div>
+    <div class="bagpane bag-scroll" data-bagpane="salvage" hidden>
       <div class="salv">
-        <h3>分解</h3>
-        <p class="small">拾った時点で自動で分解する品質（次の冒険にも引き継ぐ）</p>
-        <div class="chips" id="autoSalv"></div>
-        <label class="chk"><input type="checkbox" id="keepUp"> 今の装備より強そうな品（▲）は分解しない</label>
-        <p class="small" id="bulkNote"></p>
-        <div class="chips" id="bulkSalv"></div>
+        <section>
+          <h3>自動分解</h3>
+          <p>拾ったときに経験値に変えます。設定は次の冒険にも引き継がれます。</p>
+          <label class="quality">対象の品質<select id="autoSalv"></select></label>
+        </section>
+        <label class="protect"><input type="checkbox" id="keepUp"><span>強化候補（▲）を保護<small>自動分解と一括分解の対象から外します。</small></span></label>
+        <section>
+          <h3>かばんの中を一括分解</h3>
+          <label class="quality">対象の品質<select id="bulkSalv"></select></label>
+          <div id="bulkPreview" aria-live="polite"></div>
+          <button class="btn" id="bulkCheck" type="button">分解する品を確認</button>
+        </section>
       </div>
     </div>
+    <div id="bagNotice" role="status" hidden></div>
+    <dialog id="salvageDialog" aria-labelledby="confirmHeading">
+      <h3 id="confirmHeading">分解の確認</h3>
+      <div id="confirmItems"></div>
+      <p id="confirmValue"></p>
+      <p class="small">分解した品は元に戻せません。</p>
+      <div class="button-pair"><button class="btn" id="cancelSalvage" type="button">キャンセル</button><button class="btn danger" id="doSalvage" type="button">分解する</button></div>
+    </dialog>
   </div>
 </section>
 
@@ -153,16 +180,18 @@
 </section>
 
 <!-- 結果 -->
-<section id="over" class="screen" hidden>
-  <div class="mbox obox">
-    <h2 id="overTitle">力尽きた…</h2>
-    <p id="overSub" class="muted"></p>
-    <div id="overStats" class="kv grid"></div>
-    <div id="overMastery" class="omastery"></div>
-    <div class="row">
-      <button class="btn primary big" id="btnRetry" type="button">同じ職業でもう一度</button>
-      <button class="btn" id="btnToSelect" type="button">職業を選び直す</button>
+<section id="over" class="screen" hidden aria-labelledby="overTitle">
+  <div class="results">
+    <div class="result-body" id="resultBody">
+      <header class="result-head"><h2 id="overTitle">冒険の結果</h2><span id="recordMark" hidden>自己ベスト更新</span></header>
+      <div class="result-hero"><canvas id="resultHero" width="240" height="240"></canvas><div id="overSub"></div></div>
+      <div id="overStats"></div>
+      <section id="overMastery"></section>
     </div>
+    <footer class="result-actions">
+      <button class="btn primary big" id="btnRetry" type="button">もう一度挑む</button>
+      <button class="btn" id="btnToSelect" type="button">職業を変える</button>
+    </footer>
   </div>
 </section>
 
@@ -171,7 +200,8 @@
 <script src="js/art.js"></script>
 <script src="js/render.js"></script>
 <script src="js/music.js"></script>
-<script src="js/gallery.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/gallery.js?v=ui2"></script>
+<script src="js/inventory.js?v=ui2"></script>
+<script src="js/ui.js?v=ui2"></script>
 </body>
 </html>

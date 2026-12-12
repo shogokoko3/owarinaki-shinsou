@@ -3,7 +3,7 @@
 const Gallery = (() => {
   const monsters=[...Object.keys(ENEMIES), ...BOSSES.map(b=>b.id)];
   const patterns={summon:'召喚',charge:'突進',trail:'火走り',ring:'全方位弾',spiral:'渦巻き弾',fan:'扇状弾',meteor:'落下攻撃',nova:'衝撃波',lines:'光線',leap:'跳躍',blink:'瞬間移動',wall:'弾の壁'};
-  let path=-1, stage=5, monster='skelking', lastPaint=-1, actionAt=-5;
+  let path=0, stage=1, monster='skelking', lastPaint=-1, actionAt=-5;
   let roster=[], paths=[], bookIcons=[], iconsReady=false;
   function heroes(){
     $('titleHeroes').innerHTML=CLASSES.map(c=>
@@ -29,54 +29,78 @@ const Gallery = (() => {
       const b=e.target.closest('[data-monster]');
       if(b) { showMonster(b.dataset.monster); $('book').scrollTop=0; }
     };
+    $('profileTabs').onclick=e=>{
+      const tab=e.target.closest('[data-page]');
+      if(tab)page(tab.dataset.page);
+    };
     $('classDetail').onclick=e=>{
       const b=e.target.closest('[data-path],[data-stage],[data-pose]');
       if(!b)return;
       if(b.dataset.path!=null) path=+b.dataset.path;
       if(b.dataset.stage!=null) {
         stage=+b.dataset.stage;
-        if(path<0)path=0;
       }
       if(b.dataset.pose!=null)actionAt=performance.now()/1000+.15;
       sync();
     };
   }
+  let currentPage='overview';
+  function page(name) {
+    currentPage=name;
+    for(const tab of $('profileTabs').children)tab.setAttribute('aria-pressed',tab.dataset.page===name);
+    for(const part of $('classDetail').querySelectorAll('[data-pages]'))part.hidden=!part.dataset.pages.split(' ').includes(name);
+    $('classDetail').dataset.view=name;
+    const scroller=$('selectScroll'), col=$('classDetail').parentElement;
+    const above=scroller.getBoundingClientRect().top-col.getBoundingClientRect().top;
+    if(above>0)scroller.scrollTop-=above;
+    sync();
+  }
   function panel(c) {
-    return `<section class="wardrobe">
+    return `<section class="wardrobe" data-pages="overview evolution">
       <div class="spotlight">
         <button type="button" data-pose aria-label="攻撃モーションを再生">
           <canvas id="detailHero" width="320" height="320"></canvas><small>動きを見る</small>
         </button>
-        <div class="jobinfo"><p class="role">${c.name}　/　${c.role}</p><h3 id="formName"></h3>
-          <p class="affline" id="formAff"></p><p id="formDesc"></p></div>
+        <div class="jobinfo">
+          <p class="role" id="formStatus"></p><h3 id="formName"></h3>
+          <p class="affline" id="formAff"></p><p id="formDesc"></p>
+        </div>
       </div>
-      <div class="form-header"><h4>進化の姿</h4><span id="formStatus"></span></div>
-      <div class="branches">${[null,...EVOS[c.id]].map((ev,i)=>
-        `<button type="button" data-path="${i-1}" style="--tint:${Art.accent(c.id,ev)}">
-        <canvas width="192" height="192"></canvas><span></span></button>`).join('')}</div>
-      <div class="stages">${EVO_LVS.map((lv,i)=>`<button type="button" data-stage="${i+1}">Lv.${lv}</button>`).join('')}</div>
+      <div data-pages="evolution" hidden>
+        <h4>進化ルートを比較</h4>
+        <div class="branches">${EVOS[c.id].map((ev,i)=>
+          `<button type="button" data-path="${i}" style="--tint:${Art.accent(c.id,ev)}">
+          <canvas width="192" height="192"></canvas><span></span></button>`).join('')}</div>
+        <div class="stages">${EVO_LVS.map((lv,i)=>`<button type="button" data-stage="${i+1}">Lv.${lv}</button>`).join('')}</div>
+        <p class="evo-help">進化後のプレビューです。Lv.10までに選んだ強化とサブ武器で進化先が決まります。</p>
+        <details class="fold"><summary>進化の条件と特性</summary><div id="pathDetails"></div></details>
+      </div>
     </section>`;
   }
   function sync(){
-    const c=CLS[selCls], ev=EVOS[c.id][path];
+    const c=CLS[selCls], ev=currentPage==='evolution'?EVOS[c.id][path]:null;
     $('formName').textContent=ev?evoName(ev,stage):c.name;
     $('formName').style.color=ev?ev.look.aura:'#ffedca';
     $('formAff').innerHTML=[...c.aff,...(ev?.gain?[ev.dt]:[])].map(badgeName).join('');
     $('formDesc').textContent=ev?ev.desc:c.desc;
-    $('formStatus').textContent=ev?(evoGot(c.id,ev.id)>=stage?'到達済み':'未到達')+' ・ '+EVO_ROMAN[stage]+' 段階':'初期の姿';
+    $('formStatus').textContent=ev?'進化 '+EVO_ROMAN[stage]+' ・ '+(evoGot(c.id,ev.id)>=stage?'到達済み':'未到達'):c.role+'　熟練 Lv.'+masteryLevel(c.id).lv;
     paths.forEach((canvas,i)=>{
-      const opt=EVOS[c.id][i-1];
-      canvas.parentElement.setAttribute('aria-pressed',i-1===path);
-      canvas.nextElementSibling.textContent=opt?evoName(opt,stage):c.name;
+      canvas.parentElement.setAttribute('aria-pressed',i===path);
+      canvas.nextElementSibling.textContent=evoName(EVOS[c.id][i],stage);
     });
-    for(const b of $('classDetail').querySelectorAll('[data-stage]')) b.setAttribute('aria-pressed',+b.dataset.stage===stage);
+    for(const b of $('classDetail').querySelectorAll('[data-stage]'))b.setAttribute('aria-pressed',+b.dataset.stage===stage);
+    if(ev && $('pathDetails').dataset.path!==String(path)) {
+      $('pathDetails').dataset.path=String(path);
+      $('pathDetails').innerHTML=evoCardHtml(c,ev,path);
+    }
     lastPaint=-1;
   }
-  function select(){
-    path=-1;stage=5;actionAt=-5;
+  function select(reset){
+    if(reset){path=0;stage=1;}
+    actionAt=-5;
     Art.prepare(selCls);
     paths=[...$('classDetail').querySelectorAll('.branches canvas')];
-    sync();
+    page(reset?'overview':currentPage);
   }
   function openBook(){
     Art.sheet('bosses'); Art.sheet('bosses-strike'); Art.sheet('motionF');
@@ -125,10 +149,10 @@ const Gallery = (() => {
     } else if(!$('select').hidden){
       if(Art.reduced.matches)t=0;
       const c=CLS[selCls], list=EVOS[c.id];
-      Art.portrait($('detailHero'),selCls,t,list[path],stage,t-actionAt);
-      paths.forEach((cv,i)=>Art.portrait(cv,selCls,t,list[i-1],stage));
+      const preview=currentPage==='evolution';
+      if(preview||currentPage==='overview') Art.portrait($('detailHero'),selCls,t,preview?list[path]:null,stage,t-actionAt);
+      if(preview) paths.forEach((cv,i)=>Art.portrait(cv,selCls,t,list[i],stage));
       for(const cv of $('classGrid').querySelectorAll('canvas'))Art.portrait(cv,cv.dataset.hero,t);
-      for(const cv of $('classDetail').querySelectorAll('canvas[data-evo]'))Art.portrait(cv,selCls,t,list[+cv.dataset.evo],+cv.dataset.s);
     }
   }
   return {heroes,panel,select,draw};
