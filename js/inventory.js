@@ -10,7 +10,7 @@ function tile(it,key) {
   const eq=key.startsWith('eq:'), up=!eq && isUpgrade(it);
   const quality=RARITY[it.rar], percent=eq ? 0 : Math.round(upRatio(it)*100);
   const change=(up?'▲ ':'')+(percent>0?'+':'')+percent+'%';
-  return `<button type="button" class="tile" data-k="${key}" aria-pressed="${bagSel===key}" style="--r:${quality.c}">
+  return `<button type="button" class="tile" data-k="${key}" aria-controls="itemDetail" aria-pressed="${bagSel===key}" style="--r:${quality.c}">
     <span class="item-art">${bagIcon(it)}</span>
     <span class="tile-name"><small>${SLOT_NAME[it.slot]}${eq?'':' ・ '+quality.name}</small><b>${it.name}</b></span>
     ${eq?'':`<span class="tile-diff ${up?'better':''}">${it.isNew?'<em>新</em>':''}${change}</span><span aria-hidden="true">›</span>`}
@@ -26,6 +26,26 @@ function selectedItem() {
   if(!bagSel)return null;
   const [type,key]=bagSel.split(':');
   return type==='bag'?P.bag[Number(key)]:P[key];
+}
+// 一覧の高さとスクロール位置を変えず、選んだ行を丸ごとタップできる側に残す。
+function placeItemDetail() {
+  if(!bagSel)return;
+  const list=$('inventoryList'), box=$('itemDetail');
+  const target=list.querySelector('[aria-pressed=true]');
+  if(!target || !list.clientHeight)return;
+  const pane=list.getBoundingClientRect(), row=target.getBoundingClientRect();
+  const above=row.top-pane.top, below=pane.bottom-row.bottom;
+  const room=Math.max(above,below)-8;
+  box.classList.toggle('above',above>below);
+  box.classList.toggle('compact',room<245);
+  box.style.setProperty('--detail-room',Math.max(0,Math.floor(room))+'px');
+}
+function clearItemDetail(restoreFocus=false) {
+  const active=$('inventoryList').querySelector('[aria-pressed=true]');
+  bagSel=null;lastTap=null;
+  active?.setAttribute('aria-pressed','false');
+  renderItemDetail();
+  if(restoreFocus)active?.focus({preventScroll:true});
 }
 function renderItemDetail() {
   const item=selectedItem(), box=$('itemDetail');
@@ -44,6 +64,7 @@ function renderItemDetail() {
     <button type="button" id="closeDetail" aria-label="詳細を閉じる">×</button></div>
     <div class="compare-stats">${compare?side(P[item.slot],'装備中'):''}${side(item,compare?'候補':'装備中')}</div>
     ${compare?`<div class="button-pair"><button type="button" class="btn" id="btnSalvage">分解</button><button type="button" class="btn primary" id="btnEquip">装備する</button></div>`:''}`;
+  placeItemDetail();
 }
 function renderStats() {
   const s=P.st, pct=v=>Math.round(v*100)+'%';
@@ -61,13 +82,18 @@ function renderStats() {
 }
 function renderBag(){
   $('equipSlots').innerHTML=['weapon','armor','acc'].map(k=>tile(P[k],'eq:'+k)).join('');
-  $('bagGrid').innerHTML=P.bag.length?P.bag.map((it,i)=>tile(it,'bag:'+i)).join('')+
-    '<p class="bag-tip">数値は装備中の品と比べた強さの目安です。ダブルタップですぐに装備できます。</p>':
+  // 表示だけを強化率順にして、装備・分解の対象は元の添字で参照する。
+  const rows=P.bag.map((it,index)=>({it,index,ratio:upRatio(it)}))
+    .sort((a,b)=>b.ratio-a.ratio);
+  $('bagGrid').innerHTML=rows.length?rows.map(({it,index})=>tile(it,'bag:'+index)).join('')+
+    '<p class="bag-tip">数値は装備中の品と比べた強さの目安です。▲ は強化候補です。</p>':
     '<div class="empty-bag"><b>かばんは空です</b><p>敵を倒して装備を拾いましょう。</p></div>';
   $('bagCount').textContent=P.bag.length+' / '+BAG_MAX;
+  $('bagHint').hidden=!rows.length;
   renderItemDetail();renderStats();renderSalvage();
 }
 function bagPage(page){
+  if(bagSel)clearItemDetail();
   for(const pane of $('bag').querySelectorAll('[data-bagpane]')){
     pane.hidden=pane.dataset.bagpane!==page;
     if(!pane.hidden)pane.scrollTop=0;
@@ -90,7 +116,6 @@ function openBag(from) {
   $('bulkSalv').value='0';
   renderBag();bagPage('items');$('bag').hidden=false;
   $('inventoryList').scrollTop=0;
-  $('inventoryList').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
   for(const it of P.bag)it.isNew=false;
   markBag();
 }
@@ -120,6 +145,7 @@ function renderSalvage(){
 }
 function reviewSalvage(items){
   if(!items.length)return;
+  lastTap=null;
   confirmList=items;
   $('confirmHeading').textContent=items.length+'個を分解しますか？';
   $('confirmItems').innerHTML=items.map(it=>`<div>${bagIcon(it)}<span style="color:${RARITY[it.rar].c}">${isUpgrade(it)?'▲ ':''}${it.name}</span><span>+${salvageXp(it)} XP</span></div>`).join('');
@@ -147,22 +173,22 @@ function initInventory(){
   $('doSalvage').onclick=commitSalvage;
   $('bagClose').onclick=closeBag;
   $('bagTabs').onclick=e=>{const b=e.target.closest('[data-bagtab]');if(b)bagPage(b.dataset.bagtab);};
-  $('inventoryList').onclick=e=>{
+  const list=$('inventoryList');
+  // 一覧をスクロールすると隠れていた行も選べる。詳細の中だけのスクロールは別扱い。
+  list.onscroll=()=>{if(bagSel)clearItemDetail();};
+  if('ResizeObserver' in window)new ResizeObserver(placeItemDetail).observe(list);
+  list.onclick=e=>{
     const target=e.target.closest('[data-k]');if(!target)return;
     const k=target.dataset.k, now=performance.now();
     bagSel=k;
     if(k.startsWith('bag:') && lastTap?.k===k && now-lastTap.t<450){equipSel();return;}
     lastTap={k,t:now};
-    for(const t of $('inventoryList').querySelectorAll('[data-k]'))t.setAttribute('aria-pressed',t===target);
-    renderItemDetail();target.scrollIntoView({block:'nearest'});
+    for(const t of list.querySelectorAll('[data-k]'))t.setAttribute('aria-pressed',t===target);
+    renderItemDetail();
   };
   $('itemDetail').onclick=e=>{
     if(e.target.closest('#btnEquip'))equipSel();
     else if(e.target.closest('#btnSalvage'))reviewSalvage([selectedItem()]);
-    else if(e.target.closest('#closeDetail')){
-      const active=$('inventoryList').querySelector('[aria-pressed=true]');
-      bagSel=null;lastTap=null;renderItemDetail();
-      active?.setAttribute('aria-pressed','false');active?.focus({preventScroll:true});
-    }
+    else if(e.target.closest('#closeDetail'))clearItemDetail(true);
   };
 }
