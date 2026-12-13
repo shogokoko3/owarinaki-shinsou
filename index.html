@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=gear1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=bag1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -154,7 +154,7 @@
       <div id="inventoryList" class="bag-scroll">
         <h3>装備中</h3>
         <div class="equip" id="equipSlots"></div>
-        <div class="bag-label"><h3>かばん <span id="bagCount"></span></h3><span>▲ 強化候補</span></div>
+        <div class="bag-label"><h3>かばん <span id="bagCount"></span></h3><span id="bagHint" hidden><span>強化率順</span>ダブルタップで装備</span></div>
         <div id="bagGrid" class="baggrid"></div>
       </div>
       <aside id="itemDetail" class="itemdetail" aria-live="polite"></aside>
@@ -248,20 +248,20 @@
     ['js/music.js?v=fix1', () => typeof bgmTick === 'function'],
     ['js/gallery.js?v=fix1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=gear1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=gear1', () => typeof initInventory === 'function'],
+    ['js/inventory.js?v=bag1', () => typeof initInventory === 'function'],
     ['js/ui.js?v=gear1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@2256a41b465bfd7047969bf899b073f68f33c2f8/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@2778af5ebb6d6b21cd0533f1dc5e33355d97596a/';
   const integrity = {
-    'style.css?v=gear1': 'sha256-zSBT2ptsGEOCCdm+ARwXOpU7DrTxbeWuyJyvIpNTIRE=',
+    'style.css?v=bag1': 'sha256-tIDt5rsY8yGHJvuOjdGowZmvdH5aQytwpeZ+n/X50Ek=',
     'js/equipment.js?v=gear1': 'sha256-sYmAhRNwM7e1dMv+hTSy5Elk4jvnkq9cnHKDAEDUX48=',
     'js/art.js?v=fix2': 'sha256-RE2rZD6duBDG3GyeKhkClmMCbEf5LIyL/AqKY2kXJG8=',
     'js/core.js?v=fix1': 'sha256-qE4nLSYffBHZQrjwBEAubnJT909iLVw5n1H/OK1ese8=',
     'js/data.js?v=fix1': 'sha256-8TlDymXryt6/K0tiAMu/onVA9zijhPZcB9nGRiHglJQ=',
     'js/gallery.js?v=fix1': 'sha256-T8LOoFkLBkqwPbwr3T9IAvYSSYCe04eaRhQhac+b8pw=',
-    'js/inventory.js?v=gear1': 'sha256-GFPgSgM5W03YaVytvfi195+huKy8dliX2qvRpybE/c0=',
+    'js/inventory.js?v=bag1': 'sha256-zrxZqdRtZu6iM+5lM2xAvB8GS56YPpiCGYUvWnuBKXI=',
     'js/music.js?v=fix1': 'sha256-/fOBWZDCat3iFA0iXQDsIpkoVQ608Y0rcnraYOoivno=',
     'js/render.js?v=fix1': 'sha256-CiEsFY3k9kzX9x0HFxKeGdE4Wr4rNgAqbYs7HeHtmm4=',
     'js/ui.js?v=gear1': 'sha256-upGDUU5/9duxuR0DqhlP2t6747fmdORBtxKjj3PZi4Q='
