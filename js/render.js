@@ -89,8 +89,7 @@ function drawEnemy(e, t) {
 
 // ---------- 床と壁 ----------
 const patCache = {};
-const floorArt = new Image();
-floorArt.src=window.ART_FILES?.floor || 'art/floor.png';
+const floorArt = Art.image('floor', 'png');
 function floorPattern(th) {
   if (!floorArt.naturalWidth) return th.f1;
   if (patCache[th.name]) return patCache[th.name];

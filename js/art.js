@@ -9,12 +9,20 @@ const Art = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const tints = ['#ff8562','#bf92ff','#94e995','#76baff','#ffda80','#ff5165','#ff9a59','#54e6dd'];
   const accent = (id, ev) => ev ? ev.look.aura : tints[jobs.indexOf(id)];
+  function image(id, ext = 'webp') {
+    const img = new Image();
+    const src = 'art/' + id + '.' + ext + '?v=fix1';
+    let retries = 0;
+    img.onerror = () => {
+      if (window.ART_FILES?.[id] || retries >= 2) return;
+      retries++;
+      setTimeout(() => { img.src = src + '&retry=' + Date.now(); }, 300 * retries);
+    };
+    img.src = window.ART_FILES?.[id] || src;
+    return img;
+  }
   function sheet(id) {
-    if (!cache.has(id)) {
-      const img = new Image();
-      img.src = window.ART_FILES?.[id] || 'art/' + id + '.webp';
-      cache.set(id, img);
-    }
+    if (!cache.has(id)) cache.set(id, image(id));
     const img = cache.get(id);
     return img.complete && img.naturalWidth ? img : null;
   }
@@ -197,5 +205,5 @@ const Art = (() => {
     c.restore();
   }
   sheet('heroes');sheet('foes');
-  return { hero,monster,portrait,beast,cell,accent,prepare,sheet,spark,sigil,reduced };
+  return { hero,monster,portrait,beast,cell,accent,prepare,image,sheet,spark,sigil,reduced };
 })();
