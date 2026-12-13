@@ -163,9 +163,9 @@ function renderDetail(reset) {
       <div class="stat-bars">${stats.map(([n,v,mx])=>`<div class="stat"><span>${n}</span><i><b style="width:${Math.min(100,v/mx*100)}%"></b></i><em>${v}${n==='会心率'?'%':''}</em></div>`).join('')}</div>
       <h4>初期装備</h4>
       <ul class="gear">
-        <li><span class="slot">武器</span><b>${s.weapon.name}</b> ${badge(s.weapon.dtype)}<small>威力 ${s.weapon.dmg}・攻撃間隔 ${s.weapon.cd}秒</small></li>
-        <li><span class="slot">防具</span><b>${s.armor.name}</b><small>最大HP +${s.armor.hp}・防御 +${s.armor.arm}</small></li>
-        <li><span class="slot">装飾品</span><b>${s.acc.name}</b><small>${s.acc.mods.map(fmtMod).join('・')}</small></li>
+        <li>${bagIcon(s.weapon)}<div><span class="slot">武器</span><b>${s.weapon.name}</b> ${badge(s.weapon.dtype)}<small>威力 ${s.weapon.dmg}・攻撃間隔 ${s.weapon.cd}秒</small></div></li>
+        <li>${bagIcon(s.armor)}<div><span class="slot">防具</span><b>${s.armor.name}</b><small>最大HP +${s.armor.hp}・防御 +${s.armor.arm}</small></div></li>
+        <li>${bagIcon(s.acc)}<div><span class="slot">装飾品</span><b>${s.acc.name}</b><small>${s.acc.mods.map(fmtMod).join('・')}</small></div></li>
       </ul>
       ${m.lv>=5?'<p class="small gold">熟練Lv.5の特典でレア品質の初期装備になります。</p>':''}
       <details class="fold"><summary>属性と相性</summary><aside id="typeChart" class="typechart"></aside></details>
