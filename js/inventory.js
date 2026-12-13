@@ -2,20 +2,54 @@
 // Inventory is paused while open. Selection never mutates the bag until an action is confirmed.
 let bagFrom = 'play', bagSel = null, lastTap = null, confirmList = [];
 let noticeTimer;
+// Match the equipment type after any elemental or decorative prefix.
 const bagIcons = {
-  weapon:'M3 21l5-5m-4-3 7 7M7 13l11-11 4 0-1 5L11 17zM12 12l6-6',
-  armor:'M8 3 2 6l2 6 3-1-1 9 6 2 6-2-1-9 3 1 2-6-6-3q-4 8-8 0ZM7 16l5 2 5-2',
-  acc:'M7 5l2-3h6l2 3-5 5zM8 8a7 7 0 1 0 8 0M9 14q0 3 3 4',
+  weapon: {
+    大剣: 'M3 21l5-5m-4-3 7 7M7 13l11-11 4 0-1 5L11 17zM12 12l6-6',
+    霊杖: 'M3 22 14 11M9 12l4 4M12 4a6 6 0 1 0 8 8Q11 13 12 4ZM18 2l1 3 3 1-3 1-1 3-1-3-3-1 3-1z',
+    魔杖: 'M3 21 14 10M10 10l4 4M12 7l4-5 6 1-1 6-5 3zM16 6l2 2',
+    弓: 'M3 5q8-1 12 4t4 12L3 5ZM4 20 21 3M16 3h5v5M3 17v4h4',
+    戦槌: 'M3 19 13 9l2 2L5 21zM8 6l4-4 10 10-4 4zM11 9l4-4m0 8 4-4',
+    双短剣: 'M2 2l5 2 10 11-2 2L4 7zM13 19l6-6m-3 3 5 5M14 8l3-4 5-2-2 5-4 4M9 14l-2 2m-2-3 6 6m-3-3-5 5',
+    刀: 'M3 21l6-6m-4-2 6 6M8 14Q18 6 21 2q-1 6-11 14z',
+    投擲瓶: 'M8 2h8M9 2v6L3 18q-1 4 3 4h12q4 0 3-4L15 8V2M7 13q3-2 6 0t5 0M10 17h.5',
+  },
+  armor: {
+    鎧: 'M8 3 2 6l2 6 3-1-1 9 6 2 6-2-1-9 3 1 2-6-6-3q-4 8-8 0ZM7 16l5 2 5-2',
+    鎖帷子: 'M8 3 2 6l2 7 3-1v9h10v-9l3 1 2-7-6-3q-4 7-8 0ZM7 10l3 2 2-2 2 2 3-2M7 15l3 2 2-2 2 2 3-2',
+    胸当て: 'M6 2h3q3 6 6 0h3q-1 6 3 7l-4 11-5 2-5-2L3 9q4-1 3-7ZM4 11l8 3 8-3M12 8v12',
+    ローブ: 'M9 2 4 5 2 13l4 1 2-5-3 12h14L16 9l2 5 4-1-2-8-5-3-3 6zM8 12h8M12 8v13',
+    法衣: 'M8 2 3 6 2 15l5 1v5h10v-5l5-1-1-9-5-4-8 10M8 2l4 5M7 10v6m10-6v6M7 13h10',
+    外套: 'M7 8Q7 2 12 2t5 6l4 12q-9 4-18 0zM7 8q5 4 10 0M12 10l-3 11m3-11 3 11',
+    マント: 'M8 3q4 4 8 0l6 17-6-2-4 4-4-4-6 2zM8 3q4 9 8 0M9 10l-2 6',
+    大盾: 'M12 2q4 3 9 3 0 12-9 17Q3 17 3 5q5 0 9-3ZM12 6v11M7 10h10',
+    胴丸: 'M7 3v4m10-4v4M5 6l7 2 7-2-1 9H6zM6 11h12M6 15l-3 6h18l-3-6m-8 0-1 6m5-6 1 6',
+    コート: 'M9 2 4 5 2 16h4l1-6-1 11h12l-1-11 1 6h4L20 5l-5-3-3 7zM12 9v12M9 13h.2M9 17h.2',
+  },
+  acc: {
+    指輪: 'M7 5l2-3h6l2 3-5 5zM8 8a7 7 0 1 0 8 0M9 14q0 3 3 4',
+    首飾り: 'M3 3q0 9 9 12 9-3 9-12M6 3q0 6 6 8 6-2 6-8M12 15l3 3-3 4-3-4z',
+    耳飾り: 'M4 6a2 2 0 1 1 4 0 2 2 0 1 1-4 0M6 8v3l4 6-4 5-4-5 4-6M16 6a2 2 0 1 1 4 0 2 2 0 1 1-4 0M18 8v3l4 6-4 5-4-5 4-6',
+    腕輪: 'M2 10a10 6 0 1 0 20 0 10 6 0 1 0-20 0M2 10v4a10 6 0 0 0 20 0v-4M5 14v4m14-4v4M12 16v4',
+    護符: 'M6 2h12v20H6zM12 5l3 5-3 5-3-5zM9 18h6',
+    お守り: 'M12 7Q4 1 10 2l2 5q8-6 2-5zM8 7h8l3 4v11H5V11zM6 11h12M12 14l2 2-2 3-2-3z',
+    羽根: 'M3 21 16 8M6 18Q4 2 21 3q0 7-4 10l-4 1 2 1q-3 4-9 3Z',
+    宝珠: 'M4 11a8 8 0 1 0 16 0 8 8 0 1 0-16 0M8 10q0-3 4-4M8 18l-2 4h12l-2-4',
+    ポーチ: 'M8 8 6 3l4 1 2-2 2 2 4-1-2 5q13 14-4 14T8 8ZM6 8h12M12 8l-2 6m2-6 3 4',
+  },
 };
-function bagIcon(slot) {
-  return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+bagIcons[slot]+'"/></svg>';
+function bagIcon({slot, name}) {
+  const icons = bagIcons[slot];
+  const kind = Object.keys(icons).find(type => name.endsWith(type));
+  const path = icons[kind] || {weapon: icons.大剣, armor: icons.鎧, acc: icons.指輪}[slot];
+  return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>';
 }
 function tile(it,key) {
   const eq=key.startsWith('eq:'), up=!eq && isUpgrade(it);
   const quality=RARITY[it.rar], percent=eq ? 0 : Math.round(upRatio(it)*100);
   const change=(up?'▲ ':'')+(percent>0?'+':'')+percent+'%';
   return `<button type="button" class="tile" data-k="${key}" aria-pressed="${bagSel===key}" style="--r:${quality.c}">
-    ${bagIcon(it.slot)}
+    ${bagIcon(it)}
     <span class="tile-name"><small>${SLOT_NAME[it.slot]}${eq?'':' ・ '+quality.name}</small><b>${it.name}</b></span>
     ${eq?'':`<span class="tile-diff ${up?'better':''}">${it.isNew?'<em>新</em>':''}${change}</span><span aria-hidden="true">›</span>`}
   </button>`;
