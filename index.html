@@ -243,13 +243,27 @@
   const scripts = [
     ['js/data.js?v=fix1', () => typeof CLS !== 'undefined'],
     ['js/core.js?v=fix1', () => typeof update === 'function'],
-    ['js/art.js?v=fix1', () => typeof Art !== 'undefined'],
+    ['js/art.js?v=fix2', () => typeof Art !== 'undefined'],
     ['js/render.js?v=fix1', () => typeof draw === 'function'],
     ['js/music.js?v=fix1', () => typeof bgmTick === 'function'],
     ['js/gallery.js?v=fix1', () => typeof Gallery !== 'undefined'],
     ['js/inventory.js?v=fix1', () => typeof initInventory === 'function'],
     ['js/ui.js?v=fix1', () => typeof init === 'function']
   ];
+  // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
+  // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@7bc81010ac29a06529905985fdecfa9882ef1c39/';
+  const integrity = {
+    'style.css?v=ui5': 'sha256-90pVtdjo2Oibu98O74Z6ux/TUtOCwgAEJY5cjJ+Oedg=',
+    'js/art.js?v=fix2': 'sha256-RE2rZD6duBDG3GyeKhkClmMCbEf5LIyL/AqKY2kXJG8=',
+    'js/core.js?v=fix1': 'sha256-qE4nLSYffBHZQrjwBEAubnJT909iLVw5n1H/OK1ese8=',
+    'js/data.js?v=fix1': 'sha256-8TlDymXryt6/K0tiAMu/onVA9zijhPZcB9nGRiHglJQ=',
+    'js/gallery.js?v=fix1': 'sha256-T8LOoFkLBkqwPbwr3T9IAvYSSYCe04eaRhQhac+b8pw=',
+    'js/inventory.js?v=fix1': 'sha256-KL6xmEIrTcldoo6qCsvB+ESb1tHcbn4pVQigPB/W/8o=',
+    'js/music.js?v=fix1': 'sha256-/fOBWZDCat3iFA0iXQDsIpkoVQ608Y0rcnraYOoivno=',
+    'js/render.js?v=fix1': 'sha256-CiEsFY3k9kzX9x0HFxKeGdE4Wr4rNgAqbYs7HeHtmm4=',
+    'js/ui.js?v=fix1': 'sha256-pAKcl7if73sOmhA6VmvjH5lj9pPdAF2wrqBtbe5pgAc='
+  };
   for (const [href] of scripts) {
     const link = document.createElement('link');
     Object.assign(link, {rel:'preload', as:'script', href});
@@ -258,8 +272,14 @@
   async function load(url, ready, style = false) {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (attempt) await new Promise(resolve => setTimeout(resolve, 300 * attempt));
-      const src = attempt ? url + '&retry=' + Date.now() : url;
+      let src = attempt ? url + '&retry=' + Date.now() : url;
       const el = document.createElement(style ? 'link' : 'script');
+      if (attempt === 2 && integrity[url] && 'integrity' in el) {
+        src = window.GAME_MIRROR + url.split('?')[0];
+        el.crossOrigin = 'anonymous';
+        el.referrerPolicy = 'no-referrer';
+        el.integrity = integrity[url];
+      }
       if (style) { el.rel = 'stylesheet'; el.href = src; }
       else el.src = src;
       await new Promise(resolve => {
@@ -273,7 +293,7 @@
   }
   try {
     const styled = () => !!getComputedStyle(document.documentElement).getPropertyValue('--gold');
-    if (!styled()) await load(document.getElementById('gameStyle').href, styled, true);
+    if (!styled()) await load(document.getElementById('gameStyle').getAttribute('href'), styled, true);
     for (const [url, ready] of scripts) await load(url, ready);
     if (!document.getElementById('btnRetry').onclick) throw new Error('初期化失敗');
     start.innerHTML = '冒険を始める<span aria-hidden="true"> →</span>';
