@@ -16,7 +16,13 @@ const Art = (() => {
     img.onerror = () => {
       if (window.ART_FILES?.[id] || retries >= 2) return;
       retries++;
-      setTimeout(() => { img.src = src + '&retry=' + Date.now(); }, 300 * retries);
+      setTimeout(() => {
+        if (retries === 2 && window.GAME_MIRROR) {
+          img.crossOrigin = 'anonymous';
+          img.referrerPolicy = 'no-referrer';
+          img.src = window.GAME_MIRROR + src.split('?')[0];
+        } else img.src = src + '&retry=' + Date.now();
+      }, 300 * retries);
     };
     img.src = window.ART_FILES?.[id] || src;
     return img;
