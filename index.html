@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=voyage1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=piano1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -68,7 +68,7 @@
   </div>
   <header class="emblem">
     <h1 id="gameTitle">終<span>わりなき</span>深淵</h1>
-    <div class="logotype" lang="en" aria-hidden="true">THE ENDLESS ABYSS</div>
+    <div class="logotype" lang="en">No Dawn Beneath the Gate</div>
   </header>
   <div class="entry-menu">
     <p id="loadError" role="alert" hidden>読み込めませんでした。通信環境を確認してください。</p>
@@ -100,12 +100,22 @@
 <dialog id="soundRoom" class="voyage" aria-labelledby="soundTitle">
   <header><h2 id="soundTitle">楽曲試聴</h2><button type="button" class="btn" id="soundClose">閉じる</button></header>
   <nav class="switcher" aria-label="楽曲の種類">
-    <button type="button" data-album="home">ホーム 5案</button>
+    <button type="button" data-album="piano">ピアノ</button>
+    <button type="button" data-album="home">前の5案</button>
     <button type="button" data-album="area">探索</button>
     <button type="button" data-album="boss">ボス戦</button>
   </nav>
   <div id="soundList"></div>
-  <footer><span id="soundNow" role="status">曲をタップして試聴</span><button id="soundStop" class="btn" disabled type="button">停止</button></footer>
+  <footer>
+    <div class="listening">
+      <span id="soundNow" role="status">曲をタップして試聴</span>
+      <div id="pianoProgress" hidden>
+        <input id="pianoSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="再生位置" disabled>
+        <span id="pianoTime"></span>
+      </div>
+    </div>
+    <button id="soundStop" class="btn" disabled type="button">停止</button>
+  </footer>
 </dialog>
 
 <dialog id="routeMap" class="voyage" aria-labelledby="routeTitle">
@@ -327,7 +337,7 @@
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=voyage1', () => typeof bgmTick === 'function'],
-    ['js/soundtrack.js?v=voyage1', () => typeof SoundRoom !== 'undefined'],
+    ['js/soundtrack.js?v=piano1', () => typeof SoundRoom !== 'undefined'],
     ['js/gallery.js?v=voyage1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=voyage1', () => typeof initInventory === 'function'],
@@ -337,11 +347,11 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@b4dd0d56a9f0bb1d27cb41dec22bad60184917e3/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@342b87eb77119342f7204fbf3587784d528ad8de/';
   const integrity = {
     'js/descent.js?v=voyage1': 'sha256-/blHrUjJJ/yWkD8/JMlzI7QllaKKezNkr+8Tc7MyfMM=',
-    'js/soundtrack.js?v=voyage1': 'sha256-ZMQecf69CKVc260vQbToqGDY9ExaFTw9cMHmDSVJsGk=',
-    'style.css?v=voyage1': 'sha256-TLQNDR3wt0Z1RvjHFOOiXqYirargAasax7BACjqefzQ=',
+    'js/soundtrack.js?v=piano1': 'sha256-1yJXvJTgOyj1bCVHVIeTELyGgvvARPj8PoxfdVJmXVw=',
+    'style.css?v=piano1': 'sha256-NVml1YtAiwbA0WjR4O5YWCJj16d0xoWW1V71ow5ovUY=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
     'js/core.js?v=voyage1': 'sha256-yPd/fgpuowV/aoPYK4djn6kNEfyqpnGDZctAL3UFfHk=',
