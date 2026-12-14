@@ -342,21 +342,21 @@
     ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
-    ['js/music.js?v=fury1', () => typeof bgmTick === 'function'],
-    ['js/soundtrack.js?v=fury1', () => typeof SoundRoom !== 'undefined'],
+    ['js/music.js?v=lantern1', () => typeof bgmTick === 'function'],
+    ['js/soundtrack.js?v=lantern1', () => typeof SoundRoom !== 'undefined'],
     ['js/gallery.js?v=voyage1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=voyage1', () => typeof initInventory === 'function'],
     ['js/training.js?v=voyage1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=voyage1', () => typeof init === 'function']
+    ['js/ui.js?v=lantern1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@75f01bcbdae5259c83303c0c5df8a51abfd16b1a/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@97b317126e259f0eb30ed115e9328b2dd2983895/';
   const integrity = {
     'js/descent.js?v=voyage1': 'sha256-/blHrUjJJ/yWkD8/JMlzI7QllaKKezNkr+8Tc7MyfMM=',
-    'js/soundtrack.js?v=fury1': 'sha256-43E8qDdDz2J93QzFx1sNR0ASE3PEs23PXpylUzEweGc=',
+    'js/soundtrack.js?v=lantern1': 'sha256-fco6ykwodfsjPelpt0t3XTD4xb/RIZrd1d2P15bifwI=',
     'style.css?v=fury1': 'sha256-BMH7cV5FsMExl3hlzBJyZy1cydZCZG9Ny7BPj+7lGK8=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
@@ -365,11 +365,11 @@
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
     'js/gallery.js?v=voyage1': 'sha256-fnlVLar5HQI/KqLrvCjQxIKeWMKqxH3y5F150e5c2rU=',
     'js/inventory.js?v=voyage1': 'sha256-0CUZhnedhwNjQfE1pAFgQYypELOSLu+YaImdd0nLNHc=',
-    'js/music.js?v=fury1': 'sha256-p87UIh4HLlh/Iztt6Beby7hrSY3STMjjZsAGV3vzauQ=',
+    'js/music.js?v=lantern1': 'sha256-D+PTvN4yslyDyVx1mAzGlI0rXTCpgLkRa6uoDpe3ZRY=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/training.js?v=voyage1': 'sha256-jPaF2T3TbaaZQ1nNqLKNMZe4+OU9TNsUk9d59BLMFwc=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=voyage1': 'sha256-pm0SM5je0VSTXxIXAhQ9lD/ldOkeLOc4YZNiFKu8EOs='
+    'js/ui.js?v=lantern1': 'sha256-vDs8sxJgWbqsa6lToXrYiEoh0Qx3aGNzrmJIDxwh9Ho='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
