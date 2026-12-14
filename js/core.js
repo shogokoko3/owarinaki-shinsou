@@ -38,7 +38,7 @@ function freshState(mode) {
   return {
     mode, t: 0, floor: 1, floorT: 0, kills: 0, floorKills: 0, affKills: 0, quota: 0,
     isBoss: false, boss: null, bossSpawned: false, breakT: 0, breakMax: 1, flash: 0,
-    enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], decor: [], hz: [], bossSeen: [],
+    enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], allies: [], decor: [], hz: [], bossSeen: [],
     theme: THEMES[0], cam: { x: ROOM / 2, y: ROOM / 2 }, shake: 0, spawnT: 1, pending: 0,
     reward: null, gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
   };
@@ -247,7 +247,7 @@ function clearWave(boss) {
   for (const e of S.enemies) if (!e.dead) { e.dead = true; burst(e.x, e.y, e.def.c, 6); } // 残った敵は退く
   S.eshots = []; S.hz = [];
   for (const p of S.pickups) p.pull = true; // 落とし物は手元に集まる
-  P.hp = Math.min(P.st.maxHp, P.hp + P.st.maxHp * 0.25);
+  recoverParty(0.25);
   S.breakT = S.breakMax = boss ? BOSS_BREAK : WAVE_BREAK;
   if (boss) toast(`ウェーブ ${F} 突破　熟練度 +${gain}`, '#f3c34f');
   else banner(`ウェーブ ${F} 突破`, `熟練度 +${gain}　次のウェーブまで少し休める`);
@@ -478,22 +478,28 @@ function startPat(e, p, dx, dy) {
 }
 // ボスの範囲攻撃（予告つき）。circle/line は時間がたつと一度だけ当たり、pool はしばらく残って触れると傷つく
 function addHz(o) { S.hz.push(Object.assign({ t: 0 }, o)); }
+function inHazard(h, unit) {
+  return h.k === 'pool' || h.k === 'circle'
+    ? d2(h.x, h.y, unit.x, unit.y) < (h.r + unit.r * 0.4) ** 2
+    : segDist(h.x, h.y, h.x2, h.y2, unit.x, unit.y) < h.w / 2 + unit.r * 0.4;
+}
 function updateHazards(dt) {
   for (const h of S.hz) {
     h.t += dt;
     if (h.follow && !h.follow.dead) { h.x = h.follow.x; h.y = h.follow.y; }
+    if (h.k !== 'pool' && h.t < h.delay) continue;
+    if (inHazard(h, P)) hurtPlayer(h.dmg);
+    for (const slot of S.allies) {
+      if (slot.unit && inHazard(h, slot.unit)) Allies.hurt(slot, h.dmg);
+    }
     if (h.k === 'pool') {
-      if (d2(h.x, h.y, P.x, P.y) < (h.r + P.r * 0.4) ** 2) hurtPlayer(h.dmg);
       if (h.t >= h.life) h.dead = true;
       continue;
     }
-    if (h.t < h.delay) continue;
     h.dead = true;
     if (h.k === 'circle') {
-      if (d2(h.x, h.y, P.x, P.y) < (h.r + P.r * 0.4) ** 2) hurtPlayer(h.dmg);
       S.fx.push({ k: 'hostileBlast', x: h.x, y: h.y, R: h.r, c: h.c, t: 0, dur: 0.35 });
     } else {
-      if (segDist(h.x, h.y, h.x2, h.y2, P.x, P.y) < h.w / 2 + P.r * 0.4) hurtPlayer(h.dmg);
       S.fx.push({ k: 'line', x: h.x, y: h.y, x2: h.x2, y2: h.y2, w: h.w, c: h.c, t: 0, dur: 0.3 });
     }
   }
@@ -576,7 +582,10 @@ function updateEnemies(dt) {
     }
     e.x = clamp(e.x, e.r, ROOM - e.r); e.y = clamp(e.y, e.r, ROOM - e.r);
     // 跳んでいる・消えているボスには触れない
-    if (dd < e.r + P.r - 3 && e.st !== 'leap' && !(e.st === 'blink' && !e.blinked)) hurtPlayer(e.dmg);
+    if (e.st !== 'leap' && !(e.st === 'blink' && !e.blinked)) {
+      if (dd < e.r + P.r - 3) hurtPlayer(e.dmg);
+      if (S.allies.length) Allies.collide(e);
+    }
   }
   separate();
 }
@@ -585,6 +594,7 @@ function updateEShots(dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (s.life <= 0 || s.x < -40 || s.y < -40 || s.x > ROOM + 40 || s.y > ROOM + 40) s.dead = true;
     else if (d2(s.x, s.y, P.x, P.y) < (s.r + P.r - 3) ** 2) { s.dead = true; hurtPlayer(s.dmg); }
+    else if (S.allies.length && Allies.collide(s, true)) s.dead = true;
   }
   S.eshots = S.eshots.filter(s => !s.dead);
 }
@@ -692,10 +702,18 @@ function kill(e, dtype) {
   }
   sfx('kill');
 }
+// ウェーブ突破・休息・進化での回復は、生存中の仲間にも同じ割合で適用する。
+function recoverParty(ratio) {
+  P.hp = Math.min(P.st.maxHp, P.hp + P.st.maxHp * ratio);
+  for (const { unit } of S.allies) {
+    if (unit) unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp * ratio);
+  }
+}
 function gainXp(x) {
   P.xp += x;
   while (P.xp >= P.need) {
     P.xp -= P.need; P.lv++; P.need = xpNeed(P.lv); S.pending++;
+    Allies.levelUp();
     S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 90, c: '#f3c34f', t: 0, dur: 0.6 });
     sfx('lvl');
   }
@@ -1090,7 +1108,7 @@ function evoLead(sc = evoScores(), last = P.evoLast) {
 function applyChoice(o) {
   if (o.type === 'up') { o.u.f(P); P.upN[o.u.id] = (P.upN[o.u.id] || 0) + 1; recalc(); }
   else if (o.type === 'sub') addSub(o.id);
-  else P.hp = P.st.maxHp;
+  else recoverParty(1);
   const k = evoPathOf(o);
   if (k >= 0) P.evoLast = k;
 }
@@ -1110,7 +1128,7 @@ function evolve() {
   if (P.evoS === 1 && ev.gain && !P.aff.includes(ev.dt)) P.aff.push(ev.dt);
   buildTraits();
   recalc();
-  P.hp = P.st.maxHp;
+  recoverParty(1);
   P.inv = Math.max(P.inv, 1.5);
   const R = 240 + 20 * P.evoS;
   for (const e of S.enemies) {
@@ -1305,6 +1323,7 @@ function update(dt) {
   updateSubs(dt);
   updateEvo(dt);
   updateMinions(dt);
+  if (S.allies.length) Allies.update(dt);
   updateSpawns(dt);
   updateEnemies(dt);
   updateShots(dt);

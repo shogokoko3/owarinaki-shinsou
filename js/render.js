@@ -472,6 +472,25 @@ function drawPlayerExtras(t) {
     }
   }
 }
+function drawAlly(slot, t) {
+  const { unit:u, i, color } = slot;
+  if (!u) return;
+  const id = P.cls.id, quiet = Art.reduced.matches;
+  const arrive = quiet ? 1 : Math.min(1, (t - u.born) / .38);
+  const hp = u.hp / u.maxHp;
+  g.save();
+  g.translate(u.x, u.y);
+  g.fillStyle = '#050911c9'; ell(g, 0, 12, 17, 6);
+  Art.sigil(g, 0, 12, 16, quiet ? 0 : t, color, 3, .88);
+  if (!quiet && u.inv > 0 && u.inv <= .7 && t - u.born > 1.5 && Math.floor(t * 16) % 2) g.globalAlpha = .65;
+  Art.hero(g, id, 0, -14 * (1 - arrive), 42, u.face, t + i * .3, EVOS[id][i], u.lv >= 40 ? 2 : 1,
+    { portrait:true, moving:u.moving, swing:u.swing });
+  g.globalAlpha = 1;
+  g.fillStyle = '#06121d'; rr(g, -18, -35, 36, 7, 3); g.fill();
+  g.fillStyle = hp < .3 ? '#ff967d' : color;
+  g.fillRect(-16, -33, Math.max(1, 32 * hp), 3);
+  g.restore();
+}
 function drawFighter(t) {
   const id=P.cls.id, size=55+P.evoS*1.6;
   const face=P.dash ? P.face.x : P.swing>0 ? Math.cos(P.aim) : P.facing || 1;
@@ -534,17 +553,18 @@ function drawMinion(m,t) {
 let indicatorInsets = { side:40, top:110, bottom:120 };
 function observeHUD() {
   const top = document.querySelector('.hud-top'), icons = document.getElementById('subIcons');
+  const allies = document.getElementById('allyHUD');
   const skill = document.getElementById('btnSkill');
   const observer = new ResizeObserver(() => {
     const bounds = top.getBoundingClientRect();
     if (!bounds.width) return;
     indicatorInsets = {
       side: Math.max(40, bounds.left - canvasLeft + 21, VW + canvasLeft - bounds.right + 21),
-      top: Math.max(bounds.bottom, icons.getBoundingClientRect().bottom) + 21,
+      top: Math.max(bounds.bottom, icons.getBoundingClientRect().bottom, allies.getBoundingClientRect().bottom) + 21,
       bottom: VH - skill.getBoundingClientRect().top + 21,
     };
   });
-  for (const el of [top, icons, skill, document.getElementById('hud')]) observer.observe(el);
+  for (const el of [top, icons, allies, skill, document.getElementById('hud')]) observer.observe(el);
 }
 function indicator(wx, wy, col, label) {
   const sx = VW / 2 + (wx - S.cam.x) * SCALE, sy = VH / 2 + (wy - S.cam.y) * SCALE;
@@ -605,6 +625,7 @@ function draw() {
   if (P && S.mode !== 'title') {
     drawPlayerExtras(t);
     for (const m of S.minions) drawMinion(m, t);
+    for (const slot of S.allies) drawAlly(slot, t);
     drawFighter(t);
   }
   for (const s of S.shots) if (inV(s.x, s.y)) drawShot(s, t);

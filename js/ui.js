@@ -150,6 +150,16 @@ function masteryBar(m) {
   return `<div class="xp-caption"><b>熟練 Lv.${m.lv}</b><span>${m.need?`${m.pts} / ${m.need}`:'最大レベル'}</span></div>
     <div class="mbar" role="progressbar" aria-label="熟練度" aria-valuenow="${value}"><i style="width:${value}%"></i></div>`;
 }
+function allyInfo(cls, inRun = false) {
+  const title = inRun ? `仲間　Lv.${P.lv}` : `Lv.${Allies.unlock}で仲間が参戦`;
+  const members = Allies.roles[cls.id].map((role, i) => {
+    const slot = inRun && S.allies[i], u = slot && slot.unit;
+    const status = !slot ? '' : u ? `HP ${Math.ceil(u.hp)} / ${u.maxHp}` : `復帰まで ${Allies.remaining(slot)}秒`;
+    return `<div>${badge(cls.aff[i])}<b>${role.name}</b><em>${status}</em><span>${role.desc}</span></div>`;
+  }).join('');
+  return `<div class="ally-info"><strong>${title}</strong>${members}
+    <p>レベルはあなたと共通。HPが尽きた仲間は${Allies.cooldown}秒後に新しい仲間と交代します。</p></div>`;
+}
 function renderDetail(reset) {
   const c=CLS[selCls], m=masteryLevel(c.id), b=SAVE.best[c.id], s=c.start;
   const aff=Number(((m.lv>=3?AFF_DMG_M:AFF_DMG)+Training.bonuses(c.id).affdmg).toFixed(2)), axp=m.lv>=8?AFF_XP_M:AFF_XP;
@@ -160,6 +170,7 @@ function renderDetail(reset) {
       <div class="aff-bonus"><span>得意属性</span><b>ダメージ ×${aff}</b><b>撃破経験値 ×${axp}</b></div>
       <div class="move"><div><span>自動攻撃</span><strong>${c.attack.name}</strong></div><p>${c.attack.desc}</p></div>
       <div class="move"><div><span>スキル</span><strong>${c.skill.name}</strong> ${badge(c.skill.dtype)}<small>再使用 ${c.skill.cd}秒</small></div><p>${c.skill.desc}</p></div>
+      ${allyInfo(c)}
     </div>
     <div class="profile-page" data-pages="loadout" hidden>
       <h4>${c.name}の基本能力</h4>
@@ -245,7 +256,30 @@ function setW(id, f) {
   const v = Math.round(clamp(f, 0, 1) * 1000) / 10 + '%';
   if (hudCache[id] !== v) { hudCache[id] = v; $(id).style.width = v; }
 }
+function updateAllyHUD() {
+  if (hudCache.party !== S.allies.length) {
+    hudCache.party = S.allies.length;
+    const el = $('allyHUD');
+    el.hidden = !hudCache.party;
+    el.innerHTML = !hudCache.party ? '' : '<span id="allyLevel"></span>' + S.allies.map(({ role, i, color }) =>
+      `<div id="ally${i}" style="--tone:${color}"><b>${role.name}</b><i><span id="allyBar${i}"></span></i><span id="allyHP${i}"></span></div>`
+    ).join('');
+  }
+  if (!S.allies.length) return;
+  setTxt('allyLevel', `仲間 Lv.${P.lv}`);
+  for (const slot of S.allies) {
+    const { i, unit:u } = slot;
+    const state = !u ? 'waiting' : u.hp < u.maxHp * .3 ? 'low' : 'active';
+    if (hudCache['ally' + i] !== state) {
+      hudCache['ally' + i] = state;
+      $('ally' + i).className = state;
+    }
+    setW('allyBar' + i, u ? u.hp / u.maxHp : 0);
+    setTxt('allyHP' + i, u ? Math.ceil(u.hp) : `復帰 ${Allies.remaining(slot)}秒`);
+  }
+}
 function updateHUD() {
+  updateAllyHUD();
   const hp = P.hp / P.st.maxHp;
   setW('hpFill', hp); setTxt('hpTxt', `${Math.max(0, Math.ceil(P.hp))} / ${P.st.maxHp}`);
   if (hudCache.low !== (hp < .3)) {
@@ -321,7 +355,7 @@ function choiceHtml(o, i) {
     type = lv ? `サブ Lv${lv} → ${lv + 1}` : '新規サブ武器';
     desc = d.lvText[lv];
   } else {
-    name = '休息'; glyph = '癒'; type = '回復'; desc = 'HPを全回復する';
+    name = '休息'; glyph = '癒'; type = '回復'; desc = S.allies.length ? '自分と参戦中の仲間のHPを全回復する' : 'HPを全回復する';
   }
   const ev = !P.evo && EVOS[P.cls.id][evoPathOf(o)];
   return `<button type="button" class="card" data-i="${i}" aria-pressed="false" style="--tone:${color}">
@@ -404,10 +438,11 @@ function openEvolve(ev) {
   $('evoTitle').textContent = evoName(ev, s);
   $('evoTitle').style.color = ev.look.aura;
   $('evoDesc').textContent = s === 1 ? `${P.cls.name}が${evoPathName(ev)}を歩み始めた。${ev.desc}`
+    : EVO_LVS[s - 1] === Allies.unlock ? S.allies.map(slot => slot.role.name).join('と') + 'が仲間に加わった！'
     : `${evoName(ev, s - 1)}が、さらなる力に目覚めた。`;
   $('evoGain').innerHTML = evoStageLines(ev, s).map(([t, x]) =>
     `<li${t === '得意' || t === '極み' ? ' class="gainaff"' : ''}><span class="tagl">${t}</span><span>${x}</span></li>`).join('')
-    + '<li><span class="tagl">ほかに</span><span>HPが全回復した</span></li>';
+    + `<li><span class="tagl">回復</span><span>${EVO_LVS[s - 1] >= Allies.unlock ? '自分と参戦中の仲間の' : ''}HPが全回復した</span></li>`;
   $('evoChain').innerHTML = chainHtml(ev, s, s);
   $('evoPaths').innerHTML = s > 1 ? '' : `<span class="tagl">選んだ道の点数</span>` + L.map((e, i) =>
     `<span class="evp${e === ev ? ' on' : ''}" style="--c:${e.look.aura}">${e.names[0]} <b>${sc[i]}</b></span>`).join('');
@@ -442,7 +477,7 @@ function openPause() {
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
     ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
-  $('pauseEvo').innerHTML = evoMeterHtml() + (P.trs.length
+  $('pauseEvo').innerHTML = (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
   $('btnSound').textContent = '効果音：' + (SAVE.sound ? 'オン' : 'オフ');
   $('btnMusic').textContent = 'ボス戦の曲：' + (SAVE.music ? 'オン' : 'オフ');
