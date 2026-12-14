@@ -242,9 +242,10 @@
   const book = document.getElementById('openBook');
   const scripts = [
     ['js/data.js?v=fix1', () => typeof CLS !== 'undefined'],
-    ['js/core.js?v=fix1', () => typeof update === 'function'],
-    ['js/art.js?v=fix2', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=fix1', () => typeof draw === 'function'],
+    ['js/core.js?v=fx1', () => typeof update === 'function'],
+    ['js/art.js?v=fx1', () => typeof Art !== 'undefined'],
+    ['js/render.js?v=fx1', () => typeof draw === 'function'],
+    ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=fix1', () => typeof bgmTick === 'function'],
     ['js/gallery.js?v=fix1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=gear1', () => typeof equipmentIcon === 'function', true],
@@ -253,17 +254,18 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@2778af5ebb6d6b21cd0533f1dc5e33355d97596a/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@fdeb1d9c17f7c6a0c0b82a24e88929b7822ffff8/';
   const integrity = {
     'style.css?v=bag1': 'sha256-tIDt5rsY8yGHJvuOjdGowZmvdH5aQytwpeZ+n/X50Ek=',
     'js/equipment.js?v=gear1': 'sha256-sYmAhRNwM7e1dMv+hTSy5Elk4jvnkq9cnHKDAEDUX48=',
-    'js/art.js?v=fix2': 'sha256-RE2rZD6duBDG3GyeKhkClmMCbEf5LIyL/AqKY2kXJG8=',
-    'js/core.js?v=fix1': 'sha256-qE4nLSYffBHZQrjwBEAubnJT909iLVw5n1H/OK1ese8=',
+    'js/art.js?v=fx1': 'sha256-wVHjdPLVYVszggb6nElNiGDbNU1ZwBIUBI9tVWILLmA=',
+    'js/core.js?v=fx1': 'sha256-9plGptkvL6pjB1z3Cj0GXkkMhAo6Rq2dB5mkqw3eSrM=',
+    'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=fix1': 'sha256-8TlDymXryt6/K0tiAMu/onVA9zijhPZcB9nGRiHglJQ=',
     'js/gallery.js?v=fix1': 'sha256-T8LOoFkLBkqwPbwr3T9IAvYSSYCe04eaRhQhac+b8pw=',
     'js/inventory.js?v=bag1': 'sha256-zrxZqdRtZu6iM+5lM2xAvB8GS56YPpiCGYUvWnuBKXI=',
     'js/music.js?v=fix1': 'sha256-/fOBWZDCat3iFA0iXQDsIpkoVQ608Y0rcnraYOoivno=',
-    'js/render.js?v=fix1': 'sha256-CiEsFY3k9kzX9x0HFxKeGdE4Wr4rNgAqbYs7HeHtmm4=',
+    'js/render.js?v=fx1': 'sha256-BnnsQji8oTCUPg619SAAKN2aSdGpwR+UcPe1wniBsBQ=',
     'js/ui.js?v=gear1': 'sha256-upGDUU5/9duxuR0DqhlP2t6747fmdORBtxKjj3PZi4Q='
   };
   for (const [href] of scripts) {
