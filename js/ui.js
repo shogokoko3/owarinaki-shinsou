@@ -48,6 +48,16 @@ function unlockAudio() {
     if (SND.ctx.state === 'suspended') SND.ctx.resume();
   } catch (e) { SND.ctx = null; }
 }
+function menuMusic() {
+  unlockAudio();
+  if (SAVE.music && BGM.sg !== SONGS.gate) bgmPlay('gate');
+}
+function syncSoundSettings() {
+  $('titleMusic').setAttribute('aria-checked', String(SAVE.music));
+  $('titleSound').setAttribute('aria-checked', String(SAVE.sound));
+  $('btnMusic').textContent = 'BGM：' + (SAVE.music ? 'オン' : 'オフ');
+  $('btnSound').textContent = '効果音：' + (SAVE.sound ? 'オン' : 'オフ');
+}
 function tone(c, t, f, d, type = 'square', v = 0.04, f2) {
   const o = c.createOscillator(), gn = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
@@ -109,7 +119,6 @@ function fmtMod(m) {
 }
 function showScreen(name) {
   $('title').hidden = name !== 'title';
-  if (name === 'title') for (const b of $('titleHeroes').children) b.setAttribute('aria-pressed', b.dataset.job === selCls);
   $('select').hidden = name !== 'select';
   if (name === 'select') $('selectScroll').scrollTop = 0;
   $('over').hidden = name !== 'over';
@@ -125,9 +134,13 @@ function banner(title, sub, big) {
   el.classList.add('show');
   if (big) el.classList.add('big');
 }
-function toast(msg, c = '#f1ebe1') {
+function toast(msg, c = '#f1ebe1', item) {
   const box = $('toasts'), el = document.createElement('div');
   el.className = 'toast'; el.style.setProperty('--c', c); el.textContent = msg;
+  if (item) {
+    el.classList.add('loot-toast');
+    el.insertAdjacentHTML('afterbegin', bagIcon(item));
+  }
   box.appendChild(el);
   while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => el.remove(), 3200);
@@ -537,8 +550,6 @@ function openPause() {
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('pauseEvo').innerHTML = (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
-  $('btnSound').textContent = '効果音：' + (SAVE.sound ? 'オン' : 'オフ');
-  $('btnMusic').textContent = 'ボス戦の曲：' + (SAVE.music ? 'オン' : 'オフ');
   giveUpArm = false; $('btnGiveUp').textContent = '冒険をあきらめる';
   $('pause').hidden = false;
   $('pauseBody').scrollTop = 0;
@@ -638,9 +649,17 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if (!S || $('salvageDialog').open || $('book').open || $('training').open) return;
+  if (!S || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
+  if (S.mode === 'title') {
+    if (k === 'Escape' && !$('select').hidden) $('selBack').click();
+    if ((k === 'Enter' || k === ' ') && !$('title').hidden && !e.target.closest?.('button')) {
+      e.preventDefault();
+      if (!e.repeat) $('btnStart').click();
+    }
+    return;
+  }
   if (S.mode === 'levelup') { if (!e.repeat && /^[1-4]$/.test(k)) choose(+k - 1); return; }
   if (S.mode === 'evolve') { if (k === 'Enter' || k === ' ') { e.preventDefault(); closeEvolve(); } return; }
   if (S.mode === 'play' && (k === ' ' || e.code === 'KeyK' || e.code === 'KeyJ')) { e.preventDefault(); useSkill(); return; }
@@ -693,7 +712,9 @@ function frame(now) {
     if (!$('over').hidden) paintHero($('resultHero'),P.cls.id,now/1000,P.evo,P.evoS);
     if (S.mode === 'evolve' && P && P.evo) paintHero($('evoTo'), P.cls.id, now / 1000, P.evo, P.evoS);
   }
-  bgmTick();
+  // 音声デバイスや音源の問題でゲームループを止めない。
+  try { bgmTick(); }
+  catch (error) { console.warn('BGMの再生を中断しました', error); bgmStop(.1); }
   requestAnimationFrame(frame);
 }
 
@@ -704,12 +725,16 @@ function init() {
   landscapePhone.addEventListener('change', syncOrientation);
   $('turnPhone').addEventListener('cancel', e => e.preventDefault());
   initDemo();
-  Gallery.heroes();
+  Gallery.init();
   showScreen('title');
   syncOrientation();
 
-  $('btnStart').onclick = () => { unlockAudio(); renderSelect(); showScreen('select'); };
-  $('selBack').onclick = () => showScreen('title');
+  // タイトルでの最初の操作で音声を有効にし、職業選択でも同じ曲を続ける。
+  $('title').addEventListener('click', menuMusic);
+  $('btnStart').onclick = () => { renderSelect(); showScreen('select'); };
+  $('selBack').onclick = () => { showScreen('title'); $('btnStart').focus({preventScroll:true}); };
+  $('openSettings').onclick = () => $('settings').showModal();
+  $('closeSettings').onclick = () => $('settings').close();
   $('classGrid').onclick = e => {
     const b = e.target.closest('.ccard');
     if (!b) return;
@@ -724,13 +749,15 @@ function init() {
   $('btnSkill').onclick = e => { if (e.detail === 0) useSkill(); };
   $('btnResume').onclick = resume;
   $('btnOpenBag').onclick = () => openBag('paused');
-  $('btnSound').onclick = () => {
-    SAVE.sound = !SAVE.sound; writeSave(); unlockAudio();
-    $('btnSound').textContent = '効果音：' + (SAVE.sound ? 'オン' : 'オフ');
+  syncSoundSettings();
+  $('titleSound').onclick = $('btnSound').onclick = () => {
+    SAVE.sound = !SAVE.sound; writeSave(); unlockAudio(); syncSoundSettings();
+    if (SAVE.sound) sfx('item');
   };
-  $('btnMusic').onclick = () => {
-    SAVE.music = !SAVE.music; writeSave(); unlockAudio();
-    $('btnMusic').textContent = 'ボス戦の曲：' + (SAVE.music ? 'オン' : 'オフ');
+  $('titleMusic').onclick = $('btnMusic').onclick = () => {
+    SAVE.music = !SAVE.music; writeSave(); syncSoundSettings();
+    if (S.mode === 'title') menuMusic();
+    else unlockAudio();
   };
   $('btnGiveUp').onclick = () => {
     if (!giveUpArm) { giveUpArm = true; $('btnGiveUp').textContent = 'もう一度押すと冒険を終える'; return; }
@@ -742,7 +769,7 @@ function init() {
   initInventory();
   Training.init();
   $('btnRetry').onclick = () => startGame(P.cls.id);
-  $('btnToSelect').onclick = () => { bgmStop(0.3); initDemo(); renderSelect(); showScreen('select'); };
+  $('btnToSelect').onclick = () => { bgmStop(0.3); initDemo(); renderSelect(); showScreen('select'); menuMusic(); };
   requestAnimationFrame(frame);
 }
 init();

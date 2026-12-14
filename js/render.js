@@ -433,23 +433,49 @@ function drawFx(f, t) {
   }
 }
 function drawPickup(p, t) {
-  const bob = Math.sin(t * 4 + p.x) * 2;
+  const bob = Art.reduced.matches ? 0 : Math.sin(t * 4 + p.x) * 2;
   if (p.type === 'heal') {
     glow(g, p.x, p.y, 18, '#ff5a6a', 0.35);
     g.fillStyle = 'rgba(230,240,240,.9)'; g.fillRect(p.x - 2, p.y - 10 + bob, 4, 4);
     g.fillStyle = '#e8334a'; circ(g, p.x, p.y - 2 + bob, p.big ? 8 : 6);
     g.fillStyle = 'rgba(255,255,255,.5)'; circ(g, p.x - 2, p.y - 4 + bob, 1.6);
   } else {
-    const c = RARITY[p.item.rar].c;
-    if (p.item.rar >= 2) {
-      const gr = g.createLinearGradient(0, p.y - 90, 0, p.y);
-      gr.addColorStop(0, hexA(c, 0)); gr.addColorStop(1, hexA(c, 0.35));
-      g.fillStyle = gr; g.fillRect(p.x - 6, p.y - 90, 12, 90);
-    }
-    glow(g, p.x, p.y, 22, c, 0.4);
-    g.fillStyle = '#4a3424'; rr(g, p.x - 8, p.y - 7 + bob, 16, 12, 3); g.fill();
-    g.fillStyle = c; g.fillRect(p.x - 8, p.y - 3 + bob, 16, 2.5); g.fillRect(p.x - 1.5, p.y - 7 + bob, 3, 12);
+    drawLoot(p, bob);
   }
+}
+// 取得位置を足元に残し、ボスの2個のドロップが小さな画面でも横に並ぶ幅に収める。
+function drawLoot(p, bob) {
+  const it = p.item, c = RARITY[it.rar].c;
+  const img = typeof equipmentIcon === 'function' && equipmentIcon.sprite?.(it);
+  const ready = img && img.complete && img.naturalWidth;
+  const scale = clamp(SCALE, 1, 1.2) / SCALE;
+  g.save();
+  g.translate(p.x, p.y);
+  g.scale(scale, scale);
+  if (it.rar >= 2) {
+    const h = 56 + it.rar * 9;
+    const beam = g.createLinearGradient(0, -h, 0, 0);
+    beam.addColorStop(0, hexA(c, 0)); beam.addColorStop(.85, hexA(c, .58));
+    g.fillStyle = beam; g.fillRect(-6, -h, 12, h);
+    g.fillRect(-1.3, -h, 2.6, h);
+  }
+  glow(g, 0, -12, 29, c, .45);
+  g.fillStyle = hexA(c, .85); ell(g, 0, 3, 10, 2);
+  const lift = Art.reduced.matches || p.pull ? 0 : Math.sin(Math.min(1, p.t / .36) * Math.PI) * 7;
+  g.translate(0, bob - lift);
+  const height = ready ? 41 : 17;
+  rr(g, -17, -height, 34, height, 6);
+  g.fillStyle = '#081120f2'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = '#030710'; g.stroke();
+  g.lineWidth = 1.6; g.strokeStyle = c; g.stroke();
+  if (ready) {
+    glow(g, 0, -27, 16, c, .4);
+    g.drawImage(img, -14, -40, 28, 28);
+  }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 11px "Noto Sans JP",sans-serif';
+  g.fillStyle = '#fff6dc'; g.fillText(SLOT_NAME[it.slot], 0, -7.5, 31);
+  g.restore();
 }
 function drawAuras(t) {
   for (const tr of P.trs) {

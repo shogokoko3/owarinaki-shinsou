@@ -220,6 +220,8 @@ function beginWave(F) {
   S.quota = S.isBoss ? 15 + F * 2 : 22 + F * 7;
   const th = THEMES[Math.floor((F - 1) / 5) % THEMES.length];
   if (th !== S.theme) { S.theme = th; S.decor = makeDecor(); S.flash = 1; } // 新しい区域へ
+  // 同じ区域の間は曲を巻き戻さず、ボスの登場直前まで流す。
+  if (F % 5 === 1) bgmPlay(th.music);
   S.spawnT = 1.2;
   for (let i = 0; i < 6; i++) spawnEnemy();
   banner(`ウェーブ ${F}`, S.theme.name + (S.isBoss ? '・強大な気配がする' : ''));
@@ -1291,11 +1293,11 @@ function gotItem(it) {
     const xp = salvageXp(it);
     gainXp(xp);
     S.salvN = (S.salvN || 0) + 1;
-    toast(`${auto ? '自動分解' : 'かばんが一杯で分解'}：${RARITY[it.rar].name}　${it.name}（経験値 +${xp}）`, RARITY[it.rar].c);
+    toast(`${auto ? '自動分解' : 'かばんが一杯で分解'}：${RARITY[it.rar].name}　${it.name}（経験値 +${xp}）`, RARITY[it.rar].c, it);
   } else {
     it.isNew = true;
     P.bag.push(it);
-    toast(`${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c);
+    toast(`${SLOT_NAME[it.slot]}・${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c, it);
     markBag();
   }
   sfx('item');

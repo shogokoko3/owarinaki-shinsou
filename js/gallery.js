@@ -4,25 +4,8 @@ const Gallery = (() => {
   const monsters=[...Object.keys(ENEMIES), ...BOSSES.map(b=>b.id)];
   const patterns={summon:'召喚',charge:'突進',trail:'火走り',ring:'全方位弾',spiral:'渦巻き弾',fan:'扇状弾',meteor:'落下攻撃',nova:'衝撃波',lines:'光線',leap:'跳躍',blink:'瞬間移動',wall:'弾の壁'};
   let path=0, stage=1, monster='skelking', lastPaint=-1, actionAt=-5;
-  let roster=[], paths=[], bookIcons=[], iconsReady=false;
-  function heroes(){
-    $('titleHeroes').innerHTML=CLASSES.map(c=>
-      `<button data-job="${c.id}" type="button" aria-pressed="${c.id===selCls}" style="--tint:${Art.accent(c.id)}">
-        <canvas width="176" height="176"></canvas><span>${c.name}</span>
-      </button>`).join('');
-    $('featured').addEventListener('animationend',()=>$('featured').classList.remove('arrive'));
-    roster=[...$('titleHeroes').querySelectorAll('canvas')];
-    $('titleHeroes').onclick=e=>{
-      const b=e.target.closest('[data-job]');
-      if(!b) return;
-      selCls=b.dataset.job;
-      Art.sheet(CLASSES.indexOf(CLS[selCls])<4?'motionA':'motionB');
-      for(const el of $('titleHeroes').children)el.setAttribute('aria-pressed',el===b);
-      $('featured').classList.remove('arrive');
-      void $('featured').offsetHeight;
-      $('featured').classList.add('arrive');
-      actionAt=performance.now()/1000+.2;
-    };
+  let paths=[], bookIcons=[], iconsReady=false;
+  function init(){
     $('openBook').onclick=$('selectBook').onclick=openBook;
     $('closeBook').onclick=()=>$('book').close();
     $('bookGrid').onclick=e=>{
@@ -141,11 +124,6 @@ const Gallery = (() => {
         bookIcons.forEach((cv,i)=>Art.beast(cv,monsters[i],0));
         iconsReady=!!(Art.sheet('foes') && Art.sheet('bosses') && Art.sheet('motionF'));
       }
-    } else if(!$('title').hidden){
-      const at=Art.reduced.matches?0:t;
-      const delay=at-actionAt;
-      Art.portrait($('featured'),selCls,at,null,0,delay);
-      roster.forEach((cv,i)=>Art.portrait(cv,CLASSES[i].id,at+i*.27));
     } else if(!$('select').hidden){
       if(Art.reduced.matches)t=0;
       const c=CLS[selCls], list=EVOS[c.id];
@@ -155,5 +133,5 @@ const Gallery = (() => {
       for(const cv of $('classGrid').querySelectorAll('canvas'))Art.portrait(cv,cv.dataset.hero,t);
     }
   }
-  return {heroes,panel,select,draw};
+  return {init,panel,select,draw};
 })();

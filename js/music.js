@@ -1,6 +1,6 @@
 'use strict';
 /* =========================================================
-   終わりなき深層 — ボス戦の曲（WebAudio で合成。ボスごとに専用の曲）
+   終わりなき深層 — タイトル、探索とボス戦の曲（WebAudio で合成）
    曲は「速さ・音階・和音の進行・パートごとの譜面」で書き、鳴らすときに少し先まで予約する。
    ========================================================= */
 
@@ -18,6 +18,11 @@ const SCALES = {
 // cut/ft/q: フィルター、fs/fd: フィルターの初めの倍率と戻る時間、dist: 歪み
 // a/d/s/r: 音量の立ち上がり・減衰・持続・余韻、vib: [深さ(セント), 速さ, かかり始め]、gl: 出だしの音程の倍率、ring: 長さに関係なく d まで鳴らす
 const INS = {
+  cello: { osc: [{ w: 'triangle' }, { w: 'sawtooth', g: .28 }, { w: 'sine', m: 2, g: .44 }], cut: 570, fs: 2, fd: .12, a: .014, d: .31, s: .42, r: .19, v: .089 },
+  pipe: { osc: [{ w: 'sine' }, { w: 'triangle', g: .3, d: -5 }, { w: 'sine', m: 2, g: .19 }], a: .072, d: .23, s: .56, r: .33, vib: [8, 4.7, .32], v: .056 },
+  gateAir: { osc: [{ w: 'sine', d: -4 }, { w: 'sawtooth', d: 6, g: .22 }, { w: 'triangle', g: .2, m: 2 }], cut: 680, q: .25, a: .63, d: .74, s: .67, r: 1.42, v: .023 },
+  gateHarp: {osc:[{w:'sine'},{w:'triangle',m:2,g:.27},{w:'sine',m:3,g:.14},{w:'sine',m:4.01,g:.035}],cut:2700,fs:1.65,fd:.21,a:.008,d:1.45,s:0,r:.56,ring:true,v:.084},
+  gateViola: {osc:[{w:'triangle',d:-5},{w:'sine',d:5,g:.68},{w:'sawtooth',g:.15,m:2}],cut:1150,q:.45,a:.25,d:.9,s:.54,r:.55,vib:[8,4.65,.58],v:.044},
   organ:   { osc: [{ w: 'sine' }, { w: 'sine', m: 2, g: 0.5 }, { w: 'sine', m: 3, g: 0.25 }, { w: 'sine', m: 4, g: 0.15 }], a: 0.03, d: 0.2, s: 0.9, r: 0.15, v: 0.03 },
   brass:   { osc: [{ w: 'sawtooth', d: -8 }, { w: 'sawtooth', d: 8 }], cut: 1700, q: 1.5, fs: 0.35, fd: 0.12, a: 0.04, d: 0.3, s: 0.75, r: 0.12, vib: [12, 5.5, 0.3], v: 0.045 },
   saw:     { osc: [{ w: 'sawtooth', d: -10 }, { w: 'sawtooth', d: 10 }], cut: 3200, q: 1, a: 0.01, d: 0.2, s: 0.7, r: 0.1, vib: [15, 6, 0.25], v: 0.04 },
@@ -41,7 +46,7 @@ const INS = {
   pulse:   { osc: [{ w: 'square' }], cut: 520, q: 8, fs: 4, fd: 0.15, a: 0.003, d: 0.12, s: 0, r: 0.05, v: 0.07 },
 };
 
-// ---- 曲（ボスの id ごと）----
+// ---- 曲（タイトル・各区域・各ボス）----
 // prog: 1小節ごとの和音（音階の何度か。^ は長三和音にする）
 // bass.pat: x 根音 / o 1オクターブ上 / f 5度 / t 3度 / - のばす / . 休み（1文字＝16分音符）
 // arp.pat: 和音の何番目の音か（3以上は1オクターブ上）、c は和音ごと
@@ -49,6 +54,81 @@ const INS = {
 // drum: k バスドラ / s スネア / h ハイハット / o 開いたハイハット / t 低いタム / m 高いタム / b 和太鼓 / r リム / p 手拍子 / c シンバル（X は強く）
 //       fill は最後の小節のスネア、bar は1小節の長さ（16分音符の数。12なら3拍子）
 const SONGS = {
+  gate: {
+    title:'門の灯',bpm:80,root:50,sc:'min',vol:1.48,rv:.56,
+    prog:'1 6 3 7 1 6 4 5 3 7 1 6 4 1 6 5^',
+    pad:{ins:'gateAir',v:.94},
+    bass:{ins:'gateAir',oct:-1,pat:['x-------f-------','x---------------'],v:1.38},
+    arp:{ins:'gateHarp',pat:['0 2 3 . 4 . 2 .','0 . 2 3 . 4 . 3','0 2 3 5 . 4 3 .','0 . 2 . 4 . . .'],dl:.15,rv:.5,v:.81},
+    lead:{ins:'gateViola',oct:1,rv:.56,mel:". . . . 5 - 4 - | 3 - - - 2 - 1 - | 3 - - - 5 - - - | 2 - - - . . . . | 5 - - 4 3 - 2 - | 1 - - - . . 3 - | 4 - 5 - 6 - 3 - | 2 - - - . . . . | 3 - 5 - 7 - - - | 6 - 5 - 2 - - - | 3 - - 4 5 - - - | 1 - - - . . . . | 4 - 5 - 6 - 4 - | 3 - - - 2 - 1 - | 3 - 1 - 6, - - - | 2 - - - . . . ."},
+    alt:{ins:'bell',oct:2,rv:.7,dl:.22,v:.31,mel:"1 . . . | . | 5 . . . | . | . | 3 . . . | . | . | 3 . 5 . | . | 1 . . . | . | . | . | 1 . . . | ."}
+  },
+  // 探索曲は各24小節。休符を多めに取り、ボス戦に向かうまで効果音の余地を残す。
+  arcade: {
+    title: '石畳の向こうへ', bpm: 108, root: 50, sc: 'min', vol: .86, rv: .28,
+    prog: '1 6 3 7 4 1 6 5^ 1 3 4 7 6 3 4 5^ 6 7 1 3 4 6 7 5^',
+    pad: { ins: 'gateAir', v: .75 },
+    bass: { ins: 'cello', pat: ['x--.f--.o--.f-x-', 'x--.f-x-.---t---', 'x--.o---f--.o--.', 'x---.---f---t---'], v: .75 },
+    arp: { ins: 'gateHarp', pat: ['0 2 3 . 4 . 3 2', '0 . 2 3 . 2 1 .', '0 1 2 . 4 3 . 2', '0 . 2 . 3 . . .'], dl: .09, v: .73 },
+    lead: { ins: 'pipe', oct: 1, v: .84, mel:
+      '5 - . 4 3 - 2 - | 1 - - - . . 3 4 | 5 - 7 - 3 - - - | 2 - - - . . . . | 4 - . 5 6 - 5 4 | 3 - 2 - 1 - - - | . . 3 4 3 - 1 - | 2 - - - . . . . | ' +
+      '. | . | . | . | 1 - 3 - 6 - . 5 | 3 - - - . 2 3 - | 4 - . 1 2 - 4 - | 5 - - - . . . . | ' +
+      "6 - - 5 3 - 4 5 | 7 - - - 4 - 5 - | 1' - - 7 5 - - - | . . 5 4 3 - 2 - | 1 - - - . . . . | 3 - 1 - 6, - . . | 7, - 2 - 4 - 3 - | 2 - - - . . . ." },
+    alt: { ins: 'bell', oct: 1, v: .42, dl: .19, mel: '. | . | . | . | . | . | . | . | 1 . 5 . | 3 . . . | 4 . 6 . | 2 . . .' },
+    drum: { t: 'X.......x.......', m: '......x.......x.', h: '..x.......x.....', crash: false, v: .44 }
+  },
+  crypt: {
+    title: '眠らぬ石棺', bpm: 86, bar: 12, root: 47, sc: 'hmin', vol: .86, rv: .56,
+    prog: '1 4 6 5 1 6 2 5 4 1 4 5 6 4 5 5 1 7 6 5 4 6 2 5',
+    pad: { ins: 'choir', v: .62 },
+    bass: { ins: 'cello', pat: ['x-----f--.o-', 'x-------.---', 'x--.f---o---', 'x---.---f---'], v: .83 },
+    arp: { ins: 'gateHarp', pat: ['. . 1 2 . .', '. . 2 . 3 .', '. . 1 . 2 .', '0 . . . . .'], v: .55, dl: .22 },
+    lead: { ins: 'gateViola', v: .94, mel:
+      '. . 5 - 3 2 | 4 - - - . . | 3 - 1 - 6, - | 7, - - - . . | . | . | . | . | ' +
+      '4 - - - 6 5 | 3 - - - . 1 | 2 - 4 - 6 - | 5 - - - . . | 6 - . 5 3 - | 4 - - - 1 - | 2 - - - . . | . | ' +
+      '1 - - - 3 5 | 7 - - - . 5 | 6 - 5 - 3 - | 2 - - - . . | 1 - 4 - 2 - | 3 - . 1 6, - | 2 - - - . 1 | 7, - - - . .' },
+    alt: { ins: 'bell', oct: 1, v: .48, dl: .25, mel: '1 . . | . | . | . | 5 . 3 | 1 . . | 2 . 4 | 5 . . | . | . | . | . | . | . | 5 . 2 | 7, . . | . | . | . | . | 1 . . | . | . | .' },
+    drum: { b: 'x...........', r: '........x...', crash: false, v: .35 }
+  },
+  magma: {
+    title: '熾火を踏んで', bpm: 126, root: 45, sc: 'phr', vol: .84, rv: .16,
+    prog: '1 1 2 7 1 4 6 2 1 3 7 4 6 2 4 7 1 1 2 4 6 7 2 2',
+    pad: { ins: 'gateAir', pow: true, v: .72 },
+    bass: { ins: 'cello', pat: ['x--x--f-x--x--o-', 'x--x--f-x---o---', 'x--x--f-x--x--o-', 'x---f---o-.f-.t-'], v: .82 },
+    arp: { ins: 'pluck', pat: ['. 2 . 3 1 . 2 .', '. 2 3 . 4 . 3 .', '. 2 . 3 . 1 2 .', '0 . 3 . 2 . 1 .'], v: .68, dl: .1 },
+    lead: { ins: 'gateViola', oct: 1, v: .87, mel:
+      '1 - . 1 5 - 4 3 | 1 - - - . . . . | 2 - . 2 4 - 3 2 | 7, - - - . . . . | 1 - . 3 5 - 1 - | 4 - . 5 6 - 4 - | 3 - 1 - 6, - . . | 2 - - - . . . . | ' +
+      '. | . | . | . | 6 - - 5 3 - - - | 4 - 2 - . . . . | 1 - - - 4 - 6 - | 5 - - - . . . . | ' +
+      '1 - . 3 5 - 4 3 | . 2 1 - . . 1 - | 2 - 4 - 6 - . 5 | 4 - - - . . . . | 6 - - - 3 - 1 - | 7, - . 1 3 - 2 - | 4 - - 3 2 - - - | . . . . 2 - 1 -' },
+    alt: { ins: 'brass', v: .44, mel: '. | . | . | . | . | . | . | . | 1 - 5 . | 3 5 7 - | 7, - 4 . | 1 4 6 -' },
+    drum: { b: 'X.......x.......', t: '...x..x....x..x.', m: '......x........x', h: '..x.......x.....', crash: false, v: .51 }
+  },
+  iceCave: {
+    title: '氷晶のしずく', bpm: 82, bar: 12, root: 53, sc: 'min', vol: .84, rv: .54,
+    prog: '6 7 1 1 4 7 3 5 6 3 4 1 6 7 1 5 3 7 4 1 6 4 7 5^',
+    pad: { ins: 'gateAir', v: .8 },
+    bass: { ins: 'gateAir', pat: ['x-----f-----', 'x-----------'], v: 1.28 },
+    arp: { ins: 'gateHarp', pat: ['0 2 3 4 . 3', '0 2 3 5 . 4', '0 1 2 3 . 2', '0 2 3 4 . .'], v: .66, dl: .2 },
+    lead: { ins: 'bell', oct: 1, v: .72, dl: .18, mel:
+      '3 . 1 6 . . | 4 . 2 7 . . | 5 . 3 1 . . | . | . | . | . | . | ' +
+      '1 . 3 6 . 5 | 3 . . . . . | 4 . 6 4 . 2 | 3 . . . . . | . | . | 5 . 3 1 . . | 2 . . . . . | ' +
+      '3 . 5 7 . . | . | 6 . 4 1 . . | . | 3 . 1 6, . . | 1 . . 4 . . | 2 . . . . . | . ' },
+    alt: { ins: 'pipe', oct: 1, v: .62, mel:
+      '. | . | . | . . 1 2 - 3 | 4 - - 6 - 5 | 4 - - 2 - - | 3 - 2 7, - - | 5, - - . . . | . | . | . | . | 6 - 5 3 - - | 4 - 5 7 - - | 5 - - 3 - - | . | . | 2 - - 4 - - | . | 3 - 2 1 - - | . | . | 4 - 3 2 - - | 5 - - . . .' }
+  },
+  depths: {
+    title: '星の沈む淵', bpm: 96, root: 48, sc: 'hmin', vol: .79, rv: .48,
+    prog: '1 1 6 4 5 6 4 5 1 7 6 5 4 1 2 5 6 4 1 5 6 2 5 5',
+    pad: { ins: 'dark', v: .48 },
+    bass: { ins: 'cello', pat: ['x-----o-x---f---', 'x-------.---f---', 'x---f---o---t---', 'x---.---f---.---'], v: .82 },
+    arp: { ins: 'gateHarp', pat: ['0 . 2 . . 3 . 2', '0 . 3 . 4 . . .', '0 . 2 . . 3 . 4', '0 . . . 2 . 3 .'], v: .56, dl: .23 },
+    lead: { ins: 'choir', oct: 1, v: .93, mel:
+      '1 - - - . . 2 - | 3 - - - . . . . | 1 - - - 6, - - - | 4 - - - . . . . | 2 - - - . 1 7, - | 1 - - - . . . . | . | . | ' +
+      '5 - - - 3 - 1 - | 2 - - - 7, - - - | 1 - - - 3 - - - | 2 - - - . . . . | . | . | . | . | ' +
+      '6 - - - 5 - 3 - | 4 - - - . . 1 - | 3 - - - 5 - - - | 2 - - - 7, - - - | 1 - - - 6, - - - | 2 - - - . . 4 - | 5 - - - . . . . | .' },
+    alt: { ins: 'bell', oct: 1, v: .5, dl: .16, mel: '. | . | . | . | . | . | 4 . 1 . | 2 . . . | . | . | . | . | 4 . 6 . | 5 . 3 . | 2 . 4 . | 7, . . . | . | . | . | . | . | . | . | 7, . . .' },
+    drum: { b: 'X.......x.......', m: '......x......x..', crash: false, v: .41 }
+  },
   skelking: {
     title: '骸骨王の葬列', bpm: 126, root: 50, sc: 'hmin', vol: 1, rv: 0.35,
     prog: '1 1 6 5 1 4 5 5',
@@ -358,7 +438,10 @@ const BGM = { o: null, sg: null, grp: null, step: 0, nextT: 0, tempo: 1, rage: f
 function bgmReady() {
   const c = SND.ctx;
   if (!c) return null;
-  if (!BGM.o || BGM.o.c !== c) BGM.o = bgmGraph(c, c.destination);
+  if (!BGM.o || BGM.o.c !== c) {
+    try { BGM.o = bgmGraph(c, c.destination); }
+    catch (error) { console.warn('BGMを初期化できませんでした', error); return null; }
+  }
   return BGM.o;
 }
 // 遊んでいる間は普通の大きさ、一時停止や選択画面では小さく、音楽オフや別のタブでは消す
@@ -369,8 +452,8 @@ function bgmPlay(id) {
   bgmStop(0.3);
   const now = o.c.currentTime;
   o.delay.delayTime.setValueAtTime(60 / sg.bpm * 0.75, now);
-  Object.assign(BGM, { sg, grp: bgmGroup(o, sg, 0), step: 0, nextT: now + 0.8, tempo: 1, rage: false, lvl: -1 });
-  if (SAVE.music) toast('♪ ' + sg.title, '#c9b6ff');
+  Object.assign(BGM, { sg, grp: bgmGroup(o, sg, 0), step: 0, nextT: now + (BOSS_BY_ID[id] ? 0.8 : 0.08), tempo: 1, rage: false, lvl: -1 });
+  if (SAVE.music && id !== 'gate') toast('♪ ' + sg.title, '#c9b6ff');
 }
 function bgmRage() { if (BGM.sg && !BGM.rage) { BGM.rage = true; BGM.tempo = 1.08; } }
 function bgmStop(fade = 1, win = false) {
@@ -388,7 +471,7 @@ function bgmTick() {
   if (!o || !BGM.sg || o.c !== SND.ctx) return;
   const now = o.c.currentTime, lv = bgmLevel();
   if (lv !== BGM.lvl) { bgmFade(BGM.grp, lv, BGM.lvl < 0 ? 0.3 : 0.12, now); BGM.lvl = lv; }
-  if (!SAVE.music) { BGM.nextT = 0; return; }
+  if (!SAVE.music || document.hidden) { BGM.nextT = 0; return; }
   if (BGM.nextT < now) BGM.nextT = now + 0.03; // 止まっていたら、今から続ける
   const spb = 60 / (BGM.sg.bpm * BGM.tempo) / 4;
   while (BGM.nextT < now + 0.2) { bgmStep(o, BGM.sg, BGM.grp, BGM.step++, BGM.nextT, spb, BGM.rage); BGM.nextT += spb; }

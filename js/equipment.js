@@ -217,10 +217,25 @@ const equipmentIcon = (() => {
   document.body.insertAdjacentHTML('beforeend',
     '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + metals + defs + '</defs></svg>');
 
-  return ({ name, slot, dtype }) => {
-    const key = keys.find(kind => name.endsWith(kind)) || fallback[slot];
-    const color = DT[dtype]?.c || '#ff4b5c';
+  const kindOf = it => keys.find(kind => it.name.endsWith(kind)) || fallback[it.slot];
+  const gemColor = it => DT[it.dtype]?.c || '#ff4b5c';
+  function icon(it) {
     return '<svg class="gear-art" viewBox="0 0 64 64" width="48" height="48" aria-hidden="true" focusable="false" ' +
-      'stroke-linecap="round" stroke-linejoin="round" color="' + color + '"><use href="#' + ids[key] + '"/></svg>';
+      'stroke-linecap="round" stroke-linejoin="round" color="' + gemColor(it) + '"><use href="#' + ids[kindOf(it)] + '"/></svg>';
+  }
+
+  // 戦闘用の画像には外部の <use> を含めず、同じ原画・宝石色ごとに一度だけ読み込む。
+  const sprites = new Map();
+  icon.sprite = it => {
+    const key = kindOf(it), color = gemColor(it), id = key + color;
+    if (!sprites.has(id)) {
+      const img = new Image();
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 64 64" ' +
+        'stroke-linecap="round" stroke-linejoin="round" color="' + color + '"><defs>' + metals + '</defs>' + drawings[key] + '</svg>';
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      sprites.set(id, img);
+    }
+    return sprites.get(id);
   };
+  return icon;
 })();

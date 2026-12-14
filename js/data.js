@@ -178,11 +178,11 @@ const BOSS_TIERS = [0, 1, 2, 3].map(k => BOSSES.filter(b => b.tier === k).map(b 
 
 // ---- 区域の見た目（5ウェーブごとに変わる）----
 const THEMES = [
-  { name: '石の回廊',   f1: '#2c2731', f2: '#312b37', line: '#1a161e', wall: '#4a4152', wallTop: '#5d5367', light: '#ffb45e' },
-  { name: '骨の墓所',   f1: '#2e2b25', f2: '#34302a', line: '#1b1915', wall: '#5b5444', wallTop: '#706852', light: '#cfe87e' },
-  { name: '溶岩の坑道', f1: '#33211d', f2: '#3b2620', line: '#1d110d', wall: '#5e3125', wallTop: '#77402f', light: '#ff7a36' },
-  { name: '氷の洞',     f1: '#1f2a33', f2: '#24313b', line: '#121a20', wall: '#3d5768', wallTop: '#4f6f84', light: '#9fe2ff' },
-  { name: '深淵',       f1: '#1e1727', f2: '#241c2f', line: '#110c17', wall: '#3f2e57', wallTop: '#53406f', light: '#c58cff' },
+  { name: '石の回廊', music: 'arcade',   f1: '#2c2731', f2: '#312b37', line: '#1a161e', wall: '#4a4152', wallTop: '#5d5367', light: '#ffb45e' },
+  { name: '骨の墓所', music: 'crypt',   f1: '#2e2b25', f2: '#34302a', line: '#1b1915', wall: '#5b5444', wallTop: '#706852', light: '#cfe87e' },
+  { name: '溶岩の坑道', music: 'magma', f1: '#33211d', f2: '#3b2620', line: '#1d110d', wall: '#5e3125', wallTop: '#77402f', light: '#ff7a36' },
+  { name: '氷の洞', music: 'iceCave',     f1: '#1f2a33', f2: '#24313b', line: '#121a20', wall: '#3d5768', wallTop: '#4f6f84', light: '#9fe2ff' },
+  { name: '深淵', music: 'depths',       f1: '#1e1727', f2: '#241c2f', line: '#110c17', wall: '#3f2e57', wallTop: '#53406f', light: '#c58cff' },
 ];
 
 // ---- 装備 ----
