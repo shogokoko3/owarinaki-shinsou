@@ -292,7 +292,8 @@ h1, h2, h3, h4 { color: #edf0e8; }
 }
 .logotype {
   display:flex; align-items:center; gap:1em; margin-top:.46em; color:#ffe6ad;
-  letter-spacing:.31em; font:600 min(3cqw,1.58dvh) Georgia,serif;
+  letter-spacing:.2em; font:600 min(2.87cqw,1.48dvh) Georgia,serif;
+  text-transform:uppercase; white-space:nowrap;
 }
 .logotype::before,.logotype::after {
   content:''; flex:1; height:.64em; background:linear-gradient(90deg,#cc965a33,#ffe1a2);
@@ -1329,7 +1330,12 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #soundList button[data-track^="home"] em { font:800 22px var(--mincho); text-align:center; }
 #soundList i { border-left:11px solid #e2c281; border-block:7px solid transparent; justify-self:center; }
 #soundList [aria-pressed=true] i { border:0; width:12px; height:12px; background:#ffe6a9; }
+.listening { flex:1; min-width:0; }
 #soundNow { color:var(--teal); font-size:13px; }
+#pianoProgress:not([hidden]) { display:flex; align-items:center; gap:8px; }
+#pianoSeek { flex:1; min-width:0; height:36px; margin:0; accent-color:#edc67e; touch-action:none; cursor:pointer; }
+#pianoTime { font-size:12px; white-space:nowrap; color:#c9dbe0; }
+#soundRoom footer:has(#pianoProgress:not([hidden])) { padding-block:8px 4px; }
 #soundStop { min-width:72px; }
 @media (max-width:370px) {
   #routeList button,#soundList button { padding:8px 6px; gap:4px; }

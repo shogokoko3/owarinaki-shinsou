@@ -1,5 +1,7 @@
 # 終わりなき深淵
 
+**No Dawn Beneath the Gate**
+
 魔物が押し寄せる地下迷宮で、何ウェーブ生き残れるかを競う見下ろし型のハクスラ・サバイバルゲームです。
 
 遊ぶ: https://shogokoko3.github.io/owarinaki-shinsou/
@@ -37,9 +39,11 @@
 
 ## 試聴と動作確認
 
-[ホームの5候補](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦28曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
+[ホーム曲のピアノ案 F〜J](https://shogokoko3.github.io/owarinaki-shinsou/?music=piano) ・ [前の5案 A〜E](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦28曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
 
-設定の「楽曲を試聴する」でも曲を選べます。タップした曲をループし、もう一度タップすると停止します。試聴はBGM設定から独立しており、正式なテーマ曲を変更しません。
+設定の「楽曲を試聴する」でも曲を選べます。タップした曲をループし、もう一度タップすると停止します。試聴はBGM設定から独立しており、正式なテーマ曲を変更しません。ピアノ案は曲を選んだ時だけ読み込まれ、下のバーで再生位置を変更できます。
+
+ピアノの5曲はオリジナルの譜面を、[FreePats Upright Piano KW](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW)（Gonzalo、Roberto、CC0）の録音からステレオ音源にしました。再生成は Python 3.12 と numpy、av、imageio-ffmpeg を用意し、SFZ+FLAC 版を展開して `python tools/render_piano.py <samplesを含むフォルダ>` を実行します。末尾に `F` や `GJ` を指定すると、その曲だけを書き出せます。
 
 - `node tests/descent.cjs` で進行、再開、報酬、試練、楽曲データを検証できます。
 - `node tests/descent.cjs --battle 0` で初期状態、`node tests/descent.cjs --battle 1 --trials` で育成最大の8職業を試します。試練は5区域、3種、難度1・10・20を抜粋。1秒30回更新で、レベル選択3秒、装備交換4秒、出発等25秒を加えた参考値です。実際の利用者の継続時間を計測するものではありません。

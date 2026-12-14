@@ -5,7 +5,7 @@ const source=['data','descent','core','training','allies','music','soundtrack'].
 const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
 const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function choiceHtml'));
 const test=fs.readFileSync(__filename,'utf8').replaceAll('\r','').split('// BODY\n').pop();
-require('node:vm').runInThisContext('(function checkCampaign(require){'+source+'\n'+roll+'\n'+test+'\n})')(require);
+require('node:vm').runInThisContext('(function checkCampaign(require, fs, path, __dirname){'+source+'\n'+roll+'\n'+test+'\n})')(require,fs,path,__dirname);
 process.exit(0);
 // BODY
 
@@ -19,11 +19,23 @@ const empty=()=>Training.load({mastery:{},autoSalv:-1,keepUp:true,bestiary:{},ev
 let SAVE=empty();
 const legacy=Training.load({gold:879,training:{warrior:{armor:5},all:{hp:8}}});
 assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
+const pianoFiles=new Set();
+assert.equal(SoundRoom.albums.piano.map(row=>row[1]).join(''),'FGHIJ');
+for (const [id,no] of SoundRoom.albums.piano) {
+  const track=PIANO_TRACKS[id];
+  assert(track.title && track.hint && track.bpm>0 && !SONGS[id]);
+  const file=path.join(__dirname,'../audio/piano',no+'.mp3');
+  const data=fs.readFileSync(file);
+  assert(data.length>1e6 && data.includes(Buffer.from(track.title)),id);
+  pianoFiles.add(require('node:crypto').createHash('sha256').update(data).digest('hex'));
+}
+assert.equal(pianoFiles.size,5);
 assert.equal(SoundRoom.albums.home.length,5);
 assert.equal(SoundRoom.albums.area.length,20);
 assert.equal(SoundRoom.albums.boss.length,28);
 const scores=new Set();
 for(const [id] of Object.values(SoundRoom.albums).flat()){
+  if(PIANO_TRACKS[id])continue;
   const song=SONGS[id];assert(song && song.title,id);
   const bars=song.prog.split(' ').length;
   const events=songCompile(song);

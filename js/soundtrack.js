@@ -1,6 +1,6 @@
 
 'use strict';
-// 自作のテーマ候補。試聴と本編は同じ譜面と音源を使う。
+// 自作のテーマ候補 A〜E とダンジョン曲は本編と同じ音源で演奏する。
 Object.assign(SCALES,{dor:[0,2,3,5,7,9,10],maj:[0,2,4,5,7,9,11]});
 Object.assign(INS,{
   felt:{osc:[{w:'sine'},{w:'sine',d:-3,g:.31},{w:'triangle',m:2.002,g:.31},{w:'sine',m:3.007,g:.15},{w:'sine',m:5.04,g:.046}],
@@ -141,41 +141,93 @@ REGION_SCORES.forEach((row,i)=>{
 // 終幕は静かな冒頭を、弦と金管の掛け合いで回収する。
 Object.assign(SONGS.warden20,{bpm:148,pad:{ins:'choir',v:1.18},lead:{...SONGS.warden20.lead,ins:'strings',v:1.1},
   alt:{...SONGS.warden20.alt,ins:'brass',v:.86},arp:{...SONGS.warden20.arp,ins:'gateHarp',v:.87}});
+// ピアノの候補は試聴時に選んだ1曲だけを読み込む。通常プレイでは通信しない。
+const PIANO_TRACKS = {
+  homeF:{title:'門の下に朝は来ない',hint:'静寂と余韻の夜想曲',bpm:68},
+  homeG:{title:'灯りを継ぐ者',hint:'希望を運ぶアルペジオ',bpm:92},
+  homeH:{title:'影の足音',hint:'迫りくる低音のリズム',bpm:126},
+  homeI:{title:'仮面たちの夜会',hint:'妖しいワルツ',bpm:104},
+  homeJ:{title:'深淵に星を灯す',hint:'重厚な和音と高鳴り',bpm:79}
+};
 const SoundRoom=(()=>{
   const albums={
+    piano:Object.entries(PIANO_TRACKS).map(([id,track])=>[id,id.slice(-1),track.hint]),
     home:HOME_SCORES.map(([id,title,hint],i)=>[id,String.fromCharCode(65+i),hint]),
     area:THEMES.map((z,i)=>[z.music,'W'+(i*5+1)+'–'+(i*5+5),z.name]),
     boss:BOSSES.map(b=>[b.id,'W'+(b.tier+1)*5,b.name])
   };
-  let playing='',previous=false;
+  const song=id=>PIANO_TRACKS[id]||SONGS[id];
+  const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+  let playing='',previous=false,piano=null;
+  function progress() {
+    const seek=$('pianoSeek');
+    if (!piano || !Number.isFinite(piano.duration)) {
+      seek.disabled=true;seek.value=0;seek.removeAttribute('aria-valuetext');
+      $('pianoTime').textContent='–:–– / –:––';
+      return;
+    }
+    seek.disabled=false;seek.max=piano.duration;seek.value=piano.currentTime;
+    $('pianoTime').textContent=clock(piano.currentTime)+' / '+clock(piano.duration);
+    seek.setAttribute('aria-valuetext',$('pianoTime').textContent);
+  }
   function refresh() {
     for(const b of $('soundList').children)b.setAttribute('aria-pressed',b.dataset.track===playing);
-    $('soundNow').textContent=playing?'再生中　'+SONGS[playing].title:'曲をタップして試聴';
+    $('soundNow').textContent=playing?'再生中　'+song(playing).title:'曲をタップして試聴';
     $('soundStop').disabled=!playing;
+    progress();
+  }
+  function stop(){
+    if(piano){
+      const audio=piano;piano=null;
+      audio.onloadedmetadata=audio.ontimeupdate=audio.onerror=audio.onplaying=null;
+      audio.pause();audio.removeAttribute('src');audio.load();
+    }
+    bgmStop(.18);playing='';refresh();
+  }
+  function playPiano(id){
+    const audio=new Audio();
+    piano=audio;playing=id;refresh();
+    $('soundNow').textContent='読み込み中　'+song(id).title;
+    const failed=()=>{
+      if(piano!==audio)return;
+      stop();$('soundNow').textContent='再生できません。もう一度タップしてください';
+    };
+    audio.loop=true;
+    audio.onloadedmetadata=audio.ontimeupdate=progress;
+    audio.onplaying=refresh;
+    audio.onerror=failed;
+    audio.src='audio/piano/'+id.slice(-1)+'.mp3';
+    audio.play().catch(failed);
   }
   function list(album){
+    stop();
+    $('pianoProgress').hidden=album!=='piano';
     for(const b of $('soundRoom').querySelectorAll('[data-album]'))b.setAttribute('aria-pressed',b.dataset.album===album);
     $('soundList').innerHTML=albums[album].map(([id,no,hint])=>`<button type="button" data-track="${id}">
-      <em>${no}</em><span><b>${SONGS[id].title}</b><small>${hint} ・ ${SONGS[id].bpm} BPM</small></span>
+      <em>${no}</em><span><b>${song(id).title}</b><small>${hint} ・ ${song(id).bpm} BPM</small></span>
       <i aria-hidden="true"></i></button>`).join('');
     $('soundList').scrollTop=0;
     refresh();
   }
   function open(album){
     previous=BGM.sg===SONGS.gate;
-    bgmStop(.25);list(album);$('soundRoom').showModal();
+    list(album);$('soundRoom').showModal();
   }
-  function stop(){bgmStop(.18);playing='';refresh();}
   function init(){
-    $('listen').onclick=()=>{ $('settings').close();open('home'); };
+    $('listen').onclick=()=>{ $('settings').close();open('piano'); };
     $('soundClose').onclick=()=>$('soundRoom').close();
     $('soundRoom').onclose=()=>{stop();if(previous)menuMusic();};
     $('soundStop').onclick=stop;
-    for(const b of $('soundRoom').querySelectorAll('[data-album]'))b.onclick=()=>list(b.dataset.album);
+    $('pianoSeek').oninput=e=>{if(piano){piano.currentTime=Number(e.target.value);progress();}};
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&piano)stop();});
+    for(const b of $('soundRoom').querySelectorAll('[data-album]')){
+      b.onclick=()=>{if(b.getAttribute('aria-pressed')!=='true')list(b.dataset.album);};
+    }
     $('soundList').onclick=e=>{
       const b=e.target.closest('[data-track]');if(!b)return;
-      const id=b.dataset.track;
-      if(id===playing){stop();return;}
+      const id=b.dataset.track,wasPlaying=id===playing;
+      stop();if(wasPlaying)return;
+      if(PIANO_TRACKS[id]){playPiano(id);return;}
       unlockAudio();bgmPlay(id);playing=BGM.sg===SONGS[id]?id:'';refresh();
       if(!playing)$('soundNow').textContent='音源を開始できませんでした';
     };
