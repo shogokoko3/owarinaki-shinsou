@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=bag1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=growth1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -68,6 +68,7 @@
     <div class="heroes" id="titleHeroes" aria-label="冒険者を選ぶ"></div>
     <div class="title-actions">
       <button class="btn primary big" id="btnStart" type="button" disabled>読み込み中…</button>
+      <button class="btn train-entry" data-train type="button" disabled>育成<small data-balance></small></button>
       <button class="btn big" id="openBook" type="button" disabled>魔物図鑑</button>
     </div>
     <p class="keys desktop">WASD・矢印　移動　　 Space　スキル　　 E　装備　　 Esc　一時停止</p>
@@ -102,7 +103,10 @@
       <article id="classDetail" class="detail"></article>
     </div>
   </div>
-  <footer class="gobar"><button id="btnGo" class="btn primary big" type="button">挑む</button></footer>
+  <footer class="gobar">
+    <button class="btn train-entry" type="button" data-train>育成<small data-balance></small></button>
+    <button id="btnGo" class="btn primary big" type="button">挑む</button>
+  </footer>
 </section>
 
 <!-- レベルアップ -->
@@ -152,7 +156,7 @@
     </nav>
     <div class="bagpane items-pane" data-bagpane="items">
       <div id="inventoryList" class="bag-scroll">
-        <h3>装備中</h3>
+        <div class="sale-estimate"><h3>装備中</h3><span id="sellEstimate"></span></div>
         <div class="equip" id="equipSlots"></div>
         <div class="bag-label"><h3>かばん <span id="bagCount"></span></h3><span id="bagHint" hidden><span>強化率順</span>ダブルタップで装備</span></div>
         <div id="bagGrid" class="baggrid"></div>
@@ -164,7 +168,7 @@
       <div class="salv">
         <section>
           <h3>自動分解</h3>
-          <p>拾ったときに経験値に変えます。設定は次の冒険にも引き継がれます。</p>
+          <p>拾ったときに経験値に変えます。分解した品は換金されません。設定は次の冒険にも引き継がれます。</p>
           <label class="quality">対象の品質<select id="autoSalv"></select></label>
         </section>
         <label class="protect"><input type="checkbox" id="keepUp"><span>強化候補（▲）を保護<small>自動分解と一括分解の対象から外します。</small></span></label>
@@ -199,6 +203,7 @@
         <button class="btn" id="btnMusic" type="button">ボス戦の曲：オン</button>
         <button class="btn danger" id="btnGiveUp" type="button">冒険をあきらめる</button>
       </div>
+      <p class="retire-note">途中であきらめると、装備は換金されません。</p>
     </div>
     <footer class="pause-actions">
       <button class="btn" id="btnOpenBag" type="button">装備を見る</button>
@@ -214,6 +219,10 @@
       <header class="result-head"><h2 id="overTitle">冒険の結果</h2><span id="recordMark" hidden>自己ベスト更新</span></header>
       <div class="result-hero"><canvas id="resultHero" width="240" height="240"></canvas><div id="overSub"></div></div>
       <div id="overStats"></div>
+      <section class="sale">
+        <div><div id="saleTotal"></div><button data-train class="btn" type="button">育成へ</button></div>
+        <details id="saleDetail"><summary></summary><div id="saleRows"></div></details>
+      </section>
       <section id="overMastery"></section>
     </div>
     <footer class="result-actions">
@@ -223,6 +232,26 @@
   </div>
 </section>
 
+<dialog id="training" aria-labelledby="trainHeading">
+  <header><h2 id="trainHeading">育成</h2><button type="button" class="btn ghost" id="closeTrain">閉じる</button></header>
+  <div class="train-body">
+    <div class="treasury">
+      <canvas width="196" height="196" id="trainHero" aria-hidden="true"></canvas>
+      <div><span>所持ゴールド</span><strong data-balance></strong></div>
+    </div>
+    <nav class="switcher" aria-label="育成の対象">
+      <button type="button" id="trainCommon" aria-pressed="true">全職業共通</button>
+      <button type="button" id="trainJob" aria-pressed="false"></button>
+    </nav>
+    <p id="trainIntro"></p>
+    <div id="trainList"></div>
+    <p class="train-help">力尽きると装備中とかばんの品が自動で換金されます。高品質な品や深いウェーブで拾った品ほど高く売れます。</p>
+  </div>
+  <footer>
+    <p role="status" id="trainInfo"></p>
+    <button class="btn primary" type="button" id="trainBuy" disabled>強化する項目を選択</button>
+  </footer>
+</dialog>
 </main>
 
 <dialog id="turnPhone" aria-labelledby="turnTitle" aria-describedby="turnInfo">
@@ -242,31 +271,33 @@
   const book = document.getElementById('openBook');
   const scripts = [
     ['js/data.js?v=fix1', () => typeof CLS !== 'undefined'],
-    ['js/core.js?v=fx1', () => typeof update === 'function'],
-    ['js/art.js?v=fx1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=fx1', () => typeof draw === 'function'],
+    ['js/core.js?v=growth1', () => typeof update === 'function'],
+    ['js/art.js?v=growth1', () => typeof Art !== 'undefined'],
+    ['js/render.js?v=growth1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=fix1', () => typeof bgmTick === 'function'],
     ['js/gallery.js?v=fix1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=gear1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=bag1', () => typeof initInventory === 'function'],
-    ['js/ui.js?v=gear1', () => typeof init === 'function']
+    ['js/inventory.js?v=growth1', () => typeof initInventory === 'function'],
+    ['js/training.js?v=growth1', () => typeof Training !== 'undefined'],
+    ['js/ui.js?v=growth1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@fdeb1d9c17f7c6a0c0b82a24e88929b7822ffff8/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@5a1ee2cfe2fee658ba1fbe9c190b1798b224d801/';
   const integrity = {
-    'style.css?v=bag1': 'sha256-tIDt5rsY8yGHJvuOjdGowZmvdH5aQytwpeZ+n/X50Ek=',
+    'style.css?v=growth1': 'sha256-YTBgemlgjL+FASN2sRZywb9V2FXL11yCciNTBRwHuEI=',
     'js/equipment.js?v=gear1': 'sha256-sYmAhRNwM7e1dMv+hTSy5Elk4jvnkq9cnHKDAEDUX48=',
-    'js/art.js?v=fx1': 'sha256-wVHjdPLVYVszggb6nElNiGDbNU1ZwBIUBI9tVWILLmA=',
-    'js/core.js?v=fx1': 'sha256-9plGptkvL6pjB1z3Cj0GXkkMhAo6Rq2dB5mkqw3eSrM=',
+    'js/art.js?v=growth1': 'sha256-55odQJCUgz8x2SyVTdFNw4fGu6jzlBmWciWDjnaibqs=',
+    'js/core.js?v=growth1': 'sha256-Mu6ttyWpDaXvegRUZw1z0WPYKwad6L9pSvy1BtdlUQc=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=fix1': 'sha256-8TlDymXryt6/K0tiAMu/onVA9zijhPZcB9nGRiHglJQ=',
     'js/gallery.js?v=fix1': 'sha256-T8LOoFkLBkqwPbwr3T9IAvYSSYCe04eaRhQhac+b8pw=',
-    'js/inventory.js?v=bag1': 'sha256-zrxZqdRtZu6iM+5lM2xAvB8GS56YPpiCGYUvWnuBKXI=',
+    'js/inventory.js?v=growth1': 'sha256-1HR3mSVZ5Elv/qlPx4G5oI6AzFuTii9KYFrqGpdZrDc=',
     'js/music.js?v=fix1': 'sha256-/fOBWZDCat3iFA0iXQDsIpkoVQ608Y0rcnraYOoivno=',
-    'js/render.js?v=fx1': 'sha256-BnnsQji8oTCUPg619SAAKN2aSdGpwR+UcPe1wniBsBQ=',
-    'js/ui.js?v=gear1': 'sha256-upGDUU5/9duxuR0DqhlP2t6747fmdORBtxKjj3PZi4Q='
+    'js/render.js?v=growth1': 'sha256-wbopxLivbdd2eIO37aV2zOcjWHm4iiiEYvp1KMABpYk=',
+    'js/training.js?v=growth1': 'sha256-gY8eIByBpl4HYfDHzmcYG+VM0IV4H8g40B2Y8UjTDhg=',
+    'js/ui.js?v=growth1': 'sha256-yiTSAJr55S2jMhMTEgfP9wdOWFlawMHUnCgMe7+RdD8='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
