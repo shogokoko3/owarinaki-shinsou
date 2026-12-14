@@ -1325,6 +1325,14 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #soundRoom { inset:auto 0 max(14px,calc(var(--sb) + 8px)); max-height:min(570px,79dvh); }
 #soundRoom::backdrop { background:linear-gradient(transparent,#030c1570 50%); backdrop-filter:none; }
 #soundRoom .switcher button { min-height:44px; font-size:14px; }
+#bossPhase { display:flex; padding:8px 10px 0; gap:6px; }
+#bossPhase button {
+  flex:1; min-height:44px; border-radius:8px; border:1px solid #415a66;
+  font-weight:700; background:#0d1c26; color:#c1d1da;
+}
+#bossPhase small { display:inline; margin-left:5px; font-weight:400; color:inherit; }
+#phaseCalm[aria-pressed=true] { background:#234741; color:#beffed; border-color:#77cab4; }
+#phaseFury[aria-pressed=true] { background:#592a25; color:#ffd6a9; border-color:#fb8967; }
 #soundList button { grid-template-columns:62px 1fr 22px; }
 #soundList button[data-track^="home"] { grid-template-columns:42px 1fr 22px; }
 #soundList button[data-track^="home"] em { font:800 22px var(--mincho); text-align:center; }

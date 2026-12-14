@@ -18,6 +18,15 @@ const SCALES = {
 // cut/ft/q: フィルター、fs/fd: フィルターの初めの倍率と戻る時間、dist: 歪み
 // a/d/s/r: 音量の立ち上がり・減衰・持続・余韻、vib: [深さ(セント), 速さ, かかり始め]、gl: 出だしの音程の倍率、ring: 長さに関係なく d まで鳴らす
 const INS = {
+  // ボス戦用。低弦の短い弓、倍音が開く金管、左右に広がる弦楽の旋律。
+  spiccato: { osc:[{w:'sawtooth',d:-5},{w:'triangle',d:5,g:.92},{w:'sawtooth',m:2,g:.35}],
+    cut:840,fs:3.1,fd:.065,a:.006,d:.14,s:.09,r:.07,v:.054 },
+  horns: { osc:[{w:'sawtooth',d:-6},{w:'sawtooth',d:7,g:.75},{w:'triangle',m:.5,g:.6}],
+    cut:2050,fs:.24,fd:.066,q:.4,a:.021,d:.21,s:.76,r:.13,vib:[6,5,.34],v:.051 },
+  violins: { osc:[{w:'sawtooth',d:-9},{w:'sawtooth',d:8,g:.83},{w:'triangle',d:2,g:.64}],
+    cut:2750,fs:.53,fd:.084,q:.38,a:.024,d:.22,s:.78,r:.14,vib:[10,5.4,.22],v:.047 },
+  iron: { osc:[{w:'sawtooth',d:-5},{w:'triangle',m:2,g:.63}],dist:2.3,
+    cut:710,fs:2.5,fd:.08,q:.42,a:.005,d:.14,s:.49,r:.068,v:.082 },
   cello: { osc: [{ w: 'triangle' }, { w: 'sawtooth', g: .28 }, { w: 'sine', m: 2, g: .44 }], cut: 570, fs: 2, fd: .12, a: .014, d: .31, s: .42, r: .19, v: .089 },
   pipe: { osc: [{ w: 'sine' }, { w: 'triangle', g: .3, d: -5 }, { w: 'sine', m: 2, g: .19 }], a: .072, d: .23, s: .56, r: .33, vib: [8, 4.7, .32], v: .056 },
   gateAir: { osc: [{ w: 'sine', d: -4 }, { w: 'sawtooth', d: 6, g: .22 }, { w: 'triangle', g: .2, m: 2 }], cut: 680, q: .25, a: .63, d: .74, s: .67, r: 1.42, v: .023 },
@@ -52,6 +61,7 @@ const INS = {
 // arp.pat: 和音の何番目の音か（3以上は1オクターブ上）、c は和音ごと
 // lead/alt.mel: 音階の度数（' で1オクターブ上、, で下、# b で半音上げ下げ）、- のばす、. 休み。| で小節を区切る
 // drum: k バスドラ / s スネア / h ハイハット / o 開いたハイハット / t 低いタム / m 高いタム / b 和太鼓 / r リム / p 手拍子 / c シンバル（X は強く）
+//       war 大太鼓 / field 軍楽スネア / impacts 合奏の一撃を入れる小節（先頭を0とする）
 //       fill は最後の小節のスネア、bar は1小節の長さ（16分音符の数。12なら3拍子）
 const SONGS = {
   gate: {
@@ -129,107 +139,6 @@ const SONGS = {
     alt: { ins: 'bell', oct: 1, v: .5, dl: .16, mel: '. | . | . | . | . | . | 4 . 1 . | 2 . . . | . | . | . | . | 4 . 6 . | 5 . 3 . | 2 . 4 . | 7, . . . | . | . | . | . | . | . | . | 7, . . .' },
     drum: { b: 'X.......x.......', m: '......x......x..', crash: false, v: .41 }
   },
-  skelking: {
-    title: '骸骨王の葬列', bpm: 126, root: 50, sc: 'hmin', vol: 1, rv: 0.35,
-    prog: '1 1 6 5 1 4 5 5',
-    pad: { ins: 'organ', v: 0.8 },
-    bass: { ins: 'sub', pat: 'x.....x.x.......' },
-    arp: { ins: 'harpsi', pat: '0 . 2 . 1 . 2 . 3 . 2 . 1 . 2 .', oct: 1, v: 0.8 },
-    lead: { ins: 'brass', oct: 1, mel: "5 - - 4 3 - 2 - | 1 - 2 3 4 - 3 - | 6 - - 5 4 - 3 - | 2 - 7, - 5, - - - | 5 - - 4 3 - 2 - | 4 - 6 - 1' - 6 - | 5 - 7 - 2' - 1' 7 | 7 - - - 5 - . ." },
-    alt: { ins: 'bell', oct: 0, v: 0.9, mel: '1 . . . . . . . | . | . | . | 1 . . . . . . . | . | . | .' },
-    drum: { k: 'x.......x.......', s: '....x.......x.xx', fill: 'x.x.x.x.xxxxXXXX' },
-  },
-  slimequeen: {
-    title: 'ぬめる女王の円舞曲', bpm: 168, bar: 12, root: 48, sc: 'hmin', vol: 1.8, rv: 0.25,
-    prog: '1 1 4 5 1 6 4 5 6 6 4 4 1 1 5 5',
-    bass: { ins: 'boing', pat: 'x...........' },
-    arp: { ins: 'pluck', pat: '. . . . c . . . c . . .', v: 0.8 },
-    lead: { ins: 'bubble', oct: 1, mel: "5 - 3 - 1 - | 2 3 2 - 7, - | 4 - 6 - 1' - | 7 - 2' - 5 - | 5 6 5 4 3 1 | 6 - 1' - 3' - | 1' - 6 - 4 - | 7 1' 2' - 7 - | 1' - 6 - 3 - | 4 3 4 - 6 - | 6 - 4 - 1 - | 2 3 4 - 6 - | 5 - 1' - 5 - | 3 4 5 - 1 - | 7, 1 2 - 5 - | 7 - - - 5 -" },
-    drum: { k: 'x...........', h: '....x...x...', fill: '....x.x.xxxx' },
-  },
-  goblinking: {
-    title: '略奪団の戦太鼓', bpm: 156, root: 45, sc: 'min', vol: 0.83, rv: 0.2,
-    prog: '1 1 7 1 1 1 6 7',
-    bass: { ins: 'bass', pat: 'x..x..x.x..x..x.', oct: 0 },
-    arp: { ins: 'pluck', pat: '. . c . . . c . . . c . . . c .', oct: 1, v: 0.5 },
-    lead: { ins: 'reed', oct: 2, mel: "1 - 1 3 4 - 3 1 | 5 - 4 3 1 - . . | 2 - 2 4 5 - 4 2 | 1 - - - . . 5, 7, | 1 - 1 3 4 - 3 1 | 5 - 7 - 1' - 7 5 | 6 - 5 4 3 - 1 3 | 2 - 4 - 5 - 7 -" },
-    drum: { b: 'x..x..x...x.x...', t: '....x.......x.x.', h: 'x.x.x.x.x.x.x.x.', fill: 'x.x.x.x.xxxxxxxx' },
-  },
-  flamebeast: {
-    title: '灼熱の咆哮', bpm: 168, root: 52, sc: 'phr', vol: 1, rv: 0.2,
-    prog: '1 2 1 2 6 7 1 2',
-    pad: { ins: 'power', pow: true, pat: 'c - - - c - - -', v: 0.8 },
-    bass: { ins: 'dbass', pat: 'x.x.xx.xx.x.xx.x' },
-    lead: { ins: 'saw', oct: 1, mel: "1 - 2 1 7, - 5, - | 2 - 3 2 1 - 7, - | 1 - 2 1 7, - 5, - | 2 - 3 4 5 - 6 - | 6 - 5 6 1' - 6 - | 7 - 6 7 2' - 1' 7 | 1' - - 7 6 5 4 3 | 2 - 3 - 2 - 1 -" },
-    drum: { k: 'x.x...x.x.x...x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', fill: 'x.x.x.x.XxXxXXXX' },
-  },
-  colossus: {
-    title: '山崩しの足音', bpm: 90, root: 50, sc: 'hmin', vol: 0.8, rv: 0.4,
-    prog: '1 1 6 6 4 4 5 5',
-    pad: { ins: 'choir', v: 1 },
-    bass: { ins: 'sub', pat: 'x-------x---x---' },
-    lead: { ins: 'brass', oct: 1, mel: '1 - - - 5, - - - | 1 - 2 - 3 - - - | 3 - - - 2 - 1 - | 6, - - - - - - - | 4 - - - 6 - - - | 5 - 4 - 3 - 2 - | 7, - - - 2 - - - | 5, - - - - - . .' },
-    drum: { b: 'x.......x.....x.', p: '........x.......', t: '..............xx', fill: 'x...x...x.x.xxxx' },
-  },
-  frostwyrm: {
-    title: '凍てつく鱗', bpm: 136, root: 47, sc: 'min', vol: 1, rv: 0.45,
-    prog: '1 6 3 7 1 6 4 5^',
-    pad: { ins: 'pad', oct: 1, v: 0.8 },
-    bass: { ins: 'sub', pat: 'x.......x.....x.' },
-    arp: { ins: 'bell', pat: '0 2 4 2 3 2 4 2 0 2 4 2 3 2 4 2', oct: 1, v: 0.35, dl: 0.3 },
-    lead: { ins: 'flute', oct: 2, dl: 0.25, mel: "1' - 7 5 - - 3 4 | 5 - - - 6 5 4 3 | 4 - 3 - 2 - 1 2 | 3 - - 2 1 - 7, - | 1' - 7 5 - - 3 4 | 5 - 6 - 1' - 2' - | 3' - 2' 1' 7 - 6 5 | #7 - - - 5 - - -" },
-    drum: { k: 'x.....x...x.....', s: '....x.......x...', h: '..x...x...x...x.', v: 0.7 },
-  },
-  abysseye: {
-    title: '覗く深淵', bpm: 108, root: 48, sc: 'loc', vol: 1, rv: 0.5,
-    prog: '1 1 2 2 6 6 5 2',
-    pad: { ins: 'dark', v: 1 },
-    bass: { ins: 'pulse', pat: 'x.x.x.x.x.x.x.x.' },
-    lead: { ins: 'theremin', oct: 1, dl: 0.3, mel: "5 - - - 4 - - - | 3 - 2 - 1 - - - | 2 - - - 4 - 6 - | 5 - - - - - - - | 6 - - - 1' - 7 - | 6 - 5 - 3 - - - | 5 - 7 - 2' - 1' - | 2' - - - - - . ." },
-    drum: { k: 'x..x............', r: '......x.......x.', crash: false, v: 0.9 },
-  },
-  thunderbird: {
-    title: '雷雲を裂いて', bpm: 176, root: 54, sc: 'min', vol: 1.16, rv: 0.2,
-    prog: '6 7 1 1 6 7 5^ 5^',
-    bass: { ins: 'bass', pat: 'x.o.x.o.x.o.x.o.' },
-    arp: { ins: 'chip', pat: '0 1 2 3 2 1 0 1 2 3 4 3 2 1 2 3', oct: 1, v: 0.8 },
-    lead: { ins: 'square', oct: 1, mel: "1' - 7 - 6 - 7 1' | 2' - 1' 7 5 - 7 - | 1' - - 5 3 - 5 - | 1' 2' 3' - 2' 1' 7 - | 3' - 2' - 1' - 2' 3' | 4' - 3' 2' 1' - 2' - | 5 - #7 - 2' - 5' - | 5' - - - - - . ." },
-    drum: { k: 'x...x...x...x...', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', o: '..x...x...x...x.', fill: 'XxXxXxXxXXXXXXXX' },
-  },
-  deathknight: {
-    title: '亡霊騎士の突撃', bpm: 144, root: 52, sc: 'hmin', vol: 1.06, rv: 0.3,
-    prog: '1 1 6 6 4 4 5 5',
-    pad: { ins: 'choir', v: 0.8 },
-    bass: { ins: 'bass', pat: 'x.xxx.xxx.xxx.xx' },
-    lead: { ins: 'saw', oct: 1, mel: "1 - 3 - 5 - 1' - | 7 - 1' 7 6 - 5 - | 6 - 5 6 1' - 6 - | 5 - - - 3 - - - | 4 - 6 - 1' - 3' - | 2' - 1' 7 6 - 4 - | 7 - 2' - 4' - 2' - | 5' - - 4' 2' - 7 -" },
-    drum: { k: 'x.xx....x.xx....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', fill: 'x.x.x.x.xxxxXXXX' },
-  },
-  demonlord: {
-    title: '玉座に灯る業火', bpm: 124, root: 48, sc: 'hmin', vol: 0.85, rv: 0.45,
-    prog: '1 6 4 5 1 6 2 5',
-    pad: { ins: 'choir', v: 0.9 },
-    bass: { ins: 'sub', pat: 'x.......x.x.....' },
-    arp: { ins: 'harpsi', pat: '0 1 2 3 2 1 0 1 2 3 4 3 2 1 2 1', oct: 1, v: 0.6 },
-    lead: { ins: 'brass', oct: 1, mel: "1' - - 7 1' - 5 - | 6 - - 5 6 - 3 - | 4 - 6 - 1' - 3' - | 2' - 7 - 5 - - - | 3' - 2' 1' 7 - 1' - | 6 - 1' - 3' - 1' - | 2 - 4 - 6 - 4 - | 7 - - - 2' - - -" },
-    drum: { k: 'x.......x.......', b: 'x.....x.x.......', s: '....x.......x...', fill: 'x.x.x.x.xxxxXXXX' },
-  },
-  hydra: {
-    title: '毒沼の三つ首', bpm: 132, root: 50, sc: 'pdom', vol: 0.89, rv: 0.3,
-    prog: '1 1 2 1 7 7 2 1',
-    pad: { ins: 'dark', pow: true, v: 0.8 },
-    bass: { ins: 'sub', pat: 'x..x..x.x..x..x.' },
-    lead: { ins: 'reed', oct: 1, dl: 0.15, mel: "5 - 6 5 3 - 2 3 | 1 - - - 2 3 4 3 | 4 - 6 4 2 - 4 - | 3 - 2 - 1 - - - | 7 - 1' 7 6 - 5 - | 6 - 5 4 3 - 2 - | 2 - 3 4 5 - 6 - | 5 - 3 2 1 - . ." },
-    drum: { t: 'x..x..x...x.....', r: '..x..x..x.x..x.x', fill: 'x.x.x.x.xxxxxxxx' },
-  },
-  fallen: {
-    title: '堕天の聖歌', bpm: 150, root: 45, sc: 'min', vol: 1.11, rv: 0.45,
-    prog: '1 6 3 7 4 6 7 5^',
-    pad: { ins: 'choir', oct: 1, v: 0.9 },
-    bass: { ins: 'bass', pat: 'x.x.x.x.x.x.x.x.', oct: 0 },
-    arp: { ins: 'bell', pat: '0 . 2 . 4 . 3 . 0 . 2 . 4 . 5 .', oct: 2, v: 0.35, dl: 0.2 },
-    lead: { ins: 'saw', oct: 1, mel: "5 - 1' - 2' - 3' - | 1' - 7 6 - - 5 6 | 7 - 1' - 5 - 3 - | 4 - 3 - 2 - 7, - | 4 - 6 - 1' - 4' - | 3' - 2' 1' - - 6 - | 7 - 1' 2' - - 4' - | 2' - #7 - 5 - #7 -" },
-    drum: { k: 'x...x...x...x...', s: '....x.......x...', h: '..x...x...x...x.', fill: 'XxXxXxXxXXXXXXXX' },
-  },
 };
 const SONG_PARTS = ['pad', 'bass', 'arp', 'lead', 'alt', 'drum'];
 
@@ -268,7 +177,8 @@ function songCompile(sg) {
     if (sg.pad) {
       const p = sg.pad, o = 12 * (p.oct || 0);
       const tones = p.pow ? [ch[0], ch[0] + 7, ch[0] + 12] : ch.slice(0, 3);
-      put('pad', bi, words(p.pat || 'c'), () => tones.map(s => s + o));
+      const pats = [].concat(p.pat || 'c');
+      put('pad', bi, words(pats[bi % pats.length]), () => tones.map(s => s + o));
     }
     if (sg.bass) {
       const p = sg.bass, o = 12 * (p.oct == null ? -1 : p.oct), pats = [].concat(p.pat);
@@ -295,10 +205,13 @@ function songCompile(sg) {
     const keys = Object.keys(sg.drum).filter(k => DRUMS[k] && k !== 'c');
     if (sg.drum.fill && !keys.includes('s')) keys.push('s');
     for (let bi = 0; bi < nb; bi++) for (const d of keys) {
-      const p = d === 's' && sg.drum.fill && bi === nb - 1 ? sg.drum.fill : sg.drum[d] || '';
+      const pats = [].concat(sg.drum[d] || '');
+      const p = d === 's' && sg.drum.fill && bi === nb - 1 ? sg.drum.fill : pats[bi % pats.length];
       [...p].forEach((x, i) => { if (x === 'x' || x === 'X') ev[bi * B + Math.round(i * B / p.length)].push(['drum', d, x === 'X' ? 1.3 : 1]); });
     }
     if (sg.drum.crash !== false) ev[0].push(['drum', 'c', 1]);
+    // 区切りの一撃は各楽器を少しずらして重ねる。大太鼓と中域の胴鳴りを両立。
+    for (const bar of sg.drum.impacts || []) ev[bar * B].push(['drum', 'impact', bar===0 ? 1 : .78]);
   }
   return (sg.ev = ev);
 }
@@ -361,6 +274,22 @@ function thump(o, dest, t, f0, f1, dur, v, w = 'sine') {
   x.connect(g); g.connect(dest); x.start(t); x.stop(t + dur + 0.02);
 }
 const DRUMS = {
+  war: (o,d,t,v) => {
+    thump(o,d,t,136,58,.49,.70*v);
+    thump(o,d,t+.007,233,142,.27,.36*v,'triangle');
+    noiseHit(o,d,t,.085,'bandpass',1050,.72,.41*v);
+  },
+  impact: (o,d,t,v) => {
+    thump(o,d,t,104,38,.95,.7*v);
+    thump(o,d,t+.018,187,103,.75,.43*v);
+    noiseHit(o,d,t,.31,'bandpass',590,.58,.47*v);
+    noiseHit(o,d,t+.012,1.28,'highpass',3300,.5,.26*v);
+  },
+  field: (o,d,t,v) => {
+    noiseHit(o,d,t,.16,'bandpass',2500,.72,.52*v);
+    thump(o,d,t,245,155,.16,.36*v,'triangle');
+    if (v>1) noiseHit(o,d,t+.024,.21,'bandpass',1550,.69,.33*v);
+  },
   k: (o, d, t, v) => { thump(o, d, t, 150, 45, 0.32, 0.9 * v); noiseHit(o, d, t, 0.015, 'highpass', 2000, 0.7, 0.12 * v); },
   s: (o, d, t, v) => { noiseHit(o, d, t, 0.16, 'bandpass', 1900, 0.8, 0.5 * v); thump(o, d, t, 210, 150, 0.08, 0.3 * v, 'triangle'); },
   h: (o, d, t, v) => noiseHit(o, d, t, 0.035, 'highpass', 8000, 0.7, 0.2 * v),
@@ -409,12 +338,12 @@ function bgmGroup(o, sg, level) {
     if (p.dl) { const s = c.createGain(); s.gain.value = p.dl; g.connect(s); s.connect(f.dl); }
     ch[name] = g;
   }
-  return { f, ch };
+  return { f, ch, score:sg };
 }
 const DRUM_GAIN = 0.22; // 打楽器は音が強いので、ほかのパートに合わせて下げる
 function bgmFade(grp, v, tc, at) { for (const k in grp.f) grp.f[k].gain.setTargetAtTime(v, at, tc); }
 const midiHz = n => 440 * Math.pow(2, (n - 69) / 12);
-function bgmStep(o, sg, grp, st, t, spb, rage) {
+function bgmStep(o, sg, grp, st, t, spb) {
   const ev = songCompile(sg), i = st % ev.length;
   for (const e of ev[i]) {
     if (e[0] === 'drum') { DRUMS[e[1]](o, grp.ch.drum, t, e[2]); continue; }
@@ -424,10 +353,7 @@ function bgmStep(o, sg, grp, st, t, spb, rage) {
     const shaped=!!sg.lead?.pan || !!sg.arp?.pan;
     const accent=shaped?(pulse===0?1.06:pulse%4===0?.98:.85)*(.96+.06*Math.sin(i*TAU/(bar*4))):1;
     playNote(o, grp.ch[e[0]], INS[p.ins], t+(shaped && pulse%4!==0?.009:0), f, dur, accent);
-    // 怒ったら主旋律を1オクターブ上でも重ねる
-    if (rage && e[0] === 'lead') playNote(o, grp.ch.lead, INS[p.ins], t, f * 2, dur, 0.35);
   }
-  if (rage && grp.ch.drum && i % 2 === 1) DRUMS.h(o, grp.ch.drum, t, 0.6);
 }
 // 撃破したときの短い節（その曲の調で、明るく終わる）
 function bgmWin(o, sg, t, level) {
@@ -441,7 +367,7 @@ function bgmWin(o, sg, t, level) {
 }
 
 // ---- ゲームからの呼び出し ----
-const BGM = { o: null, sg: null, grp: null, step: 0, nextT: 0, tempo: 1, rage: false, lvl: -1 };
+const BGM = { o: null, sg: null, grp: null, step: 0, nextT: 0, rage: false, lvl: -1 };
 function bgmReady() {
   const c = SND.ctx;
   if (!c) return null;
@@ -465,14 +391,14 @@ function bgmPlay(id) {
   bgmStop(0.3);
   const now = o.c.currentTime;
   o.delay.delayTime.setValueAtTime(60 / sg.bpm * 0.75, now);
-  Object.assign(BGM, { sg, grp: bgmGroup(o, sg, 0), step: 0, nextT: now + (BOSS_BY_ID[id] && !audition() ? 0.8 : 0.08), tempo: 1, rage: false, lvl: -1 });
+  Object.assign(BGM, { sg, grp: bgmGroup(o, sg, 0), step: 0, nextT: now + (sg.fury && !audition() ? .16 : .08), rage: false, lvl: -1 });
   if (SAVE.music && id !== 'gate') toast('♪ ' + sg.title, '#c9b6ff');
 }
-function bgmRage() { if (BGM.sg && !BGM.rage) { BGM.rage = true; BGM.tempo = 1.08; } }
+function bgmRage(active = true) { if (BGM.sg?.fury) BGM.rage = active; }
 function bgmStop(fade = 1, win = false) {
   const o = BGM.o;
   if (!o || !BGM.sg) return;
-  const now = o.c.currentTime, grp = BGM.grp, sg = BGM.sg, lv = bgmLevel();
+  const now = o.c.currentTime, grp = BGM.grp, sg = grp.score, lv = bgmLevel();
   BGM.sg = null; BGM.grp = null;
   bgmFade(grp, 0, Math.max(0.02, fade / 4), now);
   setTimeout(() => { for (const k in grp.f) grp.f[k].disconnect(); }, fade * 1000 + 2500);
@@ -483,9 +409,22 @@ function bgmTick() {
   const o = BGM.o;
   if (!o || !BGM.sg || o.c !== SND.ctx) return;
   const now = o.c.currentTime, lv = bgmLevel();
-  if (lv !== BGM.lvl) { bgmFade(BGM.grp, lv, BGM.lvl < 0 ? 0.3 : 0.12, now); BGM.lvl = lv; }
+  if (lv !== BGM.lvl) { bgmFade(BGM.grp, lv, BGM.lvl < 0 ? (BGM.sg.fury ? .018 : .3) : .12, now); BGM.lvl = lv; }
   if ((!SAVE.music && !audition()) || document.hidden) { BGM.nextT = 0; return; }
   if (BGM.nextT < now) BGM.nextT = now + 0.03; // 止まっていたら、今から続ける
-  const spb = 60 / (BGM.sg.bpm * BGM.tempo) / 4;
-  while (BGM.nextT < now + 0.2) { bgmStep(o, BGM.sg, BGM.grp, BGM.step++, BGM.nextT, spb, BGM.rage); BGM.nextT += spb; }
+  while (BGM.nextT < now + .2) {
+    // 次の拍で第2楽章へ。先に予約した音の末尾だけを短く残す。
+    const target = BGM.rage ? BGM.sg.fury : BGM.sg;
+    if (target !== BGM.grp.score && BGM.step % 4 === 0) {
+      const old = BGM.grp;
+      bgmFade(old, 0, .036, BGM.nextT);
+      setTimeout(() => { for (const g of Object.values(old.f)) g.disconnect(); }, 1100);
+      BGM.grp = bgmGroup(o, target, lv);
+      BGM.step = 0;
+      o.delay.delayTime.setValueAtTime(45/target.bpm, BGM.nextT);
+    }
+    const score = BGM.grp.score, spb = 15 / score.bpm;
+    bgmStep(o, score, BGM.grp, BGM.step++, BGM.nextT, spb);
+    BGM.nextT += spb;
+  }
 }

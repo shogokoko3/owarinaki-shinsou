@@ -34,9 +34,8 @@ assert.equal(SoundRoom.albums.home.length,5);
 assert.equal(SoundRoom.albums.area.length,20);
 assert.equal(SoundRoom.albums.boss.length,28);
 const scores=new Set();
-for(const [id] of Object.values(SoundRoom.albums).flat()){
-  if(PIANO_TRACKS[id])continue;
-  const song=SONGS[id];assert(song && song.title,id);
+function checkSong(id,song){
+  assert(song && song.title,id);
   const bars=song.prog.split(' ').length;
   const events=songCompile(song);
   assert.equal(events.length,bars*(song.bar||16));
@@ -46,7 +45,39 @@ for(const [id] of Object.values(SoundRoom.albums).flat()){
   }
   scores.add(JSON.stringify(events));
 }
+for(const [id] of Object.values(SoundRoom.albums).flat()){
+  if(!PIANO_TRACKS[id])checkSong(id,SONGS[id]);
+}
 assert.equal(scores.size,53);
+// 主旋律、伴奏、怒りの譜面をそれぞれ確認。テンポだけを変えた重複は許さない。
+const themes=new Set();
+function attacks(song){
+  const events=songCompile(song);
+  return events.flat().length*song.bpm/(15*events.length);
+}
+for(const {id,tier} of BOSSES){
+  const area=SONGS[THEMES[tier].music],boss=SONGS[id];
+  checkSong(id+'-rage',boss.fury);
+  assert(boss.bpm>area.bpm && boss.fury.bpm>boss.bpm,id);
+  assert(attacks(boss)>attacks(area) && attacks(boss.fury)>attacks(boss),id);
+  for(const score of [boss,boss.fury]){
+    const [start]=songCompile(score);
+    assert(start.some(([part,k])=>part==='drum' && k==='impact'),id);
+    assert.notEqual(score.prog,area.prog);
+    const hook=score.lead.mel.split('|').slice(0,4).join('|');
+    assert.notEqual(hook,area.lead.mel.split('|').slice(0,4).join('|'));
+    themes.add(hook);
+    for(const line of score.lead.mel.split('|')){
+      if(line!=='.')assert.equal(line.split(' ').length,score.bar/2,id);
+    }
+    for(const part of ['war','field','t','h']){
+      for(const pattern of score.drum[part])assert(!pattern || score.bar%pattern.length===0,id+' '+part);
+    }
+  }
+}
+assert.equal(themes.size,56);
+assert.equal(scores.size,81);
+console.log('28 bosses, distinct normal and rage themes OK');
 assert.equal(BOSSES.length,28);assert.equal(THEMES.length,20);
 const sum=Object.values(Training.budget()).reduce((a,b)=>a+b,0);
 console.log('budget',Training.budget(),sum);

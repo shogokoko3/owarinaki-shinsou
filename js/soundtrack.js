@@ -79,31 +79,29 @@ SONGS.homeE={
   drum:{b:'X......x..x.....',t:'....x.......x.x.',r:'..x...x...x...x.',crash:false,v:.62}
 };
 
-// 区域ごとの主題と応答。探索では8小節の間奏を挟む。守護者は主題を先取りして緊張を強める。
+// 区域ごとの探索曲。守護者戦は別の譜面を使う。
 const REGION_SCORES=[
-  // 区域5の探索は既存曲「深淵」を使用
-  ['', '千の瞳が開く時', 49,92,'phr','organ','bell','1 2 1 7 6 2 4 5','1--2542-|4-2-1-..|5--4621-|7,-2-1-..','6-5-2---|4-1-2---|1-4-52--|2---....'],
-  ['蛍の渡し場','翠毒の円舞',50,96,'dor','breath','gateHarp','1 4 3 7 1 6 4 5','1-345-6-|5---4-..|3-5-7-5-|4-2-7,--.','6--5134-|3-1-6,--.|4-6-1\'--6|5---....'],
-  ['砂に沈む鐘','刻を奪う巨影',48,107,'pdom','zither','felt','1 2 4 1 6 4 2 1','5.421-3-|4---2-..|1-456-4-|3-2-1-..','6-5-34--|1-4-6-..|4--3212-|1---....'],
-  ['赤き灰の舞','炎冠の咆哮',47,119,'min','strings','zither','1 6 7 1 4 3 6 5^','1--3532-|1-6,-1-..|2-4-7-4-|5---3-..','4-6-5-4-|3--57-..|6-5-3-1-|2---....'],
-  ['光を映す水','湖底の竜歌',53,81,'dor','pipe','gateHarp','4 1 7 3 4 6 5 1','4---6--5|3-1-5-..|7-.542--|3---....','6-4-1--2|3-6-5---|2-3-52--|1---....'],
-  ['消えた一節','禁忌の頁',46,93,'hmin','gateViola','harpsi','1 5 6 1 2 4 5 1','3---1-5-|2-7,-2-..|3-165--3|1---....','2-.46-4-|1--24-..|5-2-7,--2|1---....'],
-  ['雲を駆ける','落雷の翼',52,124,'min','flute','pluck','1 7 4 6 3 4 7 5^','5-351\'-7-|4-2-4-..|6-4-1-4-|3---....','3-575-3-|4-1-6-5-|7--542--|5---....'],
-  ['鉄鎖の脈動','鉄獄の掟',45,101,'phr','organ','zither','1 1 2 7 4 2 7 1','1--5.421|5,---1-..|2-6-4-2-|7,---....','4-1-4--5|6-4-2-..|7,-2-4-2-|1---....'],
-  ['月の雫','夜の戴冠',51,84,'min','breath','felt','6 3 1 7 4 6 5^ 1','6--531--|5-7-5-..|3---5--3|2---....','1-465--4|3-1-6,--.|2-5-2-7,|1---....'],
-  ['潮騒の葬列','白い帆の亡霊',49,105,'dor','strings','gateHarp','1 4 7 3 6 4 5 1','1-5-3--2|4---6-..|7-4-2--4|3---....','6-3-1-3-|4-.561\'--|5-4-2--7,|1---....'],
-  ['戦火の余韻','赤錆の軍勢',46,116,'hmin','reed','felt','1 4 6 5 1 3 4 5','5--313--|4-6-4-..|3-1-6,-1-|2---....','1-357--5|3-5-7---|6--541--|5---....'],
-  ['北天のヴェール','氷に刻む虹',54,90,'maj','pipe','gateHarp','6 3 4 1 2 6 4 5','3-6-1\'--7|5-3-7,-..|4---61\'6-|5---....','2-4-6-5-|3--21-..|1-4-6--4|2---....'],
-  ['消えゆく星座','星を裂くもの',47,99,'phr','gateViola','bell','1 2 6 4 7 2 4 1','1--254--|2---6-..|6-5-3--5|4---....','7-4-27,-.|2-4-6---|5-4-1-2-|1---....'],
-  ['金の天秤','審判の鐘',48,110,'hmin','organ','gateHarp','4 1 5 6 4 2 5 1','4--565--|3-1-5---|7-5-2-5-|6---....','6-4-1\'--6|4-2-4-..|5--27,--2|1---....'],
-  ['王なき行進','玉座を巡る戦い',44,117,'pdom','strings','zither','1 2 7 1 4 6 2 1','1-3-545-|6-4-2-..|4-2-7,--2|1---....','4--561\'--|6-3-1-..|2-4-6-2-|1---....'],
-  ['星環の彼方','終わりなき深淵',50,104,'min','strings','felt','1 6 3 7 4 1 6 5^','5--23-1-|6,---..12|3-5-7--5|4-2-7,--.','1-4-6-54|3-2-1-..|6-5-31--|2---5-7-']
+  ['蛍の渡し場',50,96,'dor','breath','gateHarp','1 4 3 7 1 6 4 5','1-345-6-|5---4-..|3-5-7-5-|4-2-7,--.','6--5134-|3-1-6,--.|4-6-1\'--6|5---....'],
+  ['砂に沈む鐘',48,107,'pdom','zither','felt','1 2 4 1 6 4 2 1','5.421-3-|4---2-..|1-456-4-|3-2-1-..','6-5-34--|1-4-6-..|4--3212-|1---....'],
+  ['赤き灰の舞',47,119,'min','strings','zither','1 6 7 1 4 3 6 5^','1--3532-|1-6,-1-..|2-4-7-4-|5---3-..','4-6-5-4-|3--57-..|6-5-3-1-|2---....'],
+  ['光を映す水',53,81,'dor','pipe','gateHarp','4 1 7 3 4 6 5 1','4---6--5|3-1-5-..|7-.542--|3---....','6-4-1--2|3-6-5---|2-3-52--|1---....'],
+  ['消えた一節',46,93,'hmin','gateViola','harpsi','1 5 6 1 2 4 5 1','3---1-5-|2-7,-2-..|3-165--3|1---....','2-.46-4-|1--24-..|5-2-7,--2|1---....'],
+  ['雲を駆ける',52,124,'min','flute','pluck','1 7 4 6 3 4 7 5^','5-351\'-7-|4-2-4-..|6-4-1-4-|3---....','3-575-3-|4-1-6-5-|7--542--|5---....'],
+  ['鉄鎖の脈動',45,101,'phr','organ','zither','1 1 2 7 4 2 7 1','1--5.421|5,---1-..|2-6-4-2-|7,---....','4-1-4--5|6-4-2-..|7,-2-4-2-|1---....'],
+  ['月の雫',51,84,'min','breath','felt','6 3 1 7 4 6 5^ 1','6--531--|5-7-5-..|3---5--3|2---....','1-465--4|3-1-6,--.|2-5-2-7,|1---....'],
+  ['潮騒の葬列',49,105,'dor','strings','gateHarp','1 4 7 3 6 4 5 1','1-5-3--2|4---6-..|7-4-2--4|3---....','6-3-1-3-|4-.561\'--|5-4-2--7,|1---....'],
+  ['戦火の余韻',46,116,'hmin','reed','felt','1 4 6 5 1 3 4 5','5--313--|4-6-4-..|3-1-6,-1-|2---....','1-357--5|3-5-7---|6--541--|5---....'],
+  ['北天のヴェール',54,90,'maj','pipe','gateHarp','6 3 4 1 2 6 4 5','3-6-1\'--7|5-3-7,-..|4---61\'6-|5---....','2-4-6-5-|3--21-..|1-4-6--4|2---....'],
+  ['消えゆく星座',47,99,'phr','gateViola','bell','1 2 6 4 7 2 4 1','1--254--|2---6-..|6-5-3--5|4---....','7-4-27,-.|2-4-6---|5-4-1-2-|1---....'],
+  ['金の天秤',48,110,'hmin','organ','gateHarp','4 1 5 6 4 2 5 1','4--565--|3-1-5---|7-5-2-5-|6---....','6-4-1\'--6|4-2-4-..|5--27,--2|1---....'],
+  ['王なき行進',44,117,'pdom','strings','zither','1 2 7 1 4 6 2 1','1-3-545-|6-4-2-..|4-2-7,--2|1---....','4--561\'--|6-3-1-..|2-4-6-2-|1---....'],
+  ['星環の彼方',50,104,'min','strings','felt','1 6 3 7 4 1 6 5^','5--23-1-|6,---..12|3-5-7--5|4-2-7,--.','1-4-6-54|3-2-1-..|6-5-31--|2---5-7-']
 ];
 function motif(text){
   return text.split('|').map(bar=>bar.match(/[#b]?[1-7][',]?|[-.]/g).join(' '));
 }
-function arrangeRegion(row,i,boss) {
-  const [walk,fight,root,bpm,sc,solo,strings,chords,a,b]=row;
+function arrangeRegion(row,i) {
+  const [walk,root,bpm,sc,solo,strings,chords,a,b]=row;
   const A=motif(a), B=motif(b), rest=['.','.','.','.'];
   const bridge=chords.split(' ').slice(4).join(' ')+' '+chords.split(' ').slice(0,4).join(' ');
   const pulses=[
@@ -113,34 +111,219 @@ function arrangeRegion(row,i,boss) {
   const scales=[['0 2 3 . 4 3 2 .','0 . 2 . 3 . 2 1'],['0 . 1 2 4 . 3 .','0 2 . 3 . 5 4 2'],
     ['0 . 2 . . 3 . .','0 . 3 . 4 2 . .'],['0 1 2 . 4 . 5 .','0 3 . 2 1 . 2 .']];
   const oct=solo==='reed'?0:1;
-  const lead=boss?['strings','brass','organ','reed'][i%4]:solo;
   return {
-    title:boss?fight:walk,bpm:boss?bpm+38:bpm,root,sc,vol:boss?.94:.89,rv:boss?.27:.4,
+    title:walk,bpm,root,sc,vol:.89,rv:.4,
     prog:chords+' '+bridge+' '+chords,
-    pad:{ins:boss?(i%2?'choir':'dark'):'gateAir',v:boss?.67:.8,pan:.13},
-    bass:{ins:boss&&i%3===0?'bass':'cello',pat:boss?['x-x-f-x-o-x-f-x-','x--.x-f-o--.t-f-']:pulses[i%4],v:boss?.9:.72},
-    arp:{ins:boss?(i%2?'harpsi':'pluck'):strings,pat:scales[(boss?i+1:i)%4],dl:.12,pan:-.3,v:boss?.78:strings==='bell'?.45:.64},
-    lead:{ins:lead,oct:boss?1:oct,pan:.08,v:lead==='reed'?.59:.84,
-      mel:(boss?[...A,...B,...B,...rest,...A,...B]:[...A,...B,...rest,...A,...rest,...B]).join('|')},
-    alt:{ins:boss?'strings':(i%2?'gateViola':'felt'),oct:boss?0:1,pan:.32,v:boss?.76:.57,
-      mel:(boss?[...rest,...B,...rest,...A,...A,...B]:[...rest,...rest,...B,...rest,...A,...rest]).join('|')},
-    drum:boss?{k:i%2?'X...x.....x.x...':'X.....x.X...x...',s:'....x.......x...',b:'X.......x.......',
-      h:'..x...x...x...x.',fill:'....x...x.x.x.xx',v:.81}:
-      {t:i%2?'X.......x.....x.':'X.........x.....',m:'......x.....x...',h:'..x.......x.....',crash:false,v:.42}
+    pad:{ins:'gateAir',v:.8,pan:.13},
+    bass:{ins:'cello',pat:pulses[i%4],v:.72},
+    arp:{ins:strings,pat:scales[i%4],dl:.12,pan:-.3,v:strings==='bell'?.45:.64},
+    lead:{ins:solo,oct,pan:.08,v:solo==='reed'?.59:.84,
+      mel:[...A,...B,...rest,...A,...rest,...B].join('|')},
+    alt:{ins:i%2?'gateViola':'felt',oct:1,pan:.32,v:.57,
+      mel:[...rest,...rest,...B,...rest,...A,...rest].join('|')},
+    drum:{t:i%2?'X.......x.....x.':'X.........x.....',m:'......x.....x...',h:'..x.......x.....',crash:false,v:.42}
   };
 }
+// 区域1〜5の探索は music.js の個別曲を使用。
 REGION_SCORES.forEach((row,i)=>{
-  const area=i+5;
-  if(i>0){
-    const id='explore'+area;
-    SONGS[id]=arrangeRegion(row,i,false);
-    THEMES[area-1].music=id;
-  }
-  SONGS['warden'+area]=arrangeRegion(row,i,true);
+  const area=i+6, id='explore'+area;
+  SONGS[id]=arrangeRegion(row,area-5);
+  THEMES[area-1].music=id;
 });
-// 終幕は静かな冒頭を、弦と金管の掛け合いで回収する。
-Object.assign(SONGS.warden20,{bpm:148,pad:{ins:'choir',v:1.18},lead:{...SONGS.warden20.lead,ins:'strings',v:1.1},
-  alt:{...SONGS.warden20.alt,ins:'brass',v:.86},arp:{...SONGS.warden20.arp,ins:'gateHarp',v:.87}});
+
+// 各ボスの調、速さ、リズム、主奏、和音と主題。前半8小節と怒りの4小節を独立して作曲。
+// 1文字は原則8分音符。' は上のオクターブ、, は下。三拍子の舞曲は1小節6音。
+const BATTLE_SCORES={
+  skelking:['骸骨王の葬列',156,50,'hmin','march','horns',
+    '1 1 6 5 4 6 2 5 6 4 1 5',
+    "1-15--43|1.137-5-|6-51'--65|7-425-7,1|4-46-51'6|3--561'3'1'|2'61'6-42-|7-2'7547,-",
+    "1'1'3'1'6-53|4-61'4'3'2'1'|5-31'--75|2'742757-"],
+  slimequeen:['ぬめる女王の円舞曲',178,48,'hmin','waltz','violins',
+    '1 5 4 5 6 4 1 5 4 1 6 5',
+    "5-3153|72'7-54|6-41'64|7-2'4'2'7|1'3'1'653|4-6-1'2'|3'1'51'35|7-547,-",
+    "4'3'2'1'64|31'3'51'3'|6-1'3'1'6|74'2'757"],
+  goblinking:['略奪団の戦太鼓',166,45,'min','hunt','brass',
+    '1 1 7 1 4 6 7 5^ 1 4 6 5^',
+    "1.134-31|5-431.57|2.247-42|31-1.357|4-461'1'64|6-531'653|7-2'7-542|#7-52#7,2-5",
+    "1'1'51'-.35|4.61'4'1'64|3'1'653561'|2'-#7-5#72'5"],
+  flamebeast:['灼熱の咆哮',174,52,'phr','rush','horns',
+    '1 2 1 2 6 7 4 2 1 6 7 2',
+    "1-21175,1|234-21-7,|1.121-35|2-345-62|6-561'-65|7-671'2'1'7|4-6-1'4'3'1'|2'6212-42",
+    "5-1'2'1'75-|6-1'3'1'653|7427472'7|2'2'61'6421"],
+  colossus:['山崩しの足音',148,50,'hmin','siege','horns',
+    '1 1 6 6 4 1 2 5 1 4 6 5',
+    "1--.51-1|1-23--.5|6--.13-6|1'--65--3|4--.61'-4|5-35--.1|2--461'64|7---52-7,",
+    "1'-51'-531|4-61'4'--1'|3'-1'653-1|2'-7-2457"],
+  frostwyrm:['凍てつく鱗',160,47,'min','storm','violins',
+    '1 6 3 7 1 4 6 5^ 4 6 7 5^',
+    "1'-75--34|6-1'6531'6|7-53-235|42-17,24-|1'7-5--34|6-1'2'4'-1'6|3'2'1'-653-|#7-2'5'#7-54",
+    "1'4'3'2'1'-64|3'1'63-61'3'|2'74'2'7-42|#7-52'4'2'#7-"],
+  abysseye:['覗く深淵',158,48,'loc','hunt','organ',
+    '1 2 1 7 6 4 7 2 1 2 6 2',
+    "5-14.351|2-64.2-4|5.1-54-3|747-2-42|6-1'7-5-3|4-6-1'4'1'6|7-2'7-242|2-42642-",
+    "1'5153-51|2'6-42'1'64|6.1'3'6-1'3'|2'-64-212"],
+  thunderbird:['雷雲を裂いて',182,54,'min','storm','violins',
+    '6 7 1 1 4 6 7 5^ 1 3 6 5^',
+    "1'-76-71'6|2'1'75-72'7|1'--5351'5|1'2'3'-2'1'75|4-61'4'1'64|3'-1'3'1'6-5|7-2'47-2'4'|5'-#7-2'45#7",
+    "5-1'3'51'3'1'|3-573'752|61'3'6-51'3'|2'#7524#72'5'"],
+  deathknight:['亡霊騎士の突撃',172,52,'hmin','rush','brass',
+    '1 1 6 6 4 4 5 5 4 6 2 5',
+    "1-33551'5|7-1'765-3|6-561'3'1'6|3--513-6|4-661'4'3'1'|6-1'654-6|7-2'742'47|5-7425-7",
+    "4'1'64461'4'|3'1'6-531'6|2'6-41'642|7-2'75-47"],
+  demonlord:['玉座に灯る業火',162,48,'hmin','siege','horns',
+    '1 6 4 5 1 6 2 5 6 4 5 5',
+    "1'--71'551|6--561'3-|4-61'4'-1'6|2'74-5--2|3'2'1'71'531|6-1'3'1'653|2-4642-6|7-2'75-27",
+    "3'1'6531'3'1'|4'-1'61'4'1'6|72'4'72574'|5'--42'75-"],
+  hydra:['毒沼の三つ首',162,50,'pdom','hunt','horns',
+    '1 1 2 1 7 6 4 2 1 7 6 2',
+    "5-653-23|13-12343|4-642.46|32-1-135|7-1'765-4|6-543-16|4-64-21'6|2-426-21",
+    "1'5351'531|742-71'2'7|6-1'31'653|2'642'4-21"],
+  fallen:['堕天の聖歌',168,45,'min','march','violins',
+    '1 6 3 7 4 6 7 5^ 6 7 1 5^',
+    "5-1'2'3'--5|1'761'--56|7-1'55357|432-7,-24|4-61'4'--6|3'2'1'6-1'3'6|7-1'2'4'-2'7|2'#75-24#75",
+    "3'--1'6-51'|2'74'2'7-42|1'3'5'3'1'-53|#7-2'5'4'2'#75"],
+  warden5:['千の瞳が開く時',164,49,'phr','siege','organ',
+    '1 2 1 6 7 4 1 2 6 7 4 2',
+    "1-15.321|2-262-46|3-51'7531|6-1'653-6|72472'-74|4-1'64-21|51'535-32|2-426421",
+    "6-51'3'1'63|7-42'4'2'74|1'4'1'641'64|2'642-121"],
+  warden6:['翠毒の円舞',174,50,'hmin','waltz','violins',
+    '1 4 2 5 6 4 1 5 1 6 4 5',
+    "31-535|4-1'614|26-421|7,24-57|6-3'1'65|41'46-2|31'5351|727,24-",
+    "3'1'51'31'|63'1'651|41'4'61'4'|2'74'2'75"],
+  warden7:['刻を奪う巨影',150,48,'pdom','siege','horns',
+    '1 6 2 1 4 7 6 2 2 4 7 2',
+    "1---1531|6-31-635|2.246-42|3--.5121|4-1'6-421|7,-24742-|6-1'3'1'-53|2--.6212",
+    "2'.62'4'2'64|4'-61'4-61'|72'7427-4|6-2'6-421"],
+  warden8:['炎冠の咆哮',180,47,'min','rush','brass',
+    '1 1 6 7 4 1 7 5^ 6 4 1 5^',
+    "1.551.53|1-3571'75|631'65316|7-42'7-24|4.1'1'461'6|5-31'5-31|724'2'7427|#7-52'#7-42",
+    "3'-61'3'1'65|4'61'64-24|1'55351'3'5'|2'4'2'#75-42"],
+  warden9:['湖底の竜歌',158,53,'min','storm','violins',
+    '1 7 6 5^ 4 6 3 5^ 1 4 7 5^',
+    "5-3-51'21|742-7,42-|6-3-61'65|#7-4-52#75|1'--64-21|3-1'651'36|757-3-57|#7-2'75-42",
+    "1'3'5'1'35-1'|4'-61'6461'|72'4'2'71'75|2'#75#7-245"],
+  warden10:['禁忌の頁',164,46,'hmin','march','organ',
+    '1 4 6 5 2 5 1 5 4 2 1 5',
+    "1.31-571'|6-41'64-2|3.63-51'6|7-24-57,2|2-4642-6|7-42'75-4|3-531'315|2-7,24572",
+    "1'4'1'64-61'|2'642-462|51'3'1'53-1|74'2'7-542"],
+  warden11:['落雷の翼',184,52,'hmin','rush','violins',
+    '1 6 2 5 1 4 6 5 1 5 4 5',
+    "5.531'531|61'6531'-6|2-462'642|7-52'4'2'75|1'71'3'5'3'1'5|41'46-421|63'1'65316|57-42'752",
+    "1'31'51'3'51'|752'75'2'75|6-41'4'1'64|2'74'752'7-"],
+  warden12:['鉄獄の掟',166,45,'phr','hunt','horns',
+    '1 7 1 2 6 1 4 2 4 7 1 2',
+    "1-1.15-1|7,-2.47,42|1-1.35-1|2.2464-2|6-13-61'6|3-55.321|4.641'6-4|2-1.2642",
+    "4-1'4'1'6-4|7-2'47-42|531'5351'5|2'62'46-21"],
+  warden13:['夜の戴冠',172,51,'hmin','waltz','organ',
+    '1 6 5 1 4 2 6 5 1 4 2 5',
+    "1'-7351'|61'6536|7-4257|53-1-3|4'1'6-41|2'642-4|3'1'6536|7-2'475",
+    "1'533'1'5|61'4'1'64|2-4'2'64|72'74'2'7"],
+  warden14:['白い帆の亡霊',166,49,'min','hunt','brass',
+    '1 3 7 1 4 6 7 5^ 6 3 4 5^',
+    "1--51351|3-575-32|7,-247-42|1-351'753|4-641'6-4|6-31'6-35|72'4'2'7-45|#7-2'5-24#7",
+    "6-1'3'6-1'6|75-3573'5|41'4'1'641'6|2'5#72'4'2'#75"],
+  warden15:['赤錆の軍勢',176,46,'hmin','march','horns',
+    '1 1 4 5 6 2 1 5 4 6 2 5',
+    "1.115315|3.33571'5|4.4461'64|7.775247|6-1'3'6536|2-464-21|35-1'5315|7427,2-5-",
+    "4'4'1'61'4'64|3'-1'6-31'6|2'2642462|75'2'75-47"],
+  warden16:['氷に刻む虹',172,51,'min','storm','violins',
+    '1 6 7 3 4 1 2 5^ 6 7 4 5^',
+    "3-51'3'1'53|6-1'6-356|42'742'7-5|3-757-32|61'4'-1'641|53-1'7531|2462'6426|#72'4'2'#75-2",
+    "6-3'1'3'1'65|72'74'2'742|4'1'-641'64|#7-5'2'4'2'#75"],
+  warden17:['星を裂くもの',178,47,'phr','rush','organ',
+    '1 2 6 1 4 7 1 2 1 4 6 2',
+    "1'2'1'5.351|2'64246-2|61'3'1'6-53|5.1'1'5351|4'1'64.1'64|2'742'7-42|351'53-21|26-42'642",
+    "1'-53'1'535|4'1'61'6461'|3'1'6-31'63|2'4'2'64-21"],
+  warden18:['審判の鐘',164,48,'hmin','siege','horns',
+    '1 5 6 4 2 1 4 5 6 1 2 5',
+    "1---51'53|7,--24752|6---31'65|4--1461'4|2'--64246|3'1'531'--3|41'4'1'6-42|7-42'7-52",
+    "6-3'1'63-6|1'-53-51'3'|2'4'2'64246|72'5'-4'2'75"],
+  warden19:['玉座を巡る戦い',182,44,'pdom','hunt','brass',
+    '1 2 1 7 6 4 1 2 1 6 7 2',
+    "1.151'531|2.264246|31'5351'3'1'|7-42'4'2'74|61'6531'63|41'64-261'|5.531'531|2-4262'64",
+    "1'3'5'1'5351|6-3'1'6-31'|2'7427-2'7|4'2'64-212"],
+  // 終幕で「門の灯」の下降する四音を重い行進に変える。
+  warden20:['終わりなき深淵',176,50,'min','march','violins',
+    '1 6 4 5^ 1 3 7 5^ 6 7 4 5^',
+    "5--43-21|6,-1-3-56|4-61'4'3'1'6|#7-2'5'4'2'#75|1'--7531'5|3'2'1'7-535|7-2'4'2'742|#7-5-24#75",
+    "3'-1'6-531'|4'2'7-2'4'2'7|1'4'6'4'1'641'|5'-4'2'#752'5'"]
+};
+
+// 大太鼓・軍楽スネア・低弦・刻みの順。強拍だけが揃うよう、裏拍をパート間で受け渡す。
+const BATTLE_RHYTHMS={
+  march: ['X.....x.X...x...', '....X..x....X.x.', 'x--xf-x-o-x-f-t-', '0.202.320.203.2.'],
+  siege: ['X.......X.....x.', '........X...xx..', 'x---x-fox---f-x-', '002.0023032.002.'],
+  hunt:  ['X..x..x.X..x..x.', '....X.......X..x', 'x--x--f-x--o--f-', '0.302.10.2302.1.'],
+  storm: ['X...x..x..x...x.', '....X..x....X.x.', 'x-f-o-x-t-f-o-f-', '023.432.024.532.'],
+  rush:  ['X.x...x.X.xx..x.', '....X.......X.xx', 'x.xx.-x.x.xx.-f-', '0.2.302.0.2.4032'],
+  waltz: ['X.....x..x..',     '....X...X..x',     'x--xf-x-o-f-',     '023.102.304.']
+};
+// 合奏の合間にボス固有の音を残す。長い余韻の楽器は刻みから外す。
+const BATTLE_COLOURS={
+  skelking:'organ',slimequeen:'harpsi',goblinking:'reed',flamebeast:'power',
+  frostwyrm:'flute',thunderbird:'reed',deathknight:'organ',hydra:'reed',
+  warden6:'harpsi',warden7:'zither',warden9:'flute',warden10:'organ',
+  warden12:'power',warden14:'reed',warden16:'flute',warden18:'organ',warden19:'power'
+};
+function battleScore(id,row,angry){
+  const [title,bpm,root,sc,rhythm,solo,changes,theme,outcry]=row;
+  const [war,field,bass,ost]=BATTLE_RHYTHMS[rhythm];
+  const triple=rhythm==='waltz', bar=war.length;
+  const lines=motif(theme), chords=changes.split(' ');
+  const blocks=[lines.slice(0,4),lines.slice(4),motif(outcry)];
+  // 前半は主題→応答→低声の間奏→合奏。怒りでは新しい主題で割り込み、高声と低声が交代する。
+  const order=angry?[2,0,1,2]:[0,1,0,1];
+  const blank=['.','.','.','.'];
+  const main=order.flatMap((n,i)=>i===2?blank:blocks[n]);
+  const reply=order.flatMap((n,i)=>{
+    if(i>=2)return blocks[n];
+    // 主奏が息をつくところで低声が追いかける。最後の合奏まで全音を重ねない。
+    return blocks[n].map((phrase,measure)=>{
+      if(measure%2===0)return '.';
+      return phrase.split(' ').map((note,j)=>j<bar/4?'.':note).join(' ');
+    });
+  });
+  const lead=angry?(solo==='violins'?'horns':'violins'):solo;
+  const counter=(!angry&&BATTLE_COLOURS[id])||(['violins','organ'].includes(lead)?'horns':'violins');
+  const counterLevel={power:1.46,organ:1.35,reed:.62,harpsi:1.8,flute:.74,zither:.94};
+  const pad=triple?'c - . c - .':rhythm==='hunt'?'c . . c . . c .':'c - . . c . . .';
+  const hit=triple?'c . . . . .':'c . . . . . . .';
+  const fanfare=triple?'x-fox-t-f-o-':'x-fox-f-o-fto-f-';
+  const drive=triple?'X.x..xX.x..x':'X..x.xx.X.x..xx.';
+  const roll=triple?'....X..xxXxx':'....X...x.x.xxXx';
+  const climax=triple?'X.x.xxX.xxXx':'X.x.X.xxXxXxXxXx';
+  const run=triple?'023432012432':rhythm==='hunt'?'002302302.230432':'0203024302030543';
+  const quiet=triple?'0..2..3.2...':'0...2..30...2.3.';
+  const parts={pad:[],bass:[],arp:[],war:[],field:[],tom:[],cym:[]};
+  for(let i=0;i<16;i++){
+    const fill=i%4===3, bridge=i>=8&&i<12, last=i>=12;
+    const hot=angry||last, breakBar=bridge&&!angry&&i<10;
+    parts.pad.push(breakBar?'.':fill?hit:hot||i%2===0?pad:'c');
+    parts.bass.push(breakBar?(triple?'x-----f-----':'x-------f-------'):fill||angry&&i%2?fanfare:bass);
+    parts.arp.push([...(breakBar?quiet:fill||hot&&i%2?run:ost)].join(' '));
+    parts.war.push(breakBar?'X...':hot&&i%2?drive:war);
+    parts.field.push(breakBar?'':fill?(last||angry?climax:roll):field);
+    parts.tom.push(fill?(triple?'......x.x.x.':'..........x.x.x.'):angry?(triple?'..x...x...x.':'..x...x...x...x.'):'');
+    parts.cym.push(breakBar?'':angry?(triple?'x.x.x.x.x.x.':'x.x.x.x.x.x.x.x.'):(triple?'..x...x...x.':'..x...x...x...x.'));
+  }
+  const choir=solo==='organ'||rhythm==='siege'||(angry&&solo==='violins')||id==='fallen'||id==='warden20';
+  return {
+    title,bpm:angry?Math.round(bpm*1.075):bpm,root,sc,bar,vol:angry?.94:.97,rv:.23,
+    prog:order.flatMap(n=>chords.slice(n*4,n*4+4)).join(' '),
+    pad:{ins:choir?'choir':'brass',v:choir?1.04:.48,pat:parts.pad,rv:.43,pan:.16},
+    bass:{ins:'iron',v:1.04,pat:parts.bass,rv:.07},
+    arp:{ins:'spiccato',v:angry?.89:.78,pat:parts.arp,pan:-.38,rv:.18},
+    lead:{ins:lead,oct:1,pan:-.07,rv:.28,v:lead==='organ'?1.52:1.04,mel:main.join('|')},
+    alt:{ins:counter,oct:['flute','harpsi','zither'].includes(counter)?1:0,pan:.38,rv:.3,
+      v:counterLevel[counter]||.84,mel:reply.join('|')},
+    drum:{war:parts.war,field:parts.field,t:parts.tom,h:parts.cym,rv:.17,v:angry?.82:.76,
+      crash:false,impacts:angry?[0,4,8,12,14]:[0,4,12]}
+  };
+}
+for(const [id,row] of Object.entries(BATTLE_SCORES)){
+  SONGS[id]={...battleScore(id,row,false),fury:battleScore(id,row,true)};
+}
+
 // ピアノの候補は試聴時に選んだ1曲だけを読み込む。通常プレイでは通信しない。
 const PIANO_TRACKS = {
   homeF:{title:'門の下に朝は来ない',hint:'静寂と余韻の夜想曲',bpm:68},
@@ -158,7 +341,18 @@ const SoundRoom=(()=>{
   };
   const song=id=>PIANO_TRACKS[id]||SONGS[id];
   const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-  let playing='',previous=false,piano=null;
+  let playing='',previous=false,piano=null,fury=false;
+  function setPhase(active){
+    fury=active;
+    $('phaseCalm').setAttribute('aria-pressed',!active);
+    $('phaseFury').setAttribute('aria-pressed',active);
+    for(const b of $('soundList').children){
+      const score=song(b.dataset.track);
+      b.querySelector('small span').textContent=(active?score.fury:score).bpm;
+    }
+    if(playing)bgmRage(active);
+    refresh();
+  }
   function progress() {
     const seek=$('pianoSeek');
     if (!piano || !Number.isFinite(piano.duration)) {
@@ -172,7 +366,7 @@ const SoundRoom=(()=>{
   }
   function refresh() {
     for(const b of $('soundList').children)b.setAttribute('aria-pressed',b.dataset.track===playing);
-    $('soundNow').textContent=playing?'再生中　'+song(playing).title:'曲をタップして試聴';
+    $('soundNow').textContent=playing?(fury?'怒り　':'再生中　')+song(playing).title:'曲をタップして試聴';
     $('soundStop').disabled=!playing;
     progress();
   }
@@ -202,12 +396,13 @@ const SoundRoom=(()=>{
   function list(album){
     stop();
     $('pianoProgress').hidden=album!=='piano';
+    $('bossPhase').hidden=album!=='boss';
     for(const b of $('soundRoom').querySelectorAll('[data-album]'))b.setAttribute('aria-pressed',b.dataset.album===album);
     $('soundList').innerHTML=albums[album].map(([id,no,hint])=>`<button type="button" data-track="${id}">
-      <em>${no}</em><span><b>${song(id).title}</b><small>${hint} ・ ${song(id).bpm} BPM</small></span>
+      <em>${no}</em><span><b>${song(id).title}</b><small>${hint} ・ <span>${song(id).bpm}</span> BPM</small></span>
       <i aria-hidden="true"></i></button>`).join('');
     $('soundList').scrollTop=0;
-    refresh();
+    setPhase(false);
   }
   function open(album){
     previous=BGM.sg===SONGS.gate;
@@ -218,6 +413,8 @@ const SoundRoom=(()=>{
     $('soundClose').onclick=()=>$('soundRoom').close();
     $('soundRoom').onclose=()=>{stop();if(previous)menuMusic();};
     $('soundStop').onclick=stop;
+    $('phaseCalm').onclick=()=>setPhase(false);
+    $('phaseFury').onclick=()=>setPhase(true);
     $('pianoSeek').oninput=e=>{if(piano){piano.currentTime=Number(e.target.value);progress();}};
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&piano)stop();});
     for(const b of $('soundRoom').querySelectorAll('[data-album]')){
@@ -228,7 +425,8 @@ const SoundRoom=(()=>{
       const id=b.dataset.track,wasPlaying=id===playing;
       stop();if(wasPlaying)return;
       if(PIANO_TRACKS[id]){playPiano(id);return;}
-      unlockAudio();bgmPlay(id);playing=BGM.sg===SONGS[id]?id:'';refresh();
+      unlockAudio();bgmPlay(id);if(fury)bgmRage();
+      playing=BGM.sg===SONGS[id]?id:'';refresh();
       if(!playing)$('soundNow').textContent='音源を開始できませんでした';
     };
     const album=new URLSearchParams(location.search).get('music');
