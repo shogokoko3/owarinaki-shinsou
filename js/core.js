@@ -615,8 +615,9 @@ function enemiesInView() {
 }
 function hitEnemy(e, base, dtype, o = {}) {
   if (e.dead) return 0;
-  const st = P.st, aff = isAff(dtype);
-  let d = base * (1 + st.atk + st.dt[dtype]);
+  // 忍びは5属性とも同じ威力。属性差は敵の弱点・耐性にだけ反映する。
+  const st = P.st, aff = !o.ninjutsu && isAff(dtype);
+  let d = base * (1 + st.atk + (o.ninjutsu ? 0 : st.dt[dtype]));
   if (aff) d *= st.affMult;
   for (const tr of P.trs) {
     if (tr.k === 'execute' && e.hp < e.maxHp * tr.th) d *= tr.mult;
@@ -634,8 +635,8 @@ function hitEnemy(e, base, dtype, o = {}) {
     S.fx.push({ k:'impact', x:e.x, y:e.y, ty:dtype, c:DT[dtype].c, a:Math.atan2(e.y-origin.y,e.x-origin.x),
       t:0, dur:crit ? 0.31 : (dtype==='ice'||dtype==='dark') ? 0.26 : 0.18, crit, r:e.r });
   }
-  if (dtype === 'ice') e.slow = Math.max(e.slow, 2);
-  if (dtype === 'fire' && !o.dot) { e.burnDps = e.burn > 0 ? Math.max(e.burnDps, d * 0.2) : d * 0.2; e.burn = 2.5; }
+  if (!o.ninjutsu && dtype === 'ice') e.slow = Math.max(e.slow, 2);
+  if (!o.ninjutsu && dtype === 'fire' && !o.dot) { e.burnDps = e.burn > 0 ? Math.max(e.burnDps, d * 0.2) : d * 0.2; e.burn = 2.5; }
   const kb = (o.kb != null ? o.kb : dtype === 'blunt' ? 150 : 40) * e.kbRes;
   if (kb > 0) {
     const src = o.from || P;

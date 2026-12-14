@@ -489,10 +489,28 @@ h1, h2, h3, h4 { color: #edf0e8; }
 .move p,.evo-help { color:#c8d7dc; margin-top:6px; }
 .ally-info { display:grid; gap:8px; padding:12px; background:linear-gradient(130deg,#16333b,#0c1a26); border:1px solid #386269; border-radius:9px; font:14px/1.45 var(--sans); }
 .ally-info strong { color:#f9dc9e; font-size:15px; }
-.ally-info>div { display:grid; grid-template-columns:auto 1fr auto; gap:1px 7px; align-items:center; }
-.ally-info i { grid-row:1/3; }
+.ally-pic { display:block; width:52px; height:52px; background:url("art/companions.webp?v=fix1") no-repeat; background-size:600% 600%; }
+.ally-stars { color:#ffda83; display:block; font:700 11px/1.2 var(--sans); }
+.ally-bio { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; align-items:center; }
+.ally-bio .ally-pic { grid-row:1/4; }
+.ally-bio .ally-stars { display:inline; }
+.ally-bio b { font-size:15px; }
+.ally-roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(72px,1fr)); gap:5px; }
+.ally-roster button { display:grid; justify-items:center; align-content:center; gap:2px; font:700 13px/1.35 var(--sans); padding:4px 1px 6px; border:1px solid #47606d; border-radius:8px; background:radial-gradient(ellipse at top,#263d4c,#0b1620); color:#e0edf1; }
+.ally-roster button[aria-pressed=true] { border-color:#f6cd83; box-shadow:inset 0 0 12px #fbb75738; color:#ffdf99; }
+#allyPreview { background:#0003; border-radius:8px; padding:7px; }
+.ally-join,.ally-join b { display:flex; gap:6px; align-items:center; justify-content:center; }
+.ally-join { color:#fbd594; font:700 14px/1.3 var(--sans); flex-wrap:wrap; }
+.ally-join b { color:#edf3f6; gap:2px; font-size:13px; }
+.ally-join .ally-pic { width:42px; height:42px; }
+.ally-join .ally-stars { margin-top:2px; }
+@media (max-width:370px) {
+  .ally-join { gap:4px 10px; }
+  .ally-join>strong { flex-basis:100%; }
+  .ally-info { padding:8px; }
+}
 .ally-info em { font:700 13px var(--sans); color:#99edd3; }
-.ally-info span { grid-column:2/-1; color:#d4e4eb; }
+.ally-bio span { grid-column:2/-1; color:#d4e4eb; }
 .ally-info p { margin:0; border-top:1px solid #fff2; padding-top:7px; color:#b5cbd4; font-size:13px; }
 #pauseEvo .ally-info { margin-bottom:10px; }
 .stat-bars { display:grid; gap:7px; }

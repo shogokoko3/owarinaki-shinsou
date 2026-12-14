@@ -473,22 +473,40 @@ function drawPlayerExtras(t) {
   }
 }
 function drawAlly(slot, t) {
-  const { unit:u, i, color } = slot;
+  const { unit:u, role, i, color, ty } = slot;
   if (!u) return;
-  const id = P.cls.id, quiet = Art.reduced.matches;
-  const arrive = quiet ? 1 : Math.min(1, (t - u.born) / .38);
+  const quiet = Art.reduced.matches;
+  const age = t - u.born, phase = t + i * .57;
+  const air = role.motion === 'soar', heavy = role.motion === 'charge';
+  const hop = role.motion === 'hop', leap = role.motion === 'leap';
+  const striking = u.swing > 0 && !quiet;
+  const power = striking ? Math.sin(Math.PI * u.swing / .25) : 0;
+  const stride = u.moving ? Math.abs(Math.sin(phase * (heavy ? 8 : 12))) : 0;
+  const lift = quiet ? 0 : air ? 5 + Math.sin(phase * 4) * 2.4
+    : hop ? Math.max(0, Math.sin(phase * (u.moving ? 11 : 5))) * 5
+    : stride * (heavy ? 1.6 : 3);
+  const reach = leap ? 10 : heavy ? 6 : air ? 4 : 2;
+  const dx = striking ? Math.cos(u.aim) * reach * power : 0;
+  const dy = striking ? Math.sin(u.aim) * reach * power - (leap ? 4 : 1) * power : 0;
+  const size = u.lv >= 40 ? 46 : 43;
   const hp = u.hp / u.maxHp;
   g.save();
   g.translate(u.x, u.y);
   g.fillStyle = '#050911c9'; ell(g, 0, 12, 17, 6);
-  Art.sigil(g, 0, 12, 16, quiet ? 0 : t, color, 3, .88);
-  if (!quiet && u.inv > 0 && u.inv <= .7 && t - u.born > 1.5 && Math.floor(t * 16) % 2) g.globalAlpha = .65;
-  Art.hero(g, id, 0, -14 * (1 - arrive), 42, u.face, t + i * .3, EVOS[id][i], u.lv >= 40 ? 2 : 1,
-    { portrait:true, moving:u.moving, swing:u.swing });
-  g.globalAlpha = 1;
-  g.fillStyle = '#06121d'; rr(g, -18, -35, 36, 7, 3); g.fill();
+  Art.sigil(g, 0, 12, 16, quiet ? 0 : t, color, u.lv >= 40 ? 5 : 3, .88);
+  g.save();
+  g.translate(dx, dy - 5 - lift - (quiet ? 0 : 12 * Math.max(0, 1 - age / .36)));
+  g.scale(u.face, 1);
+  if (power) glow(g, 6, 0, 24, DT[ty].c, .44 * power);
+  if (!quiet && u.inv > 0 && age > 1.5 && Math.floor(t * 16) % 2) g.globalAlpha = .65;
+  // 攻撃絵のロード中も通常絵を表示し、通信が遅くても味方の位置を示す。
+  const attackPose = striking && Art.cell(g, 'companions-strike', 6, role.tile, size);
+  if (!attackPose && !Art.cell(g, 'companions', 6, role.tile, size)) Art.spark(g, 0, 0, 13, color);
+  g.restore();
+  const barY = air || hop ? -40 : -36;
+  g.fillStyle = '#06121d'; rr(g, -18, barY, 36, 7, 3); g.fill();
   g.fillStyle = hp < .3 ? '#ff967d' : color;
-  g.fillRect(-16, -33, Math.max(1, 32 * hp), 3);
+  g.fillRect(-16, barY + 2, Math.max(1, 32 * hp), 3);
   g.restore();
 }
 function drawFighter(t) {
