@@ -1,4 +1,4 @@
-/* 終わりなき深層 — 見た目 */
+/* 終わりなき深淵 — 見た目 */
 :root {
   color-scheme: dark;
   --bg: #120f16; --panel: #1f1a26; --panel2: #2a2333; --line: #3e3449;
@@ -247,7 +247,7 @@ h1, h2, h3, h4 { color: #edf0e8; }
 .btn.ghost { color: #c5cec5; border-color: #53605c; }
 .screen { scrollbar-color: #586861 #101718; }
 
-/* 深層への門 */
+/* 深淵への門 */
 :root { --mincho:'Shippori Mincho','Yu Mincho','Hiragino Mincho ProN',serif; --gold:#e8c889; }
 #title {
   isolation:isolate; display:flex; flex-direction:column; align-items:center;
