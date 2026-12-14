@@ -134,6 +134,31 @@ const Art = (() => {
     c.restore();
   }
 
+  // 死霊は元の輪郭・明暗を保ち、アトラスのコマごとに一度だけ彩色する。
+  const shades = new Map();
+  function shadeCell(c, atlas, columns, index, size) {
+    const key=atlas+':'+index;
+    let tile=shades.get(key);
+    if (!tile) {
+      if (!sheet(atlas)) return false;
+      tile=document.createElement('canvas');
+      tile.width=tile.height=128;
+      const ctx=tile.getContext('2d');
+      ctx.translate(64,64);
+      cell(ctx,atlas,columns,index,128);
+      const wash=ctx.createLinearGradient(0,-58,0,60);
+      wash.addColorStop(0,'#c8ffec'); wash.addColorStop(.45,'#37ffbe'); wash.addColorStop(1,'#3375ff');
+      ctx.globalCompositeOperation='color';
+      ctx.fillStyle=wash; ctx.fillRect(-64,-64,128,128);
+      ctx.globalCompositeOperation='screen';
+      ctx.fillStyle='#16b49129'; ctx.fillRect(-64,-64,128,128);
+      ctx.globalCompositeOperation='destination-in';
+      cell(ctx,atlas,columns,index,128);
+      shades.set(key,tile);
+    }
+    c.drawImage(tile,-size/2,-size/2,size,size);
+    return true;
+  }
   function monster(c, e, t, size, portrait=false) {
     const {id, def:d}=e;
     const boss=!!e.boss, i=(boss?bosses:foes).indexOf(id);
@@ -172,15 +197,16 @@ const Art = (() => {
     const second=!quiet && (id==='bat'?Math.cos(time*19)>0:jelly?air>.7:
       id==='darkmage'?tell:id==='ghost'||id==='wisp'?gait>.52:gait>.2);
     let drawn=false;
-    if (boss && attack) drawn=cell(c,'bosses-strike',4,i,42);
-    if (!boss && i<8 && second) drawn=cell(c,'motionF',4,i,jelly?35:40);
-    if (!drawn) cell(c,boss?'bosses':'foes',4,i,40);
+    const frame=e.shade ? shadeCell : cell;
+    if (boss && attack) drawn=frame(c,'bosses-strike',4,i,42);
+    if (!boss && i<8 && second) drawn=frame(c,'motionF',4,i,jelly?35:40);
+    if (!drawn) frame(c,boss?'bosses':'foes',4,i,40);
     if (e.flash>0) {
       glow(c,0,-2,19,'#fff1c0',.56);
       spark(c,-6,-4,6,'#fff');
     }
     if(e.elite&&!boss) {
-      c.fillStyle='#f6c253';c.strokeStyle='#301619';c.lineWidth=1;
+      c.fillStyle=e.shade?'#98ffde':'#f6c253';c.strokeStyle='#301619';c.lineWidth=1;
       c.beginPath();c.moveTo(-5,-22);c.lineTo(-4,-18);c.lineTo(4,-18);c.lineTo(5,-22);
       c.lineTo(2,-20);c.lineTo(0,-24);c.lineTo(-2,-20);c.closePath();c.fill();c.stroke();
     }

@@ -72,7 +72,8 @@ function renderStats() {
   const affinities=DT_KEYS.filter(k=>s.dt[k]).map(k=>[DT[k].name+'ダメージ','+'+pct(s.dt[k])]);
   $('statList').innerHTML=group('攻撃',[
     ['攻撃力','+'+pct(s.atk)],['攻撃速度','+'+pct(s.aspd)],['会心率',pct(s.crit)],
-    ['攻撃範囲','+'+pct(s.area)],['スキル短縮',pct(s.cdr)],['与ダメ吸収',pct(s.leech)]
+    ['攻撃範囲','+'+pct(s.area)],['スキル短縮',pct(s.cdr)],['与ダメ吸収',pct(s.leech)],
+    ['スキル威力','+'+pct(s.skill)],...(P.cls.id==='summoner' ? [['影の精霊',(3+s.summon)+'体']] : [])
   ])+group('耐久・移動',[
     ['最大HP',s.maxHp],['防御',Math.round(s.armor)],['被ダメージ軽減',pct(s.armor/(s.armor+25))],
     ['HP再生',s.regen.toFixed(1)+'/秒'],['移動速度',Math.round(s.spd)]
@@ -81,6 +82,7 @@ function renderStats() {
   ]);
 }
 function renderBag(){
+  $('sellEstimate').textContent='戦闘不能時の換金見込み　'+Training.estimate();
   $('equipSlots').innerHTML=['weapon','armor','acc'].map(k=>tile(P[k],'eq:'+k)).join('');
   // 表示だけを強化率順にして、装備・分解の対象は元の添字で参照する。
   const rows=P.bag.map((it,index)=>({it,index,ratio:upRatio(it)}))
@@ -149,7 +151,7 @@ function reviewSalvage(items){
   confirmList=items;
   $('confirmHeading').textContent=items.length+'個を分解しますか？';
   $('confirmItems').innerHTML=items.map(it=>`<div>${bagIcon(it)}<span style="color:${RARITY[it.rar].c}">${isUpgrade(it)?'▲ ':''}${it.name}</span><span>+${salvageXp(it)} XP</span></div>`).join('');
-  $('confirmValue').textContent='獲得経験値　+'+salvXpTotal(items);
+  $('confirmValue').textContent='経験値 +'+salvXpTotal(items)+'　換金見込み −'+Training.estimate(items);
   $('salvageDialog').showModal();$('confirmItems').scrollTop=0;
   $('cancelSalvage').focus();
 }

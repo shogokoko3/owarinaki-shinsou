@@ -1034,3 +1034,96 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #turnPhone svg { width:clamp(60px,23dvh,102px); }
 #turnPhone h2 { margin:8px 0; font:800 clamp(19px,6dvh,26px)/1.4 var(--mincho); }
 #turnPhone p { color:#cde2e7; font:14px/1.7 var(--sans); }
+
+/* 装備の換金と育成 */
+.title-actions { grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(0,1fr); gap:7px; }
+.title-actions .btn { padding:6px 1px; font-size:clamp(13px,4cqw,18px); letter-spacing:.02em; }
+.title-actions .train-entry,#select .train-entry {
+  display:grid; align-content:center; justify-items:center; padding:4px; line-height:1.3;
+  background:linear-gradient(135deg,#2d3436,#172231); border-color:#9e865e; color:#ffedcc; font-weight:800;
+}
+[data-balance] { display:inline-flex; align-items:center; gap:.38em; font:700 13px/1.5 var(--sans); color:#ffdc89; white-space:nowrap; }
+[data-balance]::before {
+  content:""; width:.88em; height:.88em; border-radius:50%; border:1px solid #fff0ac;
+  background:linear-gradient(124deg,#da8939 20%,#ffe799 47%,#e29a32 72%);
+  box-shadow:inset .06em .08em .04em #9f591e,inset -.09em -.06em .01em #f7c569,0 .09em 0 #a35921;
+}
+.title-actions [data-balance] { font-size:clamp(10px,3.1cqw,13px); }
+.gobar { display:grid; grid-template-columns:30% 1fr; gap:8px; }
+#select #btnGo { padding-inline:4px; }
+.retire-note { color:#e0c8a1; font:13px/1.5 var(--sans); text-align:center; }
+.sale-estimate { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; }
+#sellEstimate { font-size:12px; color:#f6d596; }
+.sale { background:linear-gradient(110deg,#332d22c9,#171f25); border:1px solid #7e6744; border-radius:10px; padding:11px 14px; margin:12px 0; }
+.sale>div { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.sale h3 { font:700 15px/1.6 var(--sans); color:#ffefcc; }
+.sale h3 b { font-size:18px; color:#ffda81; white-space:nowrap; margin-left:4px; }
+#over .sale button { color:#ffdb8f; background:#49391f; border-color:#997643; flex-shrink:0; }
+#saleTotal>span,.sale summary,.sale p { font-size:13px; color:#d6cdc1; }
+.sale summary { cursor:pointer; padding:10px 0 3px; }
+#saleRows>div { display:flex; align-items:center; gap:10px; border-top:1px solid #ffffff19; padding:6px 0; }
+#saleRows>div>span { flex:1; }
+#saleRows small { display:block; color:#c1cbd0; font-size:11px; }
+#saleRows svg { height:30px; width:30px; flex:none; }
+#saleRows strong { color:#ffdd98; }
+.train-effects { color:#a0ebd4; font-size:13px; line-height:1.9; }
+#training {
+  --hint:#b8cbd0; --edge:#405660;
+  inset:var(--play-top,14px) 0 calc(var(--sb) + 10px); margin:auto; padding:0;
+  width:min(448px,calc(var(--game-width) - 20px)); max-width:none;
+  max-height:calc(100dvh - var(--play-top,14px) - var(--sb) - 12px);
+  color:#eaf3f4; background:linear-gradient(145deg,#192f38,#0d1824 88%);
+  border:1px solid #978360; border-radius:15px; overflow:hidden;
+  font:14px/1.55 var(--sans); font-variant-numeric:tabular-nums; box-shadow:0 18px 64px #000a;
+}
+#training[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+#training::backdrop { background:#020912cf; backdrop-filter:blur(5px); }
+#training header { display:flex; align-items:center; justify-content:space-between; padding:10px 16px; border-bottom:1px solid var(--edge); }
+#trainHeading { color:#fff1cc; font:800 23px/1.4 var(--mincho); letter-spacing:.12em; }
+#training .btn { min-height:44px; padding:8px 14px; font:700 14px var(--sans); border-radius:8px; }
+.train-body { overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:0 15px; }
+.treasury {
+  margin-inline:-15px; display:flex; gap:24px; align-items:center; justify-content:center; padding:5px;
+  background:radial-gradient(ellipse at 31% 100%,#3f837354,transparent 65%),linear-gradient(90deg,#152530,#101d28);
+}
+#trainHero { width:clamp(64px,11dvh,95px); }
+.treasury>div { display:grid; gap:2px; min-width:118px; }
+.treasury span { color:#dce9ec; font-size:13px; }
+.treasury strong { font-size:25px; }
+#trainIntro,.train-help { color:#bdd1d6; margin:10px 0; font-size:13px; }
+.train-help { line-height:1.65; margin-bottom:14px; }
+#trainList { display:grid; gap:8px; }
+#trainList button {
+  display:grid; grid-template-columns:36px 1fr auto; gap:11px; align-items:center; border:1px solid #39505b;
+  padding:12px; border-radius:10px; background:linear-gradient(105deg,#1a2e38,#0e1c27);
+  text-align:left; line-height:1.35; touch-action:pan-y;
+}
+#trainList button[aria-pressed=true] { background:linear-gradient(110deg,#38352d,#1e272b); border-color:#e7be6e; box-shadow:inset 0 0 0 1px #fbd17c; }
+#trainList svg { width:100%; fill:none; stroke:var(--tone); stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; filter:drop-shadow(0 0 4px #000a); }
+.train-stat { display:grid; align-items:baseline; grid-template-columns:auto auto; justify-content:space-between; gap:6px 3px; }
+.train-stat>b { font-size:15px; }
+.train-stat>span { font-size:12px; color:#bfd0d6; }
+.train-bar,.train-gain { grid-column:1/-1; }
+.train-bar { display:flex; gap:3px; }
+.train-bar i { background:#394e58; height:4px; border-radius:2px; flex:1; }
+.train-bar .filled { background:var(--tone); }
+.train-stat .train-gain { font-size:14px; color:#d3e0e3; }
+.train-gain b { color:#85e7cb; }
+#trainList strong { color:#ffdc89; font-size:15px; text-align:right; min-width:54px; }
+#trainList .short { color:#c3b69f; }
+#training footer { text-align:center; padding:10px 15px 15px; border-top:1px solid var(--edge); background:#0e1923; }
+#trainInfo { color:#a3e8d1; margin-bottom:8px; font-size:13px; }
+#training #trainBuy { width:100%; min-height:48px; font-size:16px; }
+#trainBuy:disabled { background:#233540; box-shadow:none; border-color:#3c5360; color:#c0cdd3; cursor:default; }
+@media (max-width:370px),(max-height:675px) {
+  #training header { padding:5px 11px; }
+  .train-body { padding-inline:10px; }
+  .treasury { margin-inline:-10px; }
+  #trainList button { padding:8px; gap:7px; grid-template-columns:26px 1fr auto; }
+  .train-stat { row-gap:4px; }
+  .train-stat>b,#trainList strong { font-size:13px; }
+  #training footer { padding:7px 10px; }
+  #trainInfo,.train-help,#trainIntro { font-size:12px; }
+  #select #btnGo { font-size:16px; }
+  .sale { padding:9px; }
+}

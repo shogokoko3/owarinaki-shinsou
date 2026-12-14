@@ -136,7 +136,7 @@ function newRun(clsId) {
   P = {
     cls, x: ROOM / 2, y: ROOM / 2, r: 14, face: { x: 1, y: 0 }, moving: false, aim: 0, swing: 0,
     lv: 1, xp: 0, need: xpNeed(1), weapon: w, armor: a, acc: c, bag: [],
-    up: { atk: 0, aspd: 0, hp: 0, spd: 0, area: 0, crit: 0, cdr: 0, leech: 0, xp: 0, armor: 0, regen: 0, affdmg: 0, skill: 0 },
+    up: { atk: 0, aspd: 0, hp: 0, spd: 0, area: 0, crit: 0, cdr: 0, leech: 0, xp: 0, armor: 0, regen: 0, affdmg: 0, skill: 0, summon: 0, ...Training.bonuses(clsId) },
     upN: {}, subs: [], mastery: mlv, revive: mlv >= 7,
     aff: cls.aff.slice(), evo: null, evoI: -1, evoS: 0, evoLast: -1, trs: [],
     atkT: 0.4, skillT: 0, inv: 0, hurt: 0, dash: null, st: null, hp: null,
@@ -181,6 +181,7 @@ function recalc() {
   st.cdr += u.cdr + (m >= 6 ? 0.15 : 0);
   st.leech += u.leech; st.xp += u.xp + (m >= 2 ? 0.10 : 0);
   st.armor += u.armor; st.regen += u.regen; st.affdmg += u.affdmg; st.skill += u.skill;
+  st.summon += u.summon;
   hp += u.hp;
   st.maxHp = Math.round(hp * (1 + 0.03 * (m - 1)) * (peak ? 1 + EVO_PEAK.hp : 1));
   st.spd = c.base.spd * (1 + spd + u.spd);
@@ -679,8 +680,11 @@ function kill(e, dtype) {
     if (tr.k === 'raise' && Math.random() < tr.p && S.minions.filter(m => m.temp && !m.dead).length < tr.max) {
       const m = newMinion(false);
       m.x = e.x; m.y = e.y; m.temp = true; m.life = tr.life;
+      // 姿だけを写す。攻撃・移動・寿命は従来の死霊と共通。
+      m.form = { id:e.id, boss:e.boss, elite:e.elite, ph:e.ph, shade:true, st:'chase' };
+      m.born = S.t;
       S.minions.push(m);
-      burst(e.x, e.y, '#7ee08a', 10);
+      burst(e.x, e.y, '#72ffda', 10);
     } else if (tr.k === 'vamp' && P.lb > 0) {
       const h = Math.min(tr.heal, P.lb);
       P.lb -= h; P.hp = Math.min(P.st.maxHp, P.hp + h);
@@ -866,7 +870,7 @@ function updateMinions(dt) {
   if (!S.minions.length) return;
   const list = S.minions.filter(m => !m.dead), n = list.length;
   list.forEach((m, i) => {
-    if ((m.life -= dt) <= 0) { m.dead = true; burst(m.x, m.y, DT.holy.c, 16); return; }
+    if ((m.life -= dt) <= 0) { m.dead = true; burst(m.x, m.y, m.form ? '#72ffda' : DT.holy.c, 16); return; }
     m.cd -= dt; m.ang += dt * 1.6;
     const ox = P.x + Math.cos(m.ang + i * TAU / n) * (m.big ? 62 : 42);
     const oy = P.y + Math.sin(m.ang + i * TAU / n) * (m.big ? 62 : 42) - 10;

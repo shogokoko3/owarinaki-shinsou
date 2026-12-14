@@ -490,8 +490,33 @@ function drawFighter(t) {
   Art.hero(g,id,P.x,P.y,size,face,t,P.evo,P.evoS,pose);
   g.globalAlpha=1;
 }
+function drawShade(m,t) {
+  const form=m.form, quiet=Art.reduced.matches;
+  const size=form.boss ? 56 : clamp(ENEMIES[form.id].r*2.65,36,44);
+  const a=quiet ? 0 : t*4+form.ph;
+  const rise=quiet ? 1 : Math.min(1,(t-m.born)*4);
+  const fade=Math.min(1,m.life*2);
+  g.save(); g.translate(m.x,m.y);
+  g.globalAlpha=fade;
+  g.strokeStyle='#65ffd3'; g.lineWidth=1.45;
+  g.beginPath(); g.ellipse(0,size*.34,size*.42,size*.14,0,0,TAU); g.stroke();
+  glow(g,0,0,size*.77,'#19ecbf',.32);
+  g.translate(0,Math.sin(a)*2+(1-rise)*11);
+  g.scale((m.tgt||P).x<m.x?-1:1,1);
+  form.st=m.st==='dash'?'dash':'chase';
+  g.globalAlpha*=.97*rise;
+  Art.monster(g,form,t,size);
+  g.globalAlpha=fade;
+  Art.spark(g,0,size*.38,6,'#d8fff9');
+  if(!quiet) for(let i=0;i<3;i++) {
+    const u=(t*1.15+i/3)%1;
+    Art.spark(g,(i%2?1:-1)*size*(.38+.07*Math.sin(a+i)),(.34-u)*size,3,'#80ffda',Math.sin(u*Math.PI));
+  }
+  g.restore();
+}
 function drawMinion(m,t) {
-  const color=m.big?'#ffe594':m.temp?'#7ee08a':DT[P.weapon.dtype].c;
+  if (m.form) return drawShade(m,t);
+  const color=m.big?'#ffe594':DT[P.weapon.dtype].c;
   const d=m.big ? 40 : 24;
   g.save();g.translate(m.x,m.y+1.5*Math.sin(t*6+m.ang));
   const target=m.tgt||P, dir=target.x<m.x?-1:1;

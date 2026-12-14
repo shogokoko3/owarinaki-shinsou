@@ -8,7 +8,7 @@ const SAVE_KEY = 'owarinaki-shinsou-v1';
 const INPUT = { x: 0, y: 0 };
 const KEYS = new Set();
 const JOY = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
-let SAVE = loadSave();
+let SAVE = Training.load(loadSave());
 let selCls = CLS[SAVE.last] ? SAVE.last : 'warrior';
 
 // ---------- セーブ（この端末のブラウザだけに残る）----------
@@ -35,7 +35,10 @@ function recordMonster(id, defeated = false) {
   if (!prev) writeSave();
 }
 addEventListener('pagehide', () => { if (P) writeSave(); });
-function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { /* 無視 */ } }
+function writeSave() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); return true; }
+  catch (e) { return false; }
+}
 
 // ---------- 効果音（WebAudioで合成）----------
 const SND = { ctx: null, last: {} };
@@ -149,7 +152,7 @@ function masteryBar(m) {
 }
 function renderDetail(reset) {
   const c=CLS[selCls], m=masteryLevel(c.id), b=SAVE.best[c.id], s=c.start;
-  const aff=m.lv>=3?AFF_DMG_M:AFF_DMG, axp=m.lv>=8?AFF_XP_M:AFF_XP;
+  const aff=Number(((m.lv>=3?AFF_DMG_M:AFF_DMG)+Training.bonuses(c.id).affdmg).toFixed(2)), axp=m.lv>=8?AFF_XP_M:AFF_XP;
   const stats=[['体力',c.base.hp,180],['防御',c.base.armor,7],['速さ',c.base.spd,175],['会心率',Math.round(c.base.crit*100),16]];
   $('classDetail').innerHTML=`
     ${Gallery.panel(c)}
@@ -161,6 +164,7 @@ function renderDetail(reset) {
     <div class="profile-page" data-pages="loadout" hidden>
       <h4>${c.name}の基本能力</h4>
       <div class="stat-bars">${stats.map(([n,v,mx])=>`<div class="stat"><span>${n}</span><i><b style="width:${Math.min(100,v/mx*100)}%"></b></i><em>${v}${n==='会心率'?'%':''}</em></div>`).join('')}</div>
+      ${Training.summary(c.id)}
       <h4>初期装備</h4>
       <ul class="gear">
         <li>${bagIcon(s.weapon)}<div><span class="slot">武器</span><b>${s.weapon.name}</b> ${badge(s.weapon.dtype)}<small>威力 ${s.weapon.dmg}・攻撃間隔 ${s.weapon.cd}秒</small></div></li>
@@ -463,11 +467,13 @@ function onDeath(gaveUp) {
   const b = SAVE.best[id];
   const rec = !b || S.floor > b.floor || (S.floor === b.floor && S.t > b.time);
   if (rec) SAVE.best[id] = { floor: S.floor, time: Math.round(S.t), lv: P.lv, kills: S.kills };
-  writeSave();
+  // 戦闘不能が確定した時点で一度だけ換金。結果の再表示では加算しない。
+  const sale=Training.settle(gaveUp);
+  const saved=writeSave();
   burst(P.x, P.y, P.cls.look.body, 30);
   sfx('dead');
   bgmStop(1.5);
-  setTimeout(() => showOver({ before, after, partial, gaveUp, rec }), gaveUp ? 150 : 1100);
+  setTimeout(() => showOver({ before, after, partial, gaveUp, rec, sale, saved }), gaveUp ? 150 : 1100);
 }
 function showOver(o) {
   const rate=S.kills?Math.round(S.affKills/S.kills*100):0;
@@ -491,6 +497,8 @@ function showOver(o) {
     <details class="fold"><summary>熟練度の内訳</summary>
       <div class="gain-list"><span>ウェーブ突破 <b>+${S.gainFloors}</b></span><span>ボス撃破 <b>+${S.gainBoss}</b></span><span>最後のウェーブの進行 <b>+${o.partial}</b></span></div>
     </details>`;
+  Training.result(o.sale,o.gaveUp);
+  if (!o.saved) $('saleTotal').insertAdjacentHTML('beforeend','<p>この端末に保存できません。</p>');
   $('btnRetry').textContent=c.name+'で再挑戦';
   showScreen('over');
   $('resultBody').scrollTop=0;
@@ -537,7 +545,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if (!S || $('salvageDialog').open || $('book').open) return;
+  if (!S || $('salvageDialog').open || $('book').open || $('training').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
   if (S.mode === 'levelup') { if (!e.repeat && /^[1-4]$/.test(k)) choose(+k - 1); return; }
@@ -587,7 +595,8 @@ function frame(now) {
     } else if (S.mode === 'dead') updateFx(dt);
     if (S.mode !== 'title') draw();
     if (P && S.mode !== 'title' && !$('hud').hidden) updateHUD();
-    if (S.mode === 'title') Gallery.draw(now / 1000);
+    if ($('training').open) paintHero($('trainHero'),selCls,now/1000);
+    else if (S.mode === 'title') Gallery.draw(now / 1000);
     if (!$('over').hidden) paintHero($('resultHero'),P.cls.id,now/1000,P.evo,P.evoS);
     if (S.mode === 'evolve' && P && P.evo) paintHero($('evoTo'), P.cls.id, now / 1000, P.evo, P.evoS);
   }
@@ -638,6 +647,7 @@ function init() {
   $('luConfirm').onclick = () => choose(luSelected);
   $('btnEvoOk').onclick = closeEvolve;
   initInventory();
+  Training.init();
   $('btnRetry').onclick = () => startGame(P.cls.id);
   $('btnToSelect').onclick = () => { bgmStop(0.3); initDemo(); renderSelect(); showScreen('select'); };
   requestAnimationFrame(frame);
