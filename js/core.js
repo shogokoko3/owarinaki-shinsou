@@ -792,6 +792,11 @@ function updatePlayer(dt) {
 // ---------- 通常攻撃（職業ごと）----------
 function aimAt(t) { P.aim = Math.atan2(t.y - P.y, t.x - P.x); P.swing = 0.25; return P.aim; }
 function shoot(o) { S.shots.push(Object.assign({ life: 1.2, r: 5, pierce: 0, hit: new Set(), k: 'arrow' }, o)); }
+function knifeStrike(target, power, offset = 0) {
+  hitEnemy(target, W().dmg * power, W().dtype, { kb: 30 });
+  S.fx.push({ k: 'stab', x: P.x, y: P.y, x2: target.x + offset, y2: target.y + offset,
+    c: DT[W().dtype].c, t: 0, dur: 0.14 });
+}
 const BURST_DURATION = { fire:.48, holy:.52, ice:.5, dark:.46, thunder:.34 };
 function explodeAt(x, y, R, dmg, ty, o = {}) {
   for (const e of S.enemies) {
@@ -825,10 +830,18 @@ const ATTACKS = {
   },
   arrow(dt) {
     if ((P.atkT -= dt) > 0) return;
-    const t = nearest(P.x, P.y, 560);
+    const range = 560, t = nearest(P.x, P.y, range);
     if (!t) { P.atkT = 0.08; return; }
     const a = aimAt(t);
-    shoot({ k: 'arrow', x: P.x, y: P.y - 4, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, dmg: W().dmg, ty: W().dtype, pierce: 1, life: 1.0, r: 5 });
+    shoot({ x: P.x, y: P.y - 4, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640,
+      dmg: W().dmg, ty: W().dtype, pierce: 2, life: 1, r: 6 });
+    // 副矢は別の敵を狙い、射線が重なっても主目標には当てない。
+    const skip = new Set([t]), other = nearest(P.x, P.y, range, skip);
+    if (other) {
+      const b = Math.atan2(other.y - P.y, other.x - P.x);
+      shoot({ x: P.x, y: P.y - 4, vx: Math.cos(b) * 640, vy: Math.sin(b) * 640,
+        dmg: W().dmg * 0.7, ty: W().dtype, hit: skip, pierce: 1, life: 1 });
+    }
     P.atkT = atkCd(); sfx('shoot');
   },
   fireball(dt) {
@@ -850,15 +863,18 @@ const ATTACKS = {
   },
   stab(dt) {
     if ((P.atkT -= dt) > 0) return;
-    const R = 80 * areaM(), t = nearest(P.x, P.y, R);
+    const R = 92 * areaM(), t = nearest(P.x, P.y, R);
     if (!t) { P.atkT = 0.06; return; }
     aimAt(t);
-    hitEnemy(t, W().dmg, W().dtype, { kb: 30 });
-    S.fx.push({ k: 'stab', x: P.x, y: P.y, x2: t.x, y2: t.y, c: DT[W().dtype].c, t: 0, dur: 0.14 });
-    const t2 = nearest(P.x, P.y, R, new Set([t])) || t;
-    if (!t2.dead) {
-      hitEnemy(t2, W().dmg * 0.6, W().dtype, { kb: 30 });
-      S.fx.push({ k: 'stab', x: P.x, y: P.y, x2: t2.x + 4, y2: t2.y + 4, c: DT[W().dtype].c, t: 0, dur: 0.14 });
+    knifeStrike(t, 1);
+    const hit = new Set([t]), second = nearest(P.x, P.y, R, hit);
+    if (second) {
+      knifeStrike(second, 1);
+      hit.add(second);
+      const third = nearest(P.x, P.y, R, hit);
+      if (third) knifeStrike(third, 0.6);
+    } else if (!t.dead) {
+      knifeStrike(t, 0.6, 4);
     }
     P.atkT = atkCd(); sfx('swing');
   },
@@ -922,7 +938,7 @@ const SKILLS = {
   quake() { explodeAt(P.x, P.y, 175 * areaM(), W().dmg * 3 * sk(), 'blunt', { kb: 320, fx: 'quake' }); S.shake = 16; },
   archon() { S.minions.push(newMinion(true)); S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 110, c: DT.holy.c, t: 0, dur: 0.5 }); },
   frostrain() {
-    const n = 18;
+    const n = 20;
     for (let i = 0; i < n; i++) {
       const a = i / n * TAU;
       shoot({ k: 'arrow', x: P.x, y: P.y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, dmg: W().dmg * 1.3 * sk(), ty: 'ice', pierce: 3, life: 0.9, r: 6 });
@@ -940,7 +956,7 @@ const SKILLS = {
     S.fx.push({ k: 'bolt', pts, t: 0, dur: 0.4 });
   },
   sanctuary() { S.zones.push({ k: 'area', x: P.x, y: P.y, r: 135 * areaM(), life: 6, tick: 0.5, tt: 0, dmg: W().dmg * 0.7 * sk(), ty: 'holy', follow: true, heal: 0.015 }); },
-  shadow() { dashSkill(250, W().dmg * 4 * sk(), 'dark', 0.18); },
+  shadow() { dashSkill(250, W().dmg * 4 * sk(), 'dark', 0.18, 34 * areaM(), 0.4); },
   raiko() { dashSkill(300, W().dmg * 3.5 * sk(), 'thunder', 0.2); },
   frostfog() {
     for (let i = 0; i < 3; i++) {
@@ -952,7 +968,7 @@ const SKILLS = {
 function lightningAt(x, y) {
   S.fx.push({ k: 'bolt', pts: [[x + rand(-40, 40), y - 300], [x, y]], t: 0, dur: .34 });
 }
-function dashSkill(dist, dmg, ty, dur) {
+function dashSkill(dist, dmg, ty, dur, width = 34, grace = 0.3) {
   let dx = INPUT.x, dy = INPUT.y;
   if (Math.hypot(dx, dy) < 0.2) {
     const t = nearest(P.x, P.y, 400);
@@ -961,9 +977,9 @@ function dashSkill(dist, dmg, ty, dur) {
   const m = Math.hypot(dx, dy) || 1;
   const trail = { k:'dash', x:P.x, y:P.y, x2:P.x, y2:P.y, ty, c:DT[ty].c, t:0, dur:dur+.21 };
   S.fx.push(trail);
-  P.dash = { trail, vx: dx / m * dist / dur, vy: dy / m * dist / dur, t: dur, dmg, dtype: ty, w: 34, hit: new Set() };
+  P.dash = { trail, vx: dx / m * dist / dur, vy: dy / m * dist / dur, t: dur, dmg, dtype: ty, w: width, hit: new Set() };
   P.face = { x: dx / m, y: dy / m };
-  P.inv = Math.max(P.inv, dur + 0.3);
+  P.inv = Math.max(P.inv, dur + grace);
 }
 function skillCd() { return P.cls.skill.cd * (1 - P.st.cdr); }
 function useSkill() {
