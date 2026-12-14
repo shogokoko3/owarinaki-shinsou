@@ -271,8 +271,8 @@
   const start = document.getElementById('btnStart');
   const book = document.getElementById('openBook');
   const scripts = [
-    ['js/data.js?v=fix1', () => typeof CLS !== 'undefined'],
-    ['js/core.js?v=draw1', () => typeof update === 'function'],
+    ['js/data.js?v=balance1', () => typeof CLS !== 'undefined'],
+    ['js/core.js?v=balance1', () => typeof update === 'function'],
     ['js/art.js?v=growth1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=evo50', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
@@ -286,14 +286,14 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@1fcbd8a33a5b44bf29e60cc13ab53392df25cc5f/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@b393026564b850791f576cb72126d0c4a4e51fd8/';
   const integrity = {
     'style.css?v=evo50': 'sha256-x/tEjqwUwlkMizk5tqPbWTVPv/jeYXjRkBI7Icua4Rw=',
     'js/equipment.js?v=gear1': 'sha256-sYmAhRNwM7e1dMv+hTSy5Elk4jvnkq9cnHKDAEDUX48=',
     'js/art.js?v=growth1': 'sha256-55odQJCUgz8x2SyVTdFNw4fGu6jzlBmWciWDjnaibqs=',
-    'js/core.js?v=draw1': 'sha256-AzYsWXTe18eiAVTadKkA3XNRei7GryxRId7qZ5SRkKQ=',
+    'js/core.js?v=balance1': 'sha256-9fZRzUBZU40AWy2Zsfvn+eOZUxQKmWHhK/h6asivJGI=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
-    'js/data.js?v=fix1': 'sha256-8TlDymXryt6/K0tiAMu/onVA9zijhPZcB9nGRiHglJQ=',
+    'js/data.js?v=balance1': 'sha256-BrjFD0QlAr49sD/q45BUV2mtM7QyPQRLm4726OzbheU=',
     'js/gallery.js?v=fix1': 'sha256-T8LOoFkLBkqwPbwr3T9IAvYSSYCe04eaRhQhac+b8pw=',
     'js/inventory.js?v=growth1': 'sha256-1HR3mSVZ5Elv/qlPx4G5oI6AzFuTii9KYFrqGpdZrDc=',
     'js/music.js?v=fix1': 'sha256-/fOBWZDCat3iFA0iXQDsIpkoVQ608Y0rcnraYOoivno=',
