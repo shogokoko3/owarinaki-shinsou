@@ -1,8 +1,8 @@
 """Render No Dawn Beneath the Gate piano themes. Python 3.12, numpy, av, imageio-ffmpeg.
-Usage: python tools/render_piano.py /path/to/UprightPianoKW-SFZ+FLAC-20220221 [FGHIJ]
+Usage: python tools/render_piano.py /path/to/UprightPianoKW-SFZ+FLAC-20220221 [FGHIJ | battle]
 Samples: FreePats Upright Piano KW, CC0, Gonzalo and Roberto, 2022-02-21.
 https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW
-The finished tracks have no run-time dependency on the renderer or sample bank.
+The finished tracks and battle.wav need no external sample library at run time.
 """
 from functools import lru_cache
 from pathlib import Path
@@ -300,7 +300,28 @@ def stars():
               E4 - G#4 - | C#4 - E4 - | G#4 - . . | . |
               . | . | . | .""")
 
+
+def battle_bank():
+    """23 fixed 1.2-second slots, forte attacks from F#1 to C7 in minor thirds."""
+    notes = []
+    for key in range(30, 97, 3):
+        x = voice(key, 'H').mean(axis=0)[:round(RATE*1.2)]
+        x *= np.clip(.21/x[:RATE//5].std(), .72, 1.2)
+        x[:48] *= np.linspace(0, 1, 48)
+        x[-4410:] *= np.linspace(1, 0, 4410)
+        notes.append(np.tanh(x*1.06).astype('<f'))
+    path = ROOT/'audio'/'piano'/'battle.wav'
+    path.parent.mkdir(exist_ok=True, parents=True)
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-loglevel', 'error',
+                    '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', 'pipe:0',
+                    '-ar', '24000', '-c:a', 'pcm_s16le', '-y', str(path)],
+                   input=np.concatenate(notes).tobytes(), check=True)
+
+
 if __name__ == '__main__':
     BANK = dict(samples(Path(sys.argv[1])))
+    if sys.argv[2:] == ['battle']:
+        battle_bank()
+        sys.exit(0)
     for track in (sys.argv[2] if len(sys.argv) > 2 else 'FGHIJ'):
         {'F': nocturne, 'G': lantern, 'H': pursuit, 'I': masque, 'J': stars}[track]()

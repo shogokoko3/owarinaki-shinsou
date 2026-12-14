@@ -30,6 +30,38 @@ for (const [id,no] of SoundRoom.albums.piano) {
   pianoFiles.add(require('node:crypto').createHash('sha256').update(data).digest('hex'));
 }
 assert.equal(pianoFiles.size,5);
+// 試聴室とホームが同じ録音を使い、消音・試聴・冒険で二重再生しないことを無音で確認。
+const document={hidden:false,getElementById:()=>node};
+const players=[];
+class Audio {
+  constructor(){this.paused=true;this.readyState=4;this.currentTime=0;players.push(this);}
+  play(){this.paused=false;return Promise.resolve();}
+  pause(){this.paused=true;}
+}
+assert.equal(PIANO_TRACKS[HOME_TRACK].title,'灯りを継ぐ者');
+initDemo();
+SAVE.music=true;
+HomeTheme.sync();
+SAVE.music=false;
+HomeTheme.start();
+assert.equal(players.length,0);
+SAVE.music=true;
+HomeTheme.start();
+const [home]=players;
+assert.equal(home.src,'audio/piano/G.mp3');
+assert(home.loop && !home.paused);
+home.currentTime=19;
+HomeTheme.start();
+assert.equal(players.length,1);
+node.open=true;HomeTheme.sync();assert(home.paused);
+node.open=false;HomeTheme.sync();assert(!home.paused && home.currentTime===19);
+document.hidden=true;HomeTheme.sync();assert(home.paused);
+document.hidden=false;HomeTheme.sync();assert(!home.paused);
+SAVE.music=false;HomeTheme.start();assert(home.paused);
+SAVE.music=true;HomeTheme.start();assert(!home.paused);
+HomeTheme.stop();HomeTheme.sync();assert(home.paused && home.currentTime===0);
+SAVE=empty();
+console.log('Home theme G, mute, preview and battle handoff OK');
 assert.equal(SoundRoom.albums.home.length,5);
 assert.equal(SoundRoom.albums.area.length,20);
 assert.equal(SoundRoom.albums.boss.length,28);
@@ -50,7 +82,13 @@ for(const [id] of Object.values(SoundRoom.albums).flat()){
 }
 assert.equal(scores.size,53);
 // 主旋律、伴奏、怒りの譜面をそれぞれ確認。テンポだけを変えた重複は許さない。
-const themes=new Set();
+const themes=new Set(),pianoRiffs=new Set();
+const bank=fs.readFileSync(path.join(__dirname,'../audio/piano/battle.wav'));
+assert.equal(bank.toString('ascii',0,4),'RIFF');
+assert.equal(bank.toString('ascii',8,12),'WAVE');
+const dataOffset=bank.indexOf('data');
+assert(dataOffset>0);
+assert.equal(bank.readUInt32LE(dataOffset+4),23*1.2*24000*2);
 function attacks(song){
   const events=songCompile(song);
   return events.flat().length*song.bpm/(15*events.length);
@@ -61,7 +99,15 @@ for(const {id,tier} of BOSSES){
   assert(boss.bpm>area.bpm && boss.fury.bpm>boss.bpm,id);
   assert(attacks(boss)>attacks(area) && attacks(boss.fury)>attacks(boss),id);
   for(const score of [boss,boss.fury]){
-    const [start]=songCompile(score);
+    const events=songCompile(score),[start]=events;
+    pianoRiffs.add(score.piano.patterns[0]);
+    assert.equal(score.piano.patterns.length,16);
+    for(const [i,pattern] of score.piano.patterns.entries()){
+      assert.equal(pattern.length,score.bar,id);
+      assert.match(pattern,/^[LOC0-9.\-]+$/);
+      const keys=events.slice(i*score.bar,(i+1)*score.bar).flat().filter(([k])=>k==='piano');
+      assert(keys.length>0 && keys.every(([,n])=>n+score.root>=30 && n+score.root<=96),id);
+    }
     assert(start.some(([part,k])=>part==='drum' && k==='impact'),id);
     assert.notEqual(score.prog,area.prog);
     const hook=score.lead.mel.split('|').slice(0,4).join('|');
@@ -75,6 +121,7 @@ for(const {id,tier} of BOSSES){
     }
   }
 }
+assert.equal(pianoRiffs.size,56);
 assert.equal(themes.size,56);
 assert.equal(scores.size,81);
 console.log('28 bosses, distinct normal and rage themes OK');

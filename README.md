@@ -31,7 +31,7 @@
 - 突破報酬は1戦ずつ保存。職業ごとの区域・試練の初回突破には追加報酬があります。戦闘不能時と踏破して帰還する際は手持ちの装備も換金。途中帰還では換金しません。再開時の引き継ぎ装備は換金額と分解経験値が0です。
 - 「魔物図鑑」の隣の「育成」から、共通の基礎能力、全職業共通の鍛造3系統、職業別の特技・精鋭とボスへの特効・被ダメージ軽減を購入できます。育成は次の出発から反映されます。
 - 5ウェーブごとにボスが現れる。W5・10・15・20にはそれぞれ3体ずつ候補があり、W25〜100では区域ごとの守護者が登場。守護者16体は従来の魔物をもとに星環の演出や攻撃パターンを変えた上位種。無限では全28体から選ばれる。落下物・光線・跳びかかり・瞬間移動などの攻撃は、地面の予告が満ちると当たる。HPが半分を切ると怒って速くなる
-- タイトルで最初に操作すると「門の灯」が流れ、職業選択中も続く。探索中は20の区域ごとに曲が変わり、ボス登場時に各ボスの専用曲に切り替わる。HPが半分を切ると次の拍に合わせて怒りの主題へ移り、金管や弦の掛け合いと打楽器の刻みが変わる。倒すと短い勝利の節で終わる。一時停止でも音の設定を変更できる
+- BGMがオンのとき、タイトルで最初に操作するとホームテーマ曲「灯りを継ぐ者」（G）が流れ、職業選択中も続く。音源を読み込めない場合は「門の灯」に切り替わる。探索中は20の区域ごとに曲が変わり、ボス登場時に各ボスの専用曲に切り替わる。全28体に通常時と怒り時のピアノのフレーズがある。HPが半分を切ると次の拍で怒りの主題に移り、ピアノの音域や金管と弦の掛け合いが変わる。ウェーブ100の通常戦の間奏では「灯りを継ぐ者」がニ短調で戻ってくる。倒すと短い勝利の節で終わる。一時停止でも音の設定を変更できる
 - 落ちた装備はかばんと同じ絵柄と種類で表示され、枠の色で品質がわかる。レア以上の装備には光の柱も立つ
 - 拾った装備は、品質ごとに自動で分解したり、かばんの中をまとめて分解したりできる
 - かばんの品をダブルタップ（ダブルクリック）すると、すぐ装備できる
@@ -39,11 +39,11 @@
 
 ## 試聴と動作確認
 
-[ホーム曲のピアノ案 F〜J](https://shogokoko3.github.io/owarinaki-shinsou/?music=piano) ・ [前の5案 A〜E](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦28曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
+[ピアノ曲 F〜J（Gがホームテーマ曲）](https://shogokoko3.github.io/owarinaki-shinsou/?music=piano) ・ [前の5案 A〜E](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦28曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
 
-設定の「楽曲を試聴する」でも曲を選べます。タップした曲をループし、もう一度タップすると停止します。試聴はBGM設定から独立しており、正式なテーマ曲を変更しません。ボス戦では「通常」と「怒り」を切り替え、同じボスの前半と後半を比較できます。試聴画面を開いただけでは音は出ません。ピアノ案は曲を選んだ時だけ読み込まれ、下のバーで再生位置を変更できます。
+設定の「楽曲を試聴する」でも曲を選べます。タップした曲をループし、もう一度タップすると停止します。試聴はBGM設定から独立しており、正式なテーマ曲を変更しません。ボス戦では「通常」と「怒り」を切り替え、同じボスの前半と後半を比較できます。試聴画面を開いただけでは音は出ません。ピアノ曲は下のバーで再生位置を変更できます。ホーム曲は試聴中に一時停止し、試聴画面を閉じると続きから再開します。
 
-ピアノの5曲はオリジナルの譜面を、[FreePats Upright Piano KW](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW)（Gonzalo、Roberto、CC0）の録音からステレオ音源にしました。再生成は Python 3.12 と numpy、av、imageio-ffmpeg を用意し、SFZ+FLAC 版を展開して `python tools/render_piano.py <samplesを含むフォルダ>` を実行します。末尾に `F` や `GJ` を指定すると、その曲だけを書き出せます。
+ピアノの5曲とボス戦用の鍵盤音源は、[FreePats Upright Piano KW](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW)（Gonzalo、Roberto、CC0）の録音を使って制作しました。再生成は Python 3.12 と numpy、av、imageio-ffmpeg を用意し、SFZ+FLAC 版を展開して `python tools/render_piano.py <samplesを含むフォルダ>` を実行します。末尾に `F` や `GJ` を指定すると、その曲だけを書き出せます。末尾に `battle` を指定すると、23鍵の強打音をまとめた `audio/piano/battle.wav` を生成します。読み込み中や取得に失敗した場合も合成音で同じ譜面を演奏します。
 
 - `node tests/descent.cjs` で進行、再開、報酬、試練、楽曲データを検証できます。
 - `node tests/descent.cjs --battle 0` で初期状態、`node tests/descent.cjs --battle 1 --trials` で育成最大の8職業を試します。試練は5区域、3種、難度1・10・20を抜粋。1秒30回更新で、レベル選択3秒、装備交換4秒、出発等25秒を加えた参考値です。実際の利用者の継続時間を計測するものではありません。

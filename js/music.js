@@ -19,6 +19,8 @@ const SCALES = {
 // a/d/s/r: 音量の立ち上がり・減衰・持続・余韻、vib: [深さ(セント), 速さ, かかり始め]、gl: 出だしの音程の倍率、ring: 長さに関係なく d まで鳴らす
 const INS = {
   // ボス戦用。低弦の短い弓、倍音が開く金管、左右に広がる弦楽の旋律。
+  concert: { osc:[{w:'sine'},{w:'triangle',g:.46,d:3},{w:'sine',m:2.003,g:.53},{w:'sine',m:3.012,g:.33}],
+    cut:1750,fs:3.1,fd:.12,a:.003,d:.6,s:.12,r:.21,v:.054 },
   spiccato: { osc:[{w:'sawtooth',d:-5},{w:'triangle',d:5,g:.92},{w:'sawtooth',m:2,g:.35}],
     cut:840,fs:3.1,fd:.065,a:.006,d:.14,s:.09,r:.07,v:.054 },
   horns: { osc:[{w:'sawtooth',d:-6},{w:'sawtooth',d:7,g:.75},{w:'triangle',m:.5,g:.6}],
@@ -140,7 +142,45 @@ const SONGS = {
     drum: { b: 'X.......x.......', m: '......x......x..', crash: false, v: .41 }
   },
 };
-const SONG_PARTS = ['pad', 'bass', 'arp', 'lead', 'alt', 'drum'];
+const SONG_PARTS = ['pad', 'bass', 'arp', 'lead', 'alt', 'piano', 'drum'];
+
+// 23鍵の強打音を1ファイルで共有する。読み込み中やオフライン時は同じ譜面を合成音で演奏。
+const BossPiano = (() => {
+  const slot = 1.2;
+  let bank = null, loading = null;
+  function prepare(ctx) {
+    if (!ctx || bank || typeof window === 'undefined') return;
+    if (!loading) {
+      loading = fetch('audio/piano/battle.wav').then(r => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.arrayBuffer();
+      }).then(bytes => ctx.decodeAudioData(bytes)).then(buffer => {
+        if (Math.abs(buffer.duration - 23 * slot) < .01) bank = buffer;
+      }).catch(() => { loading = null; });
+    }
+    return loading;
+  }
+  function strike(ctx, dest, t, midi, dur, accent) {
+    if (!bank) {
+      playNote({c:ctx}, dest, INS.concert, t, midiHz(midi), dur, accent);
+      return;
+    }
+    const index = Math.max(0, Math.min(22, Math.round((midi - 30) / 3)));
+    const speed = 2 ** ((midi - 30 - index * 3) / 12);
+    const key = ctx.createBufferSource(), gain = ctx.createGain();
+    key.buffer = bank;
+    key.playbackRate.value = speed;
+    // 短い刻みでも打鍵の余韻を残し、次の録音が始まる前に消す。
+    const length = Math.min((slot - .01) / speed, dur + .25);
+    gain.gain.setValueAtTime(.165 * accent * (midi < 48 ? .82 : 1), t);
+    gain.gain.setTargetAtTime(0, t + Math.min(length - .16, dur + .045), .039);
+    key.connect(gain); gain.connect(dest);
+    key.start(t, index * slot);
+    key.stop(t + length);
+  }
+  return {prepare, strike};
+})();
+
 
 // ---- 譜面を「16分音符ごとの出来事」に直す ----
 function degSemi(sc, tk) {
@@ -184,6 +224,23 @@ function songCompile(sg) {
       const p = sg.bass, o = 12 * (p.oct == null ? -1 : p.oct), pats = [].concat(p.pat);
       put('bass', bi, [...pats[bi % pats.length].replace(/\s/g, '')], x =>
         x === 'x' ? ch[0] + o : x === 'o' ? ch[0] + o + 12 : x === 'f' ? ch[2] + o : x === 't' ? ch[1] + o : null);
+    }
+    if (sg.piano) {
+      // 左手の低音八度 L、右手の八度 O、和音 C、分散和音 0〜9。間奏はボスの主題を弾く。
+      const root = ch[0], fold = sg.root + root > 58 ? -12 : 0;
+      put('piano', bi, [...sg.piano.patterns[bi]], key => {
+        if (key === 'L') return [root-12,root];
+        if (key === 'O') return [root+fold,root+fold+12];
+        if (key === 'C') return [ch[2]+fold,root+fold+12,ch[1]+fold+12];
+        const n = Number(key);
+        return ch[n%3] + 12 * Math.floor(n/3) + fold;
+      });
+      if (sg.piano.solo[bi]) {
+        put('piano', bi, words(sg.piano.solo[bi]), key => {
+          const n = degSemi(sc,key);
+          return n == null ? null : n+12;
+        });
+      }
     }
     if (sg.arp) {
       const p = sg.arp, o = 12 * (p.oct || 0), pats = [].concat(p.pat);
@@ -352,7 +409,13 @@ function bgmStep(o, sg, grp, st, t, spb) {
     const bar=sg.bar||16, pulse=i%bar;
     const shaped=!!sg.lead?.pan || !!sg.arp?.pan;
     const accent=shaped?(pulse===0?1.06:pulse%4===0?.98:.85)*(.96+.06*Math.sin(i*TAU/(bar*4))):1;
-    playNote(o, grp.ch[e[0]], INS[p.ins], t+(shaped && pulse%4!==0?.009:0), f, dur, accent);
+    if (e[0] === 'piano') {
+      const midi = sg.root + e[1];
+      const touch = pulse%4===0 ? 1 : .93;
+      BossPiano.strike(o.c,grp.ch.piano,t+(midi<55?0:.006),midi,dur,accent*touch);
+    } else {
+      playNote(o, grp.ch[e[0]], INS[p.ins], t+(shaped && pulse%4!==0?.009:0), f, dur, accent);
+    }
   }
 }
 // 撃破したときの短い節（その曲の調で、明るく終わる）
@@ -409,7 +472,12 @@ function bgmTick() {
   const o = BGM.o;
   if (!o || !BGM.sg || o.c !== SND.ctx) return;
   const now = o.c.currentTime, lv = bgmLevel();
-  if (lv !== BGM.lvl) { bgmFade(BGM.grp, lv, BGM.lvl < 0 ? (BGM.sg.fury ? .018 : .3) : .12, now); BGM.lvl = lv; }
+  if (lv !== BGM.lvl) {
+    // 探索中に次の戦闘に備える。消音中とタイトルでは先読みしない。
+    if (lv>0 && (BGM.sg.piano || S?.mode==='play' && !audition())) BossPiano.prepare(o.c);
+    bgmFade(BGM.grp, lv, BGM.lvl < 0 ? (BGM.sg.fury ? .018 : .3) : .12, now);
+    BGM.lvl = lv;
+  }
   if ((!SAVE.music && !audition()) || document.hidden) { BGM.nextT = 0; return; }
   if (BGM.nextT < now) BGM.nextT = now + 0.03; // 止まっていたら、今から続ける
   while (BGM.nextT < now + .2) {

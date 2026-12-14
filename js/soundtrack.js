@@ -265,6 +265,58 @@ const BATTLE_COLOURS={
   warden6:'harpsi',warden7:'zither',warden9:'flute',warden10:'organ',
   warden12:'power',warden14:'reed',warden16:'flute',warden18:'organ',warden19:'power'
 };
+// ボスごとのピアノのリフ。左が登場、右が怒り。1区切り1拍、1文字16分音符。
+const PIANO_RIFFS={
+  skelking:   ['L--. O.35 C--. 5432','L.23 56C. O235 7653'],
+  slimequeen: ['L-23 C.53 C.32',     'L235 C653 7643'],
+  goblinking: ['L.0O ..2O .35. C.20','L02O .320 O.35 C653'],
+  flamebeast: ['L.00 2.O. L.02 C.53','L020 3.O3 0356 8653'],
+  colossus:   ['L--- .O.O L--- C-32','L..L O.32 L.02 356C'],
+  frostwyrm:  ['L.35 64.2 O.46 53.2','L356 8753 2468 7642'],
+  abysseye:   ['L..2 4.2. O..3 6.42','L.24 6.42 3.56 8642'],
+  thunderbird:['L.36 535. O.35 7643','L363 5368 9763 5732'],
+  deathknight:['L023 .O23 L.02 3.C.','L023 O235 L356 8532'],
+  demonlord:  ['L--- C-53 O--- 2356','L--3 C653 O.23 5678'],
+  hydra:      ['L02. 30.2 4.20 .C.3','L24. 642. 0246 8642'],
+  fallen:     ['L.23 5.67 C-53 .O32','L235 76C. 3578 9753'],
+  warden5:    ['L--2 642. L.24 6.O.','L.26 4246 O.24 6876'],
+  warden6:    ['L.24 6.42 C.42',     'L.42 C246 8642'],
+  warden7:    ['L.O. .3.2 L.O. .C53','L.O2 4352 L.O3 6573'],
+  warden8:    ['L.03 O.03 L.35 6C53','L030 O353 L356 C875'],
+  warden9:    ['L.46 7542 O.24 6754','L246 8642 3579 8753'],
+  warden10:   ['L--3 4.23 C..3 6753','L235 4320 C.35 8765'],
+  warden11:   ['L.35 6353 O26. 537.','L353 6358 O263 8675'],
+  warden12:   ['L.O. 0L.3 2.O. L.C.','L.02 0L35 C.32 0L53'],
+  warden13:   ['L--3 C.64 O.53',     'L.36 C864 6532'],
+  warden14:   ['L..O 3.2. L..O 5.32','L02O 532O 356O 8765'],
+  warden15:   ['L..L O235 C..C 5320','L03L 2356 C53C 8763'],
+  warden16:   ['L.25 7642 L.35 8653','L257 8642 C357 9865'],
+  warden17:   ['L42. 6.42 L64. 8.64','L426 8246 O642 8684'],
+  warden18:   ['L--- C.53 L--. C.64','L.35 C853 L.46 C864'],
+  warden19:   ['L.3O .53O .65O .C53','L23O 356O 568O 9753'],
+  warden20:   ['L.23 56C. O.35 8653','L235 68C5 3579 8653']
+};
+function pianoPart(id,angry,bar,phrases){
+  const [opening,fury]=PIANO_RIFFS[id].map(s=>s.replaceAll(' ',''));
+  const triple=bar===12;
+  const patterns=[],solo=[];
+  for(let i=0;i<16;i++){
+    const run=triple?'L.2356865320':'L.02356798654320';
+    const answer=triple?'L-20O-35C-53':'L-20O-35C-53O-32';
+    if(i>=8 && i<12){
+      // 間奏ではピアノが主旋律を引き継ぐ。左手のオクターブで拍を保つ。
+      solo[i]=phrases[i-8];
+      patterns.push(triple?'L---2---O---':angry?'L--02--0O--23--2':'L---2---O---2---');
+    }else if(i%4===3){
+      patterns.push(angry||i===15?run:answer);
+    }else if(i%4===1){
+      patterns.push(angry?answer:triple?'O-32C.53C-32':'O-32C-53O-32C-53');
+    }else{
+      patterns.push(angry||i>=12?fury:opening);
+    }
+  }
+  return {ins:'concert',patterns,solo,pan:.11,v:angry?1.13:1.08,rv:.29};
+}
 function battleScore(id,row,angry){
   const [title,bpm,root,sc,rhythm,solo,changes,theme,outcry]=row;
   const [war,field,bass,ost]=BATTLE_RHYTHMS[rhythm];
@@ -275,7 +327,10 @@ function battleScore(id,row,angry){
   const order=angry?[2,0,1,2]:[0,1,0,1];
   const blank=['.','.','.','.'];
   const main=order.flatMap((n,i)=>i===2?blank:blocks[n]);
+  // 最終戦の間奏では「灯りを継ぐ者」冒頭の跳躍をニ短調・四拍子で再現する。
+  const reprise=id==='warden20' && !angry && motif("351'7-535|1'--6-356|1'-63-461'|5---.24#7");
   const reply=order.flatMap((n,i)=>{
+    if(i===2 && reprise)return blank;
     if(i>=2)return blocks[n];
     // 主奏が息をつくところで低声が追いかける。最後の合奏まで全音を重ねない。
     return blocks[n].map((phrase,measure)=>{
@@ -292,7 +347,6 @@ function battleScore(id,row,angry){
   const drive=triple?'X.x..xX.x..x':'X..x.xx.X.x..xx.';
   const roll=triple?'....X..xxXxx':'....X...x.x.xxXx';
   const climax=triple?'X.x.xxX.xxXx':'X.x.X.xxXxXxXxXx';
-  const run=triple?'023432012432':rhythm==='hunt'?'002302302.230432':'0203024302030543';
   const quiet=triple?'0..2..3.2...':'0...2..30...2.3.';
   const parts={pad:[],bass:[],arp:[],war:[],field:[],tom:[],cym:[]};
   for(let i=0;i<16;i++){
@@ -300,7 +354,9 @@ function battleScore(id,row,angry){
     const hot=angry||last, breakBar=bridge&&!angry&&i<10;
     parts.pad.push(breakBar?'.':fill?hit:hot||i%2===0?pad:'c');
     parts.bass.push(breakBar?(triple?'x-----f-----':'x-------f-------'):fill||angry&&i%2?fanfare:bass);
-    parts.arp.push([...(breakBar?quiet:fill||hot&&i%2?run:ost)].join(' '));
+    // ピアノの速いパッセージでは低弦の手数を抑える。
+    const strings=bridge?'.':fill||hot&&i%2===0?quiet:ost;
+    parts.arp.push([...strings].join(' '));
     parts.war.push(breakBar?'X...':hot&&i%2?drive:war);
     parts.field.push(breakBar?'':fill?(last||angry?climax:roll):field);
     parts.tom.push(fill?(triple?'......x.x.x.':'..........x.x.x.'):angry?(triple?'..x...x...x.':'..x...x...x...x.'):'');
@@ -312,7 +368,8 @@ function battleScore(id,row,angry){
     prog:order.flatMap(n=>chords.slice(n*4,n*4+4)).join(' '),
     pad:{ins:choir?'choir':'brass',v:choir?1.04:.48,pat:parts.pad,rv:.43,pan:.16},
     bass:{ins:'iron',v:1.04,pat:parts.bass,rv:.07},
-    arp:{ins:'spiccato',v:angry?.89:.78,pat:parts.arp,pan:-.38,rv:.18},
+    arp:{ins:'spiccato',v:angry?.75:.69,pat:parts.arp,pan:-.38,rv:.18},
+    piano:pianoPart(id,angry,bar,reprise||blocks[order[2]]),
     lead:{ins:lead,oct:1,pan:-.07,rv:.28,v:lead==='organ'?1.52:1.04,mel:main.join('|')},
     alt:{ins:counter,oct:['flute','harpsi','zither'].includes(counter)?1:0,pan:.38,rv:.3,
       v:counterLevel[counter]||.84,mel:reply.join('|')},
@@ -324,7 +381,9 @@ for(const [id,row] of Object.entries(BATTLE_SCORES)){
   SONGS[id]={...battleScore(id,row,false),fury:battleScore(id,row,true)};
 }
 
-// ピアノの候補は試聴時に選んだ1曲だけを読み込む。通常プレイでは通信しない。
+// タイトルと試聴室は同じ音源を使う。ページを開いただけでは読み込まない。
+const HOME_TRACK='homeG';
+const pianoFile=id=>'audio/piano/'+id.slice(-1)+'.mp3';
 const PIANO_TRACKS = {
   homeF:{title:'門の下に朝は来ない',hint:'静寂と余韻の夜想曲',bpm:68},
   homeG:{title:'灯りを継ぐ者',hint:'希望を運ぶアルペジオ',bpm:92},
@@ -332,16 +391,59 @@ const PIANO_TRACKS = {
   homeI:{title:'仮面たちの夜会',hint:'妖しいワルツ',bpm:104},
   homeJ:{title:'深淵に星を灯す',hint:'重厚な和音と高鳴り',bpm:79}
 };
+// タイトルと職業選択はどちらも S.mode === 'title'。最初の操作までは無音。
+const HomeTheme=(()=>{
+  let audio=null, requested=false;
+  function sync(){
+    if(!requested || !SAVE.music || S.mode!=='title' || document.hidden || audition()){
+      audio?.pause();
+      return;
+    }
+    if(!audio && typeof Audio!=='undefined'){
+      audio=new Audio();
+      audio.loop=true;
+      // 試聴用の録音を探索曲の音量に合わせる。音量を固定する端末では Web Audio で調整。
+      audio.volume=.25;
+      const ctx=SND.ctx;
+      if(audio.volume>.26 && ctx?.createMediaElementSource){
+        const gain=ctx.createGain();
+        gain.gain.value=.25;
+        gain.connect(ctx.destination);
+        ctx.createMediaElementSource(audio).connect(gain);
+      }
+      audio.onerror=sync;
+      audio.src=pianoFile(HOME_TRACK);
+    }
+    // 音源を取得・デコードできない場合は、端末内で合成する旧テーマで補う。
+    if(!audio || audio.error){
+      if(BGM.sg!==SONGS.gate)bgmPlay('gate');
+      return;
+    }
+    // 試聴や冒険への移動で play() が中断された場合は再開しない。
+    if(audio.paused)audio.play().catch(()=>{});
+  }
+  function start(){
+    requested=SAVE.music;
+    sync();
+  }
+  function stop(){
+    requested=false;
+    audio?.pause();
+    if(audio?.readyState)audio.currentTime=0;
+  }
+  return {start,stop,sync};
+})();
+
 const SoundRoom=(()=>{
   const albums={
-    piano:Object.entries(PIANO_TRACKS).map(([id,track])=>[id,id.slice(-1),track.hint]),
+    piano:Object.entries(PIANO_TRACKS).map(([id,track])=>[id,id.slice(-1),id===HOME_TRACK?'ホームテーマ曲':track.hint]),
     home:HOME_SCORES.map(([id,title,hint],i)=>[id,String.fromCharCode(65+i),hint]),
     area:THEMES.map((z,i)=>[z.music,'W'+(i*5+1)+'–'+(i*5+5),z.name]),
     boss:BOSSES.map(b=>[b.id,'W'+(b.tier+1)*5,b.name])
   };
   const song=id=>PIANO_TRACKS[id]||SONGS[id];
   const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-  let playing='',previous=false,piano=null,fury=false;
+  let playing='',piano=null,fury=false;
   function setPhase(active){
     fury=active;
     $('phaseCalm').setAttribute('aria-pressed',!active);
@@ -390,13 +492,14 @@ const SoundRoom=(()=>{
     audio.onloadedmetadata=audio.ontimeupdate=progress;
     audio.onplaying=refresh;
     audio.onerror=failed;
-    audio.src='audio/piano/'+id.slice(-1)+'.mp3';
+    audio.src=pianoFile(id);
     audio.play().catch(failed);
   }
   function list(album){
     stop();
     $('pianoProgress').hidden=album!=='piano';
     $('bossPhase').hidden=album!=='boss';
+    if(album==='boss' && SAVE.music)BossPiano.prepare(SND.ctx);
     for(const b of $('soundRoom').querySelectorAll('[data-album]'))b.setAttribute('aria-pressed',b.dataset.album===album);
     $('soundList').innerHTML=albums[album].map(([id,no,hint])=>`<button type="button" data-track="${id}">
       <em>${no}</em><span><b>${song(id).title}</b><small>${hint} ・ <span>${song(id).bpm}</span> BPM</small></span>
@@ -405,18 +508,21 @@ const SoundRoom=(()=>{
     setPhase(false);
   }
   function open(album){
-    previous=BGM.sg===SONGS.gate;
     list(album);$('soundRoom').showModal();
+    HomeTheme.sync();
   }
   function init(){
     $('listen').onclick=()=>{ $('settings').close();open('piano'); };
     $('soundClose').onclick=()=>$('soundRoom').close();
-    $('soundRoom').onclose=()=>{stop();if(previous)menuMusic();};
+    $('soundRoom').onclose=()=>{stop();HomeTheme.sync();};
     $('soundStop').onclick=stop;
     $('phaseCalm').onclick=()=>setPhase(false);
     $('phaseFury').onclick=()=>setPhase(true);
     $('pianoSeek').oninput=e=>{if(piano){piano.currentTime=Number(e.target.value);progress();}};
-    document.addEventListener('visibilitychange',()=>{if(document.hidden&&piano)stop();});
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden&&piano)stop();
+      HomeTheme.sync();
+    });
     for(const b of $('soundRoom').querySelectorAll('[data-album]')){
       b.onclick=()=>{if(b.getAttribute('aria-pressed')!=='true')list(b.dataset.album);};
     }

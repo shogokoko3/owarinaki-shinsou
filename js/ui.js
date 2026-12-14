@@ -50,7 +50,7 @@ function unlockAudio() {
 }
 function menuMusic() {
   unlockAudio();
-  if (SAVE.music && BGM.sg !== SONGS.gate) bgmPlay('gate');
+  HomeTheme.start();
 }
 function syncSoundSettings() {
   $('titleMusic').setAttribute('aria-checked', String(SAVE.music));
@@ -293,6 +293,7 @@ function startGame(id,from=1,rank=0,kind=0) {
   Art.sheet('companions');
   Art.sheet('companions-strike');
   unlockAudio();
+  HomeTheme.stop();
   bgmStop(0.2);
   selCls = id; SAVE.last = id; writeSave();
   showScreen('game');
