@@ -48,7 +48,7 @@ const Allies = (() => {
     ],
     assassin: ['fire','ice','thunder','holy','dark'].map((ty, i) => ({
       name:['炎の忍','氷の忍','雷の忍','光の忍','闇の忍'][i], desc:DT[ty].name + 'の忍術で敵1体を攻撃',
-      tile:30+i, motion:'leap', ty, hp:185, range:160, cd:1, power:11, act:ninjutsu,
+      tile:30+i, motion:'leap', ty, hp:185, range:160, cd:1, power:11, act:ninjutsu, ninja:true,
     })),
     samurai: [
       { name:'丹頂鶴', desc:'翼の一閃で直線上の敵を斬る', tile:10, motion:'soar', ty:'slash', hp:210, range:168, cd:1.65, power:12, act:lineSlash },
@@ -60,18 +60,60 @@ const Allies = (() => {
     ],
   };
 
+  // 一度だけ作る派生形。元の属性・★・攻撃間隔と成長曲線を維持する。
+  const evolveAt = 50;
+  const forms = {
+    0: ['銀翼狼','月輪爪','全方位を薙ぎ、前方へ斬撃を飛ばす', sweepingBlade],
+    1: ['覇鎧猪','破城角','突進の衝撃で敵の群れを押し返す', impactWave],
+    2: ['月宮兎','双月','2発の光弾で敵を追う', volley, { count:2 }],
+    3: ['天穹鷹','翠羽の雨','3方向に貫通する羽根を放つ', volley],
+    4: ['氷華狐','氷華散弾','氷の矢を3方向に放ち敵を遅くする', volley],
+    5: ['獄炎竜','獄炎の息吹','正面と左右に爆発する火球を吐く', volley],
+    6: ['雷牙虎','雷の連鎖','雷を最大4体に連鎖させる', storm],
+    7: ['日輪獅子','天上の裁き','敵の足元に光の柱を続けて落とす', aftershock],
+    8: ['城塞亀','城壁の波動','二重の衝撃波で周囲を押し返す', impactWave, { centered:true }],
+    9: ['夜叉豹','影渡り','獲物を貫き、近くの敵を追撃する', pursuit],
+    10: ['紅蓮鳳','双翼一閃','二筋の斬撃で前方を切り裂く', twinSlash],
+    11: ['天雷麒麟','天雷','落雷が周囲の敵にも伝わる', storm, { bolts:3 }],
+    12: ['煉獄蜥蜴','連鎖爆薬','火炎瓶を2本投げて広く燃やす', twinFlask],
+    13: ['氷晶王','霧氷の庭','氷の霧を2か所に広げる', twinFlask],
+    14: ['星冠','双星','2発の光で敵を追う', volley, { count:2 }],
+    15: ['夜月','宵の三日月','3方向に闇の弾を放つ', volley],
+    16: ['蓮華姫','二重咲き','光の花が同じ場所で二度咲く', aftershock],
+    17: ['魔翼鬼','闇の双爪','闇の爪で攻撃し、近くの敵を追撃する', pursuit],
+    18: ['炎帝獅子','烈火の咆哮','爆発する火球を3方向に放つ', volley],
+    19: ['氷晶将','氷槍の陣','3本の氷槍で敵を貫き、遅くする', volley, { pierce:1 }],
+    20: ['雷鳳','紫電','雷を最大4体に連鎖させる', storm],
+    21: ['嵐神竜','双嵐','広がる二筋の風で敵を斬る', twinSlash],
+    22: ['天照鹿','日輪の光','聖なる光を2か所に落とす', aftershock, { split:true }],
+    23: ['冥皇','冥界の門','闇の渦が広がり、もう一度炸裂する', aftershock],
+    24: ['天狐','三連狐火','3発の光弾が敵を追いかける', volley],
+    25: ['星蝕竜','星蝕','2発の暗黒弾で爆発を起こす', volley, { count:2 }],
+    26: ['針鎧獣','針の扇','鋭い針を扇状に飛ばす', volley, { range:220 }],
+    27: ['月影梟','双羽','貫通する羽根を2枚飛ばす', volley, { count:2, pierce:1 }],
+    28: ['森王鹿','樹海の轟き','角で突いた敵の周囲に衝撃波を放つ', impactWave],
+    29: ['剛爪熊','大地裂き','全方位を薙ぎ、正面を切り裂く', sweepingBlade],
+  };
+  for (const role of Object.values(roles).flat()) {
+    const [name, skill, desc, act, extra] = role.ninja ?
+      [role.name[0] + 'ノ上忍', role.name[0] + '影分身', '分身で2体を同時攻撃。敵が1体なら連撃', pursuit, { range:190 }] : forms[role.tile];
+    role.evo = { ...role, ...extra, before:role.name, name, skill, desc, act, evolved:true, power:role.power * 1.10 };
+  }
+  function form(role, lv) { return lv >= evolveAt && !role.evolved ? role.evo : role; }
+
   function formation(i) {
     // 壁際では片方を縦にずらし、プレイヤーの姿が隠れないようにする。
     const dx = i ? 68 : -68, x = P.x + dx, sign = P.y > ROOM - 92 ? -1 : 1;
     if (x < 18 || x > ROOM - 18) return { x:P.x, y:P.y + sign * 78 };
     return { x, y:P.y + sign * 26 };
   }
-  function maxHp(role) { return role.hp + (P.lv - unlock) * 4; }
+  function maxHp(role, lv = P.lv) { return role.hp + (lv - unlock) * 4; }
   function deploy(slot) {
     const id = P.cls.id, list = roles[id];
     // 同時復帰も1枠ずつ解決する。退場中の相方は抽選の対象から外さない。
     const other = S.allies[1 - slot.i];
-    slot.role = pools[id] ? pick(list.filter(r => !other.unit || r !== other.role)) : list[slot.i];
+    const chosen = pools[id] ? pick(list.filter(r => !other.unit || r.tile !== other.role.tile)) : list[slot.i];
+    slot.role = form(chosen, P.lv);
     slot.ty = slot.role.ty;
     const hp = maxHp(slot.role);
     slot.unit = { ...formation(slot.i), r:12, lv:P.lv, hp, maxHp:hp,
@@ -88,8 +130,14 @@ const Allies = (() => {
       for (const slot of S.allies) deploy(slot);
       return;
     }
-    for (const { role, unit } of S.allies) {
+    for (const slot of S.allies) {
+      const { role, unit } = slot;
       if (!unit) continue;
+      slot.role = form(role, P.lv);
+      if (slot.role !== role) {
+        S.fx.push({ k:'ring', x:unit.x, y:unit.y, R:64, c:slot.color, t:0, dur:.7 });
+        burst(unit.x, unit.y, slot.color, 16);
+      }
       unit.lv = P.lv;
       unit.maxHp = maxHp(role);
     }
@@ -153,8 +201,8 @@ const Allies = (() => {
   }
 
   // 既存の命中・撃破処理を通す。経験値、属性ボーナス、ドロップは本人と共通。
-  function cleave(u, t, dmg, ty, role) {
-    const half = 1.12, R = role.range;
+  function cleave(u, t, dmg, ty, role, half = 1.12) {
+    const R = role.range;
     for (const e of S.enemies) {
       if (e.dead || d2(u.x, u.y, e.x, e.y) > (R + e.r) ** 2) continue;
       if (angDiff(Math.atan2(e.y - u.y, e.x - u.x), u.aim) <= half) hitEnemy(e, dmg, ty, { from:u });
@@ -168,20 +216,24 @@ const Allies = (() => {
   function guard(u, t, dmg, ty, role) {
     explodeAt(u.x, u.y, role.range, dmg, ty, { kb:290, fx:'slam' });
   }
-  function shot(u, t, dmg, ty, role) {
+  function shot(u, t, dmg, ty, role, angle = u.aim) {
     const sp = role.homing ? 365 : role.boom ? 405 : 560;
     shoot({ k:role.homing || role.boom ? 'ball' : 'arrow', x:u.x, y:u.y,
-      vx:Math.cos(u.aim) * sp, vy:Math.sin(u.aim) * sp, sp, dmg, ty,
+      vx:Math.cos(angle) * sp, vy:Math.sin(angle) * sp, sp, dmg, ty,
       pierce:role.pierce || 0, homing:role.homing, boom:role.boom });
   }
   function vortex(u, t, dmg, ty) { explodeAt(t.x, t.y, 59, dmg, ty); }
-  function chain(u, t, dmg, ty) {
-    const pts = [[u.x, u.y], [t.x, t.y]];
-    hitEnemy(t, dmg, ty, { from:u });
-    const next = nearest(t.x, t.y, 145, new Set([t]));
-    if (next) {
-      pts.push([next.x, next.y]);
-      hitEnemy(next, dmg, ty, { from:t });
+  function chain(u, t, dmg, ty, role, limit = 2) {
+    const pts = [[u.x, u.y]], hit = new Set();
+    let from = u;
+    while (t && hit.size < limit) {
+      pts.push([t.x, t.y]);
+      hit.add(t);
+      const scale = hit.size > 2 || (role.bolts && hit.size > 1) ? .5 : 1;
+      hitEnemy(t, dmg * scale, ty, { from });
+      if (hit.size === limit) break;
+      from = t;
+      t = nearest(t.x, t.y, 145, hit);
     }
     S.fx.push({ k:'bolt', pts, t:0, dur:0.32 });
   }
@@ -196,8 +248,8 @@ const Allies = (() => {
     hitEnemy(t, dmg, ty, { from:u, kb:20, ninjutsu:true });
     S.fx.push({ k:'stab', x:u.x, y:u.y, x2:t.x, y2:t.y, c:DT[ty].c, t:0, dur:0.18 });
   }
-  function lineSlash(u, t, dmg, ty, role) {
-    const x2 = u.x + Math.cos(u.aim) * role.range, y2 = u.y + Math.sin(u.aim) * role.range;
+  function lineSlash(u, t, dmg, ty, role, angle = u.aim) {
+    const x2 = u.x + Math.cos(angle) * role.range, y2 = u.y + Math.sin(angle) * role.range;
     for (const e of S.enemies) {
       if (!e.dead && segDist(u.x, u.y, x2, y2, e.x, e.y) < 13 + e.r) hitEnemy(e, dmg, ty, { from:u });
     }
@@ -211,5 +263,62 @@ const Allies = (() => {
     shoot({ k:'lob', sx:u.x, sy:u.y, gx:t.x, gy:t.y, x:u.x, y:u.y, t:0, dur:0.36, h:0,
       dmg, ty, boom:58, pool:true });
   }
-  return { unlock, cooldown, roles, pools, levelUp, hurt, collide, remaining, update };
+
+  // 主撃は進化時に1割強化。追加の弾・残撃は威力を抑えて重なりすぎを防ぐ。
+  function volley(u, t, dmg, ty, role) {
+    const spread = role.homing ? .52 : .24;
+    shot(u, t, dmg, ty, role);
+    if (role.count === 2) {
+      const second = nearest(u.x, u.y, role.range, new Set([t]));
+      const angle = second ? Math.atan2(second.y-u.y, second.x-u.x) : u.aim + spread * .45;
+      shot(u, t, dmg * .42, ty, role, angle);
+    } else {
+      for (const side of [-1,1]) shot(u, t, dmg * .25, ty, role, u.aim + side * spread);
+    }
+  }
+  function sweepingBlade(u, t, dmg, ty, role) {
+    cleave(u, t, dmg, ty, role, Math.PI);
+    lineSlash(u, t, dmg * .32, ty, { range:role.range * 1.8 });
+  }
+  function twinSlash(u, t, dmg, ty, role) {
+    lineSlash(u, t, dmg, ty, role);
+    const other = nearest(u.x, u.y, role.range, new Set([t]));
+    const angle = other ? Math.atan2(other.y-u.y, other.x-u.x) : u.aim + .12;
+    lineSlash(u, t, dmg * .46, ty, role, angle);
+  }
+  function impactWave(u, t, dmg, ty, role) {
+    const center = role.centered ? u : t;
+    if (center === u) guard(u, t, dmg, ty, role);
+    else bash(u, t, dmg, ty);
+    S.zones.push({ k:'ring', x:center.x, y:center.y, r:0, t:0, R:role.range + 40, life:.35,
+      dmg:dmg * .44, ty, hit:new Set() });
+  }
+  function aftershock(u, t, dmg, ty, role) {
+    if (ty === 'dark') vortex(u, t, dmg, ty);
+    else pillar(u, t, dmg, ty);
+    const second = role.split && nearest(t.x, t.y, 155, new Set([t])) || t;
+    S.zones.push({ k:'delay', t:0, x:second.x, y:second.y, r:ty === 'dark' ? 78 : 60, delay:.32, dmg:dmg * .5, ty });
+  }
+  function storm(u, t, dmg, ty, role) {
+    if (role.bolts) lightningAt(t.x, t.y);
+    chain(u, t, dmg, ty, role, role.bolts || 4);
+  }
+  function pursuit(u, t, dmg, ty, role) {
+    const ninja = role.ninja;
+    const other = nearest(u.x, u.y, role.range, new Set([t]));
+    const strike = ninja ? ninjutsu : stab;
+    strike(u, t, dmg, ty);
+    const next = other || t;
+    if (!next.dead) {
+      const from = { x:next.x + (next.x < u.x ? -27 : 27), y:next.y - 18 };
+      strike(from, next, dmg * (other ? .6 : .32), ty);
+    }
+  }
+  function twinFlask(u, t, dmg, ty) {
+    flask(u, t, dmg, ty);
+    const sign = t.x < u.x ? -1 : 1;
+    const second = nearest(t.x, t.y, 135, new Set([t])) || { x:clamp(t.x+sign*50,0,ROOM), y:t.y };
+    flask(u, second, dmg * .46, ty);
+  }
+  return { unlock, cooldown, evolveAt, maxHp, form, roles, pools, levelUp, hurt, collide, remaining, update };
 })();

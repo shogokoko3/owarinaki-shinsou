@@ -150,20 +150,26 @@ function masteryBar(m) {
   return `<div class="xp-caption"><b>熟練 Lv.${m.lv}</b><span>${m.need?`${m.pts} / ${m.need}`:'最大レベル'}</span></div>
     <div class="mbar" role="progressbar" aria-label="熟練度" aria-valuenow="${value}"><i style="width:${value}%"></i></div>`;
 }
-function allyIcon(role) {
-  return `<i class="ally-pic" aria-hidden="true" style="background-position:${role.tile%6*20}% ${Math.floor(role.tile/6)*20}%"></i>`;
+function allyIcon(role, evolved = role.evolved) {
+  return `<i class="ally-pic${evolved ? ' evolved' : ''}" aria-hidden="true" style="background-position:${role.tile%6*20}% ${Math.floor(role.tile/6)*20}%"></i>`;
 }
 function allyStars(role) {
   return role.rank ? `<small class="ally-stars" aria-label="強さ${role.rank}">${'★'.repeat(role.rank)}</small>` : '';
 }
 function allyBio(role, slot) {
   const u = slot?.unit;
-  const status = !slot ? `Lv.30　HP ${role.hp}` : u ? `HP ${Math.ceil(u.hp)} / ${u.maxHp}` : `復帰まで ${Allies.remaining(slot)}秒`;
-  return `<div class="ally-bio">${allyIcon(role)}<b>${badge(role.ty)} ${role.name} ${allyStars(role)}</b><em>${status}</em><span>${role.desc}</span></div>`;
+  const level = role.evolved ? Allies.evolveAt : Allies.unlock;
+  const status = !slot ? `Lv.${level}　HP ${Allies.maxHp(role, level)}`
+    : u ? `HP ${Math.ceil(u.hp)} / ${u.maxHp}` : `交代まで ${Allies.remaining(slot)}秒`;
+  const skill = role.skill ? `<strong>${role.skill}</strong>　` : '';
+  return `<div class="ally-bio">${allyIcon(role)}<b>${badge(role.ty)} ${role.name} ${allyStars(role)}</b><em>${status}</em><span>${skill}${role.desc}</span></div>`;
 }
-function allyInfo(cls, inRun = false) {
-  const list = Allies.roles[cls.id], pool = Allies.pools[cls.id];
-  const title = inRun ? `仲間　Lv.${P.lv}` : `Lv.${Allies.unlock}で仲間が参戦`;
+function allyInfo(cls, inRun = false, level = Allies.unlock, selected = 0) {
+  const list = Allies.roles[cls.id].map(role => Allies.form(role, level)), pool = Allies.pools[cls.id];
+  const title = inRun ? `仲間　Lv.${P.lv}` : '仲間';
+  const tabs = inRun ? '' : `<div class="ally-tabs" role="group" aria-label="仲間の進化を見る">
+    <button type="button" data-ally-level="${Allies.unlock}" aria-pressed="${level===Allies.unlock}">Lv.30 参戦</button>
+    <button type="button" data-ally-level="${Allies.evolveAt}" aria-pressed="${level===Allies.evolveAt}">Lv.50 進化</button></div>`;
   const rule = pool ? '退場した枠だけ再抽選します。' : '同じ種類の仲間が参戦します。';
   let members;
   if (inRun) members = S.allies.map(slot => allyBio(slot.role, slot)).join('');
@@ -171,12 +177,12 @@ function allyInfo(cls, inRun = false) {
   else {
     const strength = cls.id === 'assassin' ? '5属性とも同じ強さです。' : '★が多いほどHPと攻撃力が高くなります。';
     members = `<div>${pool}${list.length}種からランダムで2体。重複なし。<br>${strength}</div>
+      <div id="allyPreview" aria-live="polite">${allyBio(list[selected])}</div>
       <div class="ally-roster" aria-label="タップで仲間の能力を確認">${list.map((role, i) =>
-        `<button type="button" data-ally="${i}" aria-pressed="${i===0}">${allyIcon(role)}${role.name}${allyStars(role)}</button>`
-      ).join('')}</div>
-      <div id="allyPreview" aria-live="polite">${allyBio(list[0])}</div>`;
+        `<button type="button" data-ally="${i}" aria-pressed="${i===selected}">${allyIcon(role)}${role.name}${allyStars(role)}</button>`
+      ).join('')}</div>`;
   }
-  return `<div class="ally-info"><strong>${title}</strong>${members}
+  return `<div class="ally-info"><div class="ally-heading"><strong>${title}</strong>${tabs}</div>${members}
     <p>レベルはあなたと共通です。HPが尽きると${Allies.cooldown}秒間退場し、${rule}</p></div>`;
 }
 function renderDetail(reset) {
@@ -189,7 +195,7 @@ function renderDetail(reset) {
       <div class="aff-bonus"><span>得意属性</span><b>ダメージ ×${aff}</b><b>撃破経験値 ×${axp}</b></div>
       <div class="move"><div><span>自動攻撃</span><strong>${c.attack.name}</strong></div><p>${c.attack.desc}</p></div>
       <div class="move"><div><span>スキル</span><strong>${c.skill.name}</strong> ${badge(c.skill.dtype)}<small>再使用 ${c.skill.cd}秒</small></div><p>${c.skill.desc}</p></div>
-      ${allyInfo(c)}
+      <div id="allyDetails">${allyInfo(c)}</div>
     </div>
     <div class="profile-page" data-pages="loadout" hidden>
       <h4>${c.name}の基本能力</h4>
@@ -211,12 +217,21 @@ function renderDetail(reset) {
       <h4>熟練度の特典</h4>
       <ul class="perks">${MASTERY_PERKS.map(p=>`<li class="${m.lv>=p.lv?'got':''}"><span>Lv.${p.lv}</span>${p.text}</li>`).join('')}</ul>
     </div>`;
-  const roster = $('classDetail').querySelector('.ally-roster');
-  if (roster) roster.onclick = e => {
+  const details = $('allyDetails');
+  let level = Allies.unlock, selected = 0;
+  details.onclick = e => {
+    const tab = e.target.closest('[data-ally-level]');
+    if (tab) {
+      level = +tab.dataset.allyLevel;
+      details.innerHTML = allyInfo(c, false, level, selected);
+      details.querySelector('[data-ally-level][aria-pressed=true]').focus({preventScroll:true});
+      return;
+    }
     const button = e.target.closest('[data-ally]');
     if (!button) return;
-    for (const b of roster.children) b.setAttribute('aria-pressed', b === button);
-    $('allyPreview').innerHTML = allyBio(Allies.roles[c.id][+button.dataset.ally]);
+    selected = +button.dataset.ally;
+    for (const b of button.parentElement.children) b.setAttribute('aria-pressed', b === button);
+    $('allyPreview').innerHTML = allyBio(Allies.form(Allies.roles[c.id][selected], level));
   };
   Gallery.select(reset);
   $('btnGo').textContent=c.name+'で挑む';
@@ -294,6 +309,11 @@ function updateAllyHUD() {
     ).join('');
   }
   if (!S.allies.length) return;
+  if (!hudCache.allyArt && P.lv >= Allies.unlock) {
+    hudCache.allyArt = true;
+    Art.sheet('ascended');
+    Art.sheet('ascended-strike');
+  }
   setTxt('allyLevel', `仲間 Lv.${P.lv}`);
   for (const slot of S.allies) {
     const { i, unit:u } = slot;
@@ -459,7 +479,6 @@ function choose(i) {
 }
 
 // ---------- 進化 ----------
-let evoReady = false;
 function openEvolve(ev) {
   S.mode = 'evolve'; KEYS.clear(); JOY.on = false;
   const L = EVOS[P.cls.id], sc = evoScores(), s = P.evoS;
@@ -468,7 +487,13 @@ function openEvolve(ev) {
   $('evoTitle').style.color = ev.look.aura;
   if (EVO_LVS[s - 1] === Allies.unlock) {
     $('evoDesc').innerHTML = `<span class="ally-join"><strong>仲間が参戦！</strong>${S.allies.map(({role}) =>
-      `<b>${allyIcon(role)}<span>${role.name}${allyStars(role)}</span></b>`).join('')}</span>`;
+      `<b>${allyIcon(role, false)}<span>${role.before || role.name}${allyStars(role)}</span></b>`).join('')}</span>`;
+  } else if (EVO_LVS[s - 1] === Allies.evolveAt) {
+    const active = S.allies.filter(slot => slot.unit);
+    const waiting = active.length < S.allies.length ? '<small>退場中の枠には進化した仲間が参戦します</small>' : '';
+    $('evoDesc').innerHTML = `<span class="ally-ascent"><strong>${active.length ? '仲間も進化！' : '仲間の進化を解放！'}</strong>${active.map(({role}) =>
+      `<span>${allyIcon(role, false)}<i>›</i>${allyIcon(role)}<span><b>${role.name}　${role.skill}</b>${role.desc}</span></span>`
+    ).join('')}${waiting}</span>`;
   } else {
     $('evoDesc').textContent = s === 1 ? `${P.cls.name}が${evoPathName(ev)}を歩み始めた。${ev.desc}`
       : `${evoName(ev, s - 1)}が、さらなる力に目覚めた。`;
@@ -487,11 +512,11 @@ function openEvolve(ev) {
   const rec = SAVE.evos[P.cls.id] = SAVE.evos[P.cls.id] || {};
   if ((rec[ev.id] || 0) < s) { rec[ev.id] = s; writeSave(); }
   sfx('evolve');
-  evoReady = false;
-  setTimeout(() => { evoReady = true; }, 600);
+  $('btnEvoOk').disabled = true;
+  setTimeout(() => { $('btnEvoOk').disabled = false; }, 600);
 }
 function closeEvolve() {
-  if (!evoReady || S.mode !== 'evolve') return;
+  if ($('btnEvoOk').disabled || S.mode !== 'evolve') return;
   $('evolve').hidden = true;
   renderSubIcons();
   const s = P.evoS;

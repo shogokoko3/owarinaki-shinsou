@@ -488,22 +488,29 @@ function drawAlly(slot, t) {
   const reach = leap ? 10 : heavy ? 6 : air ? 4 : 2;
   const dx = striking ? Math.cos(u.aim) * reach * power : 0;
   const dy = striking ? Math.sin(u.aim) * reach * power - (leap ? 4 : 1) * power : 0;
-  const size = u.lv >= 40 ? 46 : 43;
+  const size = role.evolved ? 52 : u.lv >= 40 ? 46 : 43;
   const hp = u.hp / u.maxHp;
   g.save();
   g.translate(u.x, u.y);
   g.fillStyle = '#050911c9'; ell(g, 0, 12, 17, 6);
-  Art.sigil(g, 0, 12, 16, quiet ? 0 : t, color, u.lv >= 40 ? 5 : 3, .88);
+  Art.sigil(g, 0, 12, role.evolved ? 20 : 16, quiet ? 0 : t, color, u.lv >= 40 ? 5 : 3, .88);
+  if (role.evolved) {
+    g.strokeStyle = '#ffdf91'; g.lineWidth = 1.4;
+    g.beginPath(); g.ellipse(0, 12, 16, 6, 0, .15, Math.PI-.15); g.stroke();
+    glow(g, 0, -4, 30, DT[ty].c, .24);
+  }
   g.save();
   g.translate(dx, dy - 5 - lift - (quiet ? 0 : 12 * Math.max(0, 1 - age / .36)));
   g.scale(u.face, 1);
   if (power) glow(g, 6, 0, 24, DT[ty].c, .44 * power);
   if (!quiet && u.inv > 0 && age > 1.5 && Math.floor(t * 16) % 2) g.globalAlpha = .65;
   // 攻撃絵のロード中も通常絵を表示し、通信が遅くても味方の位置を示す。
-  const attackPose = striking && Art.cell(g, 'companions-strike', 6, role.tile, size);
-  if (!attackPose && !Art.cell(g, 'companions', 6, role.tile, size)) Art.spark(g, 0, 0, 13, color);
+  const atlas = role.evolved ? 'ascended' : 'companions';
+  const drawn = (striking && Art.cell(g, atlas + '-strike', 6, role.tile, size))
+    || Art.cell(g, atlas, 6, role.tile, size);
+  if (!drawn && !(role.evolved && Art.cell(g, 'companions', 6, role.tile, size))) Art.spark(g, 0, 0, 13, color);
   g.restore();
-  const barY = air || hop ? -40 : -36;
+  const barY = (air || hop ? -40 : -36) - (role.evolved ? 5 : 0);
   g.fillStyle = '#06121d'; rr(g, -18, barY, 36, 7, 3); g.fill();
   g.fillStyle = hp < .3 ? '#ff967d' : color;
   g.fillRect(-16, barY + 2, Math.max(1, 32 * hp), 3);
