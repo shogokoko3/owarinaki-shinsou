@@ -107,7 +107,7 @@ const Allies = (() => {
     if (x < 18 || x > ROOM - 18) return { x:P.x, y:P.y + sign * 78 };
     return { x, y:P.y + sign * 26 };
   }
-  function maxHp(role, lv = P.lv) { return role.hp + (lv - unlock) * 4; }
+  function maxHp(role, lv = P.lv) { return Math.round((role.hp+(lv-unlock)*4)*(1+(P?.up?.bond??(SAVE.training.forge.bond*.02)))); }
   function deploy(slot) {
     const id = P.cls.id, list = roles[id];
     // 同時復帰も1枠ずつ解決する。退場中の相方は抽選の対象から外さない。
@@ -145,7 +145,7 @@ const Allies = (() => {
   function hurt(slot, raw) {
     const u = slot.unit;
     if (!u || u.inv > 0 || S.mode !== 'play') return;
-    const damage = Math.max(1, Math.round(raw * 0.75));
+    const damage = Math.max(1, Math.round(raw * 0.75 * (1-P.up.ward)));
     u.hp = Math.max(0, u.hp - damage);
     u.inv = 0.7;
     if (u.hp > 0) {
@@ -196,7 +196,7 @@ const Allies = (() => {
       u.cd = role.cd; u.swing = 0.25;
       u.face = t.x < u.x ? -1 : 1;
       u.aim = Math.atan2(t.y - u.y, t.x - u.x);
-      role.act(u, t, role.power * lvGrow(), ty, role);
+      role.act(u, t, role.power * lvGrow() * (1+P.up.bond), ty, role);
     }
   }
 

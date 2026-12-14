@@ -112,7 +112,7 @@ function dropItem(x, y, rar) {
   const slot = pick(['weapon', 'weapon', 'armor', 'acc']);
   S.pickups.push({ type: 'item', item: makeItem(slot, S.floor, rar, P.cls), x, y, t: 0 });
 }
-const salvageXp = it => Math.round(4 * Math.pow(it.rar + 1, 1.5) * (1 + 0.15 * ((it.fl || 1) - 1)));
+const salvageXp = it => it.inherited?0:Math.round(4 * Math.pow(it.rar + 1, 1.5) * (1 + 0.15 * ((it.fl || 1) - 1)));
 function modScore(m) { const d = MODS[m.s]; return d ? m.v / d.r[1] : 0.5; }
 function itemPower(it) {
   const ms = it.mods.reduce((a, m) => a + modScore(m), 0);
@@ -128,10 +128,11 @@ function upRatio(it) {
 const isUpgrade = it => upRatio(it) > 0.02;
 
 // ---------- 新しい冒険 ----------
-function newRun(clsId) {
+function newRun(clsId, from=1, rank=0, kind=0) {
   const cls = CLS[clsId];
   const mlv = masteryLevel(clsId).lv;
   S = freshState('play');
+  S.rank=0; S.bounty=0; S.firstPrize=0; S.start=1; S.cleared=0;
   const [w, a, c] = startItems(cls, mlv);
   P = {
     cls, x: ROOM / 2, y: ROOM / 2, r: 14, face: { x: 1, y: 0 }, moving: false, aim: 0, swing: 0,
@@ -147,7 +148,8 @@ function newRun(clsId) {
     const ids = Object.keys(SUBS).filter(k => cls.aff.includes(SUBS[k].dtype));
     addSub(pick(ids));
   }
-  startFloor(1);
+  Journey.restore(from,rank,kind);
+  startFloor(S.start);
 }
 const xpNeed = lv => Math.floor(6 + 6 * lv + 0.5 * lv * lv + 0.012 * lv * lv * lv);
 
@@ -183,7 +185,7 @@ function recalc() {
   st.armor += u.armor; st.regen += u.regen; st.affdmg += u.affdmg; st.skill += u.skill;
   st.summon += u.summon;
   hp += u.hp;
-  st.maxHp = Math.round(hp * (1 + 0.03 * (m - 1)) * (peak ? 1 + EVO_PEAK.hp : 1));
+  st.maxHp = Math.round(hp * (1 + 0.03 * (m - 1)) * (peak ? 1 + EVO_PEAK.hp : 1) * (1+u.plate) * (1+Math.max(0,P.lv-90)*.005));
   st.spd = c.base.spd * (1 + spd + u.spd);
   st.affMult = (m >= 3 ? AFF_DMG_M : AFF_DMG) + st.affdmg;
   st.affXp = m >= 8 ? AFF_XP_M : AFF_XP;
@@ -206,7 +208,7 @@ const sk = () => 1 + P.st.skill;
 const WAVE_BREAK = 3, BOSS_BREAK = 4.5; // 突破してから次のウェーブまでの秒数
 function startFloor(F) { // 冒険の最初だけ：部屋を作り、真ん中から始める
   S.enemies = []; S.shots = []; S.eshots = []; S.zones = []; S.pickups = []; S.fx = []; S.parts = []; S.texts = []; S.hz = [];
-  S.theme = THEMES[Math.floor((F - 1) / 5) % THEMES.length];
+  S.theme = Descent.zone(F).theme;
   S.decor = makeDecor();
   P.x = ROOM / 2; P.y = ROOM / 2; P.dash = null;
   S.cam.x = P.x; S.cam.y = P.y;
@@ -216,15 +218,14 @@ function startFloor(F) { // 冒険の最初だけ：部屋を作り、真ん中�
 function beginWave(F) {
   S.floor = F; S.floorT = 0; S.floorKills = 0; S.breakT = 0;
   S.boss = null; S.bossSpawned = false;
-  S.isBoss = F % 5 === 0;
-  S.quota = S.isBoss ? 15 + F * 2 : 22 + F * 7;
-  const th = THEMES[Math.floor((F - 1) / 5) % THEMES.length];
+  Descent.setup(F);
+  const th = S.phase.z.theme;
   if (th !== S.theme) { S.theme = th; S.decor = makeDecor(); S.flash = 1; } // 新しい区域へ
   // 同じ区域の間は曲を巻き戻さず、ボスの登場直前まで流す。
   if (F % 5 === 1) bgmPlay(th.music);
   S.spawnT = 1.2;
   for (let i = 0; i < 6; i++) spawnEnemy();
-  banner(`ウェーブ ${F}`, S.theme.name + (S.isBoss ? '・強大な気配がする' : ''));
+  banner((F>Descent.end?'無限 ':S.rank?'試練 '+S.rank+' ・ W':'ウェーブ ')+F, Descent.subtitle());
   if (F > 1) sfx('wave');
 }
 function makeDecor() {
@@ -238,8 +239,14 @@ function makeDecor() {
   return d;
 }
 function checkFloor(dt) {
-  if (S.breakT > 0) { if ((S.breakT -= dt) <= 0) beginWave(S.floor + 1); return; }
-  if (!S.isBoss) { if (S.floorKills >= S.quota) clearWave(); }
+  if (S.breakT > 0) {
+    if ((S.breakT -= dt) <= 0) {
+      if (S.isBoss && S.floor<=Descent.end && Journey.finishArea()) return;
+      beginWave(S.floor+1);
+    }
+    return;
+  }
+  if (!S.isBoss) { if (Descent.progress()>=S.quota) clearWave(); }
   else if (!S.bossSpawned && S.floorKills >= S.quota) spawnBoss();
 }
 // ウェーブ突破（boss は、ボスを倒して突破したとき）
@@ -249,10 +256,12 @@ function clearWave(boss) {
   for (const e of S.enemies) if (!e.dead) { e.dead = true; burst(e.x, e.y, e.def.c, 6); } // 残った敵は退く
   S.eshots = []; S.hz = [];
   for (const p of S.pickups) p.pull = true; // 落とし物は手元に集まる
-  recoverParty(0.25);
+  recoverParty(0.25*S.enchant.heal);
+  S.seal=null;
+  const coins=Journey.reward(boss);
   S.breakT = S.breakMax = boss ? BOSS_BREAK : WAVE_BREAK;
-  if (boss) toast(`ウェーブ ${F} 突破　熟練度 +${gain}`, '#f3c34f');
-  else banner(`ウェーブ ${F} 突破`, `熟練度 +${gain}　次のウェーブまで少し休める`);
+  if (boss) toast(`W${F} 突破　+${coins} G ・ 熟練度 +${gain}`, '#f3c34f');
+  else banner(`ウェーブ ${F} 突破`, `+${coins} G ・ 熟練度 +${gain}`);
   sfx('clear');
 }
 
@@ -262,7 +271,10 @@ function pickType() {
   for (const id in ENEMIES) {
     const d = ENEMIES[id];
     if (d.from > F) continue;
+    const {z,k} = S.phase;
     let w = d.w;
+    if (id===z.lead) w*=k==='r'?5:2.5;
+    if (id===z.wing) w*=k==='p'?4:1.75;
     if (F - d.from > 6) w *= 0.45;
     else if (F - d.from < 3) w *= 1.25;
     list.push({ id, w });
@@ -287,10 +299,10 @@ function spawnEnemy(id, o = {}) {
   id = id || pickType();
   const d = ENEMIES[id], F = S.floor;
   const pos = o.pos || spawnPos();
-  const elite = o.elite != null ? o.elite : Math.random() < 0.02 + 0.004 * F;
+  const elite = o.elite != null ? o.elite : Math.random() < Math.min(.095,0.02 + 0.003 * F);
   const e = {
     def: d, id, x: pos.x, y: pos.y, r: d.r * (elite ? 1.3 : 1),
-    spd: d.spd * rand(0.9, 1.1) * (elite ? 1.08 : 1),
+    spd: d.spd * S.enchant.speed * rand(0.9, 1.1) * (elite ? 1.08 : 1),
     dmg: d.dmg * dmgScale(F) * (elite ? 1.4 : 1),
     xp: d.xp * (1 + 0.1 * (F - 1)) * (elite ? 4 : 1),
     elite, kx: 0, ky: 0, kbRes: d.kb || 1, slow: 0, burn: 0, burnDps: 0, burnAcc: 0, flash: 0,
@@ -301,33 +313,42 @@ function spawnEnemy(id, o = {}) {
   recordMonster(e.id);
   return e;
 }
-// 深い階ほど加速度的に強くなる（いつかは必ず倒れる）
-// 熟練度なしでウェーブ10前後、熟練度を極めてもウェーブ15前後で倒れるくらいの伸び方
-const FOE_GROW = { hp: 0.3, hpE: 1.18, dmg: 0.16, dmgE: 1.12 };
-const hpScale = F => (1 + FOE_GROW.hp * (F - 1)) * Math.pow(FOE_GROW.hpE, F - 1);
-const dmgScale = F => (1 + FOE_GROW.dmg * (F - 1)) * Math.pow(FOE_GROW.dmgE, F - 1);
+// 装備・レベル・鍛造の伸びに合わせた区間補間。無限では上限を置かず二次式で伸ばす。
+const FOE_CURVE = [[1,1,1],[5,4,2.5],[10,13,5.7],[15,26,9],[20,41,14],[30,78,25],
+  [40,137,39],[50,207,57],[60,305,78],[70,430,103],[80,580,129],[90,765,158],[100,985,194]];
+function difficulty(F,index) {
+  for(let i=1;i<FOE_CURVE.length;i++) {
+    const a=FOE_CURVE[i-1], b=FOE_CURVE[i];
+    if(F<=b[0])return a[index]+(F-a[0])/(b[0]-a[0])*(b[index]-a[index]);
+  }
+  const n=(F-Descent.end)/30;
+  return FOE_CURVE[FOE_CURVE.length-1][index]*(1+n+n*n*.45);
+}
+const hpScale = F => difficulty(F,1)*(S?.enchant?.hp||1);
+const dmgScale = F => difficulty(F,2)*(S?.enchant?.dmg||1);
 function updateSpawns(dt) {
   if (S.breakT > 0) return; // ウェーブの合間は湧かない
   if ((S.spawnT -= dt) > 0) return;
   const F = S.floor;
-  const heat = 1 + S.floorT / 50;
-  S.spawnT = Math.max(0.16, (1.05 - F * 0.035) / heat) * (S.boss ? 1.8 : 1);
+  const heat = (1 + S.floorT/60)*(S.phase.k==='r'?1.5:1);
+  S.spawnT = Math.max(.23, (1.05 - Math.min(0.64,F*.035)) / heat) * (S.boss ? 1.8 : 1);
   const n = 1 + Math.floor(Math.random() * Math.min(5, 1 + F / 3 + S.floorT / 45));
   for (let i = 0; i < n && S.enemies.length < ENEMY_CAP; i++) spawnEnemy();
-  if (Math.random() < 0.05 + F * 0.004) {
+  if (Math.random() < Math.min(.13,0.05 + F * 0.004)) {
     const pos = spawnPos(), id = pickType();
-    for (let i = 0; i < 5 + F / 2 && S.enemies.length < ENEMY_CAP; i++) {
+    for (let i = 0; i < Math.min(15,5+F/2) && S.enemies.length < ENEMY_CAP; i++) {
       spawnEnemy(id, { pos: { x: clamp(pos.x + rand(-60, 60), 20, ROOM - 20), y: clamp(pos.y + rand(-60, 60), 20, ROOM - 20) }, elite: false });
     }
   }
 }
 
 // ---------- ボス ----------
-// 5ウェーブごとのボスは、その段の候補からまだ会っていないものを選ぶ（4段目より先は全員が候補）
+// 5ウェーブごとのボスは、その段の候補からまだ会っていないものを選ぶ（無限では全員が候補）
 function pickBoss(k) {
   const ids = k < BOSS_TIERS.length ? BOSS_TIERS[k] : Object.keys(BOSS_BY_ID);
   const fresh = ids.filter(id => !S.bossSeen.includes(id));
   const id = pick(fresh.length ? fresh : ids);
+  if (S.bossSeen.length>=BOSSES.length) S.bossSeen=[];
   S.bossSeen.push(id);
   return BOSS_BY_ID[id];
 }
@@ -335,7 +356,7 @@ function spawnBoss() {
   const F = S.floor, b = pickBoss(Math.floor(F / 5) - 1);
   const pos = spawnPos();
   const e = {
-    def: b, id: b.id, boss: true, x: pos.x, y: pos.y, r: b.r, spd: b.spd,
+    def: b, id: b.id, boss: true, x: pos.x, y: pos.y, r: b.r, spd: b.spd*S.enchant.speed,
     dmg: b.dmg * dmgScale(F), xp: b.xp * (1 + 0.1 * (F - 1)), elite: false,
     kx: 0, ky: 0, kbRes: 0.08, slow: 0, burn: 0, burnDps: 0, burnAcc: 0, flash: 0,
     ph: 0, dead: false, minion: false, st: 'chase', stT: 0, patT: 2.5, pi: Math.floor(Math.random() * b.pat.length),
@@ -417,7 +438,10 @@ function bossAI(e, dt, dx, dy) {
 function startPat(e, p, dx, dy) {
   e.attackUntil = S.t + .36;
   const c = e.def.c;
-  if (p === 'summon') {
+  if (Object.prototype.hasOwnProperty.call(Descent.fields,p)) {
+    e.st='still';e.stT=1.15;e.patT=2.3;
+    Descent.cast(p,P.x,P.y,e.dmg*1.15,c,e.pi);
+  } else if (p === 'summon') {
     const n = e.def.mn || 5;
     for (let i = 0; i < n; i++) {
       const a = i / n * TAU;
@@ -560,7 +584,14 @@ function updateEnemies(dt) {
     const dd = Math.hypot(dx, dy) || 1;
     dx /= dd; dy /= dd;
     const sp = e.spd * (e.slow > 0 ? 0.5 : 1);
-    if (e.boss) bossAI(e, dt, dx, dy);
+    if (e.boss) {
+      if (e.id==='warden20' && !e.lastPhase && e.hp<=.33*e.maxHp) {
+        e.lastPhase=true; e.spd*=1.16;
+        Descent.cast('crown',P.x,P.y,e.dmg,e.def.c,0);
+        banner('星環の崩壊','光の切れ目へ逃げよう',true);
+      }
+      bossAI(e, dt, dx, dy);
+    }
     else if (e.def.ranged) {
       const R = e.def.ranged.range;
       let mx = dx, my = dy;
@@ -620,6 +651,8 @@ function hitEnemy(e, base, dtype, o = {}) {
   // 忍びは5属性とも同じ威力。属性差は敵の弱点・耐性にだけ反映する。
   const st = P.st, aff = !o.ninjutsu && isAff(dtype);
   let d = base * (1 + st.atk + (o.ninjutsu ? 0 : st.dt[dtype]));
+  d *= (1+P.up.edge) * (1+Math.max(0,P.lv-90)*.005);
+  if (e.boss||e.elite) d *= 1+P.up.hunt;
   if (aff) d *= st.affMult;
   for (const tr of P.trs) {
     if (tr.k === 'execute' && e.hp < e.maxHp * tr.th) d *= tr.mult;
@@ -672,7 +705,7 @@ function kill(e, dtype) {
     ? { kills: last.kills+1, xp: last.xp+xp, aff: last.aff||aff, life: .85 }
     : { kills: 1, xp, aff, life: .85 };
   S.kills++;
-  if (!e.boss && !e.minion) S.floorKills++;
+  if (!e.boss && !e.minion) { S.floorKills++; if(e.elite)S.hunted++; }
   if (aff) S.affKills++;
   burst(e.x, e.y, e.def.c, e.boss ? 50 : e.elite ? 20 : 8);
   if (e.boss) {
@@ -715,7 +748,12 @@ function recoverParty(ratio) {
 function gainXp(x) {
   P.xp += x;
   while (P.xp >= P.need) {
-    P.xp -= P.need; P.lv++; P.need = xpNeed(P.lv); S.pending++;
+    P.xp -= P.need; P.lv++; P.need = xpNeed(P.lv);
+    if(P.lv<=90) S.pending++;
+    else {
+      recalc();
+      if (P.lv===91 || P.lv%10===0)toast('Lv.'+P.lv+'　自動成長 ・ 全ダメージとHP +'+Number(((P.lv-90)*.5).toFixed(1))+'%','#9cebd8');
+    }
     Allies.levelUp();
     S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 90, c: '#f3c34f', t: 0, dur: 0.6 });
     sfx('lvl');
@@ -724,7 +762,7 @@ function gainXp(x) {
 function hurtPlayer(d) {
   if (P.inv > 0 || P.dash || S.mode !== 'play') return;
   const red = P.st.armor / (P.st.armor + 25);
-  d = Math.max(1, Math.round(d * (1 - red)));
+  d = Math.max(1, Math.round(d * (1 - red) * (1-P.up.ward)));
   P.hp -= d; P.inv = 0.55; P.hurt = 0.3;
   S.shake = Math.min(12, S.shake + 6);
   addText(P.x, P.y - 28, '-' + d, '#ff5a4a', 17);
@@ -1343,6 +1381,7 @@ function update(dt) {
   updateEvo(dt);
   updateMinions(dt);
   if (S.allies.length) Allies.update(dt);
+  Descent.tick(dt);
   updateSpawns(dt);
   updateEnemies(dt);
   updateShots(dt);

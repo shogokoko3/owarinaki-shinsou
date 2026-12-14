@@ -1,0 +1,186 @@
+
+'use strict';
+// 自作のテーマ候補。試聴と本編は同じ譜面と音源を使う。
+Object.assign(SCALES,{dor:[0,2,3,5,7,9,10],maj:[0,2,4,5,7,9,11]});
+Object.assign(INS,{
+  felt:{osc:[{w:'sine'},{w:'sine',d:-3,g:.31},{w:'triangle',m:2.002,g:.31},{w:'sine',m:3.007,g:.15},{w:'sine',m:5.04,g:.046}],
+    cut:1220,fs:3.7,fd:.16,a:.006,d:1.94,s:0,r:.54,ring:true,v:.071},
+  strings:{osc:[{w:'triangle',d:-6},{w:'sawtooth',d:4,g:.36},{w:'triangle',m:2,d:7,g:.34}],
+    cut:1640,fs:.6,fd:.24,q:.32,a:.115,d:.64,s:.74,r:.48,vib:[7,5.1,.23],v:.057},
+  zither:{osc:[{w:'triangle'},{w:'sine',m:2.01,g:.48},{w:'sine',m:4.05,g:.18},{w:'sawtooth',g:.16}],
+    cut:1450,fs:3.2,fd:.095,a:.003,d:.82,s:0,r:.25,ring:true,gl:1.026,v:.083},
+  breath:{osc:[{w:'sine',d:2},{w:'triangle',m:2,d:-3,g:.25},{w:'sine',m:3,g:.074}],
+    cut:2400,a:.085,d:.56,s:.69,r:.52,vib:[12,4.3,.23],gl:.989,v:.069}
+});
+const HOME_SCORES=[
+  ['homeA','星のこぼれる夜','静かなピアノと遠い弦'],
+  ['homeB','黎明の旗','弦楽と太鼓の冒険譚'],
+  ['homeC','霧の向こうの灯','笛とハープの幻想曲'],
+  ['homeD','深淵の聖歌','オルガンと聖歌隊の響き'],
+  ['homeE','月下、花は舞う','琴と和太鼓の疾走感']
+];
+const tune=s=>motif(s).join('|');
+SONGS.homeA={
+  title:HOME_SCORES[0][1],bpm:69,root:50,sc:'min',vol:1.32,rv:.48,
+  prog:'1 6 3 7 4 1 6 5^ 3 7 1 4 6 3 5^ 1 6 7 3 1 4 1 5^ 1',
+  pad:{ins:'gateAir',v:.61},bass:{ins:'felt',pat:['x-------f-------','x---------------'],v:.78},
+  arp:{ins:'felt',v:.48,pan:-.33,pat:['. . 2 3 . . 4 .','. 2 3 . . 1 2 .','. . . . 2 . 3 .',' . 1 2 . . . . .']},
+  lead:{ins:'felt',oct:1,dl:.09,v:1.13,mel:tune(
+    "5--23-1-|6,---..12|3-5-7--5|4---2-..|1-4-6-54|3--21-..|6,-3-1---|2---....|"+
+    "....3-5-|4-2-..5-|1'--75-3-|4---....|..123-6-|5---3-..|2-5-#7-2'-|1'---....|"+
+    "1'--56-3-|4--57--6|5-3-..23|1---....|4--32-1-|3--.5,-1-|2-#7,-2-..|1---....")},
+  alt:{ins:'gateViola',v:.77,pan:.34,mel:tune(".|.|.|.|4-6-|5-3-|1---|#7,-..|3-57|2'-7-|5---|6-54|3-4-|5---|#7---|1'-5-|6---|7---|3-5-|1---|6,-1-|3---|#7,---|.")}
+};
+SONGS.homeB={
+  title:HOME_SCORES[1][1],bpm:112,root:48,sc:'dor',vol:1.12,rv:.34,
+  prog:'1 7 4 1 3 7 4 5 1 3 4 7 6 4 7 5 1 7 4 3 6 4 7 1',
+  pad:{ins:'gateAir',v:.92},bass:{ins:'cello',v:.83,pat:['x--.x-f-o---f-x-','x---f--.o-x-f---','x--.x--.f--.o---','x-------o---f---']},
+  arp:{ins:'gateHarp',pat:['0 . 2 . 4 3 2 .','0 2 3 . 4 . 2 .'],pan:-.35,v:.62},
+  lead:{ins:'strings',oct:1,pan:.12,mel:tune(
+    "1-.23-5-|4-2-7,-.2|4--56-4-|5---..12|3-5-7--5|4---2-3-|4-6-1'--6|5---....|"+
+    ".|.|6-5-4---|2---....|6-.53-1-|4--31-..|2-4-7-4-|5---..57|"+
+    "1'-.75-3-|4--57---|6-4-1'-6-|7---5-.3|6--53-1-|4-5-6---|7-4-2-7,-|1---....")},
+  alt:{ins:'brass',pan:-.16,v:.49,mel:tune("1-5-|7,-..|4-1-|1---|.|.|4---|5-..|1-35|7-53|4---|7,---|.|.|7,-2-|5---|1-35|7-4-|4-6-|5-3-|6---|4-1-|2-7,-|1---")},
+  drum:{b:'X.......x.......',t:'......x.......x.',m:'............x...',h:'..x.......x.....',crash:false,v:.57}
+};
+SONGS.homeC={
+  title:HOME_SCORES[2][1],bpm:86,root:53,sc:'maj',bar:12,vol:1.17,rv:.62,
+  prog:'6 4 1 5 2 6 4 5 1 3 4 6 2 4 5 5 6 4 1 5 2 5 1 3',
+  pad:{ins:'gateAir',v:.73},bass:{ins:'gateViola',pat:'x-----------',v:1.05},
+  arp:{ins:'gateHarp',v:.87,dl:.12,pan:-.33,pat:['0 2 3 4 3 2','0 2 4 . 3 2','0 1 2 3 5 .','0 2 3 . 2 .']},
+  lead:{ins:'breath',oct:1,v:.79,mel:tune(
+    "6,-123-|4--31-|5-3-21|2---..|2-4-6-|531-..|4-321-|2---..|"+
+    "3-5-1'-|7---5-|6-431-|3---..|.|.|2-5-7-|5---..|"+
+    "6-1'76-|4--31-|5-3-21|2---5,-|6,-124-|2--17,-|1---..|.")},
+  alt:{ins:'bell',v:.4,oct:1,pan:.36,dl:.18,mel:tune(".|.|.|5.7|.|.|.|.25|.|.|.|3.1|246|4.1|.|7,.5,|.|.|.|.|.|.|.53|7,..")}
+};
+SONGS.homeD={
+  title:HOME_SCORES[3][1],bpm:76,root:45,sc:'hmin',vol:1.18,rv:.66,
+  prog:'1 5 6 4 1 6 2 5 4 1 6 5 4 6 5 1 1 5 6 4 2 5 1 1',
+  pad:{ins:'choir',v:1.05},bass:{ins:'organ',pat:['x---------------','x-------f-------'],v:1.35},
+  arp:{ins:'felt',pan:.3,v:.45,pat:['0 . . 2 3 . . .','. . 1 . . . 2 .','0 . . . 4 . 3 .','0 . . . . . . .']},
+  lead:{ins:'organ',v:1.32,oct:1,mel:tune(
+    "1---5---|7-5-2---|3---1---|4---..34|5-3-1---|6---3-1-|2-4-6---|5---....|"+
+    "4---1'---|5---3---|6--53---|2---....|1-4-6-4-|3---1---|7,---2---|1---....|"+
+    "1'---5---|7-5-2---|3---6---|4---1---|2---4---|5-2-7,---|1-------|.")},
+  alt:{ins:'strings',v:.69,pan:-.28,mel:tune(".|.|.|.|3-5-|6---|4-2-|7,---|6-4-|3-5-|1'-6-|7---|6-54|3-1-|2-7,-|1---|3-5-|2---|1'-6-|4-6-|4-2-|7,---|1---|.")},
+  drum:{b:'X...............',crash:false,v:.36}
+};
+SONGS.homeE={
+  title:HOME_SCORES[4][1],bpm:128,root:50,sc:'phr',vol:1.08,rv:.32,
+  prog:'1 2 1 7 4 2 5 1 6 4 2 1 4 6 7 1 1 2 4 7 6 2 7 1',
+  pad:{ins:'gateAir',v:.68},bass:{ins:'cello',v:.75,pat:['x--.o-x-f--.x---','x---.---f-x-o---','x--.x--.o--.f-x-','x-------f-------']},
+  arp:{ins:'zither',pan:-.36,v:.52,pat:['0 . 2 3 . 3 2 .','0 2 . 3 2 . . 1','0 . . 2 . 3 4 .','0 . 3 . 2 . . .']},
+  lead:{ins:'zither',oct:1,dl:.095,pan:.22,v:1.04,mel:tune(
+    "121.5,.1.|2.456.4.|5..421.2|4.2.7,...|145.6.54|2.124...|5.654.2.|1.......|"+
+    ".|4.6.54..|.|1.5,.1...|.|6.541.4.|2.4.2.7,.|1.....5,.|"+
+    "121.5.1'.|6.456.4.|5.654.1.|2..17,.4.|6.5.41.2|4..2124.|2.7,.4.2.|1.......")},
+  alt:{ins:'breath',oct:1,pan:-.15,v:.7,mel:tune(".|.|5---|4-2-|.|.|2-4-|1---|6-54|1---|246-|5---|4564|1'---|7-42|1-..|5-1'-|6-4-|4-1-|2---|6-4-|2---|4-2-|1---")},
+  drum:{b:'X......x..x.....',t:'....x.......x.x.',r:'..x...x...x...x.',crash:false,v:.62}
+};
+
+// 区域ごとの主題と応答。探索では8小節の間奏を挟む。守護者は主題を先取りして緊張を強める。
+const REGION_SCORES=[
+  // 区域5の探索は既存曲「深淵」を使用
+  ['', '千の瞳が開く時', 49,92,'phr','organ','bell','1 2 1 7 6 2 4 5','1--2542-|4-2-1-..|5--4621-|7,-2-1-..','6-5-2---|4-1-2---|1-4-52--|2---....'],
+  ['蛍の渡し場','翠毒の円舞',50,96,'dor','breath','gateHarp','1 4 3 7 1 6 4 5','1-345-6-|5---4-..|3-5-7-5-|4-2-7,--.','6--5134-|3-1-6,--.|4-6-1\'--6|5---....'],
+  ['砂に沈む鐘','刻を奪う巨影',48,107,'pdom','zither','felt','1 2 4 1 6 4 2 1','5.421-3-|4---2-..|1-456-4-|3-2-1-..','6-5-34--|1-4-6-..|4--3212-|1---....'],
+  ['赤き灰の舞','炎冠の咆哮',47,119,'min','strings','zither','1 6 7 1 4 3 6 5^','1--3532-|1-6,-1-..|2-4-7-4-|5---3-..','4-6-5-4-|3--57-..|6-5-3-1-|2---....'],
+  ['光を映す水','湖底の竜歌',53,81,'dor','pipe','gateHarp','4 1 7 3 4 6 5 1','4---6--5|3-1-5-..|7-.542--|3---....','6-4-1--2|3-6-5---|2-3-52--|1---....'],
+  ['消えた一節','禁忌の頁',46,93,'hmin','gateViola','harpsi','1 5 6 1 2 4 5 1','3---1-5-|2-7,-2-..|3-165--3|1---....','2-.46-4-|1--24-..|5-2-7,--2|1---....'],
+  ['雲を駆ける','落雷の翼',52,124,'min','flute','pluck','1 7 4 6 3 4 7 5^','5-351\'-7-|4-2-4-..|6-4-1-4-|3---....','3-575-3-|4-1-6-5-|7--542--|5---....'],
+  ['鉄鎖の脈動','鉄獄の掟',45,101,'phr','organ','zither','1 1 2 7 4 2 7 1','1--5.421|5,---1-..|2-6-4-2-|7,---....','4-1-4--5|6-4-2-..|7,-2-4-2-|1---....'],
+  ['月の雫','夜の戴冠',51,84,'min','breath','felt','6 3 1 7 4 6 5^ 1','6--531--|5-7-5-..|3---5--3|2---....','1-465--4|3-1-6,--.|2-5-2-7,|1---....'],
+  ['潮騒の葬列','白い帆の亡霊',49,105,'dor','strings','gateHarp','1 4 7 3 6 4 5 1','1-5-3--2|4---6-..|7-4-2--4|3---....','6-3-1-3-|4-.561\'--|5-4-2--7,|1---....'],
+  ['戦火の余韻','赤錆の軍勢',46,116,'hmin','reed','felt','1 4 6 5 1 3 4 5','5--313--|4-6-4-..|3-1-6,-1-|2---....','1-357--5|3-5-7---|6--541--|5---....'],
+  ['北天のヴェール','氷に刻む虹',54,90,'maj','pipe','gateHarp','6 3 4 1 2 6 4 5','3-6-1\'--7|5-3-7,-..|4---61\'6-|5---....','2-4-6-5-|3--21-..|1-4-6--4|2---....'],
+  ['消えゆく星座','星を裂くもの',47,99,'phr','gateViola','bell','1 2 6 4 7 2 4 1','1--254--|2---6-..|6-5-3--5|4---....','7-4-27,-.|2-4-6---|5-4-1-2-|1---....'],
+  ['金の天秤','審判の鐘',48,110,'hmin','organ','gateHarp','4 1 5 6 4 2 5 1','4--565--|3-1-5---|7-5-2-5-|6---....','6-4-1\'--6|4-2-4-..|5--27,--2|1---....'],
+  ['王なき行進','玉座を巡る戦い',44,117,'pdom','strings','zither','1 2 7 1 4 6 2 1','1-3-545-|6-4-2-..|4-2-7,--2|1---....','4--561\'--|6-3-1-..|2-4-6-2-|1---....'],
+  ['星環の彼方','終わりなき深淵',50,104,'min','strings','felt','1 6 3 7 4 1 6 5^','5--23-1-|6,---..12|3-5-7--5|4-2-7,--.','1-4-6-54|3-2-1-..|6-5-31--|2---5-7-']
+];
+function motif(text){
+  return text.split('|').map(bar=>bar.match(/[#b]?[1-7][',]?|[-.]/g).join(' '));
+}
+function arrangeRegion(row,i,boss) {
+  const [walk,fight,root,bpm,sc,solo,strings,chords,a,b]=row;
+  const A=motif(a), B=motif(b), rest=['.','.','.','.'];
+  const bridge=chords.split(' ').slice(4).join(' ')+' '+chords.split(' ').slice(0,4).join(' ');
+  const pulses=[
+    ['x---f---x-t-o---','x--.o---f---t---'],['x--.o-x-f---o---','x---.---f-x-o---'],
+    ['x-------t---f---','x---o--.f-------'],['x--.f--.o--.x---','x--.t--.f-------']
+  ];
+  const scales=[['0 2 3 . 4 3 2 .','0 . 2 . 3 . 2 1'],['0 . 1 2 4 . 3 .','0 2 . 3 . 5 4 2'],
+    ['0 . 2 . . 3 . .','0 . 3 . 4 2 . .'],['0 1 2 . 4 . 5 .','0 3 . 2 1 . 2 .']];
+  const oct=solo==='reed'?0:1;
+  const lead=boss?['strings','brass','organ','reed'][i%4]:solo;
+  return {
+    title:boss?fight:walk,bpm:boss?bpm+38:bpm,root,sc,vol:boss?.94:.89,rv:boss?.27:.4,
+    prog:chords+' '+bridge+' '+chords,
+    pad:{ins:boss?(i%2?'choir':'dark'):'gateAir',v:boss?.67:.8,pan:.13},
+    bass:{ins:boss&&i%3===0?'bass':'cello',pat:boss?['x-x-f-x-o-x-f-x-','x--.x-f-o--.t-f-']:pulses[i%4],v:boss?.9:.72},
+    arp:{ins:boss?(i%2?'harpsi':'pluck'):strings,pat:scales[(boss?i+1:i)%4],dl:.12,pan:-.3,v:boss?.78:strings==='bell'?.45:.64},
+    lead:{ins:lead,oct:boss?1:oct,pan:.08,v:lead==='reed'?.59:.84,
+      mel:(boss?[...A,...B,...B,...rest,...A,...B]:[...A,...B,...rest,...A,...rest,...B]).join('|')},
+    alt:{ins:boss?'strings':(i%2?'gateViola':'felt'),oct:boss?0:1,pan:.32,v:boss?.76:.57,
+      mel:(boss?[...rest,...B,...rest,...A,...A,...B]:[...rest,...rest,...B,...rest,...A,...rest]).join('|')},
+    drum:boss?{k:i%2?'X...x.....x.x...':'X.....x.X...x...',s:'....x.......x...',b:'X.......x.......',
+      h:'..x...x...x...x.',fill:'....x...x.x.x.xx',v:.81}:
+      {t:i%2?'X.......x.....x.':'X.........x.....',m:'......x.....x...',h:'..x.......x.....',crash:false,v:.42}
+  };
+}
+REGION_SCORES.forEach((row,i)=>{
+  const area=i+5;
+  if(i>0){
+    const id='explore'+area;
+    SONGS[id]=arrangeRegion(row,i,false);
+    THEMES[area-1].music=id;
+  }
+  SONGS['warden'+area]=arrangeRegion(row,i,true);
+});
+// 終幕は静かな冒頭を、弦と金管の掛け合いで回収する。
+Object.assign(SONGS.warden20,{bpm:148,pad:{ins:'choir',v:1.18},lead:{...SONGS.warden20.lead,ins:'strings',v:1.1},
+  alt:{...SONGS.warden20.alt,ins:'brass',v:.86},arp:{...SONGS.warden20.arp,ins:'gateHarp',v:.87}});
+const SoundRoom=(()=>{
+  const albums={
+    home:HOME_SCORES.map(([id,title,hint],i)=>[id,String.fromCharCode(65+i),hint]),
+    area:THEMES.map((z,i)=>[z.music,'W'+(i*5+1)+'–'+(i*5+5),z.name]),
+    boss:BOSSES.map(b=>[b.id,'W'+(b.tier+1)*5,b.name])
+  };
+  let playing='',previous=false;
+  function refresh() {
+    for(const b of $('soundList').children)b.setAttribute('aria-pressed',b.dataset.track===playing);
+    $('soundNow').textContent=playing?'再生中　'+SONGS[playing].title:'曲をタップして試聴';
+    $('soundStop').disabled=!playing;
+  }
+  function list(album){
+    for(const b of $('soundRoom').querySelectorAll('[data-album]'))b.setAttribute('aria-pressed',b.dataset.album===album);
+    $('soundList').innerHTML=albums[album].map(([id,no,hint])=>`<button type="button" data-track="${id}">
+      <em>${no}</em><span><b>${SONGS[id].title}</b><small>${hint} ・ ${SONGS[id].bpm} BPM</small></span>
+      <i aria-hidden="true"></i></button>`).join('');
+    $('soundList').scrollTop=0;
+    refresh();
+  }
+  function open(album){
+    previous=BGM.sg===SONGS.gate;
+    bgmStop(.25);list(album);$('soundRoom').showModal();
+  }
+  function stop(){bgmStop(.18);playing='';refresh();}
+  function init(){
+    $('listen').onclick=()=>{ $('settings').close();open('home'); };
+    $('soundClose').onclick=()=>$('soundRoom').close();
+    $('soundRoom').onclose=()=>{stop();if(previous)menuMusic();};
+    $('soundStop').onclick=stop;
+    for(const b of $('soundRoom').querySelectorAll('[data-album]'))b.onclick=()=>list(b.dataset.album);
+    $('soundList').onclick=e=>{
+      const b=e.target.closest('[data-track]');if(!b)return;
+      const id=b.dataset.track;
+      if(id===playing){stop();return;}
+      unlockAudio();bgmPlay(id);playing=BGM.sg===SONGS[id]?id:'';refresh();
+      if(!playing)$('soundNow').textContent='音源を開始できませんでした';
+    };
+    const album=new URLSearchParams(location.search).get('music');
+    if(Object.prototype.hasOwnProperty.call(albums,album))open(album);
+  }
+  return {init,albums};
+})();

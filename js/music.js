@@ -400,7 +400,10 @@ function bgmGroup(o, sg, level) {
     if (!p) continue;
     const g = c.createGain();
     g.gain.value = (p.v == null ? 1 : p.v) * (sg.vol || 1) * (name === 'drum' ? DRUM_GAIN : 1);
-    g.connect(f.dry);
+    if(p.pan && c.createStereoPanner) {
+      const stereo=c.createStereoPanner();stereo.pan.value=p.pan;
+      g.connect(stereo);stereo.connect(f.dry);
+    }else g.connect(f.dry);
     const rv = p.rv == null ? sg.rv || 0 : p.rv;
     if (rv) { const s = c.createGain(); s.gain.value = rv; g.connect(s); s.connect(f.rv); }
     if (p.dl) { const s = c.createGain(); s.gain.value = p.dl; g.connect(s); s.connect(f.dl); }
@@ -416,7 +419,11 @@ function bgmStep(o, sg, grp, st, t, spb, rage) {
   for (const e of ev[i]) {
     if (e[0] === 'drum') { DRUMS[e[1]](o, grp.ch.drum, t, e[2]); continue; }
     const p = sg[e[0]], f = midiHz(sg.root + e[1]), dur = e[2] * spb * 0.95;
-    playNote(o, grp.ch[e[0]], INS[p.ins], t, f, dur, 1);
+    // 弱拍は少し遅らせ、フレーズの山で音を膨らませる。
+    const bar=sg.bar||16, pulse=i%bar;
+    const shaped=!!sg.lead?.pan || !!sg.arp?.pan;
+    const accent=shaped?(pulse===0?1.06:pulse%4===0?.98:.85)*(.96+.06*Math.sin(i*TAU/(bar*4))):1;
+    playNote(o, grp.ch[e[0]], INS[p.ins], t+(shaped && pulse%4!==0?.009:0), f, dur, accent);
     // 怒ったら主旋律を1オクターブ上でも重ねる
     if (rage && e[0] === 'lead') playNote(o, grp.ch.lead, INS[p.ins], t, f * 2, dur, 0.35);
   }
@@ -445,14 +452,20 @@ function bgmReady() {
   return BGM.o;
 }
 // 遊んでいる間は普通の大きさ、一時停止や選択画面では小さく、音楽オフや別のタブでは消す
-const bgmLevel = () => (!SAVE.music || document.hidden ? 0 : S && S.mode === 'play' ? 1 : 0.4);
+const audition = () => !!document.getElementById('soundRoom')?.open;
+function bgmLevel() {
+  if(document.hidden)return 0;
+  if(audition())return .84;
+  if(!SAVE.music)return 0;
+  return S && S.mode==='play' ? 1 : .4;
+}
 function bgmPlay(id) {
   const sg = SONGS[id], o = sg && bgmReady();
   if (!o) return;
   bgmStop(0.3);
   const now = o.c.currentTime;
   o.delay.delayTime.setValueAtTime(60 / sg.bpm * 0.75, now);
-  Object.assign(BGM, { sg, grp: bgmGroup(o, sg, 0), step: 0, nextT: now + (BOSS_BY_ID[id] ? 0.8 : 0.08), tempo: 1, rage: false, lvl: -1 });
+  Object.assign(BGM, { sg, grp: bgmGroup(o, sg, 0), step: 0, nextT: now + (BOSS_BY_ID[id] && !audition() ? 0.8 : 0.08), tempo: 1, rage: false, lvl: -1 });
   if (SAVE.music && id !== 'gate') toast('♪ ' + sg.title, '#c9b6ff');
 }
 function bgmRage() { if (BGM.sg && !BGM.rage) { BGM.rage = true; BGM.tempo = 1.08; } }
@@ -471,7 +484,7 @@ function bgmTick() {
   if (!o || !BGM.sg || o.c !== SND.ctx) return;
   const now = o.c.currentTime, lv = bgmLevel();
   if (lv !== BGM.lvl) { bgmFade(BGM.grp, lv, BGM.lvl < 0 ? 0.3 : 0.12, now); BGM.lvl = lv; }
-  if (!SAVE.music || document.hidden) { BGM.nextT = 0; return; }
+  if ((!SAVE.music && !audition()) || document.hidden) { BGM.nextT = 0; return; }
   if (BGM.nextT < now) BGM.nextT = now + 0.03; // 止まっていたら、今から続ける
   const spb = 60 / (BGM.sg.bpm * BGM.tempo) / 4;
   while (BGM.nextT < now + 0.2) { bgmStep(o, BGM.sg, BGM.grp, BGM.step++, BGM.nextT, spb, BGM.rage); BGM.nextT += spb; }

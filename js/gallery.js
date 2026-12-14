@@ -2,7 +2,7 @@
 // Preview state never changes the player's evolution or their saved record.
 const Gallery = (() => {
   const monsters=[...Object.keys(ENEMIES), ...BOSSES.map(b=>b.id)];
-  const patterns={summon:'召喚',charge:'突進',trail:'火走り',ring:'全方位弾',spiral:'渦巻き弾',fan:'扇状弾',meteor:'落下攻撃',nova:'衝撃波',lines:'光線',leap:'跳躍',blink:'瞬間移動',wall:'弾の壁'};
+  const patterns={...Descent.fields,summon:'召喚',charge:'突進',trail:'火走り',ring:'全方位弾',spiral:'渦巻き弾',fan:'扇状弾',meteor:'落下攻撃',nova:'衝撃波',lines:'光線',leap:'跳躍',blink:'瞬間移動',wall:'弾の壁'};
   let path=0, stage=1, monster='skelking', lastPaint=-1, actionAt=-5;
   let paths=[], bookIcons=[], iconsReady=false;
   function init(){

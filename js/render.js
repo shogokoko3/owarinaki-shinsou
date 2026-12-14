@@ -93,6 +93,17 @@ function floorPattern(th) {
   ctx.globalCompositeOperation='source-over';
   ctx.fillStyle=hexA(th.line,.27);
   ctx.fillRect(0,0,512,512);
+  const area=THEMES.indexOf(th);
+  if(area>=5){
+    // 区域の床には守護者の星環と同じ意匠を焼き込む。毎フレームの再描画は不要。
+    ctx.translate(256,256);ctx.rotate(area*Math.PI/9);ctx.strokeStyle=hexA(th.light,.135);ctx.lineWidth=1.8;
+    const spokes=area===19?12:5+area%5;
+    for(let i=0;i<spokes;i++){
+      ctx.rotate(TAU/spokes);
+      ctx.beginPath();ctx.arc(0,0,106,.06,TAU/spokes-.06);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(45,0);ctx.lineTo(106,-13);ctx.lineTo(166,0);ctx.lineTo(106,13);ctx.closePath();ctx.stroke();
+    }
+  }
   return patCache[th.name]=g.createPattern(tile,'repeat');
 }
 function drawWalls(th) {
@@ -252,7 +263,7 @@ function impactFx(f,p) {
     g.translate(-p*6,-Math.sin(p*Math.PI)*4);
     g.save();
     g.beginPath();g.rect(-d/2,-d/2,d,d*a);g.clip();
-    Art.cell(g,f.boss?'bosses':'foes',4,f.boss ? BOSSES.findIndex(b=>b.id===f.id) : Object.keys(ENEMIES).indexOf(f.id),d);
+    Art.cell(g,f.boss?'bosses':'foes',4,f.boss ? BOSSES.findIndex(b=>b.id===(BOSS_BY_ID[f.id]?.skin||f.id)) : Object.keys(ENEMIES).indexOf(f.id),d);
     g.restore();
     for(let i=0;i<(f.boss?30:8);i++){
       const x=Math.sin(i*36.3)*d*(.28+p*.42);
@@ -667,6 +678,19 @@ function draw() {
     ElementFx.burst(f, f.t / f.dur);
   }
   for (const p of S.pickups) if (inV(p.x, p.y)) drawPickup(p, t);
+  if(S.seal){
+    const {x,y,fill}=S.seal;
+    g.save();g.translate(x,y);
+    glow(g,0,0,91,'#52fdd9',.36);
+    g.strokeStyle='#82f4ed';g.lineWidth=2;
+    g.beginPath();g.arc(0,0,59,0,TAU);g.stroke();
+    g.beginPath();g.arc(0,0,52,-Math.PI/2,TAU*fill-Math.PI/2);
+    g.strokeStyle='#fff4ac';g.lineWidth=6;g.stroke();
+    g.rotate(Art.reduced.matches?0:t*.75);
+    g.lineWidth=1.8;g.strokeStyle='#acfff2';g.beginPath();
+    for(let i=0;i<7;i++)g.lineTo(41*Math.cos(i*TAU*3/7),41*Math.sin(i*TAU*3/7));
+    g.closePath();g.stroke();g.restore();
+  }
   for (const h of S.hz) drawHazard(h, t);
 
   // 敵（奥から手前へ）
@@ -734,6 +758,7 @@ function draw() {
       g.fillStyle = lg; g.fillRect(0, 0, VW, VH);
     }
     if (S.mode === 'play' || S.mode === 'levelup') {
+      if (S.seal) indicator(S.seal.x,S.seal.y,'#85ffe0','封印');
       if (S.boss) indicator(S.boss.x, S.boss.y, '#ff5a4a', 'ボス');
     }
   }

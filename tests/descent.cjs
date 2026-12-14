@@ -1,0 +1,152 @@
+'use strict';
+// node tests/descent.cjs [--battle]  ブラウザのセーブを使わず、ゲーム本体と同じ戦闘関数を検証する。
+const fs=require('node:fs'),path=require('node:path');
+const source=['data','descent','core','training','allies','music','soundtrack'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
+const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
+const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function choiceHtml'));
+const test=fs.readFileSync(__filename,'utf8').replaceAll('\r','').split('// BODY\n').pop();
+require('node:vm').runInThisContext('(function checkCampaign(require){'+source+'\n'+roll+'\n'+test+'\n})')(require);
+process.exit(0);
+// BODY
+
+const assert=require('node:assert/strict');
+let seed=87631;
+Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+const nothing=()=>{}, recordMonster=nothing, banner=nothing, toast=nothing, sfx=nothing, markBag=nothing;
+const SND={ctx:null},JOY={},KEYS=new Set(),INPUT={x:0,y:0}, writeSave=()=>true, node={showModal:nothing}, $=()=>node;
+const onDeath=()=>{S.mode='dead';};
+const empty=()=>Training.load({mastery:{},autoSalv:-1,keepUp:true,bestiary:{},evos:{},best:{}});
+let SAVE=empty();
+const legacy=Training.load({gold:879,training:{warrior:{armor:5},all:{hp:8}}});
+assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
+assert.equal(SoundRoom.albums.home.length,5);
+assert.equal(SoundRoom.albums.area.length,20);
+assert.equal(SoundRoom.albums.boss.length,28);
+const scores=new Set();
+for(const [id] of Object.values(SoundRoom.albums).flat()){
+  const song=SONGS[id];assert(song && song.title,id);
+  const bars=song.prog.split(' ').length;
+  const events=songCompile(song);
+  assert.equal(events.length,bars*(song.bar||16));
+  assert(events.flat().length>20);
+  for(const [part,n,d] of events.flat()){
+    assert(d>0 && (part==='drum'?DRUMS[n]:(INS[song[part].ins] && Number.isFinite(n))),id);
+  }
+  scores.add(JSON.stringify(events));
+}
+assert.equal(scores.size,53);
+assert.equal(BOSSES.length,28);assert.equal(THEMES.length,20);
+const sum=Object.values(Training.budget()).reduce((a,b)=>a+b,0);
+console.log('budget',Training.budget(),sum);
+function step(){
+  if(S.isBoss){
+    S.floorKills=S.quota;checkFloor(.01);
+    assert(S.boss);assert.equal(S.boss.def.tier,Descent.area(S.floor));
+    for(const skill of S.boss.def.pat)startPat(S.boss,skill,1,0);
+    kill(S.boss,'slash');
+  }else{
+    S.seals=S.hunted=S.floorKills=S.quota;S.floorT=S.quota;checkFloor(.01);
+  }
+  assert.equal(S.cleared,S.floor);
+  const after=SAVE.gold;
+  assert.equal(Journey.reward(S.isBoss),0);assert.equal(SAVE.gold,after);
+  checkFloor(5);
+}
+for(const {id} of CLASSES){
+  newRun(id,101,0);assert.equal(S.floor,1);
+  for(let f=1;f<=100;f++){
+    assert.equal(S.floor,f);
+    assert.equal(S.theme,THEMES[Descent.area(f)]);
+    assert(Number.isFinite(S.enemies[0].hp));
+    if(f===20){
+      P.lv=50;P.need=xpNeed(50);Allies.levelUp();
+      applyChoice({type:'up',u:UPGRADES[0]});addSub(Object.keys(SUBS)[0]);
+      for(let i=0;i<5;i++)evolve();
+    }
+    step();
+  }
+  assert.equal(S.mode,'gate');assert.equal(Journey.highest(id),101);
+  SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+  newRun(id,101);
+  assert.equal(S.floor,101);assert.equal(S.allies.length,2);assert.equal(P.evoS,5);
+  assert.equal(P.subs.length,1);assert.equal(Training.settle(false).total,0);
+  assert.equal(P.upN[UPGRADES[0].id],1);
+  beginWave(105);spawnBoss();assert(S.boss.def);
+  const gate=JSON.stringify(SAVE.journeys[id].gates);
+  newRun(id,21,2);assert.equal(S.floor,1);
+  for(let k=0;k<3;k++)for(let i=1;i<=20;i++){
+    newRun(id,21,i,k);assert.equal(S.rank,i);
+    for(let j=0;j<5;j++)step();
+    assert.equal(S.mode,'gate');assert.equal(SAVE.journeys[id].stars[4+k*20],i);
+  }
+  assert.equal(JSON.stringify(SAVE.journeys[id].gates),gate);
+}
+console.log('8 jobs, 100 waves, W101/105, trials, saves and non-duplicate payouts OK');
+if(!process.argv.includes('--battle'))return;
+const sample=process.argv.includes('--trials'),samples=[];
+for(const {id} of CLASSES){
+  SAVE=empty();
+  const full=Number(process.argv[3]||0);
+  if(full>0)SAVE.mastery[id]=100000;
+  for(const key of ['all','forge',id])for(const u of Training.options(key))
+    SAVE.training[key][u.key]=Math.round(Training.cap(key,u)*full);
+  function play(f,n,k=0){
+  const before=SAVE.gold;
+  newRun(id,f,n,k);
+  const startLevel=P.lv;
+  let swaps=0;
+  for(let i=0;i<30*5400 && S.mode==='play';i++){
+    const a=S.t*1.35,r=132;
+    INPUT.x=1100+Math.cos(a)*r-P.x;INPUT.y=1100+Math.sin(a)*r-P.y;
+    S.viewW=500;S.viewH=970;
+    if(S.kind===2){
+      INPUT.x=S.seal?S.seal.x-P.x:0;INPUT.y=S.seal?S.seal.y-P.y:0;
+      if(!S.seal||d2(P.x,P.y,S.seal.x,S.seal.y)<15*15){INPUT.x=0;INPUT.y=0;}
+      if(S.phase.k==='b'){INPUT.x=1100+Math.cos(a)*r-P.x;INPUT.y=1100+Math.sin(a)*r-P.y;}
+    }
+    if(i%6===0)useSkill();
+    update(1/30);
+    if(S.mode!=='play')break;
+    while(S.pending>0){
+      S.pending--;const lv=P.lv-S.pending;
+      const opts=rollChoices();
+      const score=o=>o.type==='sub'?(isAff(SUBS[o.id].dtype)?5:1):o.type==='up'?(['might','vital','affin','guard','haste','leech'].includes(o.u.id)?4:2):0;
+      applyChoice(opts.sort((a,b)=>score(b)-score(a))[0]);
+      if(canEvolve(lv))evolve();
+    }
+    if(i%15===0){
+      if(P.bag.length>=10) {
+        for(const it of P.bag.filter(it=>!isUpgrade(it)))gainXp(salvageXp(it));
+        P.bag=P.bag.filter(isUpgrade);
+      }
+      const idx=P.bag.findIndex(isUpgrade);
+      if(idx>=0){
+        const slot=P.bag[idx].slot;
+        [P.bag[idx],P[slot]]=[P[slot],P.bag[idx]];recalc();swaps++;
+      }
+    }
+    if(S.floorT>240)break;
+  }
+  const sale=Training.settle(false);
+  const seconds=S.t+Math.max(0,Math.min(90,P.lv)-startLevel)*3+swaps*4+25;
+  if(n) samples.push({id,f,n,k,seconds,net:SAVE.gold-before,sale:sale.total,clear:S.mode==='gate'});
+  else console.log(id,S.mode,'W',S.floor,'Lv',P.lv,'sec',Math.round(S.t),'wave',S.bounty,'sale',sale.total,'swaps',swaps,'G/h',Math.round((SAVE.gold-before)*3600/seconds));
+  }
+  play(1,0);
+  if(sample)for(const f of [1,26,51,76,96]){
+    if(Journey.highest(id)<=f)continue;
+    for(const k of [0,1,2])for(const n of [1,10,20]){
+      SAVE.journeys[id].stars[Descent.area(f)+20*k]=n-1;
+      play(f,n,k);
+    }
+  }
+}
+if(sample){
+  function summary(list){
+    const total=k=>list.reduce((a,x)=>a+Number(x[k]),0);
+    console.log(list.length,'wins',total('clear'),'G',total('net'),'sale',total('sale'),'secs',Math.round(total('seconds')),'G/hour',Math.round(total('net')*3600/total('seconds')));
+  }
+  for(const k of [0,1,2])summary(samples.filter(s=>s.k===k));
+  for(const n of [1,10,20])summary(samples.filter(s=>s.n===n));
+  summary(samples);
+}

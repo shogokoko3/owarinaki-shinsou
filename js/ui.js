@@ -155,6 +155,7 @@ function renderSelect(reset=true) {
       <b>${c.name}</b><small>熟練 Lv.${m.lv}</small></button>`;
   }).join('');
   for (const c of $('classGrid').querySelectorAll('canvas')) paintHero(c, c.dataset.hero);
+  Journey.sync(selCls,reset);
   renderDetail(reset);
   renderTypeChart();
 }
@@ -287,7 +288,7 @@ function evoMeterHtml() {
 }
 
 // ---------- 冒険の開始 ----------
-function startGame(id) {
+function startGame(id,from=1,rank=0,kind=0) {
   Art.prepare(id);
   Art.sheet('companions');
   Art.sheet('companions-strike');
@@ -298,7 +299,7 @@ function startGame(id) {
   $('hud').inert = false;
   hudCache = {};
   $('moveHint').hidden = movedByTouch;
-  newRun(id);
+  newRun(id,from,rank,kind);
   $('skillName').textContent = P.cls.skill.name;
   $('btnSkill').classList.toggle('long-name', P.cls.skill.name.length > 4);
   renderSubIcons(); markBag();
@@ -350,7 +351,7 @@ function updateHUD() {
   }
   setW('xpFill', P.xp / P.need); setTxt('xpTxt', `${Math.floor(P.xp)} / ${P.need}`);
   setTxt('lvTxt', `Lv.${P.lv}`);
-  setTxt('floorTxt', `WAVE ${S.floor}`); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
+  setTxt('floorTxt', (S.floor>Descent.end?'∞ ':S.rank?'試'+S.rank+' W':'WAVE ')+S.floor); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
   const b = S.boss;
   if (hudCache.boss !== !!b) {
     hudCache.boss = !!b;
@@ -362,8 +363,8 @@ function updateHUD() {
   } else if (S.breakT > 0) {
     setTxt('progTxt', `次まで ${Math.ceil(S.breakT)}秒`); setW('progFill', 1 - S.breakT / S.breakMax);
   } else {
-    setTxt('progTxt', `${S.isBoss ? 'ボスまで' : '突破まで'} ${Math.min(S.floorKills, S.quota)}/${S.quota}`);
-    setW('progFill', S.floorKills / S.quota);
+    setTxt('progTxt', Descent.goal());
+    setW('progFill', Descent.progress()/S.quota);
   }
   const cd = P.skillT > 0 ? Math.min(1, P.skillT / skillCd()) : 0;
   const remaining = Math.ceil(P.skillT);
@@ -459,7 +460,7 @@ function openLevelUp() {
   S.mode = 'levelup'; S.pending--;
   KEYS.clear(); JOY.on = false;
   luChoices = rollChoices();
-  luLvNow = P.lv - S.pending;
+  luLvNow = Math.min(P.lv,90) - S.pending;
   luSelected = -1; luReady = false;
   $('luLv').textContent = `Lv.${luLvNow - 1} → ${luLvNow}`;
   $('luHint').textContent = S.pending ? `このあとも ${S.pending} 回強化できます` : '強化を1つ選びましょう';
@@ -545,6 +546,7 @@ function openPause() {
   const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
   $('pauseStats').innerHTML = [
     ['職業', P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}・進化${EVO_ROMAN[P.evoS]}）` : P.cls.name], ['ウェーブ', `${S.floor}`], ['レベル', P.lv], ['撃破', S.kills + '体'],
+    ['区域', Descent.subtitle()],['今回の突破報酬',S.bounty.toLocaleString('ja-JP')+' G'],
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
     ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
@@ -562,7 +564,7 @@ function onDeath(gaveUp) {
   S.mode = 'dead';
   for (const m of ['levelup', 'bag', 'pause', 'evolve']) $(m).hidden = true;
   JOY.on = false;
-  const frac = S.isBoss && S.bossSpawned ? 0.6 : 0.5 * Math.min(1, S.floorKills / S.quota);
+  const frac = S.cleared===S.floor?0:S.isBoss && S.bossSpawned ? 0.6 : .5*Descent.progress()/S.quota;
   const partial = Math.round(floorMastery(S.floor) * frac);
   S.gain += partial;
   const id = P.cls.id, before = masteryLevel(id);
@@ -575,7 +577,7 @@ function onDeath(gaveUp) {
   const sale=Training.settle(gaveUp);
   const saved=writeSave();
   burst(P.x, P.y, P.cls.look.body, 30);
-  sfx('dead');
+  if(!S.victory)sfx('dead');
   bgmStop(1.5);
   setTimeout(() => showOver({ before, after, partial, gaveUp, rec, sale, saved }), gaveUp ? 150 : 1100);
 }
@@ -585,8 +587,8 @@ function showOver(o) {
   const perks=MASTERY_PERKS.filter(p=>p.lv>o.before.lv && p.lv<=m.lv);
   const name=P.evo?evoName(P.evo,P.evoS):c.name;
   $('recordMark').hidden=!o.rec;
-  $('overTitle').textContent=o.gaveUp?'冒険を終了':'冒険の結果';
-  $('overSub').innerHTML=`<small>${S.theme.name} ・ ${o.gaveUp?'帰還':'力尽きた'}</small>
+  $('overTitle').textContent=S.victory?(S.rank?'試練達成':'深淵踏破'):o.gaveUp?'冒険を終了':'冒険の結果';
+  $('overSub').innerHTML=`<small>${S.theme.name} ・ ${o.gaveUp||S.victory?'帰還':'力尽きた'}</small>
     <h3>${name} <span>Lv.${P.lv}</span></h3>
     <p>${P.evo?c.name+' ・ 進化 '+EVO_ROMAN[P.evoS]:'Lv.'+EVO_LVS[0]+'で初進化'}</p>`;
   $('overStats').innerHTML=`<div class="run-metrics">
@@ -603,7 +605,8 @@ function showOver(o) {
     </details>`;
   Training.result(o.sale,o.gaveUp);
   if (!o.saved) $('saleTotal').insertAdjacentHTML('beforeend','<p>この端末に保存できません。</p>');
-  $('btnRetry').textContent=c.name+'で再挑戦';
+  const retry=Journey.retry();
+  $('btnRetry').textContent=retry.n?'試練 '+retry.n+' に再挑戦':retry.f>1?'W'+retry.f+' から挑む':c.name+'で再挑戦';
   showScreen('over');
   $('resultBody').scrollTop=0;
   paintHero($('resultHero'),c.id,0,P.evo,P.evoS);
@@ -649,7 +652,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if (!S || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
+  if (!S || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
   if (S.mode === 'title') {
@@ -742,7 +745,7 @@ function init() {
     renderSelect(false);
     $('classGrid').querySelector('.on').focus({preventScroll:true});
   };
-  $('btnGo').onclick = () => startGame(selCls);
+  $('btnGo').onclick = Journey.launch;
   $('btnPause').onclick = () => openPause();
   $('btnBag').onclick = () => openBag('play');
   $('btnSkill').addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); useSkill(); });
@@ -768,7 +771,9 @@ function init() {
   $('btnEvoOk').onclick = closeEvolve;
   initInventory();
   Training.init();
-  $('btnRetry').onclick = () => startGame(P.cls.id);
+  Journey.init();
+  SoundRoom.init();
+  $('btnRetry').onclick = () => {const {f,n,k}=Journey.retry();startGame(P.cls.id,f,n,k);};
   $('btnToSelect').onclick = () => { bgmStop(0.3); initDemo(); renderSelect(); showScreen('select'); menuMusic(); };
   requestAnimationFrame(frame);
 }
