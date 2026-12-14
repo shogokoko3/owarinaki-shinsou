@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=growth1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=party1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -47,6 +47,7 @@
     </div>
   </div>
   <div id="subIcons" class="subicons"></div>
+  <div id="allyHUD" aria-label="仲間の体力と復帰までの時間" hidden></div>
   <div id="banner"></div>
   <div id="moveHint"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m12 7 4-4 4 4M12 25l4 4 4-4M7 12l-4 4 4 4M25 12l4 4-4 4"/><circle cx="16" cy="16" r="5"/></svg>スライドで移動</div>
   <button id="btnSkill" class="skillbtn ready" type="button">
@@ -271,33 +272,35 @@
   const book = document.getElementById('openBook');
   const scripts = [
     ['js/data.js?v=fix1', () => typeof CLS !== 'undefined'],
-    ['js/core.js?v=growth1', () => typeof update === 'function'],
+    ['js/core.js?v=party1', () => typeof update === 'function'],
     ['js/art.js?v=growth1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=growth1', () => typeof draw === 'function'],
+    ['js/render.js?v=party1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=fix1', () => typeof bgmTick === 'function'],
     ['js/gallery.js?v=fix1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=gear1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=growth1', () => typeof initInventory === 'function'],
     ['js/training.js?v=growth1', () => typeof Training !== 'undefined'],
-    ['js/ui.js?v=growth1', () => typeof init === 'function']
+    ['js/allies.js?v=party1', () => typeof Allies !== 'undefined'],
+    ['js/ui.js?v=party1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@5a1ee2cfe2fee658ba1fbe9c190b1798b224d801/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@ed3476ea3feb79f8df8b0d685eb75bbfd7050c49/';
   const integrity = {
-    'style.css?v=growth1': 'sha256-YTBgemlgjL+FASN2sRZywb9V2FXL11yCciNTBRwHuEI=',
+    'style.css?v=party1': 'sha256-qFP4UCXmmvGOiE3RY1TbfgpwarVIWmA9gxcSdEZMEEU=',
     'js/equipment.js?v=gear1': 'sha256-sYmAhRNwM7e1dMv+hTSy5Elk4jvnkq9cnHKDAEDUX48=',
     'js/art.js?v=growth1': 'sha256-55odQJCUgz8x2SyVTdFNw4fGu6jzlBmWciWDjnaibqs=',
-    'js/core.js?v=growth1': 'sha256-Mu6ttyWpDaXvegRUZw1z0WPYKwad6L9pSvy1BtdlUQc=',
+    'js/core.js?v=party1': 'sha256-+VmFjiEf5+EsNMVUfRqfTZICMDw97L04nVa13U6MUcI=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=fix1': 'sha256-8TlDymXryt6/K0tiAMu/onVA9zijhPZcB9nGRiHglJQ=',
     'js/gallery.js?v=fix1': 'sha256-T8LOoFkLBkqwPbwr3T9IAvYSSYCe04eaRhQhac+b8pw=',
     'js/inventory.js?v=growth1': 'sha256-1HR3mSVZ5Elv/qlPx4G5oI6AzFuTii9KYFrqGpdZrDc=',
     'js/music.js?v=fix1': 'sha256-/fOBWZDCat3iFA0iXQDsIpkoVQ608Y0rcnraYOoivno=',
-    'js/render.js?v=growth1': 'sha256-wbopxLivbdd2eIO37aV2zOcjWHm4iiiEYvp1KMABpYk=',
+    'js/render.js?v=party1': 'sha256-eV6v8+g2NjEMnNVzC1764E747oc/mmmhkujY82NRK1g=',
     'js/training.js?v=growth1': 'sha256-gY8eIByBpl4HYfDHzmcYG+VM0IV4H8g40B2Y8UjTDhg=',
-    'js/ui.js?v=growth1': 'sha256-yiTSAJr55S2jMhMTEgfP9wdOWFlawMHUnCgMe7+RdD8='
+    'js/allies.js?v=party1': 'sha256-Fa/RV2Kj42D6NTADxa1YpiEyT/S4MMAksqu0rQQxGRE=',
+    'js/ui.js?v=party1': 'sha256-wNhkgoG2b+LnwcRNfnQnf2sR702aHHjKc8XfSf/EU60='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
