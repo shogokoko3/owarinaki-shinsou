@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=piano1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=fury1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -99,12 +99,18 @@
 
 <dialog id="soundRoom" class="voyage" aria-labelledby="soundTitle">
   <header><h2 id="soundTitle">楽曲試聴</h2><button type="button" class="btn" id="soundClose">閉じる</button></header>
-  <nav class="switcher" aria-label="楽曲の種類">
-    <button type="button" data-album="piano">ピアノ</button>
-    <button type="button" data-album="home">前の5案</button>
-    <button type="button" data-album="area">探索</button>
-    <button type="button" data-album="boss">ボス戦</button>
-  </nav>
+  <div>
+    <nav class="switcher" aria-label="楽曲の種類">
+      <button type="button" data-album="piano">ピアノ</button>
+      <button type="button" data-album="home">前の5案</button>
+      <button type="button" data-album="area">探索</button>
+      <button type="button" data-album="boss">ボス戦</button>
+    </nav>
+    <div id="bossPhase" role="group" aria-label="ボスの状態" hidden>
+      <button type="button" aria-pressed="true" id="phaseCalm">通常</button>
+      <button type="button" aria-pressed="false" id="phaseFury">怒り<small>HP 50%未満</small></button>
+    </div>
+  </div>
   <div id="soundList"></div>
   <footer>
     <div class="listening">
@@ -336,8 +342,8 @@
     ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
-    ['js/music.js?v=voyage1', () => typeof bgmTick === 'function'],
-    ['js/soundtrack.js?v=piano1', () => typeof SoundRoom !== 'undefined'],
+    ['js/music.js?v=fury1', () => typeof bgmTick === 'function'],
+    ['js/soundtrack.js?v=fury1', () => typeof SoundRoom !== 'undefined'],
     ['js/gallery.js?v=voyage1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=voyage1', () => typeof initInventory === 'function'],
@@ -347,11 +353,11 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@342b87eb77119342f7204fbf3587784d528ad8de/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@75f01bcbdae5259c83303c0c5df8a51abfd16b1a/';
   const integrity = {
     'js/descent.js?v=voyage1': 'sha256-/blHrUjJJ/yWkD8/JMlzI7QllaKKezNkr+8Tc7MyfMM=',
-    'js/soundtrack.js?v=piano1': 'sha256-1yJXvJTgOyj1bCVHVIeTELyGgvvARPj8PoxfdVJmXVw=',
-    'style.css?v=piano1': 'sha256-NVml1YtAiwbA0WjR4O5YWCJj16d0xoWW1V71ow5ovUY=',
+    'js/soundtrack.js?v=fury1': 'sha256-43E8qDdDz2J93QzFx1sNR0ASE3PEs23PXpylUzEweGc=',
+    'style.css?v=fury1': 'sha256-BMH7cV5FsMExl3hlzBJyZy1cydZCZG9Ny7BPj+7lGK8=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
     'js/core.js?v=voyage1': 'sha256-yPd/fgpuowV/aoPYK4djn6kNEfyqpnGDZctAL3UFfHk=',
@@ -359,7 +365,7 @@
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
     'js/gallery.js?v=voyage1': 'sha256-fnlVLar5HQI/KqLrvCjQxIKeWMKqxH3y5F150e5c2rU=',
     'js/inventory.js?v=voyage1': 'sha256-0CUZhnedhwNjQfE1pAFgQYypELOSLu+YaImdd0nLNHc=',
-    'js/music.js?v=voyage1': 'sha256-ECZ601PAQ1R/auq3CNywR53mvMP8c3bcsqshzNx2o2k=',
+    'js/music.js?v=fury1': 'sha256-p87UIh4HLlh/Iztt6Beby7hrSY3STMjjZsAGV3vzauQ=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/training.js?v=voyage1': 'sha256-jPaF2T3TbaaZQ1nNqLKNMZe4+OU9TNsUk9d59BLMFwc=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
