@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>終わりなき深層</title>
+<title>終わりなき深淵</title>
+<meta name="application-name" content="終わりなき深淵">
+<meta name="apple-mobile-web-app-title" content="終わりなき深淵">
 <meta name="theme-color" content="#0b151f">
 <link rel="preload" href="art/entrance.webp" as="image" fetchpriority="high">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=fix1">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=slime1">
-<link rel="manifest" href="manifest.webmanifest?v=slime1">
+<link rel="manifest" href="manifest.webmanifest?v=abyss1">
 <meta name="claude:search" content="8つの職業から1人を選び、魔物が押し寄せる地下迷宮で何ウェーブ生き残れるかを競う、見下ろし型のハクスラ・サバイバルゲーム。決められた数の敵を倒すとウェーブ突破で、落とし物が手元に集まり、少し休んでから次のウェーブが来る。敵を倒して経験値を稼ぎ、レベルアップで能力やサブ武器を選び、落ちた装備で強くなる。職業ごとに得意な属性があり、得意属性で戦うとダメージと経験値が増える。Lv10で、それまでに選んだ強化とサブ武器に応じて職業ごとに3つの道のどれかへ進化し、Lv50まで5段階に姿が変わる。装備はかばんでダブルタップするとすぐ装備でき、拾った装備は品質ごとに自動で分解したり、まとめて分解したりできる。5ウェーブごとに、段に応じた12種類のボスから1体が現れ、落下物・光線・跳びかかり・瞬間移動などの攻撃を予告つきで仕掛けてくる。ボスごとに専用の曲が流れ、怒ると曲も速くなる。進んだウェーブに応じて職業の熟練度がたまる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=launch1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=abyss1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -65,8 +67,8 @@
     <i class="gate-light"></i><i class="fireflies"></i><i class="fireflies"></i>
   </div>
   <header class="emblem">
-    <h1 id="gameTitle">終<span>わりなき</span>深層</h1>
-    <div class="logotype" lang="en" aria-hidden="true">THE ENDLESS DEPTHS</div>
+    <h1 id="gameTitle">終<span>わりなき</span>深淵</h1>
+    <div class="logotype" lang="en" aria-hidden="true">THE ENDLESS ABYSS</div>
   </header>
   <div class="entry-menu">
     <p id="loadError" role="alert" hidden>読み込めませんでした。通信環境を確認してください。</p>
@@ -288,36 +290,36 @@
   const start = document.getElementById('btnStart');
   const label = start.querySelector('span');
   const scripts = [
-    ['js/data.js?v=launch1', () => typeof CLS !== 'undefined'],
-    ['js/core.js?v=launch1', () => typeof update === 'function'],
+    ['js/data.js?v=abyss1', () => typeof CLS !== 'undefined'],
+    ['js/core.js?v=abyss1', () => typeof update === 'function'],
     ['js/art.js?v=growth1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=launch1', () => typeof draw === 'function'],
+    ['js/render.js?v=abyss1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
-    ['js/music.js?v=launch1', () => typeof bgmTick === 'function'],
+    ['js/music.js?v=abyss1', () => typeof bgmTick === 'function'],
     ['js/gallery.js?v=launch1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=growth1', () => typeof initInventory === 'function'],
     ['js/training.js?v=growth1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=evo50', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=launch1', () => typeof init === 'function']
+    ['js/ui.js?v=abyss1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@4f665075d2375119cb10b9f9095c82727a4d6cb5/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@039b31ec4cda662c59cc65a8a42105d3c9df77be/';
   const integrity = {
-    'style.css?v=launch1': 'sha256-EdXF99m2Oyfm+QDSkL4lYdNqP/tfXNqP5i4Ua1BjPJA=',
+    'style.css?v=abyss1': 'sha256-vBoPpK+II7JBdHndvWuobWdbACvfplgKue9NaJv95jY=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=growth1': 'sha256-55odQJCUgz8x2SyVTdFNw4fGu6jzlBmWciWDjnaibqs=',
-    'js/core.js?v=launch1': 'sha256-EP9s7I3Zaeu+DJbM6E3yoOGOSJL1KiyAw+nC5G3N58o=',
+    'js/core.js?v=abyss1': 'sha256-LZtlnTQC1LxfPXE797wgV9LG1yxslI3LNfv3i7VDJX4=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
-    'js/data.js?v=launch1': 'sha256-Dx7bO2sx+QLwdOy9WzVmDByNq5kVwpssCfPdEe9cRxk=',
+    'js/data.js?v=abyss1': 'sha256-untIyqGXyKcROAsmcSEcvpp1F4mXZy8nOkQ3Uv+zT40=',
     'js/gallery.js?v=launch1': 'sha256-b1FhDW4yNTG+cuieiuYhX4M8JkakeKepKOOWIs9QHYc=',
     'js/inventory.js?v=growth1': 'sha256-1HR3mSVZ5Elv/qlPx4G5oI6AzFuTii9KYFrqGpdZrDc=',
-    'js/music.js?v=launch1': 'sha256-fk1tVXMUVwQrB0dOnZF1O0L6H7kkofIA/JmAnoHEtOk=',
-    'js/render.js?v=launch1': 'sha256-Hx8NplDURYSs5flrgQDFQOF2JJg1s4RYx/nBE59OA3g=',
+    'js/music.js?v=abyss1': 'sha256-vLhnUsfDSo+kBrHrKG3+r/vUJJ0asPHxjZblGIULqE0=',
+    'js/render.js?v=abyss1': 'sha256-dRGgeXeMLQo33DJSmZG2itnxMxms95y7agjwrl7a2cI=',
     'js/training.js?v=growth1': 'sha256-gY8eIByBpl4HYfDHzmcYG+VM0IV4H8g40B2Y8UjTDhg=',
     'js/allies.js?v=evo50': 'sha256-yRS6WDz+Ao7kB8Bvi1XnCIdQc3pbQbd5uOXouqcg+E0=',
-    'js/ui.js?v=launch1': 'sha256-vl0rLGkgXf0VzJpvOix9Qhnebg6ancCIU0aCng1dlsg='
+    'js/ui.js?v=abyss1': 'sha256-UUbEdrAJ0mw2+dTkGc7Cs95IHh6yTGHr4EhAqnCu6ao='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
