@@ -186,13 +186,28 @@ const Art = (() => {
     }
     c.restore();
   }
-  function portrait(canvas,id,time=0,ev,stage,action=0) {
+  const previewFx = new WeakMap();
+  function portrait(canvas,id,time=0,ev,stage,action=-1) {
     const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
     c.clearRect(0,0,w,h);
     const skill=action>0 && action<.36 ? .25-action*.69 : 0;
-    hero(c,id,w/2,h*.57,Math.min(w,h)*(ev ? .87:.91),1,time,ev,stage,
+    // 「動きを見る」では選択中の進化属性、初期の姿では職業スキルを再生。
+    const ty=ev?.dt || CLS[id].skill.dtype;
+    const active=!reduced.matches && action>0 && action<.78;
+    const magic=ElementFx.has(ty);
+    // 構えで少し引き、手前に術が展開する余白を作る。
+    const space=magic && !reduced.matches ? clamp(Math.min((action+.15)/.29,(.78-action)/.38),0,1) : 0;
+    const shift=space*space*(3-2*space);
+    hero(c,id,w*(.5-.11*shift),h*(.57-.045*shift),Math.min(w,h)*(ev ? .87:.91)*(1-.15*shift),1,time,ev,stage,
       {portrait:true,skill,wind:action<0 && action>-.15});
-    if (!reduced.matches && action>=0 && action<.48 && action!==0) {
+    if (active && magic) {
+      if (!previewFx.has(c)) previewFx.set(c,createElementFx(c));
+      const fx=previewFx.get(c), p=action/.78;
+      c.save(); c.scale(w/160,h/160);
+      fx.burst({ty,k:ty==='fire'?'pillar':'boom',x:115,y:ty==='dark'?103:117,R:42},p);
+      if (ty==='thunder') fx.bolt({pts:[[130,0],[115,117],[47,138]]},p);
+      c.restore();
+    } else if (active && action<.48) {
       const u=action/.48, color=accent(id,ev);
       sigil(c,w*.5,h*.82,w*(.25+.2*u),u*2,color,6,.95*(1-u));
       for(let i=0;i<6;i++){

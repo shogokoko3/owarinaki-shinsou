@@ -65,21 +65,11 @@ function drawEnemy(e, t) {
     glow(g, 0, 0, e.r * 2.3, d.c, 0.28);
     if (e.rage) glow(g, 0, 0, e.r * 2, '#ff2a2a', 0.3 + Math.sin(t * 10) * 0.12);
   }
-  if (e.slow > 0) {
-    g.strokeStyle = 'rgba(99,210,255,.75)'; g.lineWidth = 2;
-    g.beginPath(); g.ellipse(0, e.r * 0.85, e.r, e.r * 0.35, 0, 0, TAU); g.stroke();
-  }
+  if (e.slow > 0 || e.burn > 0) ElementFx.status(e,t);
   const left = P ? P.x < e.x : Math.cos(e.wa || 0) < 0;
   g.scale(left ? -1 : 1,1);
   Art.monster(g,e,t,e.r*(e.boss ? 3.03 : 2.55));
   g.restore();
-  if (e.burn > 0) {
-    g.fillStyle = hexA(DT.fire.c, 0.8);
-    for (let i = 0; i < 3; i++) {
-      const fx = e.x + (i - 1) * e.r * 0.5, fy = e.y - e.r * 0.6 - Math.abs(Math.sin(t * 9 + i * 2)) * 6;
-      g.beginPath(); g.moveTo(fx - 2.5, fy + 4); g.quadraticCurveTo(fx, fy - 6, fx + 2.5, fy + 4); g.fill();
-    }
-  }
   if (!e.boss && e.hp < e.maxHp) {
     const w = e.r * 2;
     g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(e.x - w / 2, e.y - e.r * 1.45 - 9, w, 4);
@@ -172,6 +162,7 @@ function drawHazard(h, t) {
   }
 }
 function drawZone(z, t) {
+  if (ElementFx.has(z.ty)) return ElementFx.zone(z,t);
   const c = DT[z.ty].c;
   if (z.k === 'ring') {
     g.strokeStyle = hexA(c, 0.75 * (1 - z.t / z.life)); g.lineWidth = 7;
@@ -182,20 +173,13 @@ function drawZone(z, t) {
     g.beginPath(); g.arc(z.x, z.y, Math.max(1, z.r * Math.min(1, z.t / z.delay)), 0, TAU); g.stroke();
   } else {
     const a = Math.min(1, (z.life - z.t) / 0.4, z.t / 0.15);
-    if (z.fog) {
-      for (let i = 0; i < 4; i++) {
-        const q = t * 0.6 + i * 1.6;
-        g.fillStyle = hexA(c, 0.1 * a); circ(g, z.x + Math.cos(q) * z.r * 0.3, z.y + Math.sin(q) * z.r * 0.3, z.r * 0.75);
-      }
-      g.fillStyle = hexA('#ffffff', 0.05 * a); circ(g, z.x, z.y, z.r);
-    } else {
-      g.fillStyle = hexA(c, 0.13 * a); circ(g, z.x, z.y, z.r);
-    }
+    g.fillStyle = hexA(c, 0.13 * a); circ(g, z.x, z.y, z.r);
     g.strokeStyle = hexA(c, 0.55 * a); g.lineWidth = 2; g.setLineDash([10, 8]); g.lineDashOffset = -t * 30;
     g.beginPath(); g.arc(z.x, z.y, z.r, 0, TAU); g.stroke(); g.setLineDash([]);
   }
 }
 function drawShot(s, t) {
+  if (s.k !== 'lob' && ElementFx.has(s.ty)) return ElementFx.projectile(s,t);
   const c = DT[s.ty].c;
   if (s.k === 'arrow') {
     g.strokeStyle = c; g.lineWidth = 2.6; g.lineCap = 'round';
@@ -207,18 +191,15 @@ function drawShot(s, t) {
     g.fillStyle = c; circ(g, s.x, s.y, 2.8);
   } else if (s.k === 'ball') {
     glow(g, s.x, s.y, 20, c, 0.6); g.fillStyle = '#fff3d6'; circ(g, s.x, s.y, 4.5);
-  } else if (s.k === 'shard') {
-    g.save(); g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx));
-    g.fillStyle = c; g.beginPath(); g.moveTo(-8, 0); g.lineTo(0, -3.6); g.lineTo(8, 0); g.lineTo(0, 3.6); g.closePath(); g.fill();
-    g.restore();
-  } else if (s.k === 'curse') {
-    glow(g, s.x, s.y, 17, c, 0.55); g.fillStyle = '#2a1440'; circ(g, s.x, s.y, 5);
-    g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.arc(s.x, s.y, 6.5, t * 8, t * 8 + 4.5); g.stroke();
   } else if (s.k === 'lob') {
     g.fillStyle = 'rgba(0,0,0,.35)'; ell(g, s.x, s.y + 4, 6, 2.5);
-    g.save(); g.translate(s.x, s.y - s.h); g.rotate(s.t * 14);
-    g.fillStyle = 'rgba(230,240,240,.9)'; g.fillRect(-1.5, -8, 3, 4);
-    g.fillStyle = c; circ(g, 0, 0, 5);
+    g.save(); g.translate(s.x, s.y - s.h);
+    glow(g,0,0,18,c,.72);
+    if (!Art.reduced.matches) g.rotate(s.t * 14);
+    g.fillStyle='#f9d19b'; g.fillRect(-2.5,-10,5,3);
+    g.fillStyle='#d5f3ffb0'; g.fillRect(-2,-7,4,4); circ(g,0,0,6.5);
+    g.fillStyle=c; circ(g,0,1,4.8);
+    Art.spark(g,-3,-2,3,'#ffffff');
     g.restore();
   }
 }
@@ -226,6 +207,9 @@ function drawShot(s, t) {
 function impactFx(f,p) {
   const a=1-p;
   if(Art.reduced.matches) return;
+  if (f.k==='impact' && ElementFx.has(f.ty)) {
+    return ElementFx.hit(f,p,S.fx.length>42);
+  }
   g.save(); g.translate(f.x,f.y);
   if(f.k==='impact'){
     const mag = f.crit?1.48:1;
@@ -340,12 +324,9 @@ function drawIai(f,p) {
   g.restore();
 }
 
-// Friendly impact: outward shards and a brief central star. Closed red
-// boundaries and inward arrows are reserved for hazards.
+// 物理攻撃の衝撃。属性攻撃の広がりは敵の背面に描画する。
 function spellBurst(f,p) {
   const r=f.R*(.18+.82*Math.sqrt(p)), a=1-p;
-  const form=P.evo, accent=form?.look.aura||f.c;
-  const shock=form?.dt==='thunder'||f.ty==='thunder', ice=form?.dt==='ice'||f.ty==='ice';
   const n=f.k==='slam'?8:12;
   g.save();g.translate(f.x,f.y);
   g.globalAlpha=a;
@@ -355,16 +336,11 @@ function spellBurst(f,p) {
     g.save();g.rotate(TAU*i/n);
     const dist=r*(.72+.28*Math.sin(12.78*i+1));
     g.translate(dist,0);
-    if (shock && i%2===0) {
-      g.strokeStyle=accent;g.lineWidth=2.6*a+.75;g.beginPath();
-      g.moveTo(-dist*.78,0);g.lineTo(-dist*.28,5);g.lineTo(-dist*.43,-2);g.lineTo(5,2);g.stroke();
-    } else {
-      const w=(ice?4.5:3.5)*a;
-      g.fillStyle=i%2?accent:f.c;
-      g.beginPath(); g.moveTo(6,0); g.lineTo(-5,w); g.lineTo(-dist*.63,0); g.lineTo(-5,-w);g.fill();
-      g.fillStyle='#fff6c9';g.beginPath();g.moveTo(4,0);g.lineTo(-7,w*.42);g.lineTo(-12,0);g.fill();
-    }
-    if (i%3===0) Art.spark(g,5,0,5,ice?'#ceffff':'#fff6de');
+    const w=3.5*a;
+    g.fillStyle=f.c;
+    g.beginPath(); g.moveTo(6,0); g.lineTo(-5,w); g.lineTo(-dist*.63,0); g.lineTo(-5,-w);g.fill();
+    g.fillStyle='#fff6c9';g.beginPath();g.moveTo(4,0);g.lineTo(-7,w*.42);g.lineTo(-12,0);g.fill();
+    if (i%3===0) Art.spark(g,5,0,5,'#fff6de');
     g.restore();
   }
   g.restore();
@@ -404,41 +380,8 @@ function showCombatText(tx) {
   g.fillStyle=tx.c;g.fillText(tx.s,x,y);
 }
 
-function dashTrace(f,p) {
-  const distance=Math.hypot(f.x2-f.x,f.y2-f.y);
-  if (distance<1) return;
-  const a=1-p;
-  g.save();g.translate(f.x,f.y);g.rotate(Math.atan2(f.y2-f.y,f.x2-f.x));
-  g.globalAlpha=a;g.lineJoin='round';g.lineCap='round';
-  if(f.ty==='dark') {
-    // Two tapered ribbons cross, leaving fragments on either side.
-    for(const s of [-1,1]) {
-      g.save();g.scale(1,s);
-      g.fillStyle=s===1?'#b984ff':'#7058f3';
-      g.beginPath();g.moveTo(0,0);
-      g.bezierCurveTo(distance*.28,40*a,distance*.68,-28*a,distance,0);
-      g.bezierCurveTo(distance*.68,-9*a,distance*.28,27*a,0,0);
-      g.fill();g.restore();
-    }
-    if(!Art.reduced.matches) for(let i=1;i<=7;i++){
-      const x=distance*i/8, y=(i%2?1:-1)*(14+13*p)*Math.sin(i*1.8);
-      g.fillStyle=i%2?'#d2b8ff':'#a375e8';
-      g.beginPath();g.moveTo(x,y-2);g.lineTo(x-10,y+4);g.lineTo(x-4,y-4);g.fill();
-    }
-  } else {
-    g.strokeStyle=hexA(f.c,.4);g.lineWidth=9*a;line(g,0,0,distance,0);
-    for(const [w,c] of [[4,f.c],[1.5,'#fffde3']]) {
-      g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(0,0);
-      for(let i=1;i<12;i++)g.lineTo(distance*i/12,(i%2?-1:1)*Math.sin(i*2.45)*11*a);
-      g.lineTo(distance,0);g.stroke();
-      if(!Art.reduced.matches) for (const n of [3,7,9]){
-        const x=distance*n/12, y=(n===7?1:-1)*18*a;
-        g.beginPath();g.moveTo(x,0);g.lineTo(x-16,y);g.lineTo(x-7,y*.8);g.lineTo(x-28,y*1.65);g.stroke();
-      }
-    }
-    Art.spark(g,distance,0,12*a,'#ffffdd');
-  }
-  g.restore();
+function groundFx(f) {
+  return (f.k==='boom' || f.k==='slam' || f.k==='pillar' || f.k==='seal') && ElementFx.has(f.ty);
 }
 
 function drawReward(reward) {
@@ -460,7 +403,7 @@ function drawFx(f, t) {
   } else if (f.k==='arc') {
     bladeArc(f,p);
   } else if (f.k==='dash') {
-    dashTrace(f,p);
+    ElementFx.dash(f,p);
   } else if (f.k==='iai') {
     drawIai(f,p);
   } else if (f.k === 'line' || f.k === 'stab') {
@@ -482,20 +425,8 @@ function drawFx(f, t) {
     g.beginPath(); g.arc(f.x, f.y, f.R * Math.min(1, p * 1.6), 0, TAU); g.stroke();
     g.strokeStyle = hexA('#2a1a10', 0.7 * a); g.lineWidth = 3;
     for (const [q, l] of f.cr) line(g, f.x, f.y, f.x + Math.cos(q) * f.R * l, f.y + Math.sin(q) * f.R * l);
-  } else if (f.k === 'pillar') {
-    g.fillStyle = hexA(f.c, 0.35 * a); circ(g, f.x, f.y, f.R);
-    const h = 120 * a;
-    const gr = g.createLinearGradient(0, f.y - h, 0, f.y);
-    gr.addColorStop(0, hexA(f.c, 0)); gr.addColorStop(1, hexA(f.c, 0.85 * a));
-    g.fillStyle = gr; rr(g, f.x - f.R * 0.4, f.y - h, f.R * 0.8, h, 8); g.fill();
-    g.fillStyle = hexA('#fff1c0', 0.6 * a); rr(g, f.x - f.R * 0.15, f.y - h * 0.8, f.R * 0.3, h * 0.8, 4); g.fill();
   } else if (f.k === 'bolt') {
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const [w, col] of [[5 * a + 1, hexA(f.c, 0.9 * a)], [1.6, hexA('#ffffff', a)]]) {
-      g.strokeStyle = col; g.lineWidth = w; g.beginPath();
-      f.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-      g.stroke();
-    }
+    ElementFx.bolt(f,p);
   } else if (f.k === 'ring') {
     g.strokeStyle = hexA(f.c, 0.8 * a); g.lineWidth = 5 * a + 1;
     g.beginPath(); g.arc(f.x, f.y, f.R * (0.3 + 0.7 * p), 0, TAU); g.stroke();
@@ -520,15 +451,15 @@ function drawPickup(p, t) {
     g.fillStyle = c; g.fillRect(p.x - 8, p.y - 3 + bob, 16, 2.5); g.fillRect(p.x - 1.5, p.y - 7 + bob, 3, 12);
   }
 }
-function drawPlayerExtras(t) {
+function drawAuras(t) {
   for (const tr of P.trs) {
-    if (tr.k !== 'aura') continue;
-    const R = tr.R * areaM(), c = DT[tr.dt].c;
-    g.fillStyle = hexA(c, 0.07); circ(g, P.x, P.y, R);
-    g.strokeStyle = hexA(c, 0.4 + Math.sin(t * 4) * 0.1); g.lineWidth = 2;
-    g.setLineDash([12, 9]); g.lineDashOffset = -t * 25;
-    g.beginPath(); g.arc(P.x, P.y, R, 0, TAU); g.stroke(); g.setLineDash([]);
+    if (tr.k === 'aura') ElementFx.field(tr.dt,P.x,P.y,tr.R*areaM(),t,.56);
   }
+  for (const s of P.subs) {
+    if (s.id === 'halo' && s.R) ElementFx.field('holy',P.x,P.y,s.R,-t,.66);
+  }
+}
+function drawPlayerExtras(t) {
   for (const s of P.subs) {
     if (s.id === 'blades') {
       for (const [x, y, a] of s.pos) {
@@ -538,10 +469,6 @@ function drawPlayerExtras(t) {
         for (let i = 0; i < 4; i++) { const q = i / 4 * TAU; g.lineTo(Math.cos(q) * 12, Math.sin(q) * 12); g.lineTo(Math.cos(q + 0.4) * 4, Math.sin(q + 0.4) * 4); }
         g.closePath(); g.fill(); g.restore();
       }
-    } else if (s.id === 'halo' && s.R) {
-      g.fillStyle = hexA(DT.holy.c, 0.06); circ(g, P.x, P.y, s.R);
-      g.strokeStyle = hexA(DT.holy.c, 0.35 + Math.sin(t * 5) * 0.1); g.lineWidth = 3;
-      g.beginPath(); g.arc(P.x, P.y, s.R, 0, TAU); g.stroke();
     }
   }
 }
@@ -634,7 +561,15 @@ function draw() {
   g.fillRect(fx0, fy0, Math.min(ROOM, x1) - fx0, Math.min(ROOM, y1) - fy0);
   drawWalls(th);
   for (const d of S.decor) if (inV(d.x, d.y)) drawDecor(d, t, th);
+  if (P && S.mode !== 'title') drawAuras(t);
   for (const z of S.zones) if (inV(z.x, z.y)) drawZone(z, t);
+  // 味方の範囲演出は危険予告、魔物、プレイヤーを覆わない。
+  for (const f of S.fx) {
+    if (!groundFx(f)) continue;
+    const r = f.R;
+    if (f.x+r<x0 || f.x-r>x1 || f.y+r<y0 || f.y-r*2.6>y1) continue;
+    ElementFx.burst(f, f.t / f.dur);
+  }
   for (const p of S.pickups) if (inV(p.x, p.y)) drawPickup(p, t);
   for (const h of S.hz) drawHazard(h, t);
 
@@ -648,6 +583,10 @@ function draw() {
     drawFighter(t);
   }
   for (const s of S.shots) if (inV(s.x, s.y)) drawShot(s, t);
+  for (const f of S.fx) {
+    if (groundFx(f) || (f.k==='impact' && !inV(f.x,f.y))) continue;
+    drawFx(f, t);
+  }
   for (const s of S.eshots) {
     if (!inV(s.x, s.y)) continue;
     glow(g, s.x, s.y, s.r * 2.4, s.c, 0.6);
@@ -655,7 +594,6 @@ function draw() {
     g.beginPath(); g.arc(s.x,s.y,s.r,0,TAU); g.stroke();
     g.fillStyle='#fff2df'; circ(g,s.x,s.y,s.r*.52);
   }
-  for (const f of S.fx) drawFx(f, t);
   for (const p of S.parts) {
     g.globalAlpha = Math.min(1, p.life * 3); g.fillStyle = p.c;
     g.fillRect(p.x - p.sz / 2, p.y - p.sz / 2, p.sz, p.sz);

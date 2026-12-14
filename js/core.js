@@ -620,8 +620,8 @@ function hitEnemy(e, base, dtype, o = {}) {
   e.hp -= d; e.flash = 0.1;
   if (!o.dot && S.fx.length < 95) {
     const origin = o.from || P;
-    S.fx.push({ k:'impact', x:e.x, y:e.y, c:DT[dtype].c, a:Math.atan2(e.y-origin.y,e.x-origin.x),
-      t:0, dur:crit ? 0.31 : 0.18, crit, r:e.r });
+    S.fx.push({ k:'impact', x:e.x, y:e.y, ty:dtype, c:DT[dtype].c, a:Math.atan2(e.y-origin.y,e.x-origin.x),
+      t:0, dur:crit ? 0.31 : (dtype==='ice'||dtype==='dark') ? 0.26 : 0.18, crit, r:e.r });
   }
   if (dtype === 'ice') e.slow = Math.max(e.slow, 2);
   if (dtype === 'fire' && !o.dot) { e.burnDps = e.burn > 0 ? Math.max(e.burnDps, d * 0.2) : d * 0.2; e.burn = 2.5; }
@@ -769,11 +769,14 @@ function updatePlayer(dt) {
 // ---------- 通常攻撃（職業ごと）----------
 function aimAt(t) { P.aim = Math.atan2(t.y - P.y, t.x - P.x); P.swing = 0.25; return P.aim; }
 function shoot(o) { S.shots.push(Object.assign({ life: 1.2, r: 5, pierce: 0, hit: new Set(), k: 'arrow' }, o)); }
+const BURST_DURATION = { fire:.48, holy:.52, ice:.5, dark:.46, thunder:.34 };
 function explodeAt(x, y, R, dmg, ty, o = {}) {
   for (const e of S.enemies) {
     if (!e.dead && d2(x, y, e.x, e.y) < (R + e.r) ** 2) hitEnemy(e, dmg, ty, { kb: o.kb, from: { x, y }, dot: o.dot });
   }
-  S.fx.push({ k: o.fx || 'boom', x, y, R, ty, c: DT[ty].c, t: 0, dur: o.fx === 'quake' ? 0.55 : 0.3 });
+  const dur = o.fx === 'quake' ? .55 : o.fx === 'pillar' ? .64 :
+    BURST_DURATION[ty] || .3;
+  S.fx.push({ k: o.fx || 'boom', x, y, R, ty, c: DT[ty].c, t: 0, dur });
 }
 const ATTACKS = {
   cleave(dt) {
@@ -911,7 +914,7 @@ const SKILLS = {
       hitEnemy(t, W().dmg * 2.6 * sk(), 'thunder', { kb: 40 });
       t = nearest(t.x, t.y, 230, hit);
     }
-    S.fx.push({ k: 'bolt', pts: jag(pts), c: DT.thunder.c, t: 0, dur: 0.35 });
+    S.fx.push({ k: 'bolt', pts, t: 0, dur: 0.4 });
   },
   sanctuary() { S.zones.push({ k: 'area', x: P.x, y: P.y, r: 135 * areaM(), life: 6, tick: 0.5, tt: 0, dmg: W().dmg * 0.7 * sk(), ty: 'holy', follow: true, heal: 0.015 }); },
   shadow() { dashSkill(250, W().dmg * 4 * sk(), 'dark', 0.18); },
@@ -923,17 +926,8 @@ const SKILLS = {
     }
   },
 };
-function jag(pts) {
-  const out = [pts[0]];
-  for (let i = 1; i < pts.length; i++) {
-    const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-    for (let k = 1; k <= 3; k++) {
-      const f = k / 4;
-      out.push([ax + (bx - ax) * f + rand(-10, 10), ay + (by - ay) * f + rand(-10, 10)]);
-    }
-    out.push([bx, by]);
-  }
-  return out;
+function lightningAt(x, y) {
+  S.fx.push({ k: 'bolt', pts: [[x + rand(-40, 40), y - 300], [x, y]], t: 0, dur: .34 });
 }
 function dashSkill(dist, dmg, ty, dur) {
   let dx = INPUT.x, dy = INPUT.y;
@@ -955,7 +949,7 @@ function useSkill() {
   if (SKILLS[P.cls.skill.id]() === false) return;
   P.skillT = skillCd();
   P.castAt = S.t;
-  S.fx.push({k:'seal',x:sx,y:sy,t:0,dur:.48,c:DT[P.cls.skill.dtype].c});
+  S.fx.push({k:'seal',x:sx,y:sy,R:62,t:0,dur:.48,ty:P.cls.skill.dtype,c:DT[P.cls.skill.dtype].c});
   for (const tr of P.trs) {
     if (tr.k !== 'skillnova') continue;
     explodeAt(sx, sy, tr.R * areaM(), W().dmg * tr.mult * sk(), tr.dt, { kb: 200 });
@@ -1031,7 +1025,7 @@ const SUBFN = {
     if (!near.length) { s.t = 0.3; return; }
     for (let i = 0; i < n && near.length; i++) {
       const e = near.splice(Math.floor(Math.random() * near.length), 1)[0];
-      S.fx.push({ k: 'bolt', pts: jag([[e.x + rand(-40, 40), e.y - 300], [e.x, e.y]]), c: DT.thunder.c, t: 0, dur: 0.25 });
+      lightningAt(e.x, e.y);
       hitEnemy(e, 20 * lvM(s), 'thunder', { kb: 20 });
     }
     s.t = [2.2, 2.0, 1.8, 1.6, 1.3][s.lv - 1];
@@ -1119,7 +1113,7 @@ function evolve() {
     const dx = e.x - P.x, dy = e.y - P.y, m = Math.hypot(dx, dy) || 1;
     if (m < R) { e.kx += dx / m * 520 * e.kbRes; e.ky += dy / m * 520 * e.kbRes; }
   }
-  S.fx.push({ k:'seal', x:P.x, y:P.y, t:0, dur:1, c:ev.look.aura });
+  S.fx.push({ k:'seal', x:P.x, y:P.y, R:95+5*P.evoS, t:0, dur:1, ty:ev.dt, c:ev.look.aura });
   S.fx.push({ k: 'ring', x: P.x, y: P.y, R, c: ev.look.aura, t: 0, dur: 0.9 });
   S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 150, c: '#ffffff', t: 0, dur: 0.6 });
   burst(P.x, P.y, ev.look.aura, 50 + 10 * P.evoS);
@@ -1148,7 +1142,7 @@ function updateEvo(dt) {
       for (let i = 0; i < tr.n && near.length; i++) {
         const e = near.splice(Math.floor(Math.random() * near.length), 1)[0];
         if (tr.dt === 'thunder') {
-          S.fx.push({ k: 'bolt', pts: jag([[e.x + rand(-40, 40), e.y - 300], [e.x, e.y]]), c: DT.thunder.c, t: 0, dur: 0.25 });
+          lightningAt(e.x, e.y);
           explodeAt(e.x, e.y, 45 * areaM(), dmg, 'thunder', { kb: 30 });
         } else {
           S.zones.push({ k: 'delay', x: e.x, y: e.y, r: 55 * areaM(), delay: 0.3, dmg, ty: tr.dt });
