@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=draw1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=evo50" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -88,6 +88,7 @@
   <header class="sel-head">
     <button class="btn ghost" id="selBack" type="button">‹ 戻る</button>
     <h2 id="chooseTitle">職業を選ぶ</h2>
+    <button class="btn train-entry" type="button" data-train>育成<small data-balance></small></button>
     <button class="btn ghost" id="selectBook" type="button">魔物図鑑</button>
   </header>
   <div class="sel-wrap" id="selectScroll">
@@ -105,7 +106,6 @@
     </div>
   </div>
   <footer class="gobar">
-    <button class="btn train-entry" type="button" data-train>育成<small data-balance></small></button>
     <button id="btnGo" class="btn primary big" type="button">挑む</button>
   </footer>
 </section>
@@ -274,21 +274,21 @@
     ['js/data.js?v=fix1', () => typeof CLS !== 'undefined'],
     ['js/core.js?v=draw1', () => typeof update === 'function'],
     ['js/art.js?v=growth1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=draw1', () => typeof draw === 'function'],
+    ['js/render.js?v=evo50', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=fix1', () => typeof bgmTick === 'function'],
     ['js/gallery.js?v=fix1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=gear1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=growth1', () => typeof initInventory === 'function'],
     ['js/training.js?v=growth1', () => typeof Training !== 'undefined'],
-    ['js/allies.js?v=draw1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=draw1', () => typeof init === 'function']
+    ['js/allies.js?v=evo50', () => typeof Allies !== 'undefined'],
+    ['js/ui.js?v=evo50', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@a7cab744f4e59cb2135e54811fc44622677493c4/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@1fcbd8a33a5b44bf29e60cc13ab53392df25cc5f/';
   const integrity = {
-    'style.css?v=draw1': 'sha256-3t/VhLi+Wlgzq3kHH6pfLWnlP8dS6mFUBz7L0/u+CJE=',
+    'style.css?v=evo50': 'sha256-x/tEjqwUwlkMizk5tqPbWTVPv/jeYXjRkBI7Icua4Rw=',
     'js/equipment.js?v=gear1': 'sha256-sYmAhRNwM7e1dMv+hTSy5Elk4jvnkq9cnHKDAEDUX48=',
     'js/art.js?v=growth1': 'sha256-55odQJCUgz8x2SyVTdFNw4fGu6jzlBmWciWDjnaibqs=',
     'js/core.js?v=draw1': 'sha256-AzYsWXTe18eiAVTadKkA3XNRei7GryxRId7qZ5SRkKQ=',
@@ -297,10 +297,10 @@
     'js/gallery.js?v=fix1': 'sha256-T8LOoFkLBkqwPbwr3T9IAvYSSYCe04eaRhQhac+b8pw=',
     'js/inventory.js?v=growth1': 'sha256-1HR3mSVZ5Elv/qlPx4G5oI6AzFuTii9KYFrqGpdZrDc=',
     'js/music.js?v=fix1': 'sha256-/fOBWZDCat3iFA0iXQDsIpkoVQ608Y0rcnraYOoivno=',
-    'js/render.js?v=draw1': 'sha256-FIUunXsg5ltnHChh1FUlBhph1JjvWYrapapsYs+NtXk=',
+    'js/render.js?v=evo50': 'sha256-K02zZYOm7LW/jNqZByc9fLwY6SjhTIiAFPnlMRfijY4=',
     'js/training.js?v=growth1': 'sha256-gY8eIByBpl4HYfDHzmcYG+VM0IV4H8g40B2Y8UjTDhg=',
-    'js/allies.js?v=draw1': 'sha256-DS+Cnmz3NMIdlx0IthvKpIdYfIukiYR/gfmI3NDszmo=',
-    'js/ui.js?v=draw1': 'sha256-Qlte39j9knySyUiakkctl8KU+SlpsXlpM+B8djKWgsk='
+    'js/allies.js?v=evo50': 'sha256-yRS6WDz+Ao7kB8Bvi1XnCIdQc3pbQbd5uOXouqcg+E0=',
+    'js/ui.js?v=evo50': 'sha256-gy99yA0E0FpzPxEInObs81yX+A5QjP1aezk32p/qPKw='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
