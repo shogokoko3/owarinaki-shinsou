@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=abyss1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=voyage1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -91,9 +91,37 @@
   <header><h2 id="settingsHeading">設定</h2><button class="btn ghost" type="button" id="closeSettings">閉じる</button></header>
   <button type="button" id="titleMusic" role="switch" aria-checked="true">BGM<span aria-hidden="true"></span></button>
   <button type="button" id="titleSound" role="switch" aria-checked="true">効果音<span aria-hidden="true"></span></button>
+  <button class="btn" type="button" id="listen">楽曲を試聴する</button>
   <h3>操作方法</h3>
   <p>画面をなぞって移動。攻撃は自動です。右下でスキル、右上で装備や一時停止を使えます。</p>
   <p class="key-guide">WASD・矢印で移動、Space でスキル、E で装備、Esc で一時停止。</p>
+</dialog>
+
+<dialog id="soundRoom" class="voyage" aria-labelledby="soundTitle">
+  <header><h2 id="soundTitle">楽曲試聴</h2><button type="button" class="btn" id="soundClose">閉じる</button></header>
+  <nav class="switcher" aria-label="楽曲の種類">
+    <button type="button" data-album="home">ホーム 5案</button>
+    <button type="button" data-album="area">探索</button>
+    <button type="button" data-album="boss">ボス戦</button>
+  </nav>
+  <div id="soundList"></div>
+  <footer><span id="soundNow" role="status">曲をタップして試聴</span><button id="soundStop" class="btn" disabled type="button">停止</button></footer>
+</dialog>
+
+<dialog id="routeMap" class="voyage" aria-labelledby="routeTitle">
+  <header><h2 id="routeTitle">攻略地図</h2><button type="button" class="btn" id="closeMap">閉じる</button></header>
+  <div id="routeProgress"></div>
+  <div id="routeList"></div>
+  <footer>
+    <div id="trialOpts" hidden><select id="trialKind" aria-label="挑戦内容"></select><select id="trialLevel" aria-label="試練の難度"></select></div>
+    <p id="trialHint"></p>
+    <button type="button" class="btn primary" id="applyRoute"></button>
+  </footer>
+</dialog>
+<dialog id="gateDialog" class="voyage" aria-labelledby="gateTitle">
+  <p id="gateKicker"></p><h2 id="gateTitle"></h2><p id="gateText"></p><strong id="gatePrize"></strong>
+  <button type="button" class="btn primary" id="gateNext"></button>
+  <button type="button" class="btn" id="gateReturn">帰還して精算</button>
 </dialog>
 
 <dialog id="book" aria-labelledby="bookHeading">
@@ -125,6 +153,7 @@
     </div>
   </div>
   <footer class="gobar">
+    <button id="openMap" class="btn" type="button">攻略地図<small id="mapCaption"></small></button>
     <button id="btnGo" class="btn primary big" type="button">挑む</button>
   </footer>
 </section>
@@ -261,11 +290,12 @@
     </div>
     <nav class="switcher" aria-label="育成の対象">
       <button type="button" id="trainCommon" aria-pressed="true">全職業共通</button>
+      <button type="button" id="trainForge" aria-pressed="false">鍛造</button>
       <button type="button" id="trainJob" aria-pressed="false"></button>
     </nav>
     <p id="trainIntro"></p>
     <div id="trainList"></div>
-    <p class="train-help">力尽きると装備中とかばんの品が自動で換金されます。高品質な品や深いウェーブで拾った品ほど高く売れます。</p>
+    <p class="train-help">ウェーブ突破でゴールドを獲得。各職業で区域と試練を初めて突破すると追加報酬があります。戦闘不能時は装備と所持品も換金します。再開時の引き継ぎ品は対象外です。</p>
   </div>
   <footer>
     <p role="status" id="trainInfo"></p>
@@ -290,36 +320,40 @@
   const start = document.getElementById('btnStart');
   const label = start.querySelector('span');
   const scripts = [
-    ['js/data.js?v=abyss1', () => typeof CLS !== 'undefined'],
-    ['js/core.js?v=abyss1', () => typeof update === 'function'],
-    ['js/art.js?v=growth1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=abyss1', () => typeof draw === 'function'],
+    ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
+    ['js/descent.js?v=voyage1', () => typeof Journey !== 'undefined'],
+    ['js/core.js?v=voyage1', () => typeof update === 'function'],
+    ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
+    ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
-    ['js/music.js?v=abyss1', () => typeof bgmTick === 'function'],
-    ['js/gallery.js?v=launch1', () => typeof Gallery !== 'undefined'],
+    ['js/music.js?v=voyage1', () => typeof bgmTick === 'function'],
+    ['js/soundtrack.js?v=voyage1', () => typeof SoundRoom !== 'undefined'],
+    ['js/gallery.js?v=voyage1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=growth1', () => typeof initInventory === 'function'],
-    ['js/training.js?v=growth1', () => typeof Training !== 'undefined'],
-    ['js/allies.js?v=evo50', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=abyss1', () => typeof init === 'function']
+    ['js/inventory.js?v=voyage1', () => typeof initInventory === 'function'],
+    ['js/training.js?v=voyage1', () => typeof Training !== 'undefined'],
+    ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
+    ['js/ui.js?v=voyage1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@039b31ec4cda662c59cc65a8a42105d3c9df77be/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@b4dd0d56a9f0bb1d27cb41dec22bad60184917e3/';
   const integrity = {
-    'style.css?v=abyss1': 'sha256-vBoPpK+II7JBdHndvWuobWdbACvfplgKue9NaJv95jY=',
+    'js/descent.js?v=voyage1': 'sha256-/blHrUjJJ/yWkD8/JMlzI7QllaKKezNkr+8Tc7MyfMM=',
+    'js/soundtrack.js?v=voyage1': 'sha256-ZMQecf69CKVc260vQbToqGDY9ExaFTw9cMHmDSVJsGk=',
+    'style.css?v=voyage1': 'sha256-TLQNDR3wt0Z1RvjHFOOiXqYirargAasax7BACjqefzQ=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
-    'js/art.js?v=growth1': 'sha256-55odQJCUgz8x2SyVTdFNw4fGu6jzlBmWciWDjnaibqs=',
-    'js/core.js?v=abyss1': 'sha256-LZtlnTQC1LxfPXE797wgV9LG1yxslI3LNfv3i7VDJX4=',
+    'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
+    'js/core.js?v=voyage1': 'sha256-yPd/fgpuowV/aoPYK4djn6kNEfyqpnGDZctAL3UFfHk=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
-    'js/data.js?v=abyss1': 'sha256-untIyqGXyKcROAsmcSEcvpp1F4mXZy8nOkQ3Uv+zT40=',
-    'js/gallery.js?v=launch1': 'sha256-b1FhDW4yNTG+cuieiuYhX4M8JkakeKepKOOWIs9QHYc=',
-    'js/inventory.js?v=growth1': 'sha256-1HR3mSVZ5Elv/qlPx4G5oI6AzFuTii9KYFrqGpdZrDc=',
-    'js/music.js?v=abyss1': 'sha256-vLhnUsfDSo+kBrHrKG3+r/vUJJ0asPHxjZblGIULqE0=',
-    'js/render.js?v=abyss1': 'sha256-dRGgeXeMLQo33DJSmZG2itnxMxms95y7agjwrl7a2cI=',
-    'js/training.js?v=growth1': 'sha256-gY8eIByBpl4HYfDHzmcYG+VM0IV4H8g40B2Y8UjTDhg=',
-    'js/allies.js?v=evo50': 'sha256-yRS6WDz+Ao7kB8Bvi1XnCIdQc3pbQbd5uOXouqcg+E0=',
-    'js/ui.js?v=abyss1': 'sha256-UUbEdrAJ0mw2+dTkGc7Cs95IHh6yTGHr4EhAqnCu6ao='
+    'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
+    'js/gallery.js?v=voyage1': 'sha256-fnlVLar5HQI/KqLrvCjQxIKeWMKqxH3y5F150e5c2rU=',
+    'js/inventory.js?v=voyage1': 'sha256-0CUZhnedhwNjQfE1pAFgQYypELOSLu+YaImdd0nLNHc=',
+    'js/music.js?v=voyage1': 'sha256-ECZ601PAQ1R/auq3CNywR53mvMP8c3bcsqshzNx2o2k=',
+    'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
+    'js/training.js?v=voyage1': 'sha256-jPaF2T3TbaaZQ1nNqLKNMZe4+OU9TNsUk9d59BLMFwc=',
+    'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
+    'js/ui.js?v=voyage1': 'sha256-pm0SM5je0VSTXxIXAhQ9lD/ldOkeLOc4YZNiFKu8EOs='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
