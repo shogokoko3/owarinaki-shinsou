@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a141c">
+<meta name="robots" content="noindex,nofollow">
+<title>ボイス試聴｜終わりなき深淵</title>
+<link rel="icon" href="../icons/icon-32.png">
+<style>
+:root { color-scheme:dark; --gold:#f5d390; --dim:#b3c7cd; --edge:#324650; --aqua:#9be4d7; }
+* { box-sizing:border-box }
+body { margin:0; background:#081118; color:#f1f4f5; font:15px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif }
+body::before { content:""; position:fixed; inset:0; z-index:-1; background:linear-gradient(180deg,#06111980, #07121bf2 510px,#081118),url('../art/entrance.webp') center 36% / cover }
+main { max-width:1030px; margin:auto; padding:max(20px,env(safe-area-inset-top)) clamp(12px,3vw,28px) calc(32px + env(safe-area-inset-bottom)) }
+header { text-align:center; padding:10px 0 20px; text-shadow:0 2px 8px #000 }
+h1,h2,.brand { font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif; margin:0; line-height:1.45 }
+.brand { color:var(--gold); letter-spacing:.18em; display:flex; align-items:center; justify-content:center; gap:12px; font-size:14px; font-weight:bold }
+.brand::before,.brand::after { content:""; width:52px; height:1px; background:linear-gradient(90deg,transparent,#dbb97a) }
+.brand::after { transform:scaleX(-1) }
+h1 { font-size:clamp(27px,5vw,36px); letter-spacing:.09em; margin:7px 0 5px; color:#fff5e1 }
+header p { margin:0; color:#e3e8eb; font-size:13px }
+button { border:1px solid var(--edge); border-radius:9px; color:inherit; background:#132430; font:inherit; font-weight:600; cursor:pointer; min-height:44px; -webkit-tap-highlight-color:transparent; touch-action:manipulation }
+button:focus-visible { outline:3px solid var(--aqua); outline-offset:2px }
+button:active { filter:brightness(.89) }
+button:disabled { opacity:.5; cursor:default }
+.controls { position:sticky; top:env(safe-area-inset-top,0); z-index:2; padding:10px 12px; border:1px solid #8e7954; border-radius:14px; background:#0f202afc; box-shadow:0 6px 20px #03080f99; margin:0 0 16px }
+.tools { display:flex; gap:8px }
+#batch { flex:1; color:#241907; background:linear-gradient(#f9e2ac,#e6b868); border-color:#f7d28c }
+#batch.running { color:#fff5e6; background:#693935; border-color:#dba38a }
+#filter { flex:1; font-size:14px; padding:4px }
+#filter[aria-pressed=true] { border-color:var(--gold); color:var(--gold) }
+.status { display:flex; align-items:center; margin:7px 1px 0; color:var(--dim); font-size:12px; line-height:1.5; gap:12px }
+#message { margin-right:auto }
+#message.live { color:var(--aqua) }
+#meter { flex:0 0 25%; height:4px; background:#34505d; border-radius:5px; overflow:hidden }
+#bar { display:block; width:0; height:100%; background:var(--aqua) }
+#grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+article { padding:12px; background:linear-gradient(120deg,#192e39f7,#0e1b26fc 70%); border-radius:14px; border:1px solid #40525a; box-shadow:0 5px 20px #050d1244; scroll-margin-top:130px }
+article.active { border-color:#75cdbf; box-shadow:0 0 14px #5cceb322 }
+.top { display:flex; gap:10px; align-items:center; margin-bottom:10px }
+.portrait { width:74px; aspect-ratio:1; flex:none; background:radial-gradient(closest-side,var(--glow),transparent); position:relative }
+.portrait::before { position:absolute; inset:0; content:""; background:url('../art/heroes.webp') var(--pos) / 400% 200% no-repeat; filter:drop-shadow(0 4px 3px #0008) }
+h2 { color:#ffebc6; font-size:21px; letter-spacing:.04em }
+.top small { color:var(--dim); font-size:12px }
+.pin { display:grid; place-items:center; width:44px; margin-left:auto; background:transparent; color:var(--dim); border-color:transparent }
+.pin svg { width:23px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round }
+.pin[aria-pressed=true] svg { color:var(--gold); fill:var(--gold) }
+.line { position:relative; width:100%; display:flex; align-items:center; gap:10px; padding:10px; text-align:left; font-weight:400; font-size:14px; background:#09151fde; line-height:1.58 }
+.line+.line { margin-top:6px }
+.line .kind { font-size:12px; color:var(--gold); flex:none; font-weight:600 }
+.line .text { flex:1; overflow-wrap:anywhere }
+.play { display:inline-grid; place-items:center; width:29px; height:29px; flex:none; border-radius:50%; background:#293d48; color:var(--gold) }
+.play::before { content:""; display:block; border:solid transparent; border-width:6px 0 6px 9px; border-left-color:currentColor; margin-left:2px }
+.line.running { background:#163835; border-color:#7cc8b8 }
+.line.running .play { color:#0f272c; background:var(--aqua) }
+.line.running .play::before { width:10px; height:10px; margin:0; border:none; border-radius:1px; background:currentColor }
+footer { margin:20px auto 0; color:var(--dim); line-height:1.8; text-align:center; font-size:12px }
+@media (max-width:740px) {
+ main { max-width:540px }
+ #grid { grid-template-columns:1fr; gap:10px }
+ header { padding-top:2px; padding-bottom:15px }
+ .portrait { width:62px }
+ .top { margin-bottom:7px }
+ article { padding:10px }
+ .controls { padding:9px; margin-bottom:12px }
+}
+@media (max-width:365px) {
+ .line { padding:9px 7px; gap:7px }
+ .tools button { font-size:13px }
+ .top { gap:7px }
+ #meter { flex-basis:18% }
+}
+@media (hover:hover) { button:not(:disabled):hover { border-color:var(--gold) } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">終わりなき深淵</div>
+  <h1>ボイス試聴</h1>
+  <p>日本語の音声候補 〈本編未採用〉</p>
+</header>
+<div class="controls">
+  <div class="tools">
+    <button id="batch" type="button">すべて再生</button>
+    <button id="filter" type="button" aria-pressed="false">★ 候補のみ</button>
+  </div>
+  <div class="status">
+    <span id="message" role="status">聴きたい台詞をタップ</span>
+    <span id="meter" aria-hidden="true"><i id="bar"></i></span>
+  </div>
+</div>
+<section id="grid" aria-label="職業ごとの試聴用ボイス"></section>
+<noscript>試聴するにはJavaScriptを有効にしてください。</noscript>
+<footer>
+  ★を付けると、この端末で候補を聴き比べられます。<br>
+  選択は送信されず、ゲームの設定にも影響しません。<br>
+  表示は収録用の台本です。音声にはAIを使用しています。
+</footer>
+</main>
+<script>
+'use strict';
+const cast = [
+  ['warrior','戦士','力強い低音','#f56e535e','下がってろ。……ここは俺が引き受ける。','行くぞっ！'],
+  ['summoner','召喚士','柔らかく澄んだ声','#b071ff70','聞こえる？　あの子たち、そばにいるよ。','おいで、私の精霊たち。'],
+  ['ranger','レンジャー','明るく軽快な声','#76d99160','あっ、見つけた。あとは任せて！','そこっ！'],
+  ['mage','魔導士','知的で凛とした声','#78adff70','なるほど。ここに魔力が集まってるのね。','雷よ、貫け！'],
+  ['paladin','聖騎士','穏やかで芯のある声','#ffcd7560','大丈夫。私の後ろにいてください。','この盾に誓って！'],
+  ['assassin','暗殺者','静かに抑えた低音','#ff526865','……静かに。まだ、気づかれてない。','もう、遅い。'],
+  ['samurai','侍','渋みのある声','#ff894560','風が、やんだな。','……いざ、参る！'],
+  ['alchemist','錬金術師','好奇心に満ちた声','#50e2d563','ん？　あれ、ちょっと入れすぎたかな。','ま、いっか。いけっ！']
+];
+const el=id=>document.getElementById(id);
+const audio=new Audio(), marks=new Set(), clips=[], cards=[];
+const saved='owarinaki-voice-preview-v1';
+try {
+  const ids=JSON.parse(localStorage.getItem(saved));
+  if(Array.isArray(ids))for(const [id] of cast)if(ids.includes(id))marks.add(id);
+} catch {}
+let filtered=false, playing=null, queue=[], frame=0, sequence=0;
+const batch=el('batch'), filter=el('filter'), message=el('message'), bar=el('bar');
+function display(){
+  if(!marks.size)filtered=false;
+  filter.disabled=!marks.size;
+  filter.textContent=filtered?'全職業に戻る':'★ 候補のみ（'+marks.size+'）';
+  filter.setAttribute('aria-pressed',String(filtered));
+  for(const {card,pin,id} of cards){
+    card.hidden=filtered&&!marks.has(id);
+    pin.setAttribute('aria-pressed',String(marks.has(id)));
+  }
+  batch.textContent=playing?'■　停止':filtered?'▶　候補を再生':'▶　すべて再生';
+  batch.classList.toggle('running',!!playing);
+}
+function clearCurrent(){
+  cancelAnimationFrame(frame);
+  bar.style.width='0';
+  if(!playing)return;
+  playing.btn.classList.remove('running');
+  playing.btn.setAttribute('aria-pressed','false');
+  playing.card.classList.remove('active');
+  playing=null;
+}
+function stop(text='聴きたい台詞をタップ'){
+  sequence++;
+  audio.onended=null;
+  audio.onerror=null;
+  audio.pause();
+  clearCurrent();
+  queue=[];
+  message.textContent=text;
+  message.classList.remove('live');
+  display();
+}
+function progress(){
+  if(!playing)return;
+  if(audio.duration>0)bar.style.width=(100*audio.currentTime/audio.duration)+'%';
+  frame=requestAnimationFrame(progress);
+}
+function next(){
+  clearCurrent();
+  if(!queue.length){stop('再生が終わりました');return}
+  const ticket=++sequence;
+  const clip=playing=queue.shift();
+  clip.btn.classList.add('running');
+  clip.btn.setAttribute('aria-pressed','true');
+  clip.card.classList.add('active');
+  message.textContent=clip.name+'　／　'+clip.kind;
+  message.classList.add('live');
+  display();
+  const fail=()=>{if(ticket===sequence)stop('再生できません。もう一度タップしてください')};
+  audio.onended=()=>{if(ticket===sequence)next()};
+  audio.onerror=fail;
+  audio.src=clip.path;
+  audio.play().catch(fail);
+  progress();
+}
+for(const [index,[id,name,tone,glow,talk,fight]] of cast.entries()){
+  const card=document.createElement('article');
+  card.innerHTML=`<div class="top">
+    <div aria-hidden="true" class="portrait" style="--glow:${glow};--pos:${index%4*100/3}% ${index<4?0:100}%"></div>
+    <div><h2>${name}</h2><small>${tone}</small></div>
+    <button type="button" class="pin" aria-label="${name}の候補マーク">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.06 6.4 7.04 1-5.1 4.99 1.2 7.01-6.2-3.3-6.2 3.3L7 14.39 1.9 9.4l7.04-1Z"/></svg>
+    </button>
+  </div>`;
+  const pin=card.querySelector('.pin');
+  cards.push({card,pin,id});
+  pin.onclick=()=>{
+    if(filtered)stop();
+    if(marks.has(id))marks.delete(id);else marks.add(id);
+    try {localStorage.setItem(saved,JSON.stringify([...marks]))} catch {}
+    display();
+  };
+  for(const [part,text] of [talk,fight].entries()){
+    const kind=part?'戦闘':'会話';
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.className='line';
+    btn.setAttribute('aria-label',name+'の'+kind+'　'+text);
+    btn.setAttribute('aria-pressed','false');
+    btn.innerHTML=`<span class="play" aria-hidden="true"></span><span class="kind">${kind}</span><span class="text">${text}</span>`;
+    const clip={name,kind,btn,card,path:id+'-'+(part+1)+'.wav'};
+    clips.push(clip);
+    btn.onclick=()=>{
+      const same=playing===clip;
+      stop();
+      if(!same){queue=[clip];next()}
+    };
+    card.append(btn);
+  }
+  el('grid').append(card);
+}
+batch.onclick=()=>{
+  if(playing){stop();return}
+  queue=clips.filter(c=>!c.card.hidden);
+  next();
+};
+filter.onclick=()=>{stop();filtered=!filtered;display()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+window.addEventListener('pagehide',()=>stop());
+document.addEventListener('keydown',e=>{if(e.key==='Escape')stop()});
+display();
+</script>
+</body>
+</html>
