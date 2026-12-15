@@ -690,7 +690,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   }
   const col = tag < 0 ? '#8f8798' : DT[dtype].c;
   addText(e.x, e.y - e.r - 6, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
-  if (!o.dot) sfx(crit ? 'critical' : 'hit', dtype);
+  if (!o.dot) sfx(crit ? 'critical' : 'hit', dtype, e);
   if (e.hp <= 0) kill(e, dtype);
   return d;
 }
@@ -742,7 +742,7 @@ function kill(e, dtype) {
       P.lb -= h; P.hp = Math.min(P.st.maxHp, P.hp + h);
     }
   }
-  if (!e.boss) sfx('kill');
+  if (!e.boss) sfx('kill', e.id, e);
 }
 // ウェーブ突破・休息・進化での回復は、生存中の仲間にも同じ割合で適用する。
 function recoverParty(ratio) {
@@ -1043,7 +1043,7 @@ function useSkill() {
     explodeAt(sx, sy, tr.R * areaM(), W().dmg * tr.mult * sk(), tr.dt, { kb: 200 });
     S.fx.push({ k: 'ring', x: sx, y: sy, R: tr.R * areaM() * 1.15, c: DT[tr.dt].c, t: 0, dur: 0.45 });
   }
-  sfx('skill', P.cls.skill.dtype);
+  sfx('skill', P.cls.skill.id);
   return true;
 }
 

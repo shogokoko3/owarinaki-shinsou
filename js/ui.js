@@ -45,14 +45,15 @@ function writeSave() {
 // ---------- BGM・効果音・ボイスの設定 ----------
 // 効果音だけ取得できなかった場合も、BGM・戦闘・操作はそのまま利用できる。
 const SND = {ctx:null, effects:typeof SoundEffects === 'undefined' ? null : SoundEffects};
-function sfx(name,variant) {
-  try { SND.effects?.play(name,variant); } catch (_) { /* Web Audio が使えなくても戦闘を継続 */ }
+function sfx(name,variant,point) {
+  try { SND.effects?.play(name,variant,point); } catch (_) { /* Web Audio が使えなくても戦闘を継続 */ }
 }
 function unlockAudio() {
   try {
     if (!SND.ctx) SND.ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (SND.ctx.state === 'suspended') SND.ctx.resume();
   } catch (e) { SND.ctx = null; }
+  SND.effects?.prepare?.(SND.ctx);
 }
 // 試聴ページの会話（1）と戦闘（2）を共用。選んだ職業だけを必要になった時に読み込む。
 const Voices = (() => {
