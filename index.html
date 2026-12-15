@@ -346,7 +346,7 @@
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=echo1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=echo1', () => typeof SoundRoom !== 'undefined'],
-    ['js/sfx.js?v=hall1', () => typeof SoundEffects !== 'undefined', true],
+    ['js/sfx.js?v=hall2', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=voyage1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=echo1', () => typeof initInventory === 'function'],
@@ -356,9 +356,9 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@c23d4b7febd169febcd7f51f8f980d4a0f0cd239/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@2425c6f0feb88d2777b3f21de1a7892fb8593814/';
   const integrity = {
-    'js/sfx.js?v=hall1': 'sha256-mBoNBb6I75NSiPXi8S4WO9+sveFEn30O3heyJCRiV9Y=',
+    'js/sfx.js?v=hall2': 'sha256-X0nFoBiYdEwo6U5PeV57m4dmHnlylZsKSSkRjr7ph6M=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
     'js/soundtrack.js?v=echo1': 'sha256-kUvwRI8revo0Hg0kjdlPczxoKHHsTCKdkT3zUwDJ3eU=',
     'style.css?v=voice1': 'sha256-xXP5QV7lZ+lA466sXaSz6/DWFDTRVbOknpCJz+MX/EE=',
