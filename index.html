@@ -15,11 +15,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=voice1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=treasure1" id="gameStyle">
 </head>
 <body>
 <main id="game">
 <canvas id="cv"></canvas>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <linearGradient id="relic-gold" x2=".36" y2="1">
+    <stop stop-color="#fff6ca"/><stop offset=".27" stop-color="#dfab55"/><stop offset=".48" stop-color="#805027"/>
+    <stop offset=".56" stop-color="#ffdd87"/><stop offset=".8" stop-color="#a16a34"/><stop offset="1" stop-color="#ffdb83"/>
+  </linearGradient>
+</defs></svg>
 
 <!-- 戦闘中の表示 -->
 <div id="hud" hidden>
@@ -52,6 +58,7 @@
   <div id="subIcons" class="subicons"></div>
   <div id="allyHUD" aria-label="仲間の体力と復帰までの時間" hidden></div>
   <div id="banner"></div>
+  <div id="relicNotice" role="status" hidden></div>
   <div id="moveHint"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m12 7 4-4 4 4M12 25l4 4 4-4M7 12l-4 4 4 4M25 12l4 4-4 4"/><circle cx="16" cy="16" r="5"/></svg>スライドで移動</div>
   <button id="btnSkill" class="skillbtn ready" type="button">
     <svg viewBox="0 0 36 32" aria-hidden="true"><path d="m18 1 4 11 12 4-12 4-4 11-4-11-12-4 12-4Z" fill="currentColor"/><path d="m6 4 5 5m14 0 5-5M6 28l5-5m14 0 5 5"/></svg>
@@ -79,6 +86,9 @@
       </button>
       <button id="openBook" type="button" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15M5.5 8l3 .7m-3 3 3 .7m7-3.7 3-.7m-3 4.4 3-.7"/></svg>魔物図鑑
+      </button>
+      <button type="button" data-relic-book disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9 7 3H17L22 9 12 21ZM2 9H22M7 9 12 3 17 9 12 21Z"/></svg>秘宝図鑑
       </button>
       <button id="openSettings" type="button" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.6 2.5-2.1 1.2L5 5 3 8.5l1.8 1.8v3.4L3 15.5 5 19l2.3-.7 2.1 1.2L10 22h4l.6-2.5 2.1-1.2 2.3.7 2-3.5-1.8-1.8v-3.4L21 8.5 19 5l-2.3.7-2.1-1.2L14 2Z"/><circle cx="12" cy="12" r="3.5"/></svg>設定
@@ -143,6 +153,23 @@
 
 <dialog id="book" aria-labelledby="bookHeading">
   <header class="mhead"><h2 id="bookHeading">魔物図鑑</h2><button class="btn ghost" type="button" id="closeBook">閉じる</button></header>
+  <nav class="switcher" aria-label="図鑑の種類">
+    <button type="button" id="beastsTab">魔物図鑑</button>
+    <button type="button" id="relicsTab">レアドロップ</button>
+  </nav>
+  <section id="relicPage" hidden>
+    <div id="relicProgress"></div>
+    <details class="fold"><summary>収集ボーナスと入手確率</summary>
+      <p>集めた種類に応じて、次の冒険から全職業に効果が加算されます。途中の区域から出発しても有効です。</p>
+      <ul id="relicEffects"></ul>
+      <b id="relicRate"></b>
+      <p>敵を倒すたびに秘宝を抽選します。どの階層でも全24種が対象で、当選時は各1/24の確率で選ばれます。</p>
+      <p>ドロップ率はW1で0.0005%、W100で0.00149%。無限でも上昇します。</p>
+      <p>入手時に自動登録され、かばんの枠は使いません。重複は入手数に記録されます。</p>
+    </details>
+    <div id="relicDetail" aria-live="polite"></div>
+    <div id="relicGrid"></div>
+  </section>
   <div id="bookPage"></div>
   <div id="bookGrid" class="bestiary"></div>
 </dialog>
@@ -153,7 +180,7 @@
     <button class="btn ghost" id="selBack" type="button">‹ 戻る</button>
     <h2 id="chooseTitle">職業を選ぶ</h2>
     <button class="btn train-entry" type="button" data-train>育成<small data-balance></small></button>
-    <button class="btn ghost" id="selectBook" type="button">魔物図鑑</button>
+    <button class="btn ghost" id="selectBook" type="button">図鑑</button>
   </header>
   <div class="sel-wrap" id="selectScroll">
     <div class="grid-col">
@@ -263,6 +290,7 @@
     <h2 id="pauseTitle">一時停止</h2>
     <div id="pauseBody">
       <div id="pauseStats" class="kv"></div>
+      <button class="relic-link" id="pauseRelics" type="button" data-relic-book></button>
       <div id="pauseEvo"></div>
       <div class="pause-options">
         <button class="btn" id="btnMusic" type="button">BGM：オン</button>
@@ -286,6 +314,7 @@
       <header class="result-head"><h2 id="overTitle">冒険の結果</h2><span id="recordMark" hidden>自己ベスト更新</span></header>
       <div class="result-hero"><canvas id="resultHero" width="240" height="240"></canvas><div id="overSub"></div></div>
       <div id="overStats"></div>
+      <button class="relic-link" id="overRelics" type="button" data-relic-book hidden></button>
       <section class="sale">
         <div><div id="saleTotal"></div><button data-train class="btn" type="button">育成へ</button></div>
         <details id="saleDetail"><summary></summary><div id="saleRows"></div></details>
@@ -313,6 +342,7 @@
     </nav>
     <p id="trainIntro"></p>
     <div id="trainList"></div>
+    <p class="train-help">失敗するたびに成功率が20ポイントずつ上がります（上限100%）。成功すると次の段階の基本確率に戻ります。鍛造の「絆」はLv.30で参戦する2体が対象です。</p>
     <p class="train-help">ウェーブ突破でゴールドを獲得。各職業で区域と試練を初めて突破すると追加報酬があります。戦闘不能時は装備と所持品も換金します。再開時の引き継ぎ品は対象外です。</p>
   </div>
   <footer>
@@ -340,40 +370,42 @@
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
     ['js/descent.js?v=echo1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=hall1', () => typeof update === 'function'],
+    ['js/core.js?v=treasure1', () => typeof update === 'function'],
     ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
-    ['js/music.js?v=echo1', () => typeof bgmTick === 'function'],
+    ['js/music.js?v=treasure1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=echo1', () => typeof SoundRoom !== 'undefined'],
     ['js/sfx.js?v=hall2', () => typeof SoundEffects !== 'undefined', true],
-    ['js/gallery.js?v=voyage1', () => typeof Gallery !== 'undefined'],
+    ['js/gallery.js?v=treasure1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=echo1', () => typeof initInventory === 'function'],
-    ['js/training.js?v=voyage1', () => typeof Training !== 'undefined'],
+    ['js/relics.js?v=treasure1', () => typeof Relics !== 'undefined'],
+    ['js/training.js?v=treasure1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=hall1', () => typeof init === 'function']
+    ['js/ui.js?v=treasure1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@2425c6f0feb88d2777b3f21de1a7892fb8593814/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@c5561eebeaff5b84c4c4513332c689b8253d0435/';
   const integrity = {
     'js/sfx.js?v=hall2': 'sha256-X0nFoBiYdEwo6U5PeV57m4dmHnlylZsKSSkRjr7ph6M=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
     'js/soundtrack.js?v=echo1': 'sha256-kUvwRI8revo0Hg0kjdlPczxoKHHsTCKdkT3zUwDJ3eU=',
-    'style.css?v=voice1': 'sha256-xXP5QV7lZ+lA466sXaSz6/DWFDTRVbOknpCJz+MX/EE=',
+    'style.css?v=treasure1': 'sha256-8Ydx6GqJYA8bfNSaBZM2wukbXNedNB1u/AHjsWMIO0E=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
-    'js/core.js?v=hall1': 'sha256-x0vof6EYLqpiYuK0x8rZ2hIt2j3Yr6DbBkkA4eGxCdU=',
+    'js/core.js?v=treasure1': 'sha256-N1ZwUi7KcHCq/u9mXMjAWtUSDi5/JYDPVTDqPkyqLMg=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
-    'js/gallery.js?v=voyage1': 'sha256-fnlVLar5HQI/KqLrvCjQxIKeWMKqxH3y5F150e5c2rU=',
+    'js/gallery.js?v=treasure1': 'sha256-0EcFQA0HPdEHy9w23X+HqhvHjdgoChmVSX8PK3+Urn8=',
     'js/inventory.js?v=echo1': 'sha256-RaiDeFfuSfGaxQ3iI8DEob2qW6aA2LsGUi82NwL80PM=',
-    'js/music.js?v=echo1': 'sha256-WXUcW64vqjN9bjlowXZoHfhBN8jPGPV7SgltvNBAQJI=',
+    'js/music.js?v=treasure1': 'sha256-OLuya2GV+tygUIQutrH2qeES2XoY+JY2NLZ3qfXMpdk=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
-    'js/training.js?v=voyage1': 'sha256-jPaF2T3TbaaZQ1nNqLKNMZe4+OU9TNsUk9d59BLMFwc=',
+    'js/relics.js?v=treasure1': 'sha256-WvuEy7ECvD5MMMSYRaEWHr3krzzfWeqNlLgsz/CFXpA=',
+    'js/training.js?v=treasure1': 'sha256-ktocdYysnfW1OGuKIx33D+R/44sBuXaYCsqQnsDxlUw=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=hall1': 'sha256-pB6+E7T7diP/QrmEtIgK2BiA+UvPB2PjxghxKxAVab8='
+    'js/ui.js?v=treasure1': 'sha256-/vL+wKNuJafHzxz0yPq8dCkuT8EvsgOQ4c2ujRU0iwk='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
