@@ -144,42 +144,45 @@ const SONGS = {
 };
 const SONG_PARTS = ['pad', 'bass', 'arp', 'lead', 'alt', 'piano', 'drum'];
 
-// 23鍵の強打音を1ファイルで共有する。読み込み中やオフライン時は同じ譜面を合成音で演奏。
-const BossPiano = (() => {
-  const slot = 1.2;
+// 探索は弱く弾いた長い余韻、ボスは強い打鍵。読み込み中は同じ譜面を合成音で演奏。
+function makePianoBank({file, slot, first, count, soft = false}) {
   let bank = null, loading = null;
   function prepare(ctx) {
     if (!ctx || bank || typeof window === 'undefined') return;
     if (!loading) {
-      loading = fetch('audio/piano/battle.wav').then(r => {
+      loading = fetch('audio/piano/' + file).then(r => {
         if (!r.ok) throw new Error(String(r.status));
         return r.arrayBuffer();
       }).then(bytes => ctx.decodeAudioData(bytes)).then(buffer => {
-        if (Math.abs(buffer.duration - 23 * slot) < .01) bank = buffer;
+        if (Math.abs(buffer.duration - count * slot) >= .01) throw new Error(file);
+        bank = buffer;
       }).catch(() => { loading = null; });
     }
     return loading;
   }
   function strike(ctx, dest, t, midi, dur, accent) {
     if (!bank) {
-      playNote({c:ctx}, dest, INS.concert, t, midiHz(midi), dur, accent);
+      playNote({c:ctx}, dest, soft ? INS.felt : INS.concert, t, midiHz(midi), dur, accent);
       return;
     }
-    const index = Math.max(0, Math.min(22, Math.round((midi - 30) / 3)));
-    const speed = 2 ** ((midi - 30 - index * 3) / 12);
+    const index = Math.max(0, Math.min(count - 1, Math.round((midi - first) / 3)));
+    const speed = 2 ** ((midi - first - index * 3) / 12);
     const key = ctx.createBufferSource(), gain = ctx.createGain();
     key.buffer = bank;
     key.playbackRate.value = speed;
     // 短い刻みでも打鍵の余韻を残し、次の録音が始まる前に消す。
-    const length = Math.min((slot - .01) / speed, dur + .25);
-    gain.gain.setValueAtTime(.165 * accent * (midi < 48 ? .82 : 1), t);
-    gain.gain.setTargetAtTime(0, t + Math.min(length - .16, dur + .045), .039);
+    const length = Math.min((slot - .01) / speed, dur + (soft ? .68 : .25));
+    const release = Math.min(length - (soft ? .49 : .16), dur + (soft ? .09 : .045));
+    gain.gain.setValueAtTime((soft ? .137 : .165) * accent * (midi < 48 ? .82 : 1), t);
+    gain.gain.setTargetAtTime(0, t + release, soft ? .11 : .039);
     key.connect(gain); gain.connect(dest);
     key.start(t, index * slot);
     key.stop(t + length);
   }
   return {prepare, strike};
-})();
+}
+const BossPiano = makePianoBank({file:'battle.wav', slot:1.2, first:30, count:23});
+const ExplorePiano = makePianoBank({file:'explore.wav', slot:2, first:42, count:14, soft:true});
 
 
 // ---- 譜面を「16分音符ごとの出来事」に直す ----
@@ -226,7 +229,7 @@ function songCompile(sg) {
         x === 'x' ? ch[0] + o : x === 'o' ? ch[0] + o + 12 : x === 'f' ? ch[2] + o : x === 't' ? ch[1] + o : null);
     }
     if (sg.piano) {
-      // 左手の低音八度 L、右手の八度 O、和音 C、分散和音 0〜9。間奏はボスの主題を弾く。
+      // 左手の低音八度 L、右手の八度 O、和音 C、分散和音 0〜9。間奏は音階指定の旋律を弾く。
       const root = ch[0], fold = sg.root + root > 58 ? -12 : 0;
       put('piano', bi, [...sg.piano.patterns[bi]], key => {
         if (key === 'L') return [root-12,root];
@@ -412,7 +415,8 @@ function bgmStep(o, sg, grp, st, t, spb) {
     if (e[0] === 'piano') {
       const midi = sg.root + e[1];
       const touch = pulse%4===0 ? 1 : .93;
-      BossPiano.strike(o.c,grp.ch.piano,t+(midi<55?0:.006),midi,dur,accent*touch);
+      const bank = p.soft ? ExplorePiano : BossPiano;
+      bank.strike(o.c,grp.ch.piano,t+(midi<55?0:.006),midi,dur,accent*touch);
     } else {
       playNote(o, grp.ch[e[0]], INS[p.ins], t+(shaped && pulse%4!==0?.009:0), f, dur, accent);
     }
@@ -474,7 +478,10 @@ function bgmTick() {
   const now = o.c.currentTime, lv = bgmLevel();
   if (lv !== BGM.lvl) {
     // 探索中に次の戦闘に備える。消音中とタイトルでは先読みしない。
-    if (lv>0 && (BGM.sg.piano || S?.mode==='play' && !audition())) BossPiano.prepare(o.c);
+    if (lv > 0 && BGM.sg.piano) {
+      if (BGM.sg.piano.soft) ExplorePiano.prepare(o.c);
+      if (!BGM.sg.piano.soft || (S?.mode === 'play' && !audition())) BossPiano.prepare(o.c);
+    }
     bgmFade(BGM.grp, lv, BGM.lvl < 0 ? (BGM.sg.fury ? .018 : .3) : .12, now);
     BGM.lvl = lv;
   }

@@ -109,6 +109,7 @@ function rollRarity(min = 0) {
   return Math.max(min, i);
 }
 function dropItem(x, y, rar) {
+  if (rar >= 2 && !S.boss) sfx('rare', rar);
   const slot = pick(['weapon', 'weapon', 'armor', 'acc']);
   S.pickups.push({ type: 'item', item: makeItem(slot, S.floor, rar, P.cls), x, y, t: 0 });
 }
@@ -222,7 +223,10 @@ function beginWave(F) {
   const th = S.phase.z.theme;
   if (th !== S.theme) { S.theme = th; S.decor = makeDecor(); S.flash = 1; } // 新しい区域へ
   // 同じ区域の間は曲を巻き戻さず、ボスの登場直前まで流す。
-  if (F % 5 === 1) bgmPlay(th.music);
+  if (F % 5 === 1) {
+    bgmPlay(th.music);
+    S.ambientT = 0;
+  }
   S.spawnT = 1.2;
   for (let i = 0; i < 6; i++) spawnEnemy();
   banner((F>Descent.end?'無限 ':S.rank?'試練 '+S.rank+' ・ W':'ウェーブ ')+F, Descent.subtitle());
@@ -262,7 +266,7 @@ function clearWave(boss) {
   S.breakT = S.breakMax = boss ? BOSS_BREAK : WAVE_BREAK;
   if (boss) toast(`W${F} 突破　+${coins} G ・ 熟練度 +${gain}`, '#f3c34f');
   else banner(`ウェーブ ${F} 突破`, `+${coins} G ・ 熟練度 +${gain}`);
-  sfx('clear');
+  sfx(boss ? 'defeatBoss' : 'clear');
 }
 
 // ---------- 敵の出現 ----------
@@ -377,6 +381,7 @@ function bossAI(e, dt, dx, dy) {
     S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 160, c: '#ff3b3b', t: 0, dur: 0.6 });
     toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
     bgmRage();
+    sfx('rage');
   }
   const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? 1.2 : 1);
   if (e.st === 'chase') {
@@ -436,6 +441,7 @@ function bossAI(e, dt, dx, dy) {
   }
 }
 function startPat(e, p, dx, dy) {
+  sfx('warning');
   e.attackUntil = S.t + .36;
   const c = e.def.c;
   if (Object.prototype.hasOwnProperty.call(Descent.fields,p)) {
@@ -684,7 +690,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   }
   const col = tag < 0 ? '#8f8798' : DT[dtype].c;
   addText(e.x, e.y - e.r - 6, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
-  sfx('hit');
+  if (!o.dot) sfx(crit ? 'critical' : 'hit', dtype);
   if (e.hp <= 0) kill(e, dtype);
   return d;
 }
@@ -736,7 +742,7 @@ function kill(e, dtype) {
       P.lb -= h; P.hp = Math.min(P.st.maxHp, P.hp + h);
     }
   }
-  sfx('kill');
+  if (!e.boss) sfx('kill');
 }
 // ウェーブ突破・休息・進化での回復は、生存中の仲間にも同じ割合で適用する。
 function recoverParty(ratio) {
@@ -860,7 +866,7 @@ const ATTACKS = {
       hitEnemy(e, W().dmg, W().dtype, { kb: 90 });
     }
     S.fx.push({ k: 'arc', x: P.x, y: P.y, a, half, R, c: DT[W().dtype].c, t: 0, dur: 0.22 });
-    P.atkT = atkCd(); sfx('swing');
+    P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   spirits() {
     const want = 3 + P.st.summon;
@@ -882,7 +888,7 @@ const ATTACKS = {
       shoot({ x: P.x, y: P.y - 4, vx: Math.cos(b) * 640, vy: Math.sin(b) * 640,
         dmg: W().dmg * 0.7, ty: W().dtype, hit: skip, pierce: 1, life: 1 });
     }
-    P.atkT = atkCd(); sfx('shoot');
+    P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   fireball(dt) {
     if ((P.atkT -= dt) > 0) return;
@@ -890,7 +896,7 @@ const ATTACKS = {
     if (!t) { P.atkT = 0.08; return; }
     const a = aimAt(t);
     shoot({ k: 'ball', x: P.x, y: P.y - 6, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, dmg: W().dmg, ty: W().dtype, life: 1.4, r: 8, boom: 58 * areaM() });
-    P.atkT = atkCd(); sfx('shoot');
+    P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   smash(dt) {
     if ((P.atkT -= dt) > 0) return;
@@ -899,7 +905,7 @@ const ATTACKS = {
     const a = aimAt(t);
     explodeAt(P.x + Math.cos(a) * 42, P.y + Math.sin(a) * 42, 72 * areaM(), W().dmg, W().dtype, { kb: 220, fx: 'slam' });
     S.shake = Math.min(10, S.shake + 2);
-    P.atkT = atkCd(); sfx('swing');
+    P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   stab(dt) {
     if ((P.atkT -= dt) > 0) return;
@@ -916,7 +922,7 @@ const ATTACKS = {
     } else if (!t.dead) {
       knifeStrike(t, 0.6, 4);
     }
-    P.atkT = atkCd(); sfx('swing');
+    P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   iai(dt) {
     if ((P.atkT -= dt) > 0) return;
@@ -927,7 +933,7 @@ const ATTACKS = {
       if (!e.dead && segDist(P.x, P.y, ex, ey, e.x, e.y) < wd + e.r) hitEnemy(e, W().dmg, W().dtype, { kb: 90 });
     }
     S.fx.push({ k: 'iai', x: P.x, y: P.y, x2: ex, y2: ey, w: 9, c: DT[W().dtype].c, t: 0, dur: 0.3 });
-    P.atkT = atkCd(); sfx('swing');
+    P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   flask(dt) {
     if ((P.atkT -= dt) > 0) return;
@@ -935,7 +941,7 @@ const ATTACKS = {
     if (!t) { P.atkT = 0.08; return; }
     aimAt(t);
     shoot({ k: 'lob', sx: P.x, sy: P.y - 8, gx: t.x, gy: t.y, x: P.x, y: P.y, t: 0, dur: 0.42, h: 0, dmg: W().dmg, ty: W().dtype, boom: 66 * areaM(), pool: true, life: 9 });
-    P.atkT = atkCd(); sfx('shoot');
+    P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
 };
 function newMinion(big) {
@@ -953,7 +959,10 @@ function updateMinions(dt) {
       if (m.cd <= 0) {
         const t = nearest(m.x, m.y, m.st === 'idle' ? (m.big ? 360 : 300) : 220);
         if (t) { m.tgt = t; m.st = 'dash';
-          if (P.swing <= 0 && P.cls.id === 'summoner') aimAt(t);
+          if (P.cls.id === 'summoner') {
+            if (P.swing <= 0) aimAt(t);
+            sfx('attack', 'spirits');
+          }
           return; }
       }
       const dx = ox - m.x, dy = oy - m.y, dd = Math.hypot(dx, dy);
@@ -1034,7 +1043,7 @@ function useSkill() {
     explodeAt(sx, sy, tr.R * areaM(), W().dmg * tr.mult * sk(), tr.dt, { kb: 200 });
     S.fx.push({ k: 'ring', x: sx, y: sy, R: tr.R * areaM() * 1.15, c: DT[tr.dt].c, t: 0, dur: 0.45 });
   }
-  sfx('skill');
+  sfx('skill', P.cls.skill.dtype);
 }
 
 // ---------- サブ武器 ----------
@@ -1327,7 +1336,8 @@ function autoSalvages(it) {
 }
 function gotItem(it) {
   const auto = autoSalvages(it);
-  if (auto || P.bag.length >= BAG_MAX) {
+  const salvage = auto || P.bag.length >= BAG_MAX;
+  if (salvage) {
     const xp = salvageXp(it);
     gainXp(xp);
     S.salvN = (S.salvN || 0) + 1;
@@ -1338,7 +1348,7 @@ function gotItem(it) {
     toast(`${SLOT_NAME[it.slot]}・${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c, it);
     markBag();
   }
-  sfx('item');
+  sfx(salvage ? 'salvage' : 'item');
 }
 
 // ---------- 演出 ----------
@@ -1369,6 +1379,10 @@ function updateFx(dt) {
 // ---------- 1フレームの更新 ----------
 function update(dt) {
   S.t += dt; S.floorT += dt;
+  if (!S.bossSpawned && S.breakT <= 0 && (S.ambientT -= dt) <= 0) {
+    sfx('ambient', S.phase.z.index);
+    S.ambientT = 12 + (S.floor + S.phase.z.index) % 7;
+  }
   updatePlayer(dt);
   const a0 = P.atkT;
   ATTACKS[P.cls.attack.id](dt);

@@ -1,8 +1,8 @@
 """Render No Dawn Beneath the Gate piano themes. Python 3.12, numpy, av, imageio-ffmpeg.
-Usage: python tools/render_piano.py /path/to/UprightPianoKW-SFZ+FLAC-20220221 [FGHIJ | battle]
+Usage: python tools/render_piano.py /path/to/UprightPianoKW-SFZ+FLAC-20220221 [FGHIJ | battle | explore]
 Samples: FreePats Upright Piano KW, CC0, Gonzalo and Roberto, 2022-02-21.
 https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW
-The finished tracks and battle.wav need no external sample library at run time.
+The finished tracks and both sample banks need no external sample library at run time.
 """
 from functools import lru_cache
 from pathlib import Path
@@ -301,16 +301,20 @@ def stars():
               . | . | . | .""")
 
 
-def battle_bank():
-    """23 fixed 1.2-second slots, forte attacks from F#1 to C7 in minor thirds."""
+def piano_bank(explore=False):
+    """Minor thirds, F#2–A5 piano (2s) or F#1–C7 forte (1.2s)."""
+    keys = range(42, 82, 3) if explore else range(30, 97, 3)
+    size = round(RATE * (2 if explore else 1.2))
     notes = []
-    for key in range(30, 97, 3):
-        x = voice(key, 'H').mean(axis=0)[:round(RATE*1.2)]
+    for key in keys:
+        x = voice(key, 'L' if explore else 'H').mean(axis=0)[:size]
+        if len(x) < size:
+            x = np.pad(x, (0, size - len(x)))
         x *= np.clip(.21/x[:RATE//5].std(), .72, 1.2)
         x[:48] *= np.linspace(0, 1, 48)
         x[-4410:] *= np.linspace(1, 0, 4410)
         notes.append(np.tanh(x*1.06).astype('<f'))
-    path = ROOT/'audio'/'piano'/'battle.wav'
+    path = ROOT/'audio'/'piano'/('explore.wav' if explore else 'battle.wav')
     path.parent.mkdir(exist_ok=True, parents=True)
     subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-loglevel', 'error',
                     '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', 'pipe:0',
@@ -320,8 +324,8 @@ def battle_bank():
 
 if __name__ == '__main__':
     BANK = dict(samples(Path(sys.argv[1])))
-    if sys.argv[2:] == ['battle']:
-        battle_bank()
+    if sys.argv[2:] in (['battle'], ['explore']):
+        piano_bank(sys.argv[2] == 'explore')
         sys.exit(0)
     for track in (sys.argv[2] if len(sys.argv) > 2 else 'FGHIJ'):
         {'F': nocturne, 'G': lantern, 'H': pursuit, 'I': masque, 'J': stars}[track]()

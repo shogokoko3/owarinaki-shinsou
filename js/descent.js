@@ -117,7 +117,7 @@ const Descent = (() => {
       const s=S.seal;
       if(s && d2(P.x,P.y,s.x,s.y)<=59*59 && (s.fill+=dt/1.8)>=1){
         S.seals++;S.seal=null;S.sealT=3.7;
-        burst(s.x,s.y,'#70ffe8',24);sfx('item');
+        burst(s.x,s.y,'#70ffe8',24);sfx('seal');
         S.fx.push({ k:'ring',x:s.x,y:s.y,R:125,c:'#83faeb',t:0,dur:.48 });
       }
     }

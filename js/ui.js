@@ -40,8 +40,12 @@ function writeSave() {
   catch (e) { return false; }
 }
 
-// ---------- 効果音（WebAudioで合成）----------
-const SND = { ctx: null, last: {} };
+// ---------- BGM・効果音の設定 ----------
+// 効果音だけ取得できなかった場合も、BGM・戦闘・操作はそのまま利用できる。
+const SND = {ctx:null, effects:typeof SoundEffects === 'undefined' ? null : SoundEffects};
+function sfx(name,variant) {
+  try { SND.effects?.play(name,variant); } catch (_) { /* Web Audio が使えなくても戦闘を継続 */ }
+}
 function unlockAudio() {
   try {
     if (!SND.ctx) SND.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -57,43 +61,6 @@ function syncSoundSettings() {
   $('titleSound').setAttribute('aria-checked', String(SAVE.sound));
   $('btnMusic').textContent = 'BGM：' + (SAVE.music ? 'オン' : 'オフ');
   $('btnSound').textContent = '効果音：' + (SAVE.sound ? 'オン' : 'オフ');
-}
-function tone(c, t, f, d, type = 'square', v = 0.04, f2) {
-  const o = c.createOscillator(), gn = c.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t);
-  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-  gn.gain.setValueAtTime(v, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(gn); gn.connect(c.destination); o.start(t); o.stop(t + d + 0.02);
-}
-const SFX = {
-  hit: (c, t) => tone(c, t, 230, 0.05, 'square', 0.018, 110),
-  kill: (c, t) => tone(c, t, 540, 0.07, 'triangle', 0.03, 260),
-  shoot: (c, t) => tone(c, t, 900, 0.05, 'triangle', 0.014, 450),
-  swing: (c, t) => tone(c, t, 320, 0.08, 'sawtooth', 0.014, 120),
-  hurt: (c, t) => tone(c, t, 170, 0.18, 'sawtooth', 0.055, 60),
-  lvl: (c, t) => [523, 659, 784, 1047].forEach((f, i) => tone(c, t + i * 0.07, f, 0.14, 'square', 0.03)),
-  item: (c, t) => { tone(c, t, 784, 0.08, 'triangle', 0.04); tone(c, t + 0.08, 1175, 0.12, 'triangle', 0.04); },
-  heal: (c, t) => tone(c, t, 600, 0.16, 'sine', 0.05, 950),
-  skill: (c, t) => tone(c, t, 140, 0.3, 'sawtooth', 0.045, 520),
-  clear: (c, t) => [392, 523, 659, 784].forEach((f, i) => tone(c, t + i * 0.09, f, 0.22, 'triangle', 0.04)),
-  wave: (c, t) => { tone(c, t, 147, 0.28, 'sawtooth', 0.035); tone(c, t + 0.26, 196, 0.45, 'sawtooth', 0.04); },
-  boss: (c, t) => { tone(c, t, 90, 0.9, 'sawtooth', 0.06, 45); tone(c, t + 0.2, 70, 0.9, 'square', 0.04, 40); },
-  dead: (c, t) => [392, 330, 262, 196].forEach((f, i) => tone(c, t + i * 0.16, f, 0.3, 'triangle', 0.05)),
-  evolve: (c, t) => {
-    tone(c, t, 110, 0.7, 'sawtooth', 0.04, 440);
-    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(c, t + 0.35 + i * 0.08, f, 0.3, 'triangle', 0.045));
-  },
-};
-const SFX_GAP = { hit: 0.06, kill: 0.05, shoot: 0.07, swing: 0.09 };
-function sfx(n) {
-  if (!SAVE.sound || !SND.ctx) return;
-  try {
-    const c = SND.ctx, now = c.currentTime;
-    const gap = SFX_GAP[n] || 0;
-    if (gap && now - (SND.last[n] || -1) < gap) return;
-    SND.last[n] = now;
-    if (SFX[n]) SFX[n](c, now);
-  } catch (e) { /* 無視 */ }
 }
 
 // ---------- 共通の小物 ----------
@@ -680,7 +647,11 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => KEYS.delete(e.code));
 addEventListener('blur', () => { KEYS.clear(); JOY.on = false; if (S && S.mode === 'play') openPause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.mode === 'play') openPause(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  SND.effects?.silence();
+  if (S && S.mode === 'play') openPause();
+});
 cv.addEventListener('pointerdown', e => {
   if ($('turnPhone').open || !S || S.mode !== 'play' || JOY.on) return;
   JOY.on = true; JOY.id = e.pointerId; JOY.ox = JOY.x = e.clientX - canvasLeft; JOY.oy = JOY.y = e.clientY;
@@ -743,6 +714,7 @@ function init() {
     const b = e.target.closest('.ccard');
     if (!b) return;
     selCls = b.dataset.id;
+    sfx('attack', CLS[selCls].attack.id);
     renderSelect(false);
     $('classGrid').querySelector('.on').focus({preventScroll:true});
   };
@@ -757,6 +729,7 @@ function init() {
   $('titleSound').onclick = $('btnSound').onclick = () => {
     SAVE.sound = !SAVE.sound; writeSave(); unlockAudio(); syncSoundSettings();
     if (SAVE.sound) sfx('item');
+    else SND.effects?.silence();
   };
   $('titleMusic').onclick = $('btnMusic').onclick = () => {
     SAVE.music = !SAVE.music; writeSave(); syncSoundSettings();

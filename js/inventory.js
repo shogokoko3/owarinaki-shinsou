@@ -132,7 +132,7 @@ function equipSel(){
   if(!it || !bagSel.startsWith('bag:'))return;
   const i=Number(bagSel.split(':')[1]);
   P.bag[i]=P[it.slot];P[it.slot]=it;
-  recalc();bagSel=null;lastTap=null;renderBag();sfx('item');
+  recalc();bagSel=null;lastTap=null;renderBag();sfx('equip');
   sayBag(it.name+'を装備しました');
 }
 
@@ -162,7 +162,7 @@ function commitSalvage(){
   if(!items.length || S.mode!=='bag')return;
   const xp=salvXpTotal(items);
   P.bag=P.bag.filter(it=>!items.includes(it));gainXp(xp);
-  bagSel=null;lastTap=null;renderBag();markBag();sfx('item');
+  bagSel=null;lastTap=null;renderBag();markBag();sfx('salvage');
   sayBag(items.length+'個を分解しました　経験値 +'+xp);
 }
 function initInventory(){

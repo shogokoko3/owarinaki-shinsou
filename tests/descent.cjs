@@ -83,12 +83,39 @@ for(const [id] of Object.values(SoundRoom.albums).flat()){
 assert.equal(scores.size,53);
 // 主旋律、伴奏、怒りの譜面をそれぞれ確認。テンポだけを変えた重複は許さない。
 const themes=new Set(),pianoRiffs=new Set();
-const bank=fs.readFileSync(path.join(__dirname,'../audio/piano/battle.wav'));
-assert.equal(bank.toString('ascii',0,4),'RIFF');
-assert.equal(bank.toString('ascii',8,12),'WAVE');
-const dataOffset=bank.indexOf('data');
-assert(dataOffset>0);
-assert.equal(bank.readUInt32LE(dataOffset+4),23*1.2*24000*2);
+for (const [file,seconds] of [['battle',23*1.2],['explore',14*2]]) {
+  const bank=fs.readFileSync(path.join(__dirname,'../audio/piano',file+'.wav'));
+  assert.equal(bank.toString('ascii',0,4),'RIFF');
+  assert.equal(bank.toString('ascii',8,12),'WAVE');
+  const dataOffset=bank.indexOf('data');
+  assert(dataOffset>0);
+  assert.equal(bank.readUInt32LE(dataOffset+4),seconds*24000*2);
+}
+const interludes=new Set();
+function pianoRate(song) {
+  const events=songCompile(song);
+  return events.flat().filter(([part])=>part==='piano').length*song.bpm/(15*events.length);
+}
+for (const {music} of THEMES) {
+  const song=SONGS[music],bar=song.bar||16;
+  const {patterns,solo,soft}=song.piano;
+  assert(soft && patterns.length===24 && solo.length===24,music);
+  assert(patterns.every(p=>(p==='.' || p.length===bar/2) && /^[0-5.\-]+$/.test(p)),music);
+  const bridge=solo.slice(8,12);
+  for (const line of bridge) {
+    const keys=line.split(' ');
+    assert.equal(keys.length,bar/2,music);
+    assert(keys.every(k=>k==='.'||k==='-'||degSemi(SCALES[song.sc],k)!==null),music);
+  }
+  interludes.add(bridge.join('|'));
+  const events=songCompile(song);
+  const keys=events.flat().filter(([k])=>k==='piano');
+  assert(keys.length>=36 && keys.every(([,n])=>n+song.root>=42 && n+song.root<=81),music);
+  assert(events[0].some(([k])=>k==='piano'),music);
+  assert(!events.slice(8*bar,12*bar).flat().some(([k])=>['arp','lead','alt'].includes(k)),music);
+}
+assert.equal(interludes.size,20);
+console.log('20 distinct soft piano interludes and both sample banks OK');
 function attacks(song){
   const events=songCompile(song);
   return events.flat().length*song.bpm/(15*events.length);
@@ -96,6 +123,7 @@ function attacks(song){
 for(const {id,tier} of BOSSES){
   const area=SONGS[THEMES[tier].music],boss=SONGS[id];
   checkSong(id+'-rage',boss.fury);
+  assert(!boss.piano.soft && !boss.fury.piano.soft && pianoRate(boss)>pianoRate(area)*2,id);
   assert(boss.bpm>area.bpm && boss.fury.bpm>boss.bpm,id);
   assert(attacks(boss)>attacks(area) && attacks(boss.fury)>attacks(boss),id);
   for(const score of [boss,boss.fury]){
