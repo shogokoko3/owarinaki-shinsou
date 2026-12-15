@@ -35,26 +35,16 @@ const Training = (() => {
     if(u.max===60) return Math.round(160+24*lv+4.7*lv**2);
     return u.base ? u.base*(1+lv*3) : (id==='all'?40:35)+20*lv*(lv+3);
   }
-  // 成功率は強化先ごとに独立。最難関でも5回目に確定し、成功後にだけ失敗数を戻す。
-  function odds(id,u,lv,misses=0) {
-    const base=85-5*Math.floor(11*lv/(cap(id,u)-1));
-    return Math.min(100,base+20*misses);
-  }
-  function expectedTries(id,u,lv) {
-    let total=1, remaining=1;
-    for(let n=0;n<4;n++) {
-      remaining*=1-odds(id,u,lv,n)/100;
-      total+=remaining;
-    }
-    return total;
-  }
-  // 1段階に必要なゴールドの期待値を旧価格に合わせる。
-  const price=(id,u,lv)=>Math.round(targetCost(id,u,lv)/expectedTries(id,u,lv));
+  // 成功率は現在の強化段階だけで決まる。各段階の1回あたりの費用は旧版のまま。
+  const tier=(id,u,lv)=>Math.min(11,Math.floor(11*lv/(cap(id,u)-1)));
+  const odds=(id,u,lv)=>85-5*tier(id,u,lv);
+  const priceDivisors=[1.15,1.2,1.2625,1.33,1.4025,1.48,1.568125,1.665,1.771375,1.888,2.01928125,2.1655];
+  const price=(id,u,lv)=>Math.round(targetCost(id,u,lv)/priceDivisors[tier(id,u,lv)]);
   function budget() {
     const totals={};
     for(const id of ['all','forge',...CLASSES.map(c=>c.id)]) {
       totals[id]=0;
-      for(const u of options(id))for(let n=0;n<cap(id,u);n++)totals[id]+=price(id,u,n)*expectedTries(id,u,n);
+      for(const u of options(id))for(let n=0;n<cap(id,u);n++)totals[id]+=price(id,u,n)*100/odds(id,u,n);
       totals[id]=Math.round(totals[id]);
     }
     return totals;
@@ -66,16 +56,15 @@ const Training = (() => {
 
   function load(save) {
     save.gold=natural(save.gold);
-    const levels={},misses={};
+    const levels={};
     for (const id of ['all','forge',...CLASSES.map(c=>c.id)]) {
-      levels[id]={}; misses[id]={};
+      levels[id]={};
       for (const u of options(id)) {
         levels[id][u.key]=Math.min(cap(id,u),natural(save.training?.[id]?.[u.key]));
-        misses[id][u.key]=Math.min(4,natural(save.trainingMisses?.[id]?.[u.key]));
       }
     }
     save.training=levels;
-    save.trainingMisses=misses;
+    delete save.trainingMisses; // 旧版の失敗回数は引き継がない
     Relics.load(save);
     Journey.load(save);
     return save;
@@ -154,10 +143,10 @@ const Training = (() => {
     $('trainForge').setAttribute('aria-pressed',scope==='forge');
     $('trainCommon').setAttribute('aria-pressed',scope==='all');
     $('trainJob').setAttribute('aria-pressed',scope===job);
-    $('trainIntro').textContent=target+'が対象。失敗してもレベルは下がらず、同じ項目の成功率が上がります。最大5回で成功します。';
+    $('trainIntro').textContent=target+'が対象。毎回、表示された成功率で抽選します。失敗してもレベルと成功率は変わりません。';
     $('trainList').innerHTML=options(scope).map((u,i)=>{
       const lv=SAVE.training[scope][u.key], max=cap(scope,u), cost=price(scope,u,lv);
-      const rate=odds(scope,u,lv,SAVE.trainingMisses[scope][u.key]);
+      const rate=odds(scope,u,lv);
       return `<button type="button" data-up="${i}" aria-pressed="false" style="--tone:${u.color||Art.accent(job)}" ${lv===max?'disabled':''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${marks[u.icon]}"/></svg>
         <span class="train-stat"><b>${u.name}</b><span>Lv.${lv} / ${max}</span>
@@ -177,23 +166,20 @@ const Training = (() => {
     const lv=SAVE.training[scope][u.key], cost=price(scope,u,lv);
     selected=u;
     for(const el of $('trainList').children) el.setAttribute('aria-pressed',el===button);
-    const misses=SAVE.trainingMisses[scope][u.key],rate=odds(scope,u,lv,misses);
-    $('trainInfo').textContent=u.name+'　'+preview(u,lv)+' → '+preview(u,lv+1)+
-      (rate===100?'　成功確定':'\n失敗しても '+money(cost)+' を消費します');
+    const rate=odds(scope,u,lv);
+    $('trainInfo').textContent=u.name+'　'+preview(u,lv)+' → '+preview(u,lv+1)+'\n失敗しても '+money(cost)+' を消費します';
     $('trainBuy').disabled=cost>SAVE.gold || lv>=cap(scope,u);
-    $('trainBuy').textContent=cost>SAVE.gold ? 'あと '+money(cost-SAVE.gold)+' 必要' : money(cost)+(rate===100?' で確実に強化':' で挑戦（'+rate+'%）');
+    $('trainBuy').textContent=cost>SAVE.gold ? 'あと '+money(cost-SAVE.gold)+' 必要' : money(cost)+' で挑戦（'+rate+'%）';
   }
   function attempt(id,u) {
     if (!options(id).includes(u)) return;
-    const lv=SAVE.training[id][u.key], misses=SAVE.trainingMisses[id];
+    const lv=SAVE.training[id][u.key];
     if (lv>=cap(id,u)) return;
     const cost=price(id,u,lv);
     if (SAVE.gold<cost) return;
-    const rate=odds(id,u,lv,misses[u.key]);
-    const success=rate===100 || Math.random()<rate/100;
+    const success=Math.random()<odds(id,u,lv)/100;
     SAVE.gold-=cost;
     if (success) SAVE.training[id][u.key]++;
-    misses[u.key]=success?0:misses[u.key]+1;
     return {success,lv:SAVE.training[id][u.key],cost,saved:writeSave()};
   }
   function buy() {
@@ -203,9 +189,8 @@ const Training = (() => {
     if(!outcome)return;
     const {success,lv,saved,cost}=outcome;
     balance();
-    const next=success?0:odds(scope,u,lv,SAVE.trainingMisses[scope][u.key]);
     const msg=success ? u.name+' 強化成功　Lv.'+lv+'（'+value(u,lv)+'）' :
-      u.name+' 強化失敗　−'+money(cost)+'　'+(next===100?'次回は成功確定':'次回の成功率 '+next+'%');
+      u.name+' 強化失敗　−'+money(cost)+'　成功率 '+odds(scope,u,lv)+'%';
     list(msg+(saved?'':'　端末に保存できません。今回のみ有効です。'));
     if(success) {
       sfx('lvl');
