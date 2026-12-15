@@ -136,8 +136,10 @@ def crack(c, i, at=.0, gain=.62):
     c.layer('wood-twigs-break-0'+str(i%2+1), gain, .49, [.055,.42][i%2], at, hi=6200, length=.29)
 
 
-def strike(c, i, at=0, gain=.82, speed=1):
-    c.layer('sword-clash-0'+str([1,2,5][i]), gain, speed*.55, .016, at, hi=7400)
+def strike(c, i, at=0, gain=.82, speed=1, *, muted=False):
+    # Short contact for combos: stop the ring before the next hit or crit arrives.
+    c.layer('sword-clash-0'+str([1,2,5][i]), gain, speed*.55, .016, at,
+            hi=3200 if muted else 7400, length=.132 if muted else None)
 
 
 def attack(c, key, i):
@@ -163,19 +165,19 @@ def attack(c, key, i):
     elif key == 'smash':
         swing(c,i,1.3)
         c.body(.046,.84,95*speed)
-        c.layer('metal-hammer-hit-02',.78,.91*speed,0,.044,hi=4700)
+        c.layer('metal-hammer-hit-02',.56,.83*speed,0,.044,hi=2750,length=.17)
         c.layer('rock0',.6,1.34,.35,.056)
     elif key == 'stab':
         swing(c,i,1.57)
         c.layer('seax-unsheathe-02',.73,1.41,.09,.046,lo=240)
         c.layer('arrow-feathers-01',.58,1.46,.073,.075)
-        strike(c,i,.096,.38,1.22)
+        strike(c,i,.096,.24,1.14,muted=True)
     elif key == 'iai':
-        c.layer('seax-unsheathe-01',.88,1,.088)
+        c.layer('seax-unsheathe-01',.72,1,.088,hi=4100,length=.2)
         swing(c,i,1.31)
-        strike(c,i,.024,.74)
-        c.layer('metal-hammer-hit-01',.26,speed*.73,0,.03,lo=440)
-        c.resonate(.034,1350*speed,.44,.14)
+        strike(c,i,.024,.38,muted=True)
+        c.body(.031,.48,148*speed,.043)
+        c.resonate(.034,830*speed,.18,.1,(1,1.51,2.02))
     elif key == 'flask':
         cloth(c,i,.61)
         c.layer('water-vial-fill-01',.63,1.51,.18+i*.3,.012,lo=240)
@@ -212,11 +214,10 @@ def impact(c, key, i):
         c.layer('fire13',1,.83*speed,.022,hi=2100)
         c.layer('magic5',.5,.45,.3+i*.1,lo=120,hi=2700,reverse=True)
     elif key == 'critical':
-        strike(c,i,0,.91)
-        crack(c,i,.012,.98)
+        strike(c,i,0,.43,muted=True)
+        crack(c,i,.012,.64)
         c.layer('rock0',.69,1.5,.42,.015)
-        c.body(.006,.99,98)
-        c.layer('metal-hammer-hit-01',.24,.53,at=.023)
+        c.body(.006,1.1,108)
 
 
 def vanish(c, key, i):
@@ -256,7 +257,7 @@ def skill(c,key):
         crack(c,1,.32,.26)
     elif key == 'archon':
         c.layer('fire12',.8,1,hi=2600)
-        c.layer('magic3',.68,.62,.11,.056,attack=.053)
+        c.layer('magic3',.42,.62,.11,.056,hi=1100,attack=.053,release=.42)
         c.layer('magic1',.43,.46,.23,.29,attack=.16)
         c.resonate(.26,392,1.35,.28)
         c.resonate(.45,589,1.16,.21)
@@ -269,30 +270,31 @@ def skill(c,key):
             c.resonate(impact_at,[1240,1846,1570][i],.45,.23)
         c.layer('magic4',.31,.69,.19,.2,attack=.09)
     elif key == 'chain':
-        c.layer('paralyzer-discharge-02',.85,.58,.39,length=.32)
+        c.layer('paralyzer-discharge-02',.65,.58,.39,hi=4100,length=.22)
         for i in range(3):
             c.layer('fire11',.8-.11*i,1.44-.19*i,.065,[.014,.11,.254][i])
         c.body(.088,1,103,.12)
         c.layer('fire16',.93,.86,.25,.107)
         c.layer('rock0',.48,.57,.4,.25,hi=1200)
     elif key == 'sanctuary':
-        c.layer('metal-hammer-hit-02',.72,.62)
+        c.layer('metal-hammer-hit-02',.38,.59,hi=2000,length=.21)
         c.layer('fire10',.96,.82,.47,.01,hi=1800)
-        c.layer('magic3',.35,.51,.1,.1,attack=.06)
+        c.layer('magic3',.24,.51,.1,.1,hi=950,attack=.06,release=.45)
         for i,hz in enumerate([294,440,588]):
-            c.resonate(.042+.08*i,hz,1.46,.36-.059*i)
+            c.resonate(.042+.08*i,hz,.97,.32-.055*i,(1,2.01,3.02))
     elif key == 'shadow':
         swing(c,1,1.46)
-        c.layer('magic5',.55,.56,.09,hi=2100,reverse=True,attack=.024,length=.69)
+        c.layer('magic5',.5,.56,.09,hi=1550,reverse=True,attack=.024,length=.61)
         c.layer('fire19',1,.82,.022,.04,hi=2100)
         c.layer('fire7',.71,.8,.019,.184)
         c.layer('seax-sheathe-01',.48,.79,.12,.2)
     elif key == 'raiko':
         swing(c,2,1.28)
-        c.layer('paralyzer-discharge-02',.52,.44,.18,length=.29)
-        strike(c,1,.038,.72)
+        c.layer('paralyzer-discharge-02',.36,.44,.18,hi=3700,length=.17)
+        strike(c,1,.038,.33,muted=True)
         c.layer('fire17',.94,1.11,.05,.074)
-        c.layer('metal-hammer-hit-01',.49,.68,at=.08)
+        c.body(.067,.73,106,.088)
+        c.layer('rock0',.48,.93,.32,.12,hi=1400,length=.52,release=.24)
         c.layer('seax-sheathe-02',.68,1.1,.56,.48)
     elif key == 'frostfog':
         c.layer('vial-glass-uncork-01',.7,.84)
@@ -316,21 +318,23 @@ def event(c,key,i):
         c.layer('fire16',1,.76,.31,.05)
         c.body(.052,.95,83,.166)
         if falling:
-            c.layer('rock0',.78,.92,.26,.38)
-            c.layer('soil-steps-01',.41,.49,.13,.49)
-            c.layer('metal-hammer-hit-02',.4,.89,at=.392)
+            c.layer('rock0',.78,.92,.26,.38,hi=1750,length=1.16,release=.38)
+            c.layer('soil-steps-01',.38,.49,.13,.49,hi=2150)
+            c.layer('metal-hammer-hit-02',.18,.77,at=.392,hi=1900,length=.19)
         elif key=='rage':
             c.layer('fire19',.95,.67,.0,.13)
-            c.layer('metal-fork-scrape-02',.48,.29,.21,.145,hi=1800)
+            c.layer('rock0',.47,.68,.23,.086,hi=900,length=.43,reverse=True,attack=.12)
             c.body(.297,.91,128,.135)
         else:
-            c.layer('metal-hammer-hit-02',.77,.51,at=.077)
-            c.resonate(.086,123,1.73,.65,(1,1.46,2.06,3.61,5.5))
+            c.layer('metal-hammer-hit-02',.44,.51,at=.077,hi=1750,length=.25)
+            c.resonate(.086,123,1.1,.58,(1,1.46,2.06,3.61))
     elif key=='warning':
-        c.layer('metal-knife-scrape-03',.9,.75,0,lo=460,hi=5000,attack=.012)
-        c.layer('fire8',.83,.88,.026,.025)
-        c.resonate(.025,539,.52,.48)
-        c.resonate(.124,806,.49,.36)
+        # Two rising drum strokes carry the warning on both headphones and phone speakers.
+        c.layer('fire8',.68,.88,.026,.02,hi=2800,length=.57,release=.24)
+        for at, pitch, gain in [(0,179,.82),(.132,269,1)]:
+            c.body(at,gain,pitch,.047)
+            c.layer('wood-bowl-spoon-04',gain*.38,pitch/370,at=at,hi=1520,length=.115)
+            c.resonate(at+.008,pitch*3,.24,gain*.34,(1,1.5,2.02))
     elif key=='wave':
         c.layer('quiver-leather-squeeze-02',.73,1,.54)
         c.layer('boots-leather-jump-01',.84,.74,.037,.035)

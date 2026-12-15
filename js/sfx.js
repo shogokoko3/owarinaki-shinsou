@@ -18,7 +18,7 @@ const SoundEffects = (() => {
     return seed / 4294967296; // 戦闘・ドロップと独立した乱数
   }
   async function read(file) {
-    const res = await fetch('audio/dungeon.' + file + '?v=hall1');
+    const res = await fetch('audio/dungeon.' + file + '?v=hall2');
     if (!res.ok) throw new Error(String(res.status));
     return file === 'json' ? res.json() : res.arrayBuffer();
   }
