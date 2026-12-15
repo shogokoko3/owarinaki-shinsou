@@ -342,7 +342,7 @@
     </nav>
     <p id="trainIntro"></p>
     <div id="trainList"></div>
-    <p class="train-help">失敗するたびに成功率が20ポイントずつ上がります（上限100%）。成功すると次の段階の基本確率に戻ります。鍛造の「絆」はLv.30で参戦する2体が対象です。</p>
+    <p class="train-help">失敗時もゴールドを消費します。何回挑戦しても成功は保証されません。鍛造の「絆」はLv.30で参戦する2体が対象です。</p>
     <p class="train-help">ウェーブ突破でゴールドを獲得。各職業で区域と試練を初めて突破すると追加報酬があります。戦闘不能時は装備と所持品も換金します。再開時の引き継ぎ品は対象外です。</p>
   </div>
   <footer>
@@ -381,13 +381,13 @@
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=echo1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=treasure1', () => typeof Relics !== 'undefined'],
-    ['js/training.js?v=treasure1', () => typeof Training !== 'undefined'],
+    ['js/training.js?v=roll1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
     ['js/ui.js?v=treasure1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@c5561eebeaff5b84c4c4513332c689b8253d0435/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@ab59077e37f4458fc4c26a1a3d1034d5c08a6823/';
   const integrity = {
     'js/sfx.js?v=hall2': 'sha256-X0nFoBiYdEwo6U5PeV57m4dmHnlylZsKSSkRjr7ph6M=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
@@ -403,7 +403,7 @@
     'js/music.js?v=treasure1': 'sha256-OLuya2GV+tygUIQutrH2qeES2XoY+JY2NLZ3qfXMpdk=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/relics.js?v=treasure1': 'sha256-WvuEy7ECvD5MMMSYRaEWHr3krzzfWeqNlLgsz/CFXpA=',
-    'js/training.js?v=treasure1': 'sha256-ktocdYysnfW1OGuKIx33D+R/44sBuXaYCsqQnsDxlUw=',
+    'js/training.js?v=roll1': 'sha256-n3JTTor6fY0KlwEc+h+yh+sbVgvFTdqSIHRGndYYOuQ=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
     'js/ui.js?v=treasure1': 'sha256-/vL+wKNuJafHzxz0yPq8dCkuT8EvsgOQ4c2ujRU0iwk='
   };
