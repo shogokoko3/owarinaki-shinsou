@@ -1044,6 +1044,7 @@ function useSkill() {
     S.fx.push({ k: 'ring', x: sx, y: sy, R: tr.R * areaM() * 1.15, c: DT[tr.dt].c, t: 0, dur: 0.45 });
   }
   sfx('skill', P.cls.skill.dtype);
+  return true;
 }
 
 // ---------- サブ武器 ----------

@@ -1110,7 +1110,8 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #pauseStats b { font-weight:700; }
 #pauseEvo .evohead { color:#c8dbdf; }
 #pauseEvo .evometer { background:#0a141e99; border-radius:8px; gap:6px; }
-.pause-actions,.pause-options { display:grid; grid-template-columns:1fr 1.2fr; gap:8px; }
+.pause-actions { display:grid; grid-template-columns:1fr 1.2fr; gap:8px; }
+.pause-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 #pause .btn { font:700 14px var(--sans); min-height:46px; padding:7px 3px; border-radius:8px; }
 #pause .btn:not(.primary) { background:#152631; }
 #pause .pause-options .btn { font-size:13px; }

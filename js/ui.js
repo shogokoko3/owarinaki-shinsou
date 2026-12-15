@@ -14,11 +14,13 @@ let selCls = CLS[SAVE.last] ? SAVE.last : 'warrior';
 // ---------- セーブ（この端末のブラウザだけに残る）----------
 function loadSave() {
   // evos: { 職業: { 道のid: 到達した段階 } } / autoSalv: 自動分解する品質（-1 はしない）/ keepUp: 強そうな品は分解しない
-  const def = { mastery: {}, best: {}, evos: {}, bestiary: {}, sound: true, music: true, last: 'warrior', autoSalv: -1, keepUp: true };
+  const def = { mastery: {}, best: {}, evos: {}, bestiary: {}, sound: true, music: true, voice: true, last: 'warrior', autoSalv: -1, keepUp: true };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (s && typeof s === 'object') {
       const o = Object.assign(def, s);
+      // 旧セーブで効果音を消していた端末は、初回のボイスもオフにする。
+      if (typeof s.voice !== 'boolean') o.voice = !!o.sound;
       // 以前の形（到達した道の id の配列）を、1段階目に到達した扱いで読み替える
       for (const k in o.evos) if (Array.isArray(o.evos[k])) o.evos[k] = Object.fromEntries(o.evos[k].map(id => [id, 1]));
       return o;
@@ -34,13 +36,13 @@ function recordMonster(id, defeated = false) {
   // Avoid synchronous storage on every hit. Flush new discoveries immediately.
   if (!prev) writeSave();
 }
-addEventListener('pagehide', () => { if (P) writeSave(); });
+addEventListener('pagehide', () => { Voices.stop(); if (P) writeSave(); });
 function writeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); return true; }
   catch (e) { return false; }
 }
 
-// ---------- BGM・効果音の設定 ----------
+// ---------- BGM・効果音・ボイスの設定 ----------
 // 効果音だけ取得できなかった場合も、BGM・戦闘・操作はそのまま利用できる。
 const SND = {ctx:null, effects:typeof SoundEffects === 'undefined' ? null : SoundEffects};
 function sfx(name,variant) {
@@ -52,6 +54,68 @@ function unlockAudio() {
     if (SND.ctx.state === 'suspended') SND.ctx.resume();
   } catch (e) { SND.ctx = null; }
 }
+// 試聴ページの会話（1）と戦闘（2）を共用。選んだ職業だけを必要になった時に読み込む。
+const Voices = (() => {
+  const cache = new Map();
+  let current = null, serial = 0, lastCast = -Infinity;
+
+  function load(ctx, id, line) {
+    const url = 'voices/' + id + '-' + line + '.wav';
+    if (!cache.has(url)) {
+      const request = fetch(url).then(r => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.arrayBuffer();
+      }).then(data => ctx.decodeAudioData(data)).catch(() => {
+        cache.delete(url); // 回線復帰後、次の操作で再試行する
+        return null;
+      });
+      cache.set(url, request);
+    }
+    return cache.get(url);
+  }
+  function prepare(id) {
+    lastCast = -Infinity;
+    if (SAVE.voice && SND.ctx && !document.hidden && typeof fetch === 'function') load(SND.ctx, id, 2);
+  }
+  function stop() {
+    serial++; // 読み込み待ちの台詞も取り消す
+    if (!current) return;
+    const {source, gain} = current;
+    current = null;
+    const now = source.context.currentTime;
+    gain.gain.setTargetAtTime(0, now, .005);
+    source.stop(now + .03);
+  }
+  async function play(id, battle = false) {
+    if (!SAVE.voice || document.hidden || (battle && S.t - lastCast < 12)) return;
+    stop();
+    const ctx = SND.ctx, ticket = serial, requestedAt = performance.now();
+    if (!ctx) return;
+    try {
+      const buffer = await load(ctx, id, battle ? 2 : 1);
+      if (!buffer || ticket !== serial || !SAVE.voice || document.hidden || ctx !== SND.ctx) return;
+      // 遅れて届いた戦闘ボイスを別の攻撃やリザルトに重ねない。
+      if (battle && (S.mode !== 'play' || P.cls.id !== id || performance.now() - requestedAt > 700)) return;
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = buffer;
+      gain.gain.value = battle ? .5 : .43;
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.onended = () => {
+        gain.disconnect();
+        if (current?.source === source) current = null;
+      };
+      source.start();
+      current = {source, gain};
+      if (battle) lastCast = S.t;
+    } catch (_) { /* 音声を再生できない環境でもゲームは継続する */ }
+  }
+  return {prepare, play, stop};
+})();
+function activateSkill() {
+  unlockAudio();
+  if (useSkill()) Voices.play(P.cls.id, true);
+}
 function menuMusic() {
   unlockAudio();
   HomeTheme.start();
@@ -59,6 +123,8 @@ function menuMusic() {
 function syncSoundSettings() {
   $('titleMusic').setAttribute('aria-checked', String(SAVE.music));
   $('titleSound').setAttribute('aria-checked', String(SAVE.sound));
+  $('titleVoice').setAttribute('aria-checked', String(SAVE.voice));
+  $('btnVoice').textContent = 'ボイス：' + (SAVE.voice ? 'オン' : 'オフ');
   $('btnMusic').textContent = 'BGM：' + (SAVE.music ? 'オン' : 'オフ');
   $('btnSound').textContent = '効果音：' + (SAVE.sound ? 'オン' : 'オフ');
 }
@@ -85,6 +151,7 @@ function fmtMod(m) {
   return `${d.name} +${v}`;
 }
 function showScreen(name) {
+  Voices.stop();
   $('title').hidden = name !== 'title';
   $('select').hidden = name !== 'select';
   if (name === 'select') $('selectScroll').scrollTop = 0;
@@ -268,6 +335,7 @@ function startGame(id,from=1,rank=0,kind=0) {
   hudCache = {};
   $('moveHint').hidden = movedByTouch;
   newRun(id,from,rank,kind);
+  Voices.prepare(id);
   $('skillName').textContent = P.cls.skill.name;
   $('btnSkill').classList.toggle('long-name', P.cls.skill.name.length > 4);
   renderSubIcons(); markBag();
@@ -510,6 +578,7 @@ function closeEvolve() {
 let giveUpArm = false;
 function openPause() {
   if (!S || S.mode !== 'play') return;
+  Voices.stop();
   S.mode = 'paused'; KEYS.clear(); JOY.on = false;
   const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
   $('pauseStats').innerHTML = [
@@ -529,6 +598,7 @@ function resume() { $('pause').hidden = true; S.mode = 'play'; }
 // ---------- 力尽きたとき ----------
 function onDeath(gaveUp) {
   if (!S || S.mode === 'dead') return;
+  Voices.stop();
   S.mode = 'dead';
   for (const m of ['levelup', 'bag', 'pause', 'evolve']) $(m).hidden = true;
   JOY.on = false;
@@ -604,6 +674,7 @@ function syncOrientation() {
   const notice = $('turnPhone');
   if (landscapePhone.matches) {
     if (notice.open) return;
+    Voices.stop();
     KEYS.clear();
     JOY.on = false;
     INPUT.x = INPUT.y = 0;
@@ -633,7 +704,7 @@ addEventListener('keydown', e => {
   }
   if (S.mode === 'levelup') { if (!e.repeat && /^[1-4]$/.test(k)) choose(+k - 1); return; }
   if (S.mode === 'evolve') { if (k === 'Enter' || k === ' ') { e.preventDefault(); closeEvolve(); } return; }
-  if (S.mode === 'play' && (k === ' ' || e.code === 'KeyK' || e.code === 'KeyJ')) { e.preventDefault(); useSkill(); return; }
+  if (S.mode === 'play' && (k === ' ' || e.code === 'KeyK' || e.code === 'KeyJ')) { e.preventDefault(); activateSkill(); return; }
   if (k === 'Escape' || e.code === 'KeyP') {
     if (S.mode === 'play') openPause(); else if (S.mode === 'paused') resume(); else if (S.mode === 'bag') closeBag();
     return;
@@ -649,6 +720,7 @@ addEventListener('keyup', e => KEYS.delete(e.code));
 addEventListener('blur', () => { KEYS.clear(); JOY.on = false; if (S && S.mode === 'play') openPause(); });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
+  Voices.stop();
   SND.effects?.silence();
   if (S && S.mode === 'play') openPause();
 });
@@ -714,15 +786,17 @@ function init() {
     const b = e.target.closest('.ccard');
     if (!b) return;
     selCls = b.dataset.id;
+    unlockAudio();
     sfx('attack', CLS[selCls].attack.id);
+    Voices.play(selCls);
     renderSelect(false);
     $('classGrid').querySelector('.on').focus({preventScroll:true});
   };
   $('btnGo').onclick = Journey.launch;
   $('btnPause').onclick = () => openPause();
   $('btnBag').onclick = () => openBag('play');
-  $('btnSkill').addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); useSkill(); });
-  $('btnSkill').onclick = e => { if (e.detail === 0) useSkill(); };
+  $('btnSkill').addEventListener('pointerdown', e => { e.preventDefault(); activateSkill(); });
+  $('btnSkill').onclick = e => { if (e.detail === 0) activateSkill(); };
   $('btnResume').onclick = resume;
   $('btnOpenBag').onclick = () => openBag('paused');
   syncSoundSettings();
@@ -730,6 +804,11 @@ function init() {
     SAVE.sound = !SAVE.sound; writeSave(); unlockAudio(); syncSoundSettings();
     if (SAVE.sound) sfx('item');
     else SND.effects?.silence();
+  };
+  $('titleVoice').onclick = $('btnVoice').onclick = () => {
+    SAVE.voice = !SAVE.voice; writeSave(); syncSoundSettings();
+    if (!SAVE.voice) Voices.stop();
+    else if (P) { unlockAudio(); Voices.prepare(P.cls.id); }
   };
   $('titleMusic').onclick = $('btnMusic').onclick = () => {
     SAVE.music = !SAVE.music; writeSave(); syncSoundSettings();
