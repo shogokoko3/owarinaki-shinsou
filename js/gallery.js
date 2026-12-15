@@ -6,7 +6,9 @@ const Gallery = (() => {
   let path=0, stage=1, monster='skelking', lastPaint=-1, actionAt=-5;
   let paths=[], bookIcons=[], iconsReady=false;
   function init(){
-    $('openBook').onclick=$('selectBook').onclick=openBook;
+    $('openBook').onclick=$('selectBook').onclick=$('beastsTab').onclick=()=>openBook(false);
+    $('relicsTab').onclick=()=>openBook(true);
+    for(const b of document.querySelectorAll('[data-relic-book]'))b.onclick=()=>openBook(true);
     $('closeBook').onclick=()=>$('book').close();
     $('bookGrid').onclick=e=>{
       const b=e.target.closest('[data-monster]');
@@ -85,7 +87,14 @@ const Gallery = (() => {
     paths=[...$('classDetail').querySelectorAll('.branches canvas')];
     page(reset?'overview':currentPage);
   }
-  function openBook(){
+  function openBook(relics){
+    $('beastsTab').setAttribute('aria-pressed',!relics);
+    $('relicsTab').setAttribute('aria-pressed',relics);
+    $('bookPage').hidden=$('bookGrid').hidden=relics;
+    $('relicPage').hidden=!relics;
+    if(!$('book').open)$('book').showModal();
+    $('book').scrollTop=0;
+    if(relics){Relics.show();return;}
     Art.sheet('bosses'); Art.sheet('bosses-strike'); Art.sheet('motionF');
     if (!bookIcons.length){
       $('bookGrid').innerHTML=monsters.map(id=>{
@@ -102,7 +111,7 @@ const Gallery = (() => {
       b.dataset.record=n?'✓':n===0?'◆':'';
       b.setAttribute('aria-label',(BOSS_BY_ID[id]||ENEMIES[id]).name+' '+(n?n+'体撃破':n===0?'遭遇済み':'未遭遇'));
     }
-    showMonster(monster);$('book').showModal();$('book').scrollTop=0;
+    showMonster(monster);
   }
   function showMonster(id) {
     monster=id;
@@ -118,6 +127,7 @@ const Gallery = (() => {
     if(t-lastPaint<1/24&&t>=lastPaint)return;
     lastPaint=t;
     if($('book').open){
+      if(!$('relicPage').hidden)return;
       if(Art.reduced.matches)t=0;
       Art.beast($('largeBeast'),monster,t);
       if (!iconsReady) {

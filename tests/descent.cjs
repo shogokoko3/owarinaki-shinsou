@@ -1,7 +1,7 @@
 'use strict';
 // node tests/descent.cjs [--battle]  ブラウザのセーブを使わず、ゲーム本体と同じ戦闘関数を検証する。
 const fs=require('node:fs'),path=require('node:path');
-const source=['data','descent','core','training','allies','music','soundtrack'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
+const source=['data','descent','relics','core','training','allies','music','soundtrack'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
 const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
 const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function choiceHtml'));
 const test=fs.readFileSync(__filename,'utf8').replaceAll('\r','').split('// BODY\n').pop();
@@ -202,6 +202,10 @@ for(const {id} of CLASSES){
 console.log('8 jobs, 100 waves, W101/105, trials, saves and non-duplicate payouts OK');
 if(!process.argv.includes('--battle'))return;
 const sample=process.argv.includes('--trials'),samples=[];
+// 出現した実際の敵のウェーブを使い、珍しい秘宝の短時間の偏りをならす。
+let expectedDrops=0;
+const realDrop=Relics.roll;
+Relics.roll=f=>{expectedDrops+=Relics.chance(f);return realDrop(f);};
 for(const {id} of CLASSES){
   SAVE=empty();
   const full=Number(process.argv[3]||0);
@@ -209,6 +213,7 @@ for(const {id} of CLASSES){
   for(const key of ['all','forge',id])for(const u of Training.options(key))
     SAVE.training[key][u.key]=Math.round(Training.cap(key,u)*full);
   function play(f,n,k=0){
+  expectedDrops=0;
   const before=SAVE.gold;
   newRun(id,f,n,k);
   const startLevel=P.lv;
@@ -247,7 +252,7 @@ for(const {id} of CLASSES){
   }
   const sale=Training.settle(false);
   const seconds=S.t+Math.max(0,Math.min(90,P.lv)-startLevel)*3+swaps*4+25;
-  if(n) samples.push({id,f,n,k,seconds,net:SAVE.gold-before,sale:sale.total,clear:S.mode==='gate'});
+  if(n) samples.push({id,f,n,k,seconds,expectedDrops,kills:S.kills,net:SAVE.gold-before,sale:sale.total,clear:S.mode==='gate'});
   else console.log(id,S.mode,'W',S.floor,'Lv',P.lv,'sec',Math.round(S.t),'wave',S.bounty,'sale',sale.total,'swaps',swaps,'G/h',Math.round((SAVE.gold-before)*3600/seconds));
   }
   play(1,0);
@@ -267,4 +272,9 @@ if(sample){
   for(const k of [0,1,2])summary(samples.filter(s=>s.k===k));
   for(const n of [1,10,20])summary(samples.filter(s=>s.n===n));
   summary(samples);
+  const hours=samples.reduce((s,row)=>s+row.seconds,0)/3600;
+  const hourly=key=>samples.reduce((s,row)=>s+row[key],0)/hours;
+  const needed=Array.from({length:24},(_,i)=>24/(i+1)).reduce((a,b)=>a+b,0);
+  console.log('Trial kills/h',Math.round(hourly('kills')),'expected relics/h',hourly('expectedDrops').toFixed(4),
+    'estimated hours to 24',Math.round(needed/hourly('expectedDrops')));
 }

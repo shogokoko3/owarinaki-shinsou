@@ -30,16 +30,32 @@ const Training = (() => {
   const options = id => id==='all' ? common : id==='forge'?forge:[unique[id],...specialties];
   const cap = (id,u) => u.max || (id==='all' ? 10 : 6);
   // 導入の能力は数戦で入手できる。鍛造と職業の奥義は別の曲線で積み上げる。
-  function price(id,u,lv) {
+  function targetCost(id,u,lv) {
     if(id==='forge') return Math.round(200+25*lv+1.95*lv**2);
     if(u.max===60) return Math.round(160+24*lv+4.7*lv**2);
     return u.base ? u.base*(1+lv*3) : (id==='all'?40:35)+20*lv*(lv+3);
   }
+  // 成功率は強化先ごとに独立。最難関でも5回目に確定し、成功後にだけ失敗数を戻す。
+  function odds(id,u,lv,misses=0) {
+    const base=85-5*Math.floor(11*lv/(cap(id,u)-1));
+    return Math.min(100,base+20*misses);
+  }
+  function expectedTries(id,u,lv) {
+    let total=1, remaining=1;
+    for(let n=0;n<4;n++) {
+      remaining*=1-odds(id,u,lv,n)/100;
+      total+=remaining;
+    }
+    return total;
+  }
+  // 1段階に必要なゴールドの期待値を旧価格に合わせる。
+  const price=(id,u,lv)=>Math.round(targetCost(id,u,lv)/expectedTries(id,u,lv));
   function budget() {
     const totals={};
     for(const id of ['all','forge',...CLASSES.map(c=>c.id)]) {
       totals[id]=0;
-      for(const u of options(id))for(let n=0;n<cap(id,u);n++)totals[id]+=price(id,u,n);
+      for(const u of options(id))for(let n=0;n<cap(id,u);n++)totals[id]+=price(id,u,n)*expectedTries(id,u,n);
+      totals[id]=Math.round(totals[id]);
     }
     return totals;
   }
@@ -50,14 +66,17 @@ const Training = (() => {
 
   function load(save) {
     save.gold=natural(save.gold);
-    const levels={};
+    const levels={},misses={};
     for (const id of ['all','forge',...CLASSES.map(c=>c.id)]) {
-      levels[id]={};
+      levels[id]={}; misses[id]={};
       for (const u of options(id)) {
         levels[id][u.key]=Math.min(cap(id,u),natural(save.training?.[id]?.[u.key]));
+        misses[id][u.key]=Math.min(4,natural(save.trainingMisses?.[id]?.[u.key]));
       }
     }
     save.training=levels;
+    save.trainingMisses=misses;
+    Relics.load(save);
     Journey.load(save);
     return save;
   }
@@ -67,6 +86,7 @@ const Training = (() => {
     for (const id of ['all','forge',clsId]) for (const u of options(id)) {
       result[u.key]=u.step*SAVE.training[id][u.key];
     }
+    Relics.apply(result);
     return result;
   }
   function summary(clsId) {
@@ -75,6 +95,7 @@ const Training = (() => {
       const lv=SAVE.training[id][u.key];
       if (lv) effects.push(u.name+' '+value(u,lv));
     }
+    for(const [,label] of Relics.earned())effects.push('秘宝 '+label);
     return effects.length ? '<h4>育成による追加効果</h4><p class="train-effects">'+effects.join(' ・ ')+'</p>' : '';
   }
   const salePrice = it => it.inherited?0:Math.round([6,10,17,30,55][it.rar]*(1+.025*Math.min(70,(it.fl||1)-1)));
@@ -133,20 +154,21 @@ const Training = (() => {
     $('trainForge').setAttribute('aria-pressed',scope==='forge');
     $('trainCommon').setAttribute('aria-pressed',scope==='all');
     $('trainJob').setAttribute('aria-pressed',scope===job);
-    $('trainIntro').textContent=scope==='forge'?'全職業の最終値を強化。絆はLv.30で参戦する2体が対象です。':target+'に永続的な効果があります。';
+    $('trainIntro').textContent=target+'が対象。失敗してもレベルは下がらず、同じ項目の成功率が上がります。最大5回で成功します。';
     $('trainList').innerHTML=options(scope).map((u,i)=>{
       const lv=SAVE.training[scope][u.key], max=cap(scope,u), cost=price(scope,u,lv);
+      const rate=odds(scope,u,lv,SAVE.trainingMisses[scope][u.key]);
       return `<button type="button" data-up="${i}" aria-pressed="false" style="--tone:${u.color||Art.accent(job)}" ${lv===max?'disabled':''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${marks[u.icon]}"/></svg>
         <span class="train-stat"><b>${u.name}</b><span>Lv.${lv} / ${max}</span>
           <span class="train-bar" aria-hidden="true">${Array.from({length:Math.min(max,20)},(_,j)=>j<Math.floor(lv*Math.min(max,20)/max)?'<i class="filled"></i>':'<i></i>').join('')}</span>
           <span class="train-gain">${preview(u,lv)}${lv<max?' → <b>'+preview(u,lv+1)+'</b>':''}</span>
         </span>
-        <strong class="${cost>SAVE.gold&&lv<max?'short':''}">${lv===max?'最大':money(cost)}</strong>
+        <strong class="${cost>SAVE.gold&&lv<max?'short':''}">${lv===max?'最大':money(cost)+'<small>成功 '+rate+'%</small>'}</strong>
       </button>`;
     }).join('');
     selected=null;
-    $('trainInfo').textContent=message || '強化は次の冒険から反映されます。';
+    $('trainInfo').textContent=message || '成功した強化は次の冒険から反映されます。';
     $('trainBuy').disabled=true;
     $('trainBuy').textContent=options(scope).every(u=>SAVE.training[scope][u.key]>=cap(scope,u))?'すべて最大レベルです':'強化する項目を選択';
   }
@@ -155,22 +177,40 @@ const Training = (() => {
     const lv=SAVE.training[scope][u.key], cost=price(scope,u,lv);
     selected=u;
     for(const el of $('trainList').children) el.setAttribute('aria-pressed',el===button);
-    $('trainInfo').textContent=u.name+'　'+preview(u,lv)+' → '+preview(u,lv+1);
+    const misses=SAVE.trainingMisses[scope][u.key],rate=odds(scope,u,lv,misses);
+    $('trainInfo').textContent=u.name+'　'+preview(u,lv)+' → '+preview(u,lv+1)+
+      (rate===100?'　成功確定':'\n失敗しても '+money(cost)+' を消費します');
     $('trainBuy').disabled=cost>SAVE.gold || lv>=cap(scope,u);
-    $('trainBuy').textContent=cost>SAVE.gold ? 'あと '+money(cost-SAVE.gold)+' 必要' : money(cost)+' で強化する';
+    $('trainBuy').textContent=cost>SAVE.gold ? 'あと '+money(cost-SAVE.gold)+' 必要' : money(cost)+(rate===100?' で確実に強化':' で挑戦（'+rate+'%）');
+  }
+  function attempt(id,u) {
+    if (!options(id).includes(u)) return;
+    const lv=SAVE.training[id][u.key], misses=SAVE.trainingMisses[id];
+    if (lv>=cap(id,u)) return;
+    const cost=price(id,u,lv);
+    if (SAVE.gold<cost) return;
+    const rate=odds(id,u,lv,misses[u.key]);
+    const success=rate===100 || Math.random()<rate/100;
+    SAVE.gold-=cost;
+    if (success) SAVE.training[id][u.key]++;
+    misses[u.key]=success?0:misses[u.key]+1;
+    return {success,lv:SAVE.training[id][u.key],cost,saved:writeSave()};
   }
   function buy() {
     const u=selected;
-    if (!u || !$('training').open || !options(scope).includes(u)) return;
-    const lv=SAVE.training[scope][u.key], cost=price(scope,u,lv);
-    if (lv>=cap(scope,u) || SAVE.gold<cost) return;
-    SAVE.gold-=cost;
-    SAVE.training[scope][u.key]=lv+1;
-    const saved=writeSave();
+    if (!u || !$('training').open) return;
+    const outcome=attempt(scope,u);
+    if(!outcome)return;
+    const {success,lv,saved,cost}=outcome;
     balance();
-    list(saved ? u.name+'を強化しました　Lv.'+(lv+1)+'（'+value(u,lv+1)+'）' : '端末に保存できません。今回のみ有効です。');
-    sfx('lvl');
-    if (!$('select').hidden) {renderDetail(false);renderTypeChart();}
+    const next=success?0:odds(scope,u,lv,SAVE.trainingMisses[scope][u.key]);
+    const msg=success ? u.name+' 強化成功　Lv.'+lv+'（'+value(u,lv)+'）' :
+      u.name+' 強化失敗　−'+money(cost)+'　'+(next===100?'次回は成功確定':'次回の成功率 '+next+'%');
+    list(msg+(saved?'':'　端末に保存できません。今回のみ有効です。'));
+    if(success) {
+      sfx('lvl');
+      if (!$('select').hidden) {renderDetail(false);renderTypeChart();}
+    }
   }
   function init() {
     balance();
@@ -194,5 +234,5 @@ const Training = (() => {
     };
     $('trainBuy').onclick=buy;
   }
-  return { load, init, bonuses, summary, estimate, settle, result, budget, price, options, cap, balance };
+  return { load, init, bonuses, summary, estimate, settle, result, budget, price, odds, attempt, options, cap, balance };
 })();

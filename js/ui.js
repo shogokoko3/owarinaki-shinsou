@@ -153,6 +153,7 @@ function fmtMod(m) {
 }
 function showScreen(name) {
   Voices.stop();
+  $('relicNotice').hidden = true;
   $('title').hidden = name !== 'title';
   $('select').hidden = name !== 'select';
   if (name === 'select') $('selectScroll').scrollTop = 0;
@@ -591,6 +592,7 @@ function openPause() {
   $('pauseEvo').innerHTML = (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
   giveUpArm = false; $('btnGiveUp').textContent = '冒険をあきらめる';
+  Relics.link($('pauseRelics'));
   $('pause').hidden = false;
   $('pauseBody').scrollTop = 0;
 }
@@ -642,6 +644,7 @@ function showOver(o) {
     <details class="fold"><summary>熟練度の内訳</summary>
       <div class="gain-list"><span>ウェーブ突破 <b>+${S.gainFloors}</b></span><span>ボス撃破 <b>+${S.gainBoss}</b></span><span>最後のウェーブの進行 <b>+${o.partial}</b></span></div>
     </details>`;
+  Relics.link($('overRelics'));
   Training.result(o.sale,o.gaveUp);
   if (!o.saved) $('saleTotal').insertAdjacentHTML('beforeend','<p>この端末に保存できません。</p>');
   const retry=Journey.retry();
@@ -756,7 +759,7 @@ function frame(now) {
     if (S.mode !== 'title') draw();
     if (P && S.mode !== 'title' && !$('hud').hidden) updateHUD();
     if ($('training').open) paintHero($('trainHero'),selCls,now/1000);
-    else if (S.mode === 'title') Gallery.draw(now / 1000);
+    else if (S.mode === 'title' || $('book').open) Gallery.draw(now / 1000);
     if (!$('over').hidden) paintHero($('resultHero'),P.cls.id,now/1000,P.evo,P.evoS);
     if (S.mode === 'evolve' && P && P.evo) paintHero($('evoTo'), P.cls.id, now / 1000, P.evo, P.evoS);
   }
@@ -773,6 +776,7 @@ function init() {
   landscapePhone.addEventListener('change', syncOrientation);
   $('turnPhone').addEventListener('cancel', e => e.preventDefault());
   initDemo();
+  Relics.init();
   Gallery.init();
   showScreen('title');
   syncOrientation();

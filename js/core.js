@@ -40,7 +40,7 @@ function freshState(mode) {
     isBoss: false, boss: null, bossSpawned: false, breakT: 0, breakMax: 1, flash: 0,
     enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], allies: [], decor: [], hz: [], bossSeen: [],
     theme: THEMES[0], cam: { x: ROOM / 2, y: ROOM / 2 }, shake: 0, spawnT: 1, pending: 0,
-    reward: null, gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
+    relicDrops: [], reward: null, gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
   };
 }
 
@@ -698,6 +698,7 @@ function kill(e, dtype) {
   if (e.dead) return;
   e.dead = true;
   recordMonster(e.id, true);
+  Relics.roll(S.floor);
   if (S.fx.length < 115 || e.boss) {
     S.fx.push({ k:'vanish', id:e.id, x:e.x,y:e.y, r:e.r,boss:e.boss, c:e.def.c, left:P.x<e.x,
       t:0, dur:e.boss ? .8 : .29 });

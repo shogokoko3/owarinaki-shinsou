@@ -459,7 +459,6 @@ function bgmPlay(id) {
   const now = o.c.currentTime;
   o.delay.delayTime.setValueAtTime(60 / sg.bpm * 0.75, now);
   Object.assign(BGM, { sg, grp: bgmGroup(o, sg, 0), step: 0, nextT: now + (sg.fury && !audition() ? .16 : .08), rage: false, lvl: -1 });
-  if (SAVE.music && id !== 'gate') toast('♪ ' + sg.title, '#c9b6ff');
 }
 function bgmRage(active = true) { if (BGM.sg?.fury) BGM.rage = active; }
 function bgmStop(fade = 1, win = false) {
