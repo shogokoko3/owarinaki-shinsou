@@ -1,5 +1,5 @@
 'use strict';
-// node tests/descent.cjs [--battle]  ブラウザのセーブを使わず、ゲーム本体と同じ戦闘関数を検証する。
+// node tests/descent.cjs [--battle 0|--pace]  ブラウザのセーブを使わず、ゲーム本体と同じ戦闘関数を検証する。
 const fs=require('node:fs'),path=require('node:path');
 const source=['data','descent','relics','core','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
 const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
@@ -168,6 +168,7 @@ function step(){
     S.seals=S.hunted=S.floorKills=S.quota;S.floorT=S.quota;checkFloor(.01);
   }
   assert.equal(S.cleared,S.floor);
+  assert.equal(S.breakMax,S.isBoss?2:1);
   const after=SAVE.gold;
   assert.equal(Journey.reward(S.isBoss),0);assert.equal(SAVE.gold,after);
   checkFloor(5);
@@ -208,9 +209,15 @@ for(const {id} of CLASSES){
   assert.equal(S.mode,'gate');assert.equal(Journey.highest(id),101);
   const player=P;
   $('gateNext').onclick();
+  assert.equal(S.spawnT,1.2);
+  assert.equal(S.phase.pace.enemyXp,1);
+  for(let f=101;f<=200;f++){
+    const {k,quota}=Descent.phase(f);
+    assert.equal(quota,{n:145,p:145,r:170,b:65,h:12,s:48}[k]);
+  }
   assert.equal(S.floor,101);assert.equal(P,player);assert.equal(S.allies.length,2);assert.equal(P.evoS,5);
   assert.equal(P.subs.length,1);assert.equal(P.upN[UPGRADES[0].id],1);
-  clearWave();checkFloor(5);
+  clearWave();assert.equal(S.breakMax,3);checkFloor(5);
   beginWave(105);spawnBoss();assert(S.boss.def);
   SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
   assert.equal(SAVE.journeys[id].record,101);
@@ -238,15 +245,18 @@ for(const {id} of CLASSES){
   assert.equal(SAVE.journeys[id].record,101);
 }
 console.log('8 jobs, W1 only, old saves, 100 waves, W101/105, trials and non-duplicate payouts OK');
-if(!process.argv.includes('--battle'))return;
-const sample=process.argv.includes('--trials'),samples=[];
+const paceCheck=process.argv.includes('--pace');
+if(!paceCheck&&!process.argv.includes('--battle'))return;
+const sample=!paceCheck&&process.argv.includes('--trials'),samples=[];
+const levels=paceCheck?[0,.25,.5,1]:[Number(process.argv[3]||0)], arrivals=[];
 // 出現した実際の敵のウェーブを使い、珍しい秘宝の短時間の偏りをならす。
 let expectedDrops=0;
 const realDrop=Relics.roll;
 Relics.roll=f=>{expectedDrops+=Relics.chance(f);return realDrop(f);};
-for(const {id} of CLASSES){
+for(const full of levels)for(const {id} of CLASSES){
   SAVE=empty();
-  const full=Number(process.argv[3]||0);
+  // 職業ごとに同じ乱数列で育成段階を比較する。
+  if(paceCheck)seed=87631+CLASSES.indexOf(CLS[id])*709;
   if(full>0)SAVE.mastery[id]=100000;
   for(const key of ['all','forge',id])for(const u of Training.options(key))
     SAVE.training[key][u.key]=Math.round(Training.cap(key,u)*full);
@@ -255,7 +265,9 @@ for(const {id} of CLASSES){
   const before=SAVE.gold;
   newRun(id,n?{floor:f,rank:n,kind:k}:null);
   const startLevel=P.lv;
-  let swaps=0;
+  let swaps=0,arrival=null;
+  // 操作のためにゲーム内の時計が止まる時間も見込む。Lv.91以降の成長は自動。
+  const elapsed=()=>S.t+Math.max(0,Math.min(90,P.lv)-startLevel)*3+swaps*4+25;
   for(let i=0;i<30*5400 && S.mode==='play';i++){
     const a=S.t*1.35,r=132;
     INPUT.x=1100+Math.cos(a)*r-P.x;INPUT.y=1100+Math.sin(a)*r-P.y;
@@ -267,6 +279,10 @@ for(const {id} of CLASSES){
     }
     if(i%6===0)useSkill();
     update(1/30);
+    if(paceCheck && !arrival && S.floor===Descent.end) {
+      arrival=Math.round(elapsed());
+      arrivals.push(arrival);
+    }
     if(S.mode!=='play')break;
     while(S.pending>0){
       S.pending--;const lv=P.lv-S.pending;
@@ -289,8 +305,9 @@ for(const {id} of CLASSES){
     if(S.floorT>240)break;
   }
   const sale=Training.settle(false);
-  const seconds=S.t+Math.max(0,Math.min(90,P.lv)-startLevel)*3+swaps*4+25;
-  if(n) samples.push({id,f,n,k,seconds,expectedDrops,kills:S.kills,net:SAVE.gold-before,sale:sale.total,clear:S.mode==='gate'});
+  const seconds=elapsed();
+  if(paceCheck)console.log(id,full,'W',S.floor,'to W100 (s)',arrival,'total (s)',Math.round(seconds));
+  else if(n) samples.push({id,f,n,k,seconds,expectedDrops,kills:S.kills,net:SAVE.gold-before,sale:sale.total,clear:S.mode==='gate'});
   else console.log(id,S.mode,'W',S.floor,'Lv',P.lv,'sec',Math.round(S.t),'wave',S.bounty,'sale',sale.total,'swaps',swaps,'G/h',Math.round((SAVE.gold-before)*3600/seconds));
   }
   play(1,0);
@@ -301,6 +318,13 @@ for(const {id} of CLASSES){
       play(f,n,k);
     }
   }
+}
+if(paceCheck){
+  const avg=arrivals.reduce((a,b)=>a+b,0)/arrivals.length;
+  console.log('W100 arrivals',arrivals.length,'/',levels.length*CLASSES.length,
+    'min/mean/max (s)',Math.min(...arrivals),Math.round(avg),Math.max(...arrivals));
+  assert(arrivals.length>=CLASSES.length*2);
+  assert(avg>=23*60 && avg<=27*60,'Expected about 25 minutes to enter W100');
 }
 if(sample){
   function summary(list){
