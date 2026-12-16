@@ -276,7 +276,7 @@ const Friends = (() => {
     // 未処理の申請や交換がある場合は、ホームでボタンに印を付ける。
     async function checkInbox(){
       const s=config();
-      if(!s||busy||document.hidden||$('title').hidden||$('friends').open)return;
+      if(!s||busy||document.hidden||($('title').hidden&&$('home').hidden)||$('friends').open)return;
       if(s.pending){$('openFriends').classList.add('waiting');return;}
       try{
         const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',

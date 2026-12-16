@@ -71,19 +71,27 @@ async function check(allowed){
     await playing();
     assert(await page.evaluate(()=>!$('title').hidden && SAVE.homeMusic==='homeM'));
     await page.tap('#btnStart');
+    await page.waitForSelector('#home');
+    assert(await page.evaluate(()=>$('title').hidden && $('select').hidden && loops.length===1));
+    await page.tap('#btnDungeon');
     await page.waitForSelector('#classGrid [data-id]');
     await page.waitForTimeout(350);
     assert(await page.evaluate(()=>loops.length===1 && Math.abs(loops[0]-90.8)<.1));
     assert.deepEqual(files,['M.mp3']);
-    console.log(policy,'title, one M loop through selection OK');
+    console.log(policy,'title, one M loop through home and selection OK');
     if(allowed){
       // 動作確認用の消音は、操作・戦闘・復帰後も有効。通常URLのセーブには残さない。
       await open('?mute=1');
+      await page.tap('#btnStart');
       await page.tap('#openSettings');
       assert.equal(await page.getAttribute('#muteAll','aria-checked'),'true');
       await page.tap('#closeSettings');
-      await page.tap('#btnStart');
+      await page.tap('#btnDungeon');
       await page.tap('#classGrid [data-id="ranger"]');
+      await page.tap('#selBack');
+      assert.equal(await page.textContent('#homeJob'),'レンジャー');
+      await page.tap('#btnDungeon');
+      assert.equal(await page.getAttribute('[data-id="ranger"]','aria-pressed'),'true');
       await page.tap('#btnGo');
       await page.waitForFunction(()=>S.mode==='play' && S.t>0);
       await page.evaluate(()=>{
@@ -97,9 +105,11 @@ async function check(allowed){
       await open();
       await playing();
       assert.deepEqual(files,['M.mp3']);
+      await page.tap('#btnStart');
       await page.tap('#openSettings');
       await page.tap('#muteAll');
       await open('?mute=1');
+      await page.tap('#btnStart');
       await page.tap('#openSettings');
       await page.tap('#muteAll');
       await playing();

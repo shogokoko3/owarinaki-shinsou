@@ -36,7 +36,7 @@ async function run(handle){
    const tab=async name=>{await tap('[data-tab="'+name+'"]');await wait()};
    const fill=(id,v)=>page.fill('#'+id,v);
    const snap=async name=>{
-     const over=await page.evaluate(()=>[...document.querySelectorAll('#friends[open] #friendBody,.entry-links button,#friends[open] .btn')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.id,el.textContent.trim().slice(0,20)]));
+     const over=await page.evaluate(()=>[...document.querySelectorAll('#friends[open] #friendBody,.home-menu button,#friends[open] .btn')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.id,el.textContent.trim().slice(0,20)]));
      assert.deepEqual(over,[]);
      if(shotDir)await page.screenshot({path:path.join(shotDir,'friends-'+name+'.png')});
    };
@@ -57,6 +57,7 @@ async function run(handle){
      assert((await info()).includes('申し込みました'),await info());
    };
    await page.goto(url);await page.waitForFunction(()=>!$('btnStart').disabled);
+   await tap('#btnStart');
    await snap('home'+width);
    await open();
    return {page,snap,act,tab,fill,tap,data,info,reg,open,make};
@@ -78,7 +79,7 @@ async function run(handle){
   await d.act('accept');lose=true;await d.act('confirm');
   assert((await d.data()).pending,await d.info());
   assert.equal((await d.data()).gold,380);
-  await d.page.reload();await d.open();
+  await d.page.reload();await d.tap('#btnStart');await d.open();
   let y=await d.data();
   assert.equal(y.gold,380);assert.deepEqual(y.r[35],{n:1,wave:0,owned:1});
   assert(!y.pending,await d.info());

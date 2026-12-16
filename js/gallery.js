@@ -163,6 +163,8 @@ const Gallery = (() => {
         bookIcons.forEach(cv=>Art.beast(cv,cv.parentElement.dataset.monster,0));
         iconsReady=!!(Art.sheet('foes') && Art.sheet('bosses') && Art.sheet('motionF'));
       }
+    } else if(!$('home').hidden){
+      Art.portrait($('homeHero'),selCls,t);
     } else if(!$('select').hidden){
       if(Art.reduced.matches)t=0;
       const c=CLS[selCls], list=EVOS[c.id];

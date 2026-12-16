@@ -173,6 +173,13 @@ function showScreen(name) {
   Voices.stop();
   $('relicNotice').hidden = true;
   $('title').hidden = name !== 'title';
+  $('home').hidden = name !== 'home';
+  if (name === 'home') {
+    $('homeJob').textContent = CLS[selCls].name;
+    $('homeMastery').textContent = '熟練 Lv.' + masteryLevel(selCls).lv;
+    Training.balance();
+    paintHero($('homeHero'), selCls);
+  }
   $('select').hidden = name !== 'select';
   if (name === 'select') $('selectScroll').scrollTop = 0;
   $('over').hidden = name !== 'over';
@@ -714,10 +721,13 @@ addEventListener('keydown', e => {
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
   if (S.mode === 'title') {
-    if (k === 'Escape' && !$('select').hidden) $('selBack').click();
-    if ((k === 'Enter' || k === ' ') && !$('title').hidden && !e.target.closest?.('button')) {
+    if (k === 'Escape' && !e.repeat) {
+      if (!$('select').hidden) $('selBack').click();
+      else if (!$('home').hidden) $('homeBack').click();
+    }
+    if ((k === 'Enter' || k === ' ') && $('select').hidden && !e.target.closest?.('button')) {
       e.preventDefault();
-      if (!e.repeat) $('btnStart').click();
+      if (!e.repeat) $($('title').hidden ? 'btnDungeon' : 'btnStart').click();
     }
     return;
   }
@@ -791,8 +801,12 @@ function init() {
   showScreen('title');
   syncOrientation();
 
-  $('btnStart').onclick = () => { renderSelect(); showScreen('select'); };
-  $('selBack').onclick = () => { showScreen('title'); $('btnStart').focus({preventScroll:true}); };
+  $('btnStart').onclick = $('selBack').onclick = () => {
+    showScreen('home');
+    $('btnDungeon').focus({preventScroll:true});
+  };
+  $('homeBack').onclick = () => { showScreen('title'); $('btnStart').focus({preventScroll:true}); };
+  $('btnDungeon').onclick = () => { renderSelect(); showScreen('select'); };
   $('openSettings').onclick = $('pauseSettings').onclick = () => {
     $('settings').showModal();
     $('settings').scrollTop=0;

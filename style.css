@@ -49,7 +49,7 @@ i.dt { width: 22px; height: 22px; font-size: 13px; vertical-align: middle; }
 .dtn { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; color: var(--c); font-family: var(--pix); }
 .dtn i { width: 22px; height: 22px; font-size: 13px; }
 
-/* 画面（タイトル・職業選び・結果）*/
+/* 画面（タイトル・ホーム・職業選び・結果）*/
 .screen {
   position: absolute; inset: 0; z-index: 10; overflow: auto; touch-action: pan-y;
   padding: calc(18px + var(--st)) calc(16px + var(--sr)) calc(18px + var(--sb)) calc(16px + var(--sl));
@@ -301,7 +301,7 @@ h1, h2, h3, h4 { color: #edf0e8; }
 }
 .logotype::after { transform:rotate(180deg); }
 .entry-menu {
-  width:min(84%,43dvh,430px); margin-top:auto; margin-bottom:max(3.6dvh,var(--sb),12px);
+  width:min(84%,43dvh,430px); margin-top:auto; margin-bottom:max(9dvh,calc(var(--sb) + 18px));
   text-align:center; filter:drop-shadow(0 4px 9px #000a);
 }
 #startMusic {
@@ -312,7 +312,7 @@ h1, h2, h3, h4 { color: #edf0e8; }
 }
 #startMusic svg { width:1.3em; height:1.3em; fill:none; stroke:#9cf1db; stroke-width:1.8; stroke-linejoin:round; }
 #startMusic:active { background:#164349; }
-#btnStart {
+#btnStart,#btnDungeon {
   --tip:clamp(13px,2.2dvh,22px);
   --shape:polygon(var(--tip) 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,var(--tip) 100%,0 50%);
   width:100%; height:clamp(52px,8dvh,86px); padding:3px; border:0; display:flex;
@@ -320,35 +320,111 @@ h1, h2, h3, h4 { color: #edf0e8; }
   font:800 clamp(19px,min(5.9cqw,3.1dvh),31px)/1 var(--mincho); letter-spacing:.085em;
   color:#2c180b; transition:filter .2s,transform .2s; touch-action:manipulation;
 }
-#btnStart span {
+#btnStart span,#btnDungeon span {
   flex:1; display:flex; align-items:center; justify-content:space-between; padding-inline:7.5%;
   clip-path:var(--shape); background:linear-gradient(#f9d387,#fff1b4 25%,#f8ce78 70%,#da9a47);
   box-shadow:inset 0 0 0 2px #794723; text-shadow:0 1px 1px #fff3ba; position:relative;
 }
-#btnStart span::before,#btnStart span::after {
+#btnStart span::before,#btnStart span::after,#btnDungeon span::before,#btnDungeon span::after {
   content:''; width:.4em; height:.4em; transform:rotate(45deg);
   background:linear-gradient(135deg,#73ffdf,#077a82 55%,#0c3148); border:1px solid #784621;
   box-shadow:0 0 0 2px #ffe7a2,0 0 0 3px #ab7331;
 }
 #btnStart:disabled { cursor:wait; filter:saturate(.45); }
-#btnStart:hover,#btnStart:focus-visible { filter:brightness(1.14); }
-#btnStart:focus-visible span { box-shadow:inset 0 0 0 4px #006573; }
-#btnStart:active { transform:scale(.965); }
+#btnStart:hover,#btnStart:focus-visible,#btnDungeon:hover,#btnDungeon:focus-visible { filter:brightness(1.14); }
+#btnStart:focus-visible span,#btnDungeon:focus-visible span { box-shadow:inset 0 0 0 4px #006573; }
+#btnStart:active,#btnDungeon:active { transform:scale(.965); }
 #loadError { padding:10px; margin-bottom:8px; font-size:14px; color:#ffe0b5; background:#091422ed; }
-.entry-links { display:flex; align-items:center; justify-content:center; margin-top:clamp(8px,1.6dvh,18px); }
-.entry-links button {
-  border:0; background:none; font:600 clamp(13px,min(3.8cqw,2.25dvh),18px) var(--sans);
-  min-height:44px; flex:1; padding:4px 0; color:#f9ebcd; text-shadow:0 2px 3px #020811;
-  display:flex; align-items:center; justify-content:center; gap:.36em; position:relative;
+
+/* 月夜のホーム */
+#home {
+  display:grid; grid-template-rows:minmax(256px,1fr) auto;
+  padding:0 0 calc(var(--sb) + clamp(8px,2dvh,22px));
+  background:radial-gradient(ellipse at 50% 77%,#123449,#070f1d 61%);
 }
-.entry-links button+button::before {
+.home-view { position:relative; display:grid; grid-template-rows:auto 1fr; background:#071322; }
+.home-head {
+  position:relative; display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+  padding:var(--play-top,12px) 4% clamp(6px,1.1dvh,15px); color:#ffebc4;
+  background:linear-gradient(#0b1728,#122c3e); border-bottom:1px solid #b79358;
+}
+.home-head h2 { font:800 clamp(20px,5.6cqw,30px)/1.25 var(--mincho); letter-spacing:.08em; text-shadow:0 2px 3px #030709; }
+#homeBack {
+  justify-self:start; padding:0 .6em; min-height:44px; border:1px solid #728488; border-radius:9px;
+  color:#e1eced; background:#081726a6; font:700 clamp(13px,3.5cqw,17px) var(--sans);
+}
+#homeBack:active { background:#244659; }
+.home-head [data-balance] {
+  justify-self:end; font-size:clamp(11px,3.4cqw,16px); padding:.32em .57em;
+  border-radius:1em; background:#050e1dbd; box-shadow:inset 0 0 0 1px #dbb36e55;
+}
+/* 台座の中心と足元を、背景の高さの72%に揃える。 */
+.home-scene {
+  grid-row:2; position:relative; container-type:size; overflow:hidden; pointer-events:none;
+  background:radial-gradient(ellipse,#275474,#061022 75%);
+}
+.home-scene img {
+  position:absolute; left:50%; transform:translateX(-50%); width:clamp(80cqh,100%,104cqh); height:100%;
+  mask-image:linear-gradient(transparent,#000 5% 74%,transparent 100%);
+}
+@container (aspect-ratio > 1.04) {
+  .home-scene img {
+    mask-image:linear-gradient(transparent,#000 5% 74%,transparent 100%),linear-gradient(90deg,transparent,#000 9% 91%,transparent);
+    mask-composite:intersect;
+  }
+}
+.home-scene::before {
+  content:""; position:absolute; z-index:1; top:72%; left:50%; transform:translate(-50%,-50%);
+  width:min(40cqw,34cqh); height:6%; background:radial-gradient(ellipse,#030516db 8%,transparent 68%);
+}
+#homeHero {
+  position:absolute; z-index:1; top:72%; left:50%; height:min(55cqw,46cqh); aspect-ratio:1;
+  transform:translate(-50%,-90%); filter:drop-shadow(0 3px 3px #010720a8);
+}
+.home-job {
+  position:absolute; bottom:3%; left:0; width:100%; display:flex; gap:.75em; align-items:center;
+  justify-content:center; text-shadow:0 2px 4px #03050e,0 0 7px #03050e;
+  color:#ffeed0; font:800 clamp(18px,min(6cqw,3dvh),30px)/1.4 var(--mincho);
+}
+.home-job span { font:700 .69em var(--sans); color:#ffd990; }
+.home-job::before,.home-job::after {
+  content:""; width:14%; height:.5em; background:linear-gradient(90deg,transparent,#ffdc8f);
+  clip-path:polygon(0 45%,85% 40%,92% 0,100% 50%,92% 100%,85% 60%,0 55%);
+}
+.home-job::after { transform:rotate(180deg); }
+.home-menu {
+  display:grid; gap:clamp(9px,1.8dvh,22px); width:min(92%,535px); margin-inline:auto;
+  padding-top:clamp(3px,.7dvh,8px);
+}
+#btnDungeon { letter-spacing:.045em; font-size:clamp(18px,min(5.9cqw,3.1dvh),29px); }
+.home-tools { display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(6px,2.4cqw,15px); }
+.home-tools button {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:clamp(2px,.6dvh,7px); padding:4px 0; height:clamp(76px,13dvh,136px);
+  font:800 clamp(15px,4.3cqw,21px)/1.4 var(--mincho); color:#fff2d3; text-shadow:0 2px 4px #000;
+  border:1px solid #b89762; border-radius:10px;
+  background:radial-gradient(ellipse at 50% 8%,#28516a,#102637 66%,#0a182a);
+  box-shadow:0 3px 8px #02061588,inset 0 0 0 3px #071929,inset 0 0 0 4px #d0b77955;
+}
+.home-tools svg { height:56%; width:auto; filter:drop-shadow(0 2px 3px #000a); }
+.home-tools button:hover { border-color:#ffe7b7; filter:brightness(1.12); }
+.home-tools button:active { transform:scale(.96); }
+.home-links { display:flex; position:relative; padding-top:clamp(4px,.9dvh,12px); }
+.home-links::before {
+  content:""; position:absolute; inset:0 0 auto; height:1px;
+  background:linear-gradient(90deg,transparent,#bc9e68 50%,transparent);
+}
+.home-links button {
+  border:0; background:none; font:700 clamp(14px,3.9cqw,18px) var(--sans);
+  min-height:44px; flex:1; padding:4px 0; color:#f9ebcd; text-shadow:0 2px 3px #020811;
+  display:flex; align-items:center; justify-content:center; gap:.6em; position:relative;
+}
+.home-links button+button::before {
   content:''; position:absolute; left:0; width:1px; height:1.65em;
   background:linear-gradient(transparent,#d8c191,transparent);
 }
-.entry-links button:nth-child(2) { flex:1.38; }
-.entry-links button:hover { color:white; text-shadow:0 0 8px #e5a850; }
-.entry-links button:disabled { opacity:.5; }
-.entry-links svg { width:1.42em; height:1.42em; stroke:#ffda94; stroke-width:1.7; fill:none; stroke-linejoin:round; stroke-linecap:round; }
+.home-links button:hover { color:white; text-shadow:0 0 8px #e5a850; }
+.home-links svg { width:1.42em; height:1.42em; stroke:#ffda94; stroke-width:1.7; fill:none; stroke-linejoin:round; stroke-linecap:round; }
 @media (prefers-reduced-motion:no-preference) {
   .gate-light { animation:gate-pulse 4.8s ease-in-out infinite alternate; }
   .fireflies {
@@ -358,12 +434,12 @@ h1, h2, h3, h4 { color: #edf0e8; }
     animation:float-up 7s ease-in-out -4s infinite;
   }
   .fireflies:last-child { animation-delay:-.5s; animation-duration:8s; scale:-.87 1; }
-  #btnStart:not(:disabled) span {
+  #btnStart:not(:disabled) span,#btnDungeon span {
     background-image:linear-gradient(115deg,transparent 44%,#fffff8a6 50%,transparent 56%),
       linear-gradient(#f9d387,#fff1b4 25%,#f8ce78 70%,#da9a47);
     background-size:350% 100%,100% 100%; animation:gold-shine 6.5s ease-in-out infinite;
   }
-  #select { animation:enter-depths .28s ease-out; }
+  #home,#select { animation:enter-depths .28s ease-out; }
 }
 @keyframes gate-pulse { from {opacity:.12} to {opacity:.66} }
 @keyframes float-up { 0%,100%{opacity:0} 35%,63%{opacity:.94} 100%{transform:translate(2cqw,-25cqw)} }
@@ -1383,9 +1459,6 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 }
 
 /* 秘宝図鑑 */
-.entry-links button { flex-direction:column; gap:4px; white-space:nowrap; padding-block:7px; font-size:clamp(12px,3.45cqw,15px); }
-.entry-links button:nth-child(2),.entry-links button:nth-child(3) { flex:1.22; }
-.entry-links svg { width:22px; height:22px; }
 #book {
   --edge:#405660; --hint:#c1d2d6; width:min(610px,calc(var(--game-width) - 18px));
   max-width:none; border-radius:14px; padding:0 14px 16px; font:14px/1.55 var(--sans);
@@ -1539,7 +1612,6 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #staleSave { color:#fff; background:#162731; max-width:min(360px,92vw); border:1px solid #987a51; border-radius:12px; }
 #staleSave button { width:100%; margin-top:14px; }
 #staleSave::backdrop { background:#04111ddb; }
-.entry-links #openFriends { flex:1.25; }
 @media (max-width:360px) { .entry-menu { width:92%; } }
 #openFriends.waiting::after { content:""; position:absolute; top:5px; right:20%; border-radius:50%; width:9px; height:9px; background:#ff876a; box-shadow:0 0 6px #ffab45; }
 #friends {
