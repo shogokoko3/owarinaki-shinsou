@@ -15,17 +15,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=treasure1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=relic36" id="gameStyle">
 </head>
 <body>
 <main id="game">
 <canvas id="cv"></canvas>
-<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
-  <linearGradient id="relic-gold" x2=".36" y2="1">
-    <stop stop-color="#fff6ca"/><stop offset=".27" stop-color="#dfab55"/><stop offset=".48" stop-color="#805027"/>
-    <stop offset=".56" stop-color="#ffdd87"/><stop offset=".8" stop-color="#a16a34"/><stop offset="1" stop-color="#ffdb83"/>
-  </linearGradient>
-</defs></svg>
 
 <!-- 戦闘中の表示 -->
 <div id="hud" hidden>
@@ -163,15 +157,23 @@
       <p>集めた種類に応じて、次の冒険から全職業に効果が加算されます。途中の区域から出発しても有効です。</p>
       <ul id="relicEffects"></ul>
       <b id="relicRate"></b>
-      <p>敵を倒すたびに秘宝を抽選します。どの階層でも全24種が対象で、当選時は各1/24の確率で選ばれます。</p>
-      <p>ドロップ率はW1で0.0005%、W100で0.00149%。無限でも上昇します。</p>
+      <p>どの敵からも全36種が手に入ります。当選したとき、通常の秘宝30種は各1/33、「星喰いの門」の神話秘宝6種は各1/66の確率で選ばれます。</p>
+      <p>ドロップ率はW1で0.001%、W100で0.00298%。無限でも上昇します。</p>
       <p>入手時に自動登録され、かばんの枠は使いません。重複は入手数に記録されます。</p>
     </details>
-    <div id="relicDetail" aria-live="polite"></div>
     <div id="relicGrid"></div>
   </section>
   <div id="bookPage"></div>
   <div id="bookGrid" class="bestiary"></div>
+</dialog>
+<dialog id="relicViewer" aria-labelledby="relicTitle">
+  <header><span id="relicNumber"></span><button type="button" class="btn ghost" id="relicClose" autofocus>閉じる</button></header>
+  <div id="relicDetail" aria-live="polite"></div>
+  <footer>
+    <button type="button" class="btn ghost" id="relicPrev">‹ 前へ</button>
+    <span id="relicIndex"></span>
+    <button type="button" class="btn ghost" id="relicNext">次へ ›</button>
+  </footer>
 </dialog>
 
 <!-- 職業選び -->
@@ -377,32 +379,32 @@
     ['js/music.js?v=treasure1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=echo1', () => typeof SoundRoom !== 'undefined'],
     ['js/sfx.js?v=hall2', () => typeof SoundEffects !== 'undefined', true],
-    ['js/gallery.js?v=treasure1', () => typeof Gallery !== 'undefined'],
+    ['js/gallery.js?v=relic36', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=echo1', () => typeof initInventory === 'function'],
-    ['js/relics.js?v=treasure1', () => typeof Relics !== 'undefined'],
+    ['js/relics.js?v=relic36', () => typeof Relics !== 'undefined'],
     ['js/training.js?v=roll1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
     ['js/ui.js?v=treasure1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@ab59077e37f4458fc4c26a1a3d1034d5c08a6823/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f030aa62c3712a4fc128b47afc9fe2b0eb136d33/';
   const integrity = {
     'js/sfx.js?v=hall2': 'sha256-X0nFoBiYdEwo6U5PeV57m4dmHnlylZsKSSkRjr7ph6M=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
     'js/soundtrack.js?v=echo1': 'sha256-kUvwRI8revo0Hg0kjdlPczxoKHHsTCKdkT3zUwDJ3eU=',
-    'style.css?v=treasure1': 'sha256-8Ydx6GqJYA8bfNSaBZM2wukbXNedNB1u/AHjsWMIO0E=',
+    'style.css?v=relic36': 'sha256-6YiEd7+qNMQ5FeKiAqIbAwwkgw0+fVr/gUQ4sTmRBh4=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
     'js/core.js?v=treasure1': 'sha256-N1ZwUi7KcHCq/u9mXMjAWtUSDi5/JYDPVTDqPkyqLMg=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
-    'js/gallery.js?v=treasure1': 'sha256-0EcFQA0HPdEHy9w23X+HqhvHjdgoChmVSX8PK3+Urn8=',
+    'js/gallery.js?v=relic36': 'sha256-AuaKxAbqq3XzOS3LtBDHO2vN7zdVE2o+sEhfHBOC8jI=',
     'js/inventory.js?v=echo1': 'sha256-RaiDeFfuSfGaxQ3iI8DEob2qW6aA2LsGUi82NwL80PM=',
     'js/music.js?v=treasure1': 'sha256-OLuya2GV+tygUIQutrH2qeES2XoY+JY2NLZ3qfXMpdk=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
-    'js/relics.js?v=treasure1': 'sha256-WvuEy7ECvD5MMMSYRaEWHr3krzzfWeqNlLgsz/CFXpA=',
+    'js/relics.js?v=relic36': 'sha256-SMBAalyTlxhhLIKaE0B6sL3dF/dJA1bYo8wf4qpo0ic=',
     'js/training.js?v=roll1': 'sha256-n3JTTor6fY0KlwEc+h+yh+sbVgvFTdqSIHRGndYYOuQ=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
     'js/ui.js?v=treasure1': 'sha256-/vL+wKNuJafHzxz0yPq8dCkuT8EvsgOQ4c2ujRU0iwk='
