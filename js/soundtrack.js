@@ -425,7 +425,7 @@ for(const [id,row] of Object.entries(BATTLE_SCORES)){
 
 // タイトルと試聴室は同じ音源を使う。ページを開いただけでは読み込まない。
 const HOME_TRACK='homeG';
-const pianoFile=id=>'audio/piano/'+id.slice(-1)+'.mp3';
+const pianoFile=id=>audioAsset(id.slice(-1)+'.mp3');
 const PIANO_TRACKS = {
   homeF:{title:'門の下に朝は来ない',hint:'静寂と余韻の夜想曲',bpm:68},
   homeG:{title:'灯りを継ぐ者',hint:'希望を運ぶアルペジオ',bpm:92},
@@ -433,59 +433,17 @@ const PIANO_TRACKS = {
   homeI:{title:'仮面たちの夜会',hint:'妖しいワルツ',bpm:104},
   homeJ:{title:'深淵に星を灯す',hint:'重厚な和音と高鳴り',bpm:79}
 };
-// タイトルと職業選択はどちらも S.mode === 'title'。最初の操作までは無音。
-const HomeTheme=(()=>{
-  let audio=null, requested=false;
-  function sync(){
-    if(!requested || !SAVE.music || S.mode!=='title' || document.hidden || audition()){
-      audio?.pause();
-      return;
-    }
-    if(!audio && typeof Audio!=='undefined'){
-      audio=new Audio();
-      audio.loop=true;
-      // 試聴用の録音を探索曲の音量に合わせる。音量を固定する端末では Web Audio で調整。
-      audio.volume=.25;
-      const ctx=SND.ctx;
-      if(audio.volume>.26 && ctx?.createMediaElementSource){
-        const gain=ctx.createGain();
-        gain.gain.value=.25;
-        gain.connect(ctx.destination);
-        ctx.createMediaElementSource(audio).connect(gain);
-      }
-      audio.onerror=sync;
-      audio.src=pianoFile(HOME_TRACK);
-    }
-    // 音源を取得・デコードできない場合は、端末内で合成する旧テーマで補う。
-    if(!audio || audio.error){
-      if(BGM.sg!==SONGS.gate)bgmPlay('gate');
-      return;
-    }
-    // 試聴や冒険への移動で play() が中断された場合は再開しない。
-    if(audio.paused)audio.play().catch(()=>{});
-  }
-  function start(){
-    requested=SAVE.music;
-    sync();
-  }
-  function stop(){
-    requested=false;
-    audio?.pause();
-    if(audio?.readyState)audio.currentTime=0;
-  }
-  return {start,stop,sync};
-})();
-
+// 試聴もゲームと同じ再生系を使う。閉じたら直前の場面の続きに戻る。
 const SoundRoom=(()=>{
   const albums={
-    piano:Object.entries(PIANO_TRACKS).map(([id,track])=>[id,id.slice(-1),id===HOME_TRACK?'ホームテーマ曲':track.hint]),
+    piano:Object.entries(PIANO_TRACKS).map(([id,track])=>[id,id.slice(-1),id===HOME_TRACK?'標準のホーム曲':track.hint]),
     home:HOME_SCORES.map(([id,title,hint],i)=>[id,String.fromCharCode(65+i),hint]),
     area:THEMES.map((z,i)=>[z.music,'W'+(i*5+1)+'–'+(i*5+5),z.name]),
     boss:BOSSES.map(b=>[b.id,'W'+(b.tier+1)*5,b.name])
   };
   const song=id=>PIANO_TRACKS[id]||SONGS[id];
   const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-  let playing='',piano=null,fury=false;
+  let playing='',fury=false,stamp='';
   function setPhase(active){
     fury=active;
     $('phaseCalm').setAttribute('aria-pressed',!active);
@@ -494,55 +452,52 @@ const SoundRoom=(()=>{
       const score=song(b.dataset.track);
       b.querySelector('small span').textContent=(active?score.fury:score).bpm;
     }
-    if(playing)bgmRage(active);
     refresh();
   }
-  function progress() {
-    const seek=$('pianoSeek');
-    if (!piano || !Number.isFinite(piano.duration)) {
-      seek.disabled=true;seek.value=0;seek.removeAttribute('aria-valuetext');
-      $('pianoTime').textContent='–:–– / –:––';
-      return;
-    }
-    seek.disabled=false;seek.max=piano.duration;seek.value=piano.currentTime;
-    $('pianoTime').textContent=clock(piano.currentTime)+' / '+clock(piano.duration);
-    seek.setAttribute('aria-valuetext',$('pianoTime').textContent);
+  function preview(){
+    return playing?{key:'preview',id:playing,fury,volume:PIANO_TRACKS[playing]?1:.84}:null;
   }
-  function refresh() {
+  function update(){
+    const state=GameMusic.previewState();
+    if(!playing||state?.id!==playing)return;
+    const time=state.duration?clock(state.time)+' / '+clock(state.duration):'';
+    if(stamp===time+playing+fury)return;
+    stamp=time+playing+fury;
+    $('soundNow').textContent=(fury?'怒り　':'再生中　')+song(playing).title;
+    if(!time)return;
+    const seek=$('pianoSeek');
+    seek.disabled=false;seek.max=state.duration;seek.value=state.time;
+    seek.setAttribute('aria-valuetext',time);
+    $('pianoTime').textContent=time;
+  }
+  function refresh(){
+    stamp='';
     for(const b of $('soundList').children)b.setAttribute('aria-pressed',b.dataset.track===playing);
-    $('soundNow').textContent=playing?(fury?'怒り　':'再生中　')+song(playing).title:'曲をタップして試聴';
+    $('soundNow').textContent=playing?'読み込み中　'+song(playing).title:
+      AudioMix.enabled('music')?'曲をタップして試聴':'設定でBGMの音量と消音を確認してください';
     $('soundStop').disabled=!playing;
-    progress();
+    $('pianoSeek').disabled=true;
+    $('pianoSeek').value=0;
+    $('pianoSeek').removeAttribute('aria-valuetext');
+    $('pianoTime').textContent='–:–– / –:––';
+    const use=$('setHome');
+    use.hidden=!playing.startsWith('home');
+    use.disabled=SAVE.homeMusic===playing;
+    use.textContent=use.disabled?'ホームに設定済み':'ホーム曲に設定';
+    update();
   }
   function stop(){
-    if(piano){
-      const audio=piano;piano=null;
-      audio.onloadedmetadata=audio.ontimeupdate=audio.onerror=audio.onplaying=null;
-      audio.pause();audio.removeAttribute('src');audio.load();
-    }
-    bgmStop(.18);playing='';refresh();
+    if(playing)GameMusic.stopPreview(playing);
+    playing='';refresh();
   }
-  function playPiano(id){
-    const audio=new Audio();
-    piano=audio;playing=id;refresh();
-    $('soundNow').textContent='読み込み中　'+song(id).title;
-    const failed=()=>{
-      if(piano!==audio)return;
-      stop();$('soundNow').textContent='再生できません。もう一度タップしてください';
-    };
-    audio.loop=true;
-    audio.onloadedmetadata=audio.ontimeupdate=progress;
-    audio.onplaying=refresh;
-    audio.onerror=failed;
-    audio.src=pianoFile(id);
-    audio.play().catch(failed);
+  function failed(){
+    stop();
+    $('soundNow').textContent='再生できません。もう一度タップしてください';
   }
   function list(album){
     stop();
     $('pianoProgress').hidden=album!=='piano';
     $('bossPhase').hidden=album!=='boss';
-    if(album==='boss' && SAVE.music)BossPiano.prepare(SND.ctx);
-    if(album==='area' && SAVE.music)ExplorePiano.prepare(SND.ctx);
     for(const b of $('soundRoom').querySelectorAll('[data-album]'))b.setAttribute('aria-pressed',b.dataset.album===album);
     $('soundList').innerHTML=albums[album].map(([id,no,hint])=>`<button type="button" data-track="${id}">
       <em>${no}</em><span><b>${song(id).title}</b><small>${hint} ・ <span>${song(id).bpm}</span> BPM</small></span>
@@ -552,34 +507,45 @@ const SoundRoom=(()=>{
   }
   function open(album){
     list(album);$('soundRoom').showModal();
-    HomeTheme.sync();
+    GameMusic.pause();
   }
   function init(){
-    $('listen').onclick=()=>{ $('settings').close();open('piano'); };
+    const options=$('homeMusic');
+    for(const [id] of [...albums.piano,...albums.home]){
+      options.add(new Option(song(id).title+(id===HOME_TRACK?'（標準）':''),id));
+    }
+    options.value=SAVE.homeMusic;
+    options.onchange=()=>{
+      SAVE.homeMusic=options.value;
+      writeSave();unlockAudio();
+    };
+    $('setHome').onclick=()=>{
+      if(!playing.startsWith('home'))return;
+      options.value=playing;
+      options.onchange();
+      refresh();
+    };
+    $('listen').onclick=()=>open('piano');
     $('soundClose').onclick=()=>$('soundRoom').close();
-    $('soundRoom').onclose=()=>{stop();HomeTheme.sync();};
+    $('soundRoom').onclose=stop;
     $('soundStop').onclick=stop;
     $('phaseCalm').onclick=()=>setPhase(false);
     $('phaseFury').onclick=()=>setPhase(true);
-    $('pianoSeek').oninput=e=>{if(piano){piano.currentTime=Number(e.target.value);progress();}};
-    document.addEventListener('visibilitychange',()=>{
-      if(document.hidden&&piano)stop();
-      HomeTheme.sync();
-    });
+    $('pianoSeek').oninput=e=>{GameMusic.seek(Number(e.target.value));stamp='';update();};
     for(const b of $('soundRoom').querySelectorAll('[data-album]')){
       b.onclick=()=>{if(b.getAttribute('aria-pressed')!=='true')list(b.dataset.album);};
     }
     $('soundList').onclick=e=>{
       const b=e.target.closest('[data-track]');if(!b)return;
       const id=b.dataset.track,wasPlaying=id===playing;
-      stop();if(wasPlaying)return;
-      if(PIANO_TRACKS[id]){playPiano(id);return;}
-      unlockAudio();bgmPlay(id);if(fury)bgmRage();
-      playing=BGM.sg===SONGS[id]?id:'';refresh();
-      if(!playing)$('soundNow').textContent='音源を開始できませんでした';
+      stop();if(wasPlaying||!AudioMix.enabled('music'))return;
+      unlockAudio();
+      if(!SND.ctx){failed();return;}
+      playing=id;refresh();
+      GameMusic.tick();
     };
     const album=new URLSearchParams(location.search).get('music');
     if(Object.prototype.hasOwnProperty.call(albums,album))open(album);
   }
-  return {init,albums};
+  return {init,albums,preview,update,failed};
 })();

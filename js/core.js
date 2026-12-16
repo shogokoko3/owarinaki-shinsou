@@ -222,11 +222,7 @@ function beginWave(F) {
   Descent.setup(F);
   const th = S.phase.z.theme;
   if (th !== S.theme) { S.theme = th; S.decor = makeDecor(); S.flash = 1; } // 新しい区域へ
-  // 同じ区域の間は曲を巻き戻さず、ボスの登場直前まで流す。
-  if (F % 5 === 1) {
-    bgmPlay(th.music);
-    S.ambientT = 0;
-  }
+  if (F % 5 === 1) S.ambientT = 0;
   S.spawnT = 1.2;
   for (let i = 0; i < 6; i++) spawnEnemy();
   banner((F>Descent.end?'無限 ':S.rank?'試練 '+S.rank+' ・ W':'ウェーブ ')+F, Descent.subtitle());
@@ -372,7 +368,6 @@ function spawnBoss() {
   S.boss = e; S.bossSpawned = true;
   banner(b.name, b.title + 'が姿を現した', true);
   sfx('boss');
-  bgmPlay(b.id);
 }
 function bossAI(e, dt, dx, dy) {
   // HPが半分を切ると怒り、動きと攻撃の間隔が速くなる
@@ -380,7 +375,6 @@ function bossAI(e, dt, dx, dy) {
     e.rage = true;
     S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 160, c: '#ff3b3b', t: 0, dur: 0.6 });
     toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
-    bgmRage();
     sfx('rage');
   }
   const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? 1.2 : 1);
@@ -720,7 +714,6 @@ function kill(e, dtype) {
     dropItem(e.x + 26, e.y, rollRarity(3));
     S.pickups.push({ type: 'heal', big: true, x: e.x, y: e.y + 30, t: 0 });
     S.boss = null; S.bossKills++; S.hz = [];
-    bgmStop(2, true);
     S.gain += BOSS_MASTERY; S.gainBoss += BOSS_MASTERY;
     S.shake = 18;
     banner('撃破！', `${e.def.name}を倒した　熟練度 +${BOSS_MASTERY}`, true);

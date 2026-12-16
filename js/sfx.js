@@ -55,7 +55,7 @@ const SoundEffects = (() => {
     const input=ctx.createGain(), comp=ctx.createDynamicsCompressor(), out=ctx.createGain();
     comp.threshold.value=-18; comp.knee.value=8; comp.ratio.value=5;
     comp.attack.value=.003; comp.release.value=.15;
-    input.connect(comp); comp.connect(out); out.connect(ctx.destination);
+    input.connect(comp); comp.connect(out); out.connect(typeof AudioMix==='undefined'?ctx.destination:AudioMix.output('sound'));
     // 左右で到達時刻の違う短い反射音。低域と直接音は中央に残す。
     const bed=ctx.createGain(), room=ctx.createGain(), damp=ctx.createBiquadFilter();
     bed.connect(input);
@@ -140,6 +140,10 @@ const SoundEffects = (() => {
     if (name!=='hit' && name!=='kill') gain.connect(room);
     const offset=(first+take*(ms+80))/1000+bank.shift;
     source.start(now+delay,offset);
+    if(typeof AudioMix!=='undefined'){
+      if(name==='defeatBoss')AudioMix.duck(.7);
+      else if(name==='evolve'||name==='boss'||name==='rare'&&variant>=4)AudioMix.duck(.5,.58);
+    }
     source.stop(now+delay+ms/1000/speed);
   }
   return {prepare,play,silence};

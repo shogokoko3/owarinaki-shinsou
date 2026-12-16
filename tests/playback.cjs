@@ -1,0 +1,151 @@
+'use strict';
+// NODE_PATHにplaywright-coreのあるディレクトリを指定。実セーブとは別のオリジンで、音声出力を消して計測する。
+const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.join(__dirname,'..');
+const shots=process.env.BGM_SHOTS;
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
+  try{
+    const errors=[];
+    for(const [width,height] of [[390,844],[320,568],[430,932]]){
+      const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
+      const page=await ctx.newPage();
+      page.setDefaultTimeout(5500);
+      const music=[];
+      let failed=false,release;
+      const held=new Promise(resolve=>{release=resolve;});
+      page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
+      page.on('console',m=>{if(m.type()==='warning'&&m.text().includes('BGM')){console.log(m.text());errors.push(m.text());}});
+      await page.route('**/*',route=>{
+        const u=new URL(route.request().url()),file=path.resolve(root,u.pathname.slice(1)||'index.html');
+        if(u.hostname!=='audio.test'|| !file.startsWith(root+path.sep)|| !fs.existsSync(file))return route.abort();
+        if(u.pathname.startsWith('/audio/piano/')){
+          music.push(path.basename(file));
+          if(file.endsWith('I.mp3'))return held.then(()=>route.fulfill({path:file})).catch(()=>{});
+          if(failed && file.endsWith('F.mp3'))return route.fulfill({status:404,body:''});
+        }
+        return route.fulfill({path:file});
+      });
+      await page.addInitScript(()=>{
+        const key='owarinaki-shinsou-v1';
+        if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({music:false,sound:false,voice:false,gold:1234}));
+      });
+      const tap=sel=>page.locator(sel).first().tap();
+      const check=async sel=>assert(await page.locator(sel).evaluate(el=>el.scrollWidth<=el.clientWidth+1),width+' '+sel);
+      const snap=async name=>{if(shots)await page.screenshot({path:path.join(shots,'bgm-'+name+width+'.png')})};
+      const start=async()=>{
+        await page.waitForFunction(()=>!document.getElementById('btnStart').disabled);
+        await page.waitForFunction(()=>document.getElementById('loadError').hidden);
+      };
+      const scene=async id=>page.waitForFunction(key=>BGM.sg===SONGS[key] && BGM.step>0,id);
+      const audible=async()=>page.waitForFunction(()=>{
+        const wave=new Float32Array(meter.fftSize);
+        meter.getFloatTimeDomainData(wave);
+        return wave.some(v=>Math.abs(v)>.0001);
+      });
+      await page.goto('http://audio.test/');
+      await start();
+      await tap('#openSettings');await check('#settings');
+      await page.waitForTimeout(150);
+      assert.deepEqual(music,[]);
+      await tap('#titleMusic');
+      await page.waitForFunction(()=>SND.ctx?.state==='running');
+      await page.evaluate(()=>{
+        window.meter=SND.ctx.createAnalyser();
+        AudioMix.output('music').connect(window.meter);
+      });
+      await audible();
+      assert.deepEqual(music,['G.mp3']);
+      await page.locator('#musicVolume').evaluate(el=>{
+        el.value=43;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'));
+      });
+      await snap('settings');
+      await tap('#listen');
+      const late=page.waitForRequest(req=>req.url().includes('/I.mp3'));
+      await tap('[data-track="homeI"]');
+      await late;
+      await tap('[data-track="homeG"]');release();
+      await page.waitForFunction(()=>!$('pianoSeek').disabled);
+      await check('#soundRoom');await snap('preview');
+      await page.locator('#pianoSeek').evaluate(el=>{el.value=23;el.dispatchEvent(new Event('input'));});
+      assert(await page.evaluate(()=>GameMusic.previewState().id==='homeG' && GameMusic.previewState().time>=22.9));
+      assert.equal(music.filter(f=>f==='G.mp3').length,1);
+      await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+      await page.waitForFunction(()=>SND.ctx.state==='suspended');
+      await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+      await page.waitForFunction(()=>GameMusic.previewState()?.time>=22.9);
+      await tap('#soundStop');
+      await tap('[data-track="homeG"]');
+      await page.waitForFunction(()=>GameMusic.previewState()?.time<2);
+      await tap('[data-track="homeJ"]');await tap('#setHome');
+      await page.waitForFunction(()=>GameMusic.previewState()?.id==='homeJ');
+      await tap('[data-album="boss"]');
+      await tap('#soundList button');
+      await page.waitForFunction(()=>BGM.sg?.fury && !BGM.rage);
+      await tap('#phaseFury');await page.waitForFunction(()=>BGM.grp.score===BGM.sg.fury);
+      await tap('#soundClose');await tap('#closeSettings');
+      await audible();
+      await page.reload();await start();
+      assert(await page.evaluate(()=>SAVE.homeMusic==='homeJ' && SAVE.levels.music===43 && SAVE.gold===1234 && !SND.ctx));
+      await tap('#btnStart');
+      await page.waitForFunction(()=>SND.ctx?.state==='running');
+      await tap('#openMap');await scene('homeC');
+      await tap('#closeMap');
+      await tap('#selectBook');await scene('homeA');
+      await tap('#closeBook');await tap('#select [data-train]');await scene('homeE');
+      await tap('#closeTrain');await tap('#btnGo');
+      await page.waitForFunction(()=>BGM.sg===SONGS[S.theme.music]&&BGM.step>0);
+      await page.evaluate(()=>{P.inv=999;window.meter=SND.ctx.createAnalyser();AudioMix.output('music').connect(meter);});
+      await audible();
+      await page.evaluate(()=>{window.songGroup=BGM.grp;beginWave(2);});
+      await page.waitForTimeout(160);
+      assert(await page.evaluate(()=>songGroup===BGM.grp));
+      await tap('#btnBag');await page.waitForFunction(()=>S.mode==='bag' && BGM.lvl===.38);
+      await page.evaluate(()=>closeBag());
+      await tap('#btnPause');await page.waitForFunction(()=>BGM.lvl===.38);
+      await tap('#pauseSettings');
+      await tap('#titleSound');await tap('#titleVoice');
+      await check('#settings');
+      await tap('#muteAll');
+      await page.waitForFunction(()=>['music','voice','sound'].every(k=>AudioMix.output(k).gain.value===0)&&!BGM.sg);
+      await tap('#closeSettings');await tap('#btnResume');
+      const before=music.length;
+      await page.evaluate(()=>{beginWave(5);spawnBoss();S.boss.hp*=.48;});
+      await page.waitForFunction(()=>S.boss.rage);
+      await page.waitForTimeout(280);
+      assert.equal(music.length,before);
+      await tap('#btnPause');await tap('#pauseSettings');await tap('#muteAll');await tap('#closeSettings');
+      await page.waitForFunction(()=>BGM.sg===SONGS[S.boss.id]&&BGM.grp.score===BGM.sg.fury);
+      await tap('#btnResume');await audible();
+      await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));});
+      await page.waitForFunction(()=>S.mode==='paused' && !BGM.sg && SND.ctx.state==='suspended');
+      await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+      await tap('#btnResume');await page.waitForFunction(()=>BGM.sg?.fury && BGM.rage);
+      await page.evaluate(()=>{kill(S.boss,'slash');});
+      await page.waitForFunction(()=>!BGM.sg);
+      await page.evaluate(()=>{S.mode='gate';});
+      await scene('homeB');
+      await page.evaluate(()=>{S.mode='play';beginWave(101);});
+      await page.waitForFunction(()=>BGM.sg===SONGS[S.theme.music]);
+      await page.evaluate(()=>{S.mode='levelup';});
+      await page.waitForFunction(()=>BGM.lvl===.38);
+      await page.evaluate(()=>{S.mode='evolve';});
+      await page.waitForFunction(()=>BGM.lvl===.50);
+      await page.evaluate(()=>onDeath(false));await scene('homeD');
+      await tap('#btnRetry');
+      await page.waitForFunction(()=>BGM.sg===SONGS[S.theme.music]);
+      await page.evaluate(()=>onDeath(true));await scene('homeC');
+      await tap('#btnToSelect');
+      failed=true;
+      await tap('#selBack');await tap('#openSettings');
+      await page.selectOption('#homeMusic','homeF');
+      await scene('gate');
+      await page.selectOption('#homeMusic','homeG');
+      await page.waitForFunction(()=>!BGM.sg);
+      assert(music.includes('battle.wav')&&music.includes('explore.wav'));
+      console.log(width,'title, mixer, preview, save, 3 menus, W1, mute, boss, rage, resume, win, infinite, defeat, retry, retreat, fallback OK');
+      await ctx.close();
+    }
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -145,12 +145,18 @@ const SONGS = {
 const SONG_PARTS = ['pad', 'bass', 'arp', 'lead', 'alt', 'piano', 'drum'];
 
 // 探索は弱く弾いた長い余韻、ボスは強い打鍵。読み込み中は同じ譜面を合成音で演奏。
+// ゲーム同梱の音源。差し替え時は音源のSHA-256先頭10桁を更新する。
+const PIANO_FILES={
+  'F.mp3':'45f97bf859','G.mp3':'3e704c0b44','H.mp3':'3250273dfe','I.mp3':'3c2903f4d0',
+  'J.mp3':'7fcb0e7f31','battle.wav':'ddf7ef04b4','explore.wav':'ba3214bab6'
+};
+const audioAsset=file=>'audio/piano/'+file+'?v='+PIANO_FILES[file];
 function makePianoBank({file, slot, first, count, soft = false}) {
   let bank = null, loading = null;
   function prepare(ctx) {
     if (!ctx || bank || typeof window === 'undefined') return;
     if (!loading) {
-      loading = fetch('audio/piano/' + file).then(r => {
+      loading = fetch(audioAsset(file)).then(r => {
         if (!r.ok) throw new Error(String(r.status));
         return r.arrayBuffer();
       }).then(bytes => ctx.decodeAudioData(bytes)).then(buffer => {
@@ -401,7 +407,12 @@ function bgmGroup(o, sg, level) {
   return { f, ch, score:sg };
 }
 const DRUM_GAIN = 0.22; // 打楽器は音が強いので、ほかのパートに合わせて下げる
-function bgmFade(grp, v, tc, at) { for (const k in grp.f) grp.f[k].gain.setTargetAtTime(v, at, tc); }
+function bgmFade(grp,v,tc,at) {
+  for(const g of Object.values(grp.f)){
+    g.gain.cancelScheduledValues(at);
+    g.gain.setTargetAtTime(v,at,tc);
+  }
+}
 const midiHz = n => 440 * Math.pow(2, (n - 69) / 12);
 function bgmStep(o, sg, grp, st, t, spb) {
   const ev = songCompile(sg), i = st % ev.length;
@@ -434,12 +445,12 @@ function bgmWin(o, sg, t, level) {
 }
 
 // ---- ゲームからの呼び出し ----
-const BGM = { o: null, sg: null, grp: null, step: 0, nextT: 0, rage: false, lvl: -1 };
+const BGM = { level:1, o: null, sg: null, grp: null, step: 0, nextT: 0, rage: false, lvl: -1 };
 function bgmReady() {
   const c = SND.ctx;
   if (!c) return null;
   if (!BGM.o || BGM.o.c !== c) {
-    try { BGM.o = bgmGraph(c, c.destination); }
+    try { BGM.o = bgmGraph(c, AudioMix.output('music')); }
     catch (error) { console.warn('BGMを初期化できませんでした', error); return null; }
   }
   return BGM.o;
@@ -447,18 +458,17 @@ function bgmReady() {
 // 遊んでいる間は普通の大きさ、一時停止や選択画面では小さく、音楽オフや別のタブでは消す
 const audition = () => !!document.getElementById('soundRoom')?.open;
 function bgmLevel() {
-  if(document.hidden)return 0;
-  if(audition())return .84;
-  if(!SAVE.music)return 0;
-  return S && S.mode==='play' ? 1 : .4;
+  return AudioMix.enabled('music') ? BGM.level : 0;
 }
-function bgmPlay(id) {
+function bgmPlay(id,step=0,fury=false) {
   const sg = SONGS[id], o = sg && bgmReady();
   if (!o) return;
   bgmStop(0.3);
   const now = o.c.currentTime;
-  o.delay.delayTime.setValueAtTime(60 / sg.bpm * 0.75, now);
-  Object.assign(BGM, { sg, grp: bgmGroup(o, sg, 0), step: 0, nextT: now + (sg.fury && !audition() ? .16 : .08), rage: false, lvl: -1 });
+  const score=fury && sg.fury ? sg.fury : sg;
+  o.delay.delayTime.cancelScheduledValues?.(now);
+  o.delay.delayTime.setValueAtTime(45 / score.bpm, now);
+  Object.assign(BGM, { sg, grp:bgmGroup(o,score,0), step, nextT:now+.06, rage:fury, lvl:-1 });
 }
 function bgmRage(active = true) { if (BGM.sg?.fury) BGM.rage = active; }
 function bgmStop(fade = 1, win = false) {
@@ -476,15 +486,11 @@ function bgmTick() {
   if (!o || !BGM.sg || o.c !== SND.ctx) return;
   const now = o.c.currentTime, lv = bgmLevel();
   if (lv !== BGM.lvl) {
-    // 探索中に次の戦闘に備える。消音中とタイトルでは先読みしない。
-    if (lv > 0 && BGM.sg.piano) {
-      if (BGM.sg.piano.soft) ExplorePiano.prepare(o.c);
-      if (!BGM.sg.piano.soft || (S?.mode === 'play' && !audition())) BossPiano.prepare(o.c);
-    }
-    bgmFade(BGM.grp, lv, BGM.lvl < 0 ? (BGM.sg.fury ? .018 : .3) : .12, now);
+    if(lv>0 && BGM.sg.piano) (BGM.sg.piano.soft?ExplorePiano:BossPiano).prepare(o.c);
+    bgmFade(BGM.grp,lv,BGM.lvl<0 ? (BGM.sg.fury ? .055 : .175) : .12,now);
     BGM.lvl = lv;
   }
-  if ((!SAVE.music && !audition()) || document.hidden) { BGM.nextT = 0; return; }
+  if (!lv) { BGM.nextT = 0; return; }
   if (BGM.nextT < now) BGM.nextT = now + 0.03; // 止まっていたら、今から続ける
   while (BGM.nextT < now + .2) {
     // 次の拍で第2楽章へ。先に予約した音の末尾だけを短く残す。

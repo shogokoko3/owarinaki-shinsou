@@ -1,7 +1,7 @@
 'use strict';
 // node tests/descent.cjs [--battle]  ブラウザのセーブを使わず、ゲーム本体と同じ戦闘関数を検証する。
 const fs=require('node:fs'),path=require('node:path');
-const source=['data','descent','relics','core','training','allies','music','soundtrack'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
+const source=['data','descent','relics','core','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
 const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
 const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function choiceHtml'));
 const test=fs.readFileSync(__filename,'utf8').replaceAll('\r','').split('// BODY\n').pop();
@@ -30,38 +30,29 @@ for (const [id,no] of SoundRoom.albums.piano) {
   pianoFiles.add(require('node:crypto').createHash('sha256').update(data).digest('hex'));
 }
 assert.equal(pianoFiles.size,5);
-// 試聴室とホームが同じ録音を使い、消音・試聴・冒険で二重再生しないことを無音で確認。
+// 試聴室と本編で使う音源・曲割りを同じデータで検証する。
 const document={hidden:false,getElementById:()=>node};
-const players=[];
-class Audio {
-  constructor(){this.paused=true;this.readyState=4;this.currentTime=0;players.push(this);}
-  play(){this.paused=false;return Promise.resolve();}
-  pause(){this.paused=true;}
-}
 assert.equal(PIANO_TRACKS[HOME_TRACK].title,'灯りを継ぐ者');
-initDemo();
-SAVE.music=true;
-HomeTheme.sync();
-SAVE.music=false;
-HomeTheme.start();
-assert.equal(players.length,0);
-SAVE.music=true;
-HomeTheme.start();
-const [home]=players;
-assert.equal(home.src,'audio/piano/G.mp3');
-assert(home.loop && !home.paused);
-home.currentTime=19;
-HomeTheme.start();
-assert.equal(players.length,1);
-node.open=true;HomeTheme.sync();assert(home.paused);
-node.open=false;HomeTheme.sync();assert(!home.paused && home.currentTime===19);
-document.hidden=true;HomeTheme.sync();assert(home.paused);
-document.hidden=false;HomeTheme.sync();assert(!home.paused);
-SAVE.music=false;HomeTheme.start();assert(home.paused);
-SAVE.music=true;HomeTheme.start();assert(!home.paused);
-HomeTheme.stop();HomeTheme.sync();assert(home.paused && home.currentTime===0);
-SAVE=empty();
-console.log('Home theme G, mute, preview and battle handoff OK');
+assert.equal(SceneMusic.home(AudioMix.settings({})),HOME_TRACK);
+for(const [id] of [...SoundRoom.albums.piano,...SoundRoom.albums.home]){
+  assert.equal(SceneMusic.home(AudioMix.settings({homeMusic:id})),id);
+}
+const savedLevels=AudioMix.settings({music:false,voice:false,levels:{music:114,sound:-1,voice:54}});
+assert.equal(savedLevels.music,false);assert.equal(savedLevels.voice,false);assert.equal(savedLevels.sound,false);
+assert.deepEqual(savedLevels.levels,{music:100,sound:0,voice:54});
+assert.equal(SceneMusic.home(AudioMix.settings({homeMusic:'fake'})),HOME_TRACK);
+for(const [file,hash] of Object.entries(PIANO_FILES)){
+  const bytes=fs.readFileSync(path.join(__dirname,'../audio/piano',file));
+  assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,10),hash);
+}
+for(const b of BOSSES){
+  for(const rage of [false,true]){
+    const pick=SceneMusic.select({mode:'play',boss:{id:b.id,rage}});
+    assert.equal(pick.id,b.id);assert.equal(pick.fury,rage);
+  }
+}
+for(const theme of THEMES)assert.equal(SceneMusic.select({mode:'play',theme}).id,theme.music);
+console.log('10 home choices, asset versions, 20 dungeons, 28 bosses and rage scenes OK');
 assert.equal(SoundRoom.albums.home.length,5);
 assert.equal(SoundRoom.albums.area.length,20);
 assert.equal(SoundRoom.albums.boss.length,28);

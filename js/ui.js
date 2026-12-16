@@ -8,7 +8,7 @@ const SAVE_KEY = 'owarinaki-shinsou-v1';
 const INPUT = { x: 0, y: 0 };
 const KEYS = new Set();
 const JOY = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
-let SAVE = Training.load(loadSave());
+let SAVE = AudioMix.settings(Training.load(loadSave()));
 let selCls = CLS[SAVE.last] ? SAVE.last : 'warrior';
 
 // ---------- セーブ（この端末のブラウザだけに残る）----------
@@ -46,15 +46,12 @@ function writeSave() {
 // 効果音だけ取得できなかった場合も、BGM・戦闘・操作はそのまま利用できる。
 const SND = {ctx:null, effects:typeof SoundEffects === 'undefined' ? null : SoundEffects};
 function sfx(name,variant,point) {
-  try { SND.effects?.play(name,variant,point); } catch (_) { /* Web Audio が使えなくても戦闘を継続 */ }
-}
-function unlockAudio() {
   try {
-    if (!SND.ctx) SND.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (SND.ctx.state === 'suspended') SND.ctx.resume();
-  } catch (e) { SND.ctx = null; }
-  SND.effects?.prepare?.(SND.ctx);
+    if(!AudioMix.enabled('sound'))return;
+    SND.effects?.play(name,variant,point);
+  } catch (_) { /* Web Audio が使えなくても戦闘を継続 */ }
 }
+function unlockAudio() { AudioMix.unlock(); }
 // 試聴ページの会話（1）と戦闘（2）を共用。選んだ職業だけを必要になった時に読み込む。
 const Voices = (() => {
   const cache = new Map();
@@ -76,7 +73,7 @@ const Voices = (() => {
   }
   function prepare(id) {
     lastCast = -Infinity;
-    if (SAVE.voice && SND.ctx && !document.hidden && typeof fetch === 'function') load(SND.ctx, id, 2);
+    if (AudioMix.enabled('voice') && SND.ctx && typeof fetch === 'function') load(SND.ctx, id, 2);
   }
   function stop() {
     serial++; // 読み込み待ちの台詞も取り消す
@@ -88,25 +85,26 @@ const Voices = (() => {
     source.stop(now + .03);
   }
   async function play(id, battle = false) {
-    if (!SAVE.voice || document.hidden || (battle && S.t - lastCast < 12)) return;
+    if (!AudioMix.enabled('voice') || (battle && S.t - lastCast < 12)) return;
     stop();
     const ctx = SND.ctx, ticket = serial, requestedAt = performance.now();
     if (!ctx) return;
     try {
       const buffer = await load(ctx, id, battle ? 2 : 1);
-      if (!buffer || ticket !== serial || !SAVE.voice || document.hidden || ctx !== SND.ctx) return;
+      if (!buffer || ticket !== serial || !AudioMix.enabled('voice') || ctx !== SND.ctx) return;
       // 遅れて届いた戦闘ボイスを別の攻撃やリザルトに重ねない。
       if (battle && (S.mode !== 'play' || P.cls.id !== id || performance.now() - requestedAt > 700)) return;
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = buffer;
       gain.gain.value = battle ? .5 : .43;
       source.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(AudioMix.output('voice'));
       source.onended = () => {
         gain.disconnect();
         if (current?.source === source) current = null;
       };
       source.start();
+      AudioMix.duck(Math.min(3,buffer.duration||1.3),.45);
       current = {source, gain};
       if (battle) lastCast = S.t;
     } catch (_) { /* 音声を再生できない環境でもゲームは継続する */ }
@@ -117,11 +115,22 @@ function activateSkill() {
   unlockAudio();
   if (useSkill()) Voices.play(P.cls.id, true);
 }
-function menuMusic() {
+function audioChanged() {
+  writeSave();
+  AudioMix.refresh();
+  if(!AudioMix.enabled('music'))GameMusic.pause();
+  if(!AudioMix.enabled('sound'))SND.effects?.silence();
+  if(!AudioMix.enabled('voice'))Voices.stop();
   unlockAudio();
-  HomeTheme.start();
+  syncSoundSettings();
 }
 function syncSoundSettings() {
+  $('muteAll').setAttribute('aria-checked',String(SAVE.muted));
+  $('pauseSettings').textContent=SAVE.muted?'すべて消音中　音の設定を開く':'音量・ホームBGMの設定';
+  for(const key of ['music','sound','voice']){
+    $(key+'Volume').value=SAVE.levels[key];
+    $(key+'Value').textContent=SAVE.levels[key]+'%';
+  }
   $('titleMusic').setAttribute('aria-checked', String(SAVE.music));
   $('titleSound').setAttribute('aria-checked', String(SAVE.sound));
   $('titleVoice').setAttribute('aria-checked', String(SAVE.voice));
@@ -329,8 +338,6 @@ function startGame(id,from=1,rank=0,kind=0) {
   Art.sheet('companions');
   Art.sheet('companions-strike');
   unlockAudio();
-  HomeTheme.stop();
-  bgmStop(0.2);
   selCls = id; SAVE.last = id; writeSave();
   showScreen('game');
   $('hud').inert = false;
@@ -602,7 +609,7 @@ function resume() { $('pause').hidden = true; S.mode = 'play'; }
 function onDeath(gaveUp) {
   if (!S || S.mode === 'dead') return;
   Voices.stop();
-  S.mode = 'dead';
+  S.mode = 'dead'; S.gaveUp=gaveUp;
   for (const m of ['levelup', 'bag', 'pause', 'evolve']) $(m).hidden = true;
   JOY.on = false;
   const frac = S.cleared===S.floor?0:S.isBoss && S.bossSpawned ? 0.6 : .5*Descent.progress()/S.quota;
@@ -619,7 +626,6 @@ function onDeath(gaveUp) {
   const saved=writeSave();
   burst(P.x, P.y, P.cls.look.body, 30);
   if(!S.victory)sfx('dead');
-  bgmStop(1.5);
   setTimeout(() => showOver({ before, after, partial, gaveUp, rec, sale, saved }), gaveUp ? 150 : 1100);
 }
 function showOver(o) {
@@ -722,12 +728,6 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => KEYS.delete(e.code));
 addEventListener('blur', () => { KEYS.clear(); JOY.on = false; if (S && S.mode === 'play') openPause(); });
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) return;
-  Voices.stop();
-  SND.effects?.silence();
-  if (S && S.mode === 'play') openPause();
-});
 cv.addEventListener('pointerdown', e => {
   if ($('turnPhone').open || !S || S.mode !== 'play' || JOY.on) return;
   JOY.on = true; JOY.id = e.pointerId; JOY.ox = JOY.x = e.clientX - canvasLeft; JOY.oy = JOY.y = e.clientY;
@@ -764,8 +764,7 @@ function frame(now) {
     if (S.mode === 'evolve' && P && P.evo) paintHero($('evoTo'), P.cls.id, now / 1000, P.evo, P.evoS);
   }
   // 音声デバイスや音源の問題でゲームループを止めない。
-  try { bgmTick(); }
-  catch (error) { console.warn('BGMの再生を中断しました', error); bgmStop(.1); }
+  GameMusic.tick();
   requestAnimationFrame(frame);
 }
 
@@ -781,11 +780,26 @@ function init() {
   showScreen('title');
   syncOrientation();
 
-  // タイトルでの最初の操作で音声を有効にし、職業選択でも同じ曲を続ける。
-  $('title').addEventListener('click', menuMusic);
+  AudioMix.arm();
   $('btnStart').onclick = () => { renderSelect(); showScreen('select'); };
   $('selBack').onclick = () => { showScreen('title'); $('btnStart').focus({preventScroll:true}); };
-  $('openSettings').onclick = () => $('settings').showModal();
+  $('openSettings').onclick = $('pauseSettings').onclick = () => {
+    $('settings').showModal();
+    $('settings').scrollTop=0;
+  };
+  $('muteAll').onclick=()=>{ SAVE.muted=!SAVE.muted; audioChanged(); };
+  for(const key of ['music','sound','voice']){
+    const slider=$(key+'Volume');
+    slider.oninput=()=>{
+      SAVE.levels[key]=slider.valueAsNumber;
+      SAVE[key]=slider.valueAsNumber>0;
+      AudioMix.refresh();unlockAudio();syncSoundSettings();
+    };
+    slider.onchange=()=>{
+      audioChanged();
+      if(key==='sound')sfx('item');
+    };
+  }
   $('closeSettings').onclick = () => $('settings').close();
   $('classGrid').onclick = e => {
     const b = e.target.closest('.ccard');
@@ -806,19 +820,21 @@ function init() {
   $('btnOpenBag').onclick = () => openBag('paused');
   syncSoundSettings();
   $('titleSound').onclick = $('btnSound').onclick = () => {
-    SAVE.sound = !SAVE.sound; writeSave(); unlockAudio(); syncSoundSettings();
+    SAVE.sound = !SAVE.sound;
+    if(SAVE.sound && !SAVE.levels.sound)SAVE.levels.sound=75;
+    audioChanged();
     if (SAVE.sound) sfx('item');
-    else SND.effects?.silence();
   };
   $('titleVoice').onclick = $('btnVoice').onclick = () => {
-    SAVE.voice = !SAVE.voice; writeSave(); syncSoundSettings();
-    if (!SAVE.voice) Voices.stop();
-    else if (P) { unlockAudio(); Voices.prepare(P.cls.id); }
+    SAVE.voice = !SAVE.voice;
+    if(SAVE.voice && !SAVE.levels.voice)SAVE.levels.voice=75;
+    audioChanged();
+    if (P && SAVE.voice)Voices.prepare(P.cls.id);
   };
   $('titleMusic').onclick = $('btnMusic').onclick = () => {
-    SAVE.music = !SAVE.music; writeSave(); syncSoundSettings();
-    if (S.mode === 'title') menuMusic();
-    else unlockAudio();
+    SAVE.music = !SAVE.music;
+    if(SAVE.music && !SAVE.levels.music)SAVE.levels.music=65;
+    audioChanged();
   };
   $('btnGiveUp').onclick = () => {
     if (!giveUpArm) { giveUpArm = true; $('btnGiveUp').textContent = 'もう一度押すと冒険を終える'; return; }
@@ -832,7 +848,7 @@ function init() {
   Journey.init();
   SoundRoom.init();
   $('btnRetry').onclick = () => {const {f,n,k}=Journey.retry();startGame(P.cls.id,f,n,k);};
-  $('btnToSelect').onclick = () => { bgmStop(0.3); initDemo(); renderSelect(); showScreen('select'); menuMusic(); };
+  $('btnToSelect').onclick = () => { initDemo(); renderSelect(); showScreen('select'); unlockAudio(); };
   requestAnimationFrame(frame);
 }
 init();
