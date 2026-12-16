@@ -4,7 +4,7 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('
 const root=path.join(__dirname,'..');
 const shots=process.env.BGM_SHOTS;
 (async()=>{
-  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
+  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--autoplay-policy=no-user-gesture-required']});
   try{
     const errors=[];
     for(const [width,height,session] of [[390,844,'supported'],[320,568,'missing'],[430,932,'blocked']]){
@@ -61,6 +61,7 @@ const shots=process.env.BGM_SHOTS;
       });
       await page.goto('http://audio.test/');
       await start();
+      assert(await page.evaluate(()=>!SND.ctx && $('startMusic').hidden));
       await tap('#openSettings');await check('#settings');
       assert.equal(await page.inputValue('#homeMusic'),'homeM');
       assert.equal(await page.locator('#homeMusic option:checked').textContent(),'月影の回廊（標準）');
@@ -120,7 +121,14 @@ const shots=process.env.BGM_SHOTS;
       await tap('#soundClose');await tap('#closeSettings');
       await audible();
       await page.reload();await start();
-      assert(await page.evaluate(()=>SAVE.homeMusic==='homeS' && SAVE.levels.music===43 && SAVE.gold===1234 && !SND.ctx));
+      assert(await page.evaluate(()=>SAVE.homeMusic==='homeS' && SAVE.levels.music===43 && SAVE.gold===1234));
+      await page.waitForFunction(()=>SND.ctx?.state==='running' && $('startMusic').hidden);
+      await page.evaluate(()=>{
+        window.meter=SND.ctx.createAnalyser();
+        AudioMix.output('music').connect(meter);
+      });
+      await audible();
+      assert.equal(music.at(-1),'S.mp3');
       await tap('#btnStart');
       await page.waitForFunction(()=>SND.ctx?.state==='running');
       assert.deepEqual(await page.evaluate(()=>audioProbe.created),[expectedType]);

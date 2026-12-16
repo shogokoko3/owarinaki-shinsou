@@ -423,7 +423,7 @@ for(const [id,row] of Object.entries(BATTLE_SCORES)){
   SONGS[id]={...battleScore(id,row,false),fury:battleScore(id,row,true)};
 }
 
-// タイトルと試聴室は同じ音源を使う。ページを開いただけでは読み込まない。
+// タイトルと試聴室は同じ音源を使う。試聴室では曲を選ぶまで読み込まない。
 const HOME_TRACK='homeM';
 const pianoFile=id=>audioAsset(id.slice(-1)+'.mp3');
 const PIANO_TRACKS = {

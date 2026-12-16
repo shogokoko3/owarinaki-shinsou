@@ -791,7 +791,6 @@ function init() {
   showScreen('title');
   syncOrientation();
 
-  AudioMix.arm();
   $('btnStart').onclick = () => { renderSelect(); showScreen('select'); };
   $('selBack').onclick = () => { showScreen('title'); $('btnStart').focus({preventScroll:true}); };
   $('openSettings').onclick = $('pauseSettings').onclick = () => {
@@ -857,6 +856,8 @@ function init() {
   Training.init();
   Journey.init();
   SoundRoom.init();
+  // 試聴用URLで起動したときはホーム曲を自動再生しない。
+  AudioMix.arm();
   $('btnRetry').onclick = () => {const {f,n,k}=Journey.retry();startGame(P.cls.id,f,n,k);};
   $('btnToSelect').onclick = () => { initDemo(); renderSelect(); showScreen('select'); unlockAudio(); };
   requestAnimationFrame(frame);

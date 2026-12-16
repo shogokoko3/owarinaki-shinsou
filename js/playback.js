@@ -61,7 +61,12 @@ const AudioMix = (() => {
   }
   const hidden=()=>away||document.hidden;
   const enabled=key=>!hidden()&&!SAVE.muted&&SAVE[key]&&SAVE.levels[key]>0;
+  function syncMusicPrompt(){
+    const button=$('startMusic');
+    if(button)button.hidden=!enabled('music')||!SND.ctx||SND.ctx.state==='running';
+  }
   function refresh(){
+    syncMusicPrompt();
     if(!outputs)return;
     for(const key in outputs){
       const param=outputs[key].gain;
@@ -105,15 +110,22 @@ const AudioMix = (() => {
       if(session && session.type!=='ambient')session.type='ambient';
     }catch(_){ /* 用途を指定できない環境では通常のWeb Audioを使う */ }
   }
-  function unlock(){
+  function unlock(prepareEffects=true){
     if(hidden()||!Object.keys(defaults).some(enabled))return;
     preferAmbient();
     try{
-      if(!SND.ctx||SND.ctx.state==='closed')SND.ctx=new (window.AudioContext||window.webkitAudioContext)();
+      if(!SND.ctx||SND.ctx.state==='closed'){
+        SND.ctx=new (window.AudioContext||window.webkitAudioContext)();
+        SND.ctx.onstatechange=syncMusicPrompt;
+      }
       const c=SND.ctx;
       if(c.state==='suspended'||c.state==='interrupted')c.resume()?.catch(()=>{});
-      if(enabled('sound'))SND.effects?.prepare?.(c);
+      if(prepareEffects&&enabled('sound'))SND.effects?.prepare?.(c);
     }catch(_){ /* 音声が利用できない場合も戦闘は続く */ }
+    syncMusicPrompt();
+  }
+  function startHome(){
+    if(enabled('music')&&!audition()&&!$('title').hidden)unlock(false);
   }
   function pause(){
     away=true;
@@ -129,9 +141,10 @@ const AudioMix = (() => {
     away=false;
     refresh();
     if(SND.ctx)unlock();
+    else startHome();
   }
   function arm(){
-    // iOSなどで復帰後のresumeが拒否された場合は次の実操作でもう一度試す。
+    // 自動再生や復帰が保留されたら、再生ボタンを含む最初の操作で再試行。
     const gesture=()=>{
       if(!document.hidden && away)resume();
       if(SND.ctx?.state!=='running')unlock();
@@ -139,8 +152,9 @@ const AudioMix = (() => {
     for(const type of ['pointerdown','touchend','keydown','click'])
       document.addEventListener(type,gesture,{capture:true,passive:true});
     addEventListener('pagehide',pause);
-    addEventListener('pageshow',resume);
+    addEventListener('pageshow',()=>{if(away)resume();});
     document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
+    startHome();
   }
   return {settings,output,enabled,refresh,duck,unlock,arm};
 })();
@@ -229,7 +243,7 @@ const GameMusic = (() => {
       if(!wanted()){pending=null;return;}
       cache.set(key,buffer);
       if(cache.size>2)cache.delete(cache.keys().next().value);
-      begin(scene,buffer);
+      if(c.state==='running')begin(scene,buffer);
       pending=null;
     }).catch(()=>{
       if(pending!==task)return;
@@ -242,12 +256,17 @@ const GameMusic = (() => {
   function matches(a,b){return a&&b&&a.key===b.key&&a.id===b.id;}
   function sync(){
     if(!SND.ctx||!AudioMix.enabled('music')){pause();return;}
-    if(SND.ctx.state!=='running')return;
     if(run!==S){
       positions.clear();run=S;cancel();cue=null;mutedByError=false;
     }
     if(mutedByError)return;
     const scene=SceneMusic.current();
+    if(SND.ctx.state!=='running'){
+      // タップ待ちの間にホーム曲だけデコードし、再生許可後に同じバッファを使う。
+      if(SND.ctx.state==='suspended'&&scene?.key==='home'&&PIANO_TRACKS[scene.id]
+          &&!pending&&!active&&!cache.has(scene.id))request(scene);
+      return;
+    }
     if(!scene){
       cancel();
       const win=S.bossSpawned&&!S.boss&&S.mode!=='dead'&&active?.key==='boss'&&cue!==S.floor;

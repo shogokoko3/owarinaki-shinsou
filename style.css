@@ -304,6 +304,14 @@ h1, h2, h3, h4 { color: #edf0e8; }
   width:min(84%,43dvh,430px); margin-top:auto; margin-bottom:max(3.6dvh,var(--sb),12px);
   text-align:center; filter:drop-shadow(0 4px 9px #000a);
 }
+#startMusic {
+  display:flex; align-items:center; justify-content:center; gap:.5em;
+  min-height:44px; margin:0 auto clamp(5px,1dvh,12px); padding:0 1.1em;
+  border:1px solid #ebcd9273; border-radius:24px; background:#071b23e6;
+  color:#fff1cd; font:600 clamp(13px,3.6cqw,16px)/1.3 var(--sans); touch-action:manipulation;
+}
+#startMusic svg { width:1.3em; height:1.3em; fill:none; stroke:#9cf1db; stroke-width:1.8; stroke-linejoin:round; }
+#startMusic:active { background:#164349; }
 #btnStart {
   --tip:clamp(13px,2.2dvh,22px);
   --shape:polygon(var(--tip) 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,var(--tip) 100%,0 50%);
