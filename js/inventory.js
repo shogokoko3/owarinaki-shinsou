@@ -74,10 +74,11 @@ function renderStats() {
   $('statList').innerHTML=group('攻撃',[
     ['攻撃力','+'+pct(s.atk)],['攻撃速度','+'+pct(s.aspd)],['会心率',pct(s.crit)],
     ['攻撃範囲','+'+pct(s.area)],['スキル短縮',pct(s.cdr)],['与ダメ吸収',pct(s.leech)],
-    ['鍛刃','+'+pct(P.up.edge)],['精鋭・ボス特効','+'+pct(P.up.hunt)],['スキル威力','+'+pct(s.skill)],...(P.cls.id==='summoner' ? [['影の精霊',(3+s.summon)+'体']] : [])
+    ['全ダメージ','+'+pct(P.up.edge)],['精鋭・ボス特効','+'+pct(P.up.hunt)],['スキル威力','+'+pct(s.skill)],...(P.cls.id==='summoner' ? [['影の精霊',(3+s.summon)+'体']] : [])
   ])+group('耐久・移動',[
     ['最大HP',s.maxHp],['防御',Math.round(s.armor)],['被ダメージ軽減',pct(1-25/(s.armor+25)*(1-P.up.ward))],
-    ['HP再生',s.regen.toFixed(1)+'/秒'],['移動速度',Math.round(s.spd)]
+    ['HP再生',s.regen.toFixed(1)+'/秒'],['移動速度',Math.round(s.spd)],
+    ...(P.up.gateRevive!=null ? [['深淵の星門',P.up.gateRevive?'復活可能':'使用済み']] : [])
   ])+group('経験値・属性',[
     ['獲得経験値','+'+pct(s.xp)],['得意属性の経験値','×'+s.affXp.toFixed(1)],['得意属性のダメージ','×'+s.affMult.toFixed(2)],...affinities
   ]);

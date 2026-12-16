@@ -84,8 +84,8 @@ const Training = (() => {
       const lv=SAVE.training[id][u.key];
       if (lv) effects.push(u.name+' '+value(u,lv));
     }
-    for(const [,label] of Relics.earned())effects.push('秘宝 '+label);
-    return effects.length ? '<h4>育成による追加効果</h4><p class="train-effects">'+effects.join(' ・ ')+'</p>' : '';
+    const training=effects.length ? '<h4>育成による追加効果</h4><p class="train-effects">'+effects.join(' ・ ')+'</p>' : '';
+    return training+Relics.summary();
   }
   const salePrice = it => it.inherited?0:Math.round([6,10,17,30,55][it.rar]*(1+.025*Math.min(70,(it.fl||1)-1)));
   function estimate(items=[P.weapon,P.armor,P.acc,...P.bag]) {

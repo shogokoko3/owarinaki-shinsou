@@ -780,15 +780,18 @@ function hurtPlayer(d) {
     }
   }
   if (P.hp <= 0) {
-    if (P.revive) {
-      P.revive = false;
+    if (P.revive || P.up.gateRevive) {
+      const gate = !P.revive;
+      if (gate) P.up.gateRevive = 0;
+      else P.revive = false;
       P.hp = Math.round(P.st.maxHp * 0.5); P.inv = 2.5;
       for (const e of S.enemies) {
         const dx = e.x - P.x, dy = e.y - P.y, m = Math.hypot(dx, dy) || 1;
         if (m < 260) { e.kx += dx / m * 500 * e.kbRes; e.ky += dy / m * 500 * e.kbRes; }
       }
       S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 260, c: '#fff3b0', t: 0, dur: 0.7 });
-      banner('不屈', '熟練の力で立ち上がった', true);
+      if (gate) banner('深淵の星門', '星門の力で立ち上がった', true);
+      else banner('不屈', '熟練の力で立ち上がった', true);
     } else {
       P.hp = 0;
       onDeath(false);

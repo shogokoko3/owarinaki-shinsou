@@ -21,7 +21,7 @@ function verify(){
   const ticket=(w,t)=>roll([Relics.chance(w)*.99999,(t+.5)/66],()=>Relics.roll(w));
   const drop=(w,i)=>ticket(w,i<30?2*i:i+30);
   assert.equal(Relics.total,36);
-  assert.equal(Relics.mythStart,30);
+  assert.equal(Relics.normalTotal,30);
   assert.equal(Relics.chance(1),.00001);
   assert.equal(Relics.chance(100),.0000298);
   assert(Relics.chance(1e6)<.0000498);
@@ -54,41 +54,73 @@ function verify(){
   newRun('warrior');
   assert.equal(P.st.maxHp,base+15);
   assert.equal(S.relicDrops.length,0);
-  const thresholds=[1,4,8,12,18,24];
-  for(let i=1;i<24;i++){
-    const result=drop(101,i);
-    assert.equal(Boolean(result.bonus),thresholds.includes(i+1));
-    assert.equal(Relics.earned().length,thresholds.filter(n=>n<=i+1).length);
+  const close=(a,b)=>assert(Math.abs(a-b)<1e-9,a+' vs '+b);
+  const oldSave=JSON.parse(latest);
+  // 神秘だけを先に6種集めても、通常の報酬は1段階も進まない。
+  SAVE=Training.load({mastery:{}});
+  newRun('mage');
+  const before=P.st.maxHp;
+  for (const [i,key,value] of [[32,'skill',.30],[35,'gateRevive',1],[31,'ward',.08],
+    [33,'hunt',.25],[34,'aspd',.20],[30,'edge',.15]]) {
+    assert(drop(11,i).bonus);
+    close(P.up[key],value);
+    assert(!drop(12,i).bonus);
+    close(P.up[key],value);
+    assert.equal(Relics.earned().length,0);
+    assert.equal(P.st.maxHp,before);
   }
-  // 全24種が揃った旧セーブの記録と報酬を維持。以後も新しい12種を入手できる。
+  close(P.st.skill,.30);
+  assert.equal(drop(18,29).bonus,'最大HP +15');
+  assert.equal(Relics.earned().length,1);
+  assert.equal(P.st.maxHp,before);
+  hurtPlayer(999999);
+  assert.equal(P.hp,Math.round(before*.5));
+  assert.equal(P.up.gateRevive,0);
+  assert(!drop(20,35).bonus);
+  assert.equal(P.up.gateRevive,0);
+  SAVE=Training.load(JSON.parse(latest));
+  SAVE.mastery.mage=1e6;
+  newRun('mage');
+  assert(P.revive);
+  hurtPlayer(999999);
+  assert(!P.revive);
+  assert.equal(P.up.gateRevive,1);
+  P.inv=0;
+  hurtPlayer(999999);
+  assert.equal(P.up.gateRevive,0);
+  assert.equal(P.hp,Math.round(P.st.maxHp*.5));
+  SAVE=Training.load(oldSave);
+  newRun('warrior');
+  for(let i=1;i<24;i++){
+    assert(drop(101,i).bonus);
+    assert.equal(Relics.earned().length,i+1);
+  }
   SAVE=Training.load(JSON.parse(latest));
   assert.equal(Object.keys(SAVE.relics).length,24);
   assert.deepEqual(SAVE.relics[0],{wave:1,n:2});
-  assert.equal(Relics.earned().length,6);
-  assert(Math.abs(Training.bonuses('warrior').edge-.15)<1e-9);
+  assert.equal(Relics.earned().length,24);
+  close(Training.bonuses('warrior').edge,.15);
   for(let i=24;i<36;i++){
     const result=drop(250,i);
     assert.equal(result.id,i);
-    assert.equal(Boolean(result.bonus),[29,35].includes(i));
+    assert(result.bonus);
+    assert.equal(Relics.earned().length,Math.min(30,i+1));
   }
-  assert.equal(Relics.earned().length,8);
   assert(!drop(251,35).bonus);
+  assert(!drop(251,29).bonus);
+  assert.equal(Relics.earned().length,30);
   S.floor=5;
   Journey.reward(true);
   SAVE=Training.load(JSON.parse(latest));
+  const relicStats={hp:25,spd:.06,regen:.6,xp:.08,atk:.05,armor:2,aspd:.25,edge:.30,
+    area:.06,crit:.04,bond:.15,plate:.06,cdr:.03,affdmg:.1,skill:.4,ward:.1,leech:.01,hunt:.33,gateRevive:1};
   for(const c of CLASSES){
     newRun(c.id,6);
     if(c.id==='warrior')assert.equal(S.floor,6);
-    assert.equal(P.up.hp,15);
-    assert.equal(P.up.xp,.05);
-    assert.equal(P.up.skill,.10);
-    assert.equal(P.up.hunt,.08);
-    assert.equal(P.up.edge,.25);
-    assert.equal(P.up.plate,.06);
     recalc();recalc();
-    assert.equal(P.up.edge,.25);
+    for(const [key,value] of Object.entries(relicStats))close(P.up[key],value);
   }
-  console.log('All 36 relics at W1–250, weights, legacy save, full bag, duplicates, 8 rewards, 8 classes and checkpoint OK');
+  console.log('W1–250, 30 regular milestones, 6 independent instant powers, revival, duplicates, old saves, 8 jobs and checkpoint OK');
   for(const id of ['all','forge',...CLASSES.map(c=>c.id)]){
     for(const u of Training.options(id)){
       const max=Training.cap(id,u);

@@ -50,15 +50,36 @@ const Relics = (() => {
     ['虚空の懐中時計','文字盤の星々は一秒ごとに渦へ消える。最後の星が落ちる時を誰も知らない。'],
     ['深淵の星門','掌に収まるほど小さな門。その奥に、冒険の始まりに見た灯りが揺れている。']
   ];
-  const total=items.length, mythStart=total-6;
-  // 通常の秘宝は各2口、最後の6種は各1口。どのウェーブでも同じ全種から選ぶ。
-  const tickets=total+mythStart;
+  // 通常の秘宝は入手順に1段ずつ解放する。配列の添字と図鑑番号は別。
   const rewards = [
-    [1,'最大HP +15','hp',15], [4,'獲得経験値 +5%','xp',.05],
-    [8,'全ダメージ +5%','edge',.05], [12,'最大HP +6%','plate',.06],
-    [18,'スキル威力 +10%','skill',.10], [24,'全ダメージ +10%','edge',.10],
-    [30,'精鋭・ボス特効 +8%','hunt',.08], [36,'全ダメージ +10%','edge',.10]
+    ['最大HP +15','hp',15], ['移動速度 +3%','spd',.03],
+    ['HP再生 +0.3/秒','regen',.3], ['獲得経験値 +5%','xp',.05],
+    ['攻撃力 +2%','atk',.02], ['防御 +1','armor',1],
+    ['攻撃速度 +2%','aspd',.02], ['全ダメージ +5%','edge',.05],
+    ['攻撃範囲 +3%','area',.03], ['会心率 +2%','crit',.02],
+    ['仲間のHP・威力 +5%','bond',.05], ['最大HP +6%','plate',.06],
+    ['HP再生 +0.3/秒','regen',.3], ['移動速度 +3%','spd',.03],
+    ['スキル短縮 +3%','cdr',.03], ['獲得経験値 +3%','xp',.03],
+    ['得意属性の倍率 +0.05','affdmg',.05], ['スキル威力 +10%','skill',.10],
+    ['防御 +1','armor',1], ['攻撃速度 +3%','aspd',.03],
+    ['攻撃範囲 +3%','area',.03], ['最大HP +10','hp',10],
+    ['被ダメージ軽減 +2%','ward',.02], ['全ダメージ +10%','edge',.10],
+    ['会心率 +2%','crit',.02], ['仲間のHP・威力 +10%','bond',.10],
+    ['攻撃力 +3%','atk',.03], ['与ダメ吸収 +1%','leech',.01],
+    ['得意属性の倍率 +0.05','affdmg',.05], ['精鋭・ボス特効 +8%','hunt',.08]
   ];
+  // 神秘の秘宝は保存IDごとに固有の効果を持ち、収集数には含めない。
+  const powers = {
+    30:['全ダメージ +15%','edge',.15],
+    31:['被ダメージ軽減 +8%','ward',.08],
+    32:['スキル威力 +30%','skill',.30],
+    33:['精鋭・ボス特効 +25%','hunt',.25],
+    34:['攻撃速度 +20%','aspd',.20],
+    35:['冒険ごとに1回、HP50%で復活','gateRevive',1]
+  };
+  const total=items.length, normalTotal=total-Object.keys(powers).length;
+  // 通常の秘宝は各2口、神秘の秘宝は各1口。
+  const tickets=total+normalTotal;
   function load(save) {
     const records={};
     for (let i=0;i<items.length;i++) {
@@ -68,10 +89,21 @@ const Relics = (() => {
     }
     save.relics=records;
   }
-  const count=()=>Object.keys(SAVE.relics).length;
-  const earned=()=>rewards.filter(([n])=>count()>=n);
+  const count=()=>Object.keys(SAVE.relics).filter(id=>!powers[id]).length;
+  const earned=()=>rewards.slice(0,count());
+  const unlocked=()=>Object.keys(powers).filter(id=>SAVE.relics[id]);
+  function add(bonus,[,key,value]) {
+    bonus[key]=(bonus[key]||0)+value;
+  }
   function apply(bonus) {
-    for (const [,,key,v] of earned()) bonus[key]+=v;
+    for (const effect of earned()) add(bonus,effect);
+    for (const id of unlocked()) add(bonus,powers[id]);
+  }
+  function summary() {
+    const rows=earned().map(([label],i)=>(i+1)+'種　'+label);
+    for(const id of unlocked())rows.push(items[id][0]+'　'+powers[id][0]);
+    return rows.length?`<details class="fold"><summary>秘宝による追加効果</summary>
+      <p class="train-effects">${rows.join('<br>')}</p></details>`:'';
   }
   // W1で0.001%、W100で0.00298%。無限でも上がり続け、0.00498%に近づく。
   function chance(wave) {
@@ -81,12 +113,17 @@ const Relics = (() => {
   function roll(wave) {
     if (Math.random()>=chance(wave)) return;
     const ticket=Math.floor(Math.random()*tickets);
-    const id=ticket<2*mythStart?Math.floor(ticket/2):ticket-mythStart;
+    const id=ticket<2*normalTotal?Math.floor(ticket/2):ticket-normalTotal;
     const r=SAVE.relics[id];
     if (r) r.n++;
     else SAVE.relics[id]={n:1,wave};
-    const reward=!r && rewards.find(([n])=>n===count());
-    const drop={id,first:!r,bonus:reward?.[1]};
+    const reward=!r && (powers[id] || rewards[count()-1]);
+    // 神秘の効果だけは初入手した冒険にも即時反映。再開時はapplyから一度だけ反映。
+    if (!r && powers[id] && P) {
+      add(P.up,powers[id]);
+      recalc();
+    }
+    const drop={id,first:!r,bonus:reward?.[0]};
     S.relicDrops.push(drop);
     const saved=writeSave();
     if (notify) notify(drop,saved);
@@ -94,7 +131,7 @@ const Relics = (() => {
   }
   const group=i=>sets[Math.floor(i/6)];
   const number=i=>'No.'+String(i+1).padStart(2,'0');
-  const rarity=i=>i>=mythStart?'神話秘宝':'秘宝';
+  const rarity=i=>powers[i]?'神秘の秘宝':'通常の秘宝';
   const rate=p=>(p*100).toFixed(7).replace(/0+$/,'')+'%';
   const wave=()=>P?S.floor:Journey.highest(selCls);
 
@@ -116,70 +153,91 @@ const Relics = (() => {
     notify=({id,first,bonus},saved)=>{
       const node=$('relicNotice');
       node.style.setProperty('--tint',group(id)[1]);
-      node.innerHTML=icon(id)+`<span><small>${rarity(id)}を${first?'初':''}入手　${count()} / ${total}</small>
-        <b>${items[id][0]}</b><small>${!saved?'端末に保存できません':bonus?'次の冒険から '+bonus:first?'図鑑に登録しました':'累計 '+SAVE.relics[id].n+' 個'}</small></span>`;
+      const progress=powers[id]?'':'　'+count()+' / '+normalTotal;
+      const info=bonus?(powers[id]?bonus:'次の冒険から　'+bonus):'累計 '+SAVE.relics[id].n+' 個';
+      node.innerHTML=icon(id)+`<span><small>${rarity(id)}を${first?'初':''}入手${progress}</small>
+        <b>${items[id][0]}</b><small>${saved?info:'端末に保存できません'}</small></span>`;
       node.hidden=false;
       clearTimeout(timer);
       timer=setTimeout(()=>node.hidden=true,5000);
       sfx('rare',4);
+    };
+    $('relicRewards').ontoggle=()=>{
+      if(!$('relicRewards').open)return;
+      const list=$('relicEffects'), focus=list.querySelector('.next')||list.lastElementChild;
+      if(focus)list.scrollTop=focus.offsetTop-(list.clientHeight-focus.offsetHeight)/2;
     };
     $('relicGrid').onclick=e=>{
       const b=e.target.closest('[data-relic]');
       if (b) detail(+b.dataset.relic);
     };
     $('relicClose').onclick=()=>$('relicViewer').close();
-    $('relicPrev').onclick=()=>detail((current+total-1)%total);
-    $('relicNext').onclick=()=>detail((current+1)%total);
+    $('relicPrev').onclick=()=>move(-1);
+    $('relicNext').onclick=()=>move(1);
     $('relicViewer').onkeydown=e=>{
       if(e.key==='ArrowLeft')$('relicPrev').click();
       if(e.key==='ArrowRight')$('relicNext').click();
     };
   }
+  function move(delta) {
+    const start=powers[current]?normalTotal:0, size=start?total-normalTotal:normalTotal;
+    detail(start+(current-start+delta+size)%size);
+  }
   function detail(id) {
     current=id;
     const record=SAVE.relics[id], [set,color]=group(id), [name,story]=items[id];
     const viewer=$('relicViewer'), stage=wave();
-    const perItem=chance(stage)*(id<mythStart?2:1)/tickets;
+    const perItem=chance(stage)*(id<normalTotal?2:1)/tickets;
     viewer.style.setProperty('--tint',color);
     $('relicNumber').textContent=number(id)+'　'+set;
-    $('relicDetail').innerHTML=`<div class="relic-display">${icon(id)}</div>
+    const power=powers[id], hint=power?'この秘宝を手に入れると、固有効果がすぐに発動します。':'入手すると姿と物語が明らかになり、収集ボーナスを1段階解放します。';
+    $('relicDetail').innerHTML=`<div class="relic-display">${record?icon(id):Gallery.seal}</div>
       <small>${rarity(id)}　◇　${record?'入手済み':'未入手'}</small>
-      <h3 id="relicTitle">${name}</h3>
-      <p>${story}</p>
+      <h3 id="relicTitle">${record?name:'封印された秘宝'}</h3>
+      ${power?`<strong class="relic-power">${power[0]}</strong>`:''}
+      <p>${record?story:hint}</p>
       <div class="relic-record">${record?'初入手 W'+record.wave+'　累計 '+record.n+' 個':'全ウェーブで入手可能'}</div>
       <div class="relic-chance">W${stage} でこの秘宝が落ちる確率<br>敵1体につき約 1 / ${Math.round(1/perItem).toLocaleString('ja-JP')}</div>`;
-    $('relicIndex').textContent=(id+1)+' / '+total;
+    $('relicIndex').textContent=power?(id+1-normalTotal)+' / '+(total-normalTotal):(id+1)+' / '+normalTotal;
     if(!viewer.open)viewer.showModal();
     viewer.scrollTop=0;
   }
-  function show(inspectLast=false) {
-    const owned=count(), next=rewards.find(([n])=>n>owned);
+  function show(mystic=false,last=null) {
+    const owned=count(), next=rewards[owned];
     $('bookHeading').textContent='秘宝図鑑';
-    $('relicProgress').innerHTML=`<div><strong>${owned} <small>/ ${total} 種</small></strong>
-      <span>${next?'あと '+(next[0]-owned)+' 種で '+next[1]:'全種収集 ・ 全効果を解放'}</span></div>
-      <progress value="${owned}" max="${total}" aria-label="秘宝の収集数"></progress>`;
-    $('relicEffects').innerHTML=rewards.map(([n,e])=>
-      `<li class="${owned>=n?'earned':''}"><span>${owned>=n?'✓ ':''}${n}種</span>${e}</li>`).join('');
+    $('relicRewards').open=false;
+    $('relicRewards').hidden=mystic;
+    $('relicProgress').innerHTML=mystic?
+      '<p>1個目から固有効果が発動し、全職業に引き継がれます。同じ秘宝の効果は重なりません。</p>':
+      `<div><strong>${owned} <small>/ ${normalTotal} 種</small></strong>
+        <span>${next?'次は '+next[0]:'全30段階を解放'}</span></div>
+        <progress value="${owned}" max="${normalTotal}" aria-label="通常の秘宝の収集数"></progress>`;
+    $('relicEffects').innerHTML=mystic?'':rewards.map(([label],i)=>
+      `<li class="${owned>i?'earned':i===owned?'next':''}"><span>${owned>i?'✓ ':i===owned?'次 ':''}${i+1}種</span>${label}</li>`).join('');
     const stage=wave();
     $('relicRate').textContent='W'+stage+'　敵1体あたり '+rate(chance(stage));
+    $('relicGrid').classList.toggle('mystic',mystic);
     $('relicGrid').innerHTML=sets.map(([name,color],j)=>{
-      const start=j*6, entries=items.slice(start,start+6);
+      const start=j*6;
+      if(!!powers[start]!==mystic)return '';
+      const entries=items.slice(start,start+6);
       const n=entries.filter((_,k)=>SAVE.relics[start+k]).length;
-      return `<section style="--tint:${color}"><h4>${name}${start>=mythStart?' <em>神話</em>':''}<small>${n} / 6</small></h4><div>${
+      return `<section style="--tint:${color}"><h4>${name}${mystic?'':'<small>'+n+' / 6</small>'}</h4><div>${
         entries.map(([title],k)=>{
           const i=start+k, found=!!SAVE.relics[i];
-          return `<button type="button" data-relic="${i}" class="${found?'found':''}" aria-haspopup="dialog" aria-label="${title}　${found?'入手済み':'未入手'}">
-            ${icon(i)}<span>${title}</span><small>${found?'✓ 入手済み':'未入手'}</small></button>`;
+          return `<button type="button" data-relic="${i}" class="${found?'found':''}" aria-haspopup="dialog">
+            ${found?icon(i):Gallery.seal}<span>${found?title:number(i)}</span>
+            ${mystic?`<strong class="relic-power">${powers[i][0]}</strong>`:''}
+            <small>${found?'✓ 入手済み':'未入手'}</small></button>`;
         }).join('')}</div></section>`;
     }).join('');
-    const last=S.relicDrops.at(-1);
-    if(inspectLast && last)detail(last.id);
+    if(last)detail(last.id);
   }
   function link(node) {
     const drops=S.relicDrops, last=drops.at(-1);
     node.hidden=!last && S.mode!=='paused';
     node.textContent=last?'秘宝　'+drops.map(d=>items[d.id][0]+(d.first?'（新）':'')).join('・')+'　›':
-      '秘宝図鑑　'+count()+' / '+total+'　›';
+      '秘宝図鑑　通常 '+count()+' / '+normalTotal+'　›';
   }
-  return {init,load,apply,earned,chance,roll,show,link,total,mythStart};
+  return {init,load,apply,earned,summary,chance,roll,show,link,total,normalTotal};
 })();
