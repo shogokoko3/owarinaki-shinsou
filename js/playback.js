@@ -54,6 +54,8 @@ const AudioMix = (() => {
     }
     save.levels=levels;
     save.muted=save.muted===true;
+    // 旧版は標準のGも手動で選んだGも同じ値。更新後の選び直しは保持する。
+    if(save.homeMusic==='homeG'&&!save.homeMusicChosen)save.homeMusic=HOME_TRACK;
     if(save.homeMusic!=='auto'&&!isHomeTrack(save.homeMusic))save.homeMusic=HOME_TRACK;
     return save;
   }

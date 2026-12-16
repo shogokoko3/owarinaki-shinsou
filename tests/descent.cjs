@@ -20,7 +20,7 @@ let SAVE=empty();
 const legacy=Training.load({gold:879,training:{warrior:{armor:5},all:{hp:8}}});
 assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
 const pianoFiles=new Set();
-assert.equal(SoundRoom.albums.piano.map(row=>row[1]).join(''),'QRSPMNOKLGFHIJ');
+assert.equal(SoundRoom.albums.piano.map(row=>row[1]).join(''),'MQRSPNOKLGFHIJ');
 for (const [id,no] of SoundRoom.albums.piano) {
   const track=PIANO_TRACKS[id];
   assert(track.title && track.hint && track.bpm>0 && !SONGS[id]);
@@ -32,10 +32,16 @@ for (const [id,no] of SoundRoom.albums.piano) {
 assert.equal(pianoFiles.size,14);
 // 試聴室と本編で使う音源・曲割りを同じデータで検証する。
 const document={hidden:false,getElementById:()=>node};
-assert.equal(PIANO_TRACKS[HOME_TRACK].title,'灯りを継ぐ者');
+assert.equal(PIANO_TRACKS[HOME_TRACK].title,'月影の回廊');
+assert.deepEqual(SoundRoom.albums.piano[0],['homeM','M','標準のホーム曲']);
 assert.equal(SceneMusic.home(AudioMix.settings({})),HOME_TRACK);
+const oldHome=AudioMix.settings({homeMusic:'homeG',muted:true,levels:{music:43},gold:1234});
+assert.equal(oldHome.homeMusic,'homeM');
+assert(oldHome.muted && oldHome.levels.music===43 && oldHome.gold===1234);
+assert.equal(AudioMix.settings({homeMusic:'auto'}).homeMusic,'auto');
 for(const [id] of [...SoundRoom.albums.piano,...SoundRoom.albums.home]){
-  assert.equal(SceneMusic.home(AudioMix.settings({homeMusic:id})),id);
+  if(id!=='homeG')assert.equal(AudioMix.settings({homeMusic:id}).homeMusic,id);
+  assert.equal(SceneMusic.home(AudioMix.settings({homeMusic:id,homeMusicChosen:true})),id);
 }
 const savedLevels=AudioMix.settings({music:false,voice:false,levels:{music:114,sound:-1,voice:54}});
 assert.equal(savedLevels.music,false);assert.equal(savedLevels.voice,false);assert.equal(savedLevels.sound,false);

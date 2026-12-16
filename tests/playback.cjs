@@ -41,7 +41,9 @@ const shots=process.env.BGM_SHOTS;
           resume(){probe.resumed.push(probe.type);return super.resume();}
         };
         const key='owarinaki-shinsou-v1';
-        if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({music:false,sound:false,voice:false,gold:1234}));
+        if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({
+          homeMusic:mode==='supported'?undefined:'homeG',music:false,sound:false,voice:false,gold:1234
+        }));
       },session);
       const expectedType=session==='supported'?'ambient':'auto';
       const tap=sel=>page.locator(sel).first().tap();
@@ -60,6 +62,8 @@ const shots=process.env.BGM_SHOTS;
       await page.goto('http://audio.test/');
       await start();
       await tap('#openSettings');await check('#settings');
+      assert.equal(await page.inputValue('#homeMusic'),'homeM');
+      assert.equal(await page.locator('#homeMusic option:checked').textContent(),'月影の回廊（標準）');
       await page.waitForTimeout(150);
       assert.deepEqual(music,[]);
       assert.equal(await page.evaluate(()=>audioProbe.type),'auto');
@@ -70,7 +74,7 @@ const shots=process.env.BGM_SHOTS;
         AudioMix.output('music').connect(window.meter);
       });
       await audible();
-      assert.deepEqual(music,['G.mp3']);
+      assert.deepEqual(music,['M.mp3']);
       assert.deepEqual(await page.evaluate(()=>audioProbe.created),[expectedType]);
       await page.locator('#musicVolume').evaluate(el=>{
         el.value=43;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'));
@@ -174,6 +178,8 @@ const shots=process.env.BGM_SHOTS;
       await page.selectOption('#homeMusic','homeG');
       await page.waitForFunction(()=>!BGM.sg);
       assert(music.includes('battle.wav')&&music.includes('explore.wav'));
+      await page.reload();await start();
+      assert.equal(await page.evaluate(()=>SAVE.homeMusic),'homeG');
       console.log(width,session,'title, mixer, preview, save, 3 menus, W1, mute, boss, rage, resume, win, infinite, defeat, retry, retreat, fallback OK');
       await ctx.close();
     }
