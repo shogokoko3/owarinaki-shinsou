@@ -427,6 +427,7 @@ for(const [id,row] of Object.entries(BATTLE_SCORES)){
 const HOME_TRACK='homeG';
 const pianoFile=id=>audioAsset(id.slice(-1)+'.mp3');
 const PIANO_TRACKS = {
+  homeP:{title:'終わりなき深淵',hint:'七音の主題',bpm:70},
   homeM:{title:'月影の回廊',hint:'ピアノに応える独奏',bpm:64},
   homeN:{title:'星降る礼拝堂',hint:'星をつむぐ三拍子',bpm:68},
   homeO:{title:'名もなき鎮魂歌',hint:'祈りの声とヴァイオリン',bpm:60},

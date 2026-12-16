@@ -1,4 +1,4 @@
-"""Original K–O home themes. Run with the sample directory described in README.
+"""Original K–P home themes. Run with the sample directory described in README.
 Only the finished stereo mixes are used by the game. No network access.
 """
 from functools import lru_cache
@@ -200,7 +200,7 @@ class Score:
                           lag=.04, swell=.58 if last==a else 1.15)
                 last = a+n
 
-    def render(self):
+    def render(self, excerpt_bars=0):
         master=np.zeros((2,self.size),'f')
         spacious=self.code!='L'
         for part, wet,tail,warm in [('keys',.50,5.5,.22),('choir',.89,6.8,.38),('strings',.64,5.2,.43)]:
@@ -217,14 +217,21 @@ class Score:
         loud=float(re.findall(r'I:\s*(-?[\d.]+) LUFS',run.stderr.decode(errors='ignore'))[-1])
         gain=min(6,-19-loud)
         out=piano.ROOT/'audio'/'piano'/(self.code+'.mp3')
-        subprocess.run(cmd+['-loglevel','error','-af',f'volume={gain:.2f}dB,alimiter=limit=0.85:level=0:latency=1',
-            '-c:a','libmp3lame','-b:a','192k','-metadata','album=No Dawn Beneath the Gate',
-            '-metadata','title='+self.title,'-metadata',
+        level=f'volume={gain:.2f}dB,alimiter=limit=0.85:level=0:latency=1'
+        mp3=['-c:a','libmp3lame','-b:a','192k','-metadata','album=No Dawn Beneath the Gate','-metadata',
             'comment=Vowels from Ernesta Choir v1.0.0 by FUNtasia Audio (https://github.com/funtasiaaudio/Ernesta-Choir), '
             'based on VocalSet v1.1 by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo '
             '(https://doi.org/10.5281/zenodo.1203819). CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ '
-            'Edited, transposed, layered and reverberated in this recording.',
+            'Edited, transposed, layered and reverberated in this recording.']
+        subprocess.run(cmd+['-loglevel','error','-af',level,*mp3,'-metadata','title='+self.title,
             '-y',str(out)],input=data,check=True)
+        if excerpt_bars:
+            # Cut the solo opening from the uncompressed master, ending
+            # just before the first bow and choir attack in the next bar.
+            end=self.clock(self.beats*excerpt_bars)-.18
+            subprocess.run(cmd+['-loglevel','error','-af',f'{level},afade=t=out:st={end-.71}:d=0.70',
+                *mp3,'-metadata','title='+self.title+' – 七音の主題',
+                '-y',str(out.with_name('abyss-motif.mp3'))],input=data[:round(end*R)*8],check=True)
         print(self.title,round(self.time[-1],2),'seconds',round(loud+gain,1),'LUFS',flush=True)
 
 
@@ -727,8 +734,171 @@ G4+C5 - - D5 Eb5 - G4 - | F4 - Bb4 - . . F4 - | Eb4 - G4 C5 - - G4 - | D4 - - . 
     s.render()
 
 
+# One syllabic group per attack, お・わ・り・な・き｜しん・えん.
+# Two short pickups tie the two bars of 6/8 together. Keep the contour
+# and pulse identical when changing harmony, register or lead instrument.
+ABYSS = (
+    ('E4', 0, 1.00), ('B4', 1.5, .77), ('C5', 2, 1.08),
+    ('B4', 4.5, .78), ('F#4', 5, .91), ('G4', 7.5, .98), ('E4', 9, .92)
+)
+
+
+def signature(s, bar, part, level, octave=0):
+    for i,(k,offset,accent) in enumerate(ABYSS):
+        hold = (ABYSS[i+1][1] if i+1<len(ABYSS) else 11.82)-offset
+        if part=='p':
+            hold += min(.56,hold*.52)
+        s.play(part,note(k)+12*octave,s.beats*bar+offset,hold,level*accent,
+               pan={'p':0,'solo':-.13,'FOoh':.18}.get(part,0),
+               lag=.065 if bar==0 else .028, swell=1.08 if i==0 else .56)
+
+
+def abyss():
+    s=Score('P','終わりなき深淵',70,6,"""
+. . . . .
+. . . . .
+C2 G2 E3 B3 E4
+D2 A2 F#3 A3 D4
+E2 B2 G3 B3 E4
+C2 G2 E3 B3 G4
+A1 E2 G3 C4 E4
+B1 F#2 A3 B3 D#4
+E2 B2 E3 G3 B3
+C2 G2 E3 B3 E4
+G1 D2 G3 B3 D4
+D2 A2 F#3 A3 F#4
+A1 E2 G3 C4 E4
+C2 G2 E3 G3 D4
+F#2 C3 E3 A3 C4
+B1 F#2 A3 B3 D#4
+C2 G2 E3 B3 G4
+B1 G2 D3 G3 B3
+D2 A2 F#3 A3 E4
+E2 B2 G3 B3 D4
+A1 E2 G3 C4 E4
+G1 D2 G3 B3 E4
+F2 C3 F3 A3 E4
+B1 F#2 A3 B3 D#4
+E2 B2 G3 B3 E4
+A1 E2 G3 C4 E4
+F2 C3 A3 C4 E4
+B1 F#2 F#3 A3 D#4
+C2 G2 E3 B3 G4
+D2 A2 F#3 A3 E4
+E2 B2 G3 B3 G4
+B1 G2 D3 G3 D4
+A1 E2 G3 C4 E4
+C2 G2 E3 G3 D4
+B1 F#2 F#3 A3 D#4
+B1 F#2 A3 B3 D#4
+E2 B2 E3 G3 B3
+C2 G2 E3 G3 B3
+A1 E2 G3 C4 E4
+B1 F#2 F#3 B3 E4
+""")
+    # Expose all seven notes before there is any accompaniment. The first
+    # answer lands on the dominant. The final answer leaves room for the loop.
+    signature(s,0,'p',.86)
+    signature(s,4,'p',.89)
+    signature(s,8,'solo',.501)
+    signature(s,24,'FOoh',.357)
+    signature(s,24,'glass',.101,1)
+    signature(s,28,'p',.98,1)
+    signature(s,28,'solo',.393)
+    signature(s,36,'p',.73)
+    s.melody("""
+. . . . . . | . . . . . . | . . . G4 - A4 | F#4 - - . . . |
+. . . . . . | . . . . . . | A4 - B4 E5 - D5 | F#4+B4 - - . . . |
+. . . . . . | . . . . . . | . . . . . . | . . . . . . |
+. . . . . . | . . . . . . | . . A4 C5 - B4 | A4 - F#4 D#4 - . |
+E4+B4 - E5 G5 - F#5 | D4+G4 - B4 D5 - B4 | A4 - D5 F#5 - E5 | B4 - - . G4 F#4 |
+E4+A4 - B4 E5 - G5 | G4+D5 - B4 G4 - B4 | A4+C5 - E5 F5 - E5 | F#4+B4 - - - . . |
+. . . . . . | . . . . . . | . . . . . . | . . . . . . |
+. . . . . . | . . . . . . | G4+B4 - E5 G5 - F#5 | B4+D5 - - B4 - G4 |
+E4+C5 - E5 B5 - A5 | B4+G5 - E5 D5 - C5 | F#4+B4 - D#5 F#5 - E5 | A4+D#5 - - . . . |
+. . . . . . | . . . . . . | . . E4 B4 - G4 | F#4 - - . . .
+""",[.66,.79,0,.57,.78,.81,0,.91,.91,.55])
+    s.violin({
+        6:(.193,'. . . . G4 -'),
+        7:(.227,'F#4 - - . . .'),
+        10:(.397,'D4 - A4 B4 - A4'),
+        11:(.355,'E4 - - F#4 D4 -'),
+        12:(.425,'C5 - B4 A4 - E5'),
+        13:(.388,'D5 - - B4 G4 -'),
+        14:(.315,'A4 - - . . .'),
+        15:(.282,'. . . F#4 - B4'),
+        16:(.289,'G4 - - - - .'),
+        17:(.291,'. D4 - G4 - A4'),
+        18:(.277,'F#4 - - - . .'),
+        19:(.374,'G4 - B4 D5 - E5'),
+        20:(.305,'C5 - - . . .'),
+        21:(.336,'B4 - - D5 - E5'),
+        22:(.36,'C5 - - A4 G4 -'),
+        23:(.322,'F#4 - - . . .'),
+        26:(.328,'A4 - C5 E5 - F5'),
+        27:(.335,'D#5 - - . . .'),
+        30:(.39,'E5 - - B4 - D5'),
+        31:(.362,'G4 - - . D4 G4'),
+        32:(.384,'A4 - - C5 - E5'),
+        33:(.409,'D5 - - G4 - A4'),
+        34:(.382,'B4 - - A4 - F#4'),
+        35:(.333,'B4 - - . . .'),
+        37:(.169,'. . . B4 - G4'),
+        38:(.210,'E4 - - . . .')
+    })
+    for i,(bass,fifth,low,mid,top) in enumerate(s.rows):
+        if i<2:
+            continue
+        a=i*6
+        v=[.50,.64,.72,.80,.83,.90,.60,1,.97,.53][i//4]
+        if i in (7,15,23,27,35,39):
+            v*=.87
+        # Keep the two quick B's clear of the accompaniment. Answer the
+        # violin on the other side of the stereo field at the end of a line.
+        if i not in (7,23,24,25,26,27,35,39):
+            s.play('p',bass,a,5.93,.48*v)
+            if i in (2,3,4,5,6,36,37,38):
+                s.play('p',fifth,a+1,5,.277*v)
+            else:
+                for j,k in enumerate([fifth,low,mid,top,mid]):
+                    if i in (9,11,13,14,31,33) and j>=3:
+                        break
+                    s.play('p',k,a+j+1.02,4.3-j*.55,.281*v,-.14)
+        if i in (3,7,9,11,13,15,19,21,25,29,31,33,37):
+            for j,k in enumerate([note(mid)+12,top,mid]):
+                s.play('KSHarp',k,a+3.34+j*.85,4.3,.225*v,.35)
+        if i in (15,27):
+            for j,k in enumerate('B2 F#3 A3 B3 D#4 F#4 A4 B4'.split()):
+                s.play('KSHarp',k,a+3.13+.34*j,3.1,.184,-.3+.073*j)
+        if 16<=i<23 or 28<=i<35:
+            for j,k in enumerate([low,mid,top,note(low)+12,top,mid]):
+                s.play('KSHarp',k,a+.10+j,3.64,.123*v,.29)
+        if i in (2,4,6,8,12,16,20,22,28,32,36):
+            s.play('glass','E6' if i!=12 else 'A5',a+.087,5,.148*v,.16)
+        # The upper voices come into focus at bar 25, before the full
+        # octave return. A single sustained E under the entrance anchors it.
+        if i in (24,25):
+            s.play('MOoh','E3',a,5.98,.158,.06,swell=1.06)
+            continue
+        if i!=39:
+            s.play('susvib',note(bass)+12,a+.07,5.96,.247*v,.12,swell=1.12)
+        if 8<=i<35 and i not in (15,23,26):
+            s.play('BKCtbss',bass,a+.013,5.99,.178*v,.01,swell=.98)
+        if i!=39:
+            s.play('MOh' if 27<=i<35 else 'MOoh',mid,a+.11,5.91,.283*v,-.18,swell=1.15)
+        if 6<=i<=36 and i not in (15,23,27):
+            s.play('MAh' if 28<=i<35 else 'MOoh',low,a+.08,5.68,.253*v,.136,swell=1.18)
+        if i in (2,3,5,7,9,11,13) or 15<=i<=34 or i==37:
+            bright=20<=i<23 or 28<=i<35
+            s.play('FAh' if bright else 'FOoh',note(mid)+12,a+.21,5.76,.23*v,.224,swell=1.21)
+        if 16<=i<23 or 28<=i<35:
+            s.play('FOh' if i>=28 else 'FOoh',note(top)+12,a+.55,5.58,.158*v,-.26,swell=1.33)
+            s.play('VlnEns',top,a,6.03,.155*v,.295,swell=1.29)
+    s.render(excerpt_bars=2)
+
+
 if __name__=='__main__':
     source=Path(sys.argv[1])
     piano.BANK=dict(piano.samples(source/'UprightPianoKW-SFZ+FLAC-20220221'))
-    for code in sys.argv[2] if len(sys.argv)>2 else 'KLMNO':
-        {'K':sanctuary,'L':threshold,'M':moonlit_corridor,'N':falling_stars,'O':requiem}[code]()
+    for code in sys.argv[2] if len(sys.argv)>2 else 'KLMNOP':
+        {'K':sanctuary,'L':threshold,'M':moonlit_corridor,'N':falling_stars,'O':requiem,'P':abyss}[code]()

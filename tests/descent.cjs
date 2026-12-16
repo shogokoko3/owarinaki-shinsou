@@ -20,7 +20,7 @@ let SAVE=empty();
 const legacy=Training.load({gold:879,training:{warrior:{armor:5},all:{hp:8}}});
 assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
 const pianoFiles=new Set();
-assert.equal(SoundRoom.albums.piano.map(row=>row[1]).join(''),'MNOKLGFHIJ');
+assert.equal(SoundRoom.albums.piano.map(row=>row[1]).join(''),'PMNOKLGFHIJ');
 for (const [id,no] of SoundRoom.albums.piano) {
   const track=PIANO_TRACKS[id];
   assert(track.title && track.hint && track.bpm>0 && !SONGS[id]);
@@ -29,7 +29,7 @@ for (const [id,no] of SoundRoom.albums.piano) {
   assert(data.length>1e6 && data.includes(Buffer.from(track.title)),id);
   pianoFiles.add(require('node:crypto').createHash('sha256').update(data).digest('hex'));
 }
-assert.equal(pianoFiles.size,10);
+assert.equal(pianoFiles.size,11);
 // 試聴室と本編で使う音源・曲割りを同じデータで検証する。
 const document={hidden:false,getElementById:()=>node};
 assert.equal(PIANO_TRACKS[HOME_TRACK].title,'灯りを継ぐ者');
@@ -40,7 +40,7 @@ for(const [id] of [...SoundRoom.albums.piano,...SoundRoom.albums.home]){
 const savedLevels=AudioMix.settings({music:false,voice:false,levels:{music:114,sound:-1,voice:54}});
 assert.equal(savedLevels.music,false);assert.equal(savedLevels.voice,false);assert.equal(savedLevels.sound,false);
 assert.deepEqual(savedLevels.levels,{music:100,sound:0,voice:54});
-for(const homeMusic of ['fake','homeP','constructor','__proto__',null,{}]){
+for(const homeMusic of ['fake','homeQ','constructor','__proto__',null,{}]){
   assert.equal(SceneMusic.home(AudioMix.settings({homeMusic})),HOME_TRACK);
 }
 for(const [file,hash] of Object.entries(PIANO_FILES)){
@@ -54,7 +54,7 @@ for(const b of BOSSES){
   }
 }
 for(const theme of THEMES)assert.equal(SceneMusic.select({mode:'play',theme}).id,theme.music);
-console.log('15 home choices, asset versions, 20 dungeons, 28 bosses and rage scenes OK');
+console.log(SoundRoom.albums.piano.length+SoundRoom.albums.home.length,'home choices, asset versions, 20 dungeons, 28 bosses and rage scenes OK');
 assert.equal(SoundRoom.albums.home.length,5);
 assert.equal(SoundRoom.albums.area.length,20);
 assert.equal(SoundRoom.albums.boss.length,28);
