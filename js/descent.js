@@ -236,7 +236,7 @@ const Journey = (() => {
   function sync(id,reset=false) {
     if(job!==id||reset)planned=null;
     job=id;
-    $('mapCaption').textContent=planned?'W1→W'+planned.floor+'試練':'W1から開始';
+    $('mapCaption').textContent=!planned?'W1から開始':planned.floor===1?'W1から試練':'W1→W'+planned.floor+'試練';
   }
   function selectPoint(f) {
     pendingPoint=f;
