@@ -77,6 +77,37 @@ async function check(allowed){
     assert.deepEqual(files,['M.mp3']);
     console.log(policy,'title, one M loop through selection OK');
     if(allowed){
+      // 動作確認用の消音は、操作・戦闘・復帰後も有効。通常URLのセーブには残さない。
+      await open('?mute=1');
+      await page.tap('#openSettings');
+      assert.equal(await page.getAttribute('#muteAll','aria-checked'),'true');
+      await page.tap('#closeSettings');
+      await page.tap('#btnStart');
+      await page.tap('#classGrid [data-id="ranger"]');
+      await page.tap('#btnGo');
+      await page.waitForFunction(()=>S.mode==='play' && S.t>0);
+      await page.evaluate(()=>{
+        window.dispatchEvent(new Event('pagehide'));
+        window.dispatchEvent(new Event('pageshow'));
+      });
+      assert(await page.evaluate(()=>!SND.ctx && !loops.length && $('startMusic').hidden &&
+        ['music','sound','voice'].every(k=>!AudioMix.enabled(k)) &&
+        JSON.parse(localStorage.getItem(SAVE_KEY)).muted===false));
+      assert.deepEqual(files,[]);
+      await open();
+      await playing();
+      assert.deepEqual(files,['M.mp3']);
+      await page.tap('#openSettings');
+      await page.tap('#muteAll');
+      await open('?mute=1');
+      await page.tap('#openSettings');
+      await page.tap('#muteAll');
+      await playing();
+      assert(await page.evaluate(()=>JSON.parse(localStorage.getItem(SAVE_KEY)).muted===true));
+      await open();
+      assert(await page.evaluate(()=>SAVE.muted && !SND.ctx));
+      console.log('Preview mute, battle, resume and separate normal mute OK');
+      await page.evaluate(()=>localStorage.removeItem(SAVE_KEY));
       await open('?music=piano');
       await page.waitForSelector('#soundRoom[open]');
       await page.waitForTimeout(250);

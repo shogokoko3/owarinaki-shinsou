@@ -134,8 +134,8 @@ function audioChanged() {
   syncSoundSettings();
 }
 function syncSoundSettings() {
-  $('muteAll').setAttribute('aria-checked',String(SAVE.muted));
-  $('pauseSettings').textContent=SAVE.muted?'すべて消音中　音の設定を開く':'音量・ホームBGMの設定';
+  $('muteAll').setAttribute('aria-checked',String(AudioMix.muted()));
+  $('pauseSettings').textContent=AudioMix.muted()?'すべて消音中　音の設定を開く':'音量・ホームBGMの設定';
   for(const key of ['music','sound','voice']){
     $(key+'Volume').value=SAVE.levels[key];
     $(key+'Value').textContent=SAVE.levels[key]+'%';
@@ -797,7 +797,7 @@ function init() {
     $('settings').showModal();
     $('settings').scrollTop=0;
   };
-  $('muteAll').onclick=()=>{ SAVE.muted=!SAVE.muted; audioChanged(); };
+  $('muteAll').onclick=()=>{ AudioMix.toggleMute(); audioChanged(); };
   for(const key of ['music','sound','voice']){
     const slider=$(key+'Volume');
     slider.oninput=()=>{

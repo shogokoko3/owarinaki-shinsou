@@ -43,6 +43,13 @@ const SceneMusic = (() => {
 // 録音と譜面を同じBGM出力へ。演出中もSE・ボイス側の音量は変えない。
 const AudioMix = (() => {
   const defaults={music:65,sound:75,voice:75};
+  // プレビューの消音だけはこのページ内に限定し、通常プレイの設定に書き込まない。
+  let previewMute=globalThis.location && new URLSearchParams(location.search).get('mute')==='1' ? true : null;
+  const muted=()=>previewMute??SAVE.muted;
+  function toggleMute(){
+    if(previewMute===null)SAVE.muted=!SAVE.muted;
+    else previewMute=!previewMute;
+  }
   let ctx=null, outputs=null, duckNode=null, away=false, holdUntil=0, duckLevel=1;
   function settings(save){
     const levels={};
@@ -60,7 +67,7 @@ const AudioMix = (() => {
     return save;
   }
   const hidden=()=>away||document.hidden;
-  const enabled=key=>!hidden()&&!SAVE.muted&&SAVE[key]&&SAVE.levels[key]>0;
+  const enabled=key=>!hidden()&&!muted()&&SAVE[key]&&SAVE.levels[key]>0;
   function syncMusicPrompt(){
     const button=$('startMusic');
     if(button)button.hidden=!enabled('music')||!SND.ctx||SND.ctx.state==='running';
@@ -156,7 +163,7 @@ const AudioMix = (() => {
     document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
     startHome();
   }
-  return {settings,output,enabled,refresh,duck,unlock,arm};
+  return {settings,output,enabled,muted,toggleMute,refresh,duck,unlock,arm};
 })();
 
 // 曲の切替、読込みの競合、ゲームと試聴の再生位置を一箇所で扱う。

@@ -58,6 +58,10 @@
 
 ## 試聴と動作確認
 
+[通常プレイ](https://shogokoko3.github.io/owarinaki-shinsou/)では保存済みの音量と消音設定に従い、BGMがオンならホーム曲の自動再生を試みます。[消音プレビュー](https://shogokoko3.github.io/owarinaki-shinsou/?mute=1)ではBGM・効果音・ボイスを一時的に消音します。このページで「すべて消音」を切り替えても、通常プレイの消音設定は変わりません。再読み込みすると再び消音します。
+
+Claude Code のプレビュー設定 `.claude/launch.json` は `python tools/claude_preview.py` を起動します。[プレビューサーバーの設定](https://code.claude.com/docs/en/desktop#configure-preview-servers)に従い、ローカルのゲームを `?mute=1` 付きで開きます。起動には Python 3.9 以降を使います。
+
 [Q・R・Sのピアノ聴き比べ（約34秒）](https://shogokoko3.github.io/owarinaki-shinsou/audio/piano/QRS-piano.mp3) ・ [Pの七音の主題（約5秒）](https://shogokoko3.github.io/owarinaki-shinsou/audio/piano/abyss-motif.mp3) ・ [ピアノ曲 F〜S](https://shogokoko3.github.io/owarinaki-shinsou/?music=piano) ・ [幻想曲 A〜E](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦28曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
 
 設定の「楽曲を試聴する」でタップした曲をループし、もう一度タップすると停止します。試聴にもBGMの音量と消音設定が適用されます。ボス戦は「通常」「怒り」を切り替えられます。ピアノ曲は下のバーで再生位置を変更できます。試聴画面を開いただけでは曲は流れず、閉じると直前の場面の曲に戻ります。

@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "終わりなき深淵（消音）",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/claude_preview.py"],
+      "port": 4176,
+      "autoPort": true
+    }
+  ]
+}
