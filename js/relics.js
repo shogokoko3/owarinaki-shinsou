@@ -1,5 +1,5 @@
 'use strict';
-// 秘宝は装備と独立。図鑑の所持記録から毎回効果を求め、再開や重複入手で重ね掛けしない。
+// 秘宝は装備と独立。図鑑の所持記録から毎回効果を求め、再挑戦や重複入手で重ね掛けしない。
 const Relics = (() => {
   const sets = [
     ['燈火の祭壇','#ffab69'], ['沈んだ神殿','#6ce4ff'],
@@ -126,7 +126,7 @@ const Relics = (() => {
     const id=ticket<2*normalTotal?Math.floor(ticket/2):ticket-normalTotal;
     const first=acquire(SAVE,id,wave);
     const reward=first && (powers[id] || rewards[count()-1]);
-    // 神秘の効果だけは初入手した冒険にも即時反映。再開時はapplyから一度だけ反映。
+    // 神秘の効果だけは初入手した冒険にも即時反映。次の冒険ではapplyから一度だけ反映。
     if (first && powers[id] && P) {
       add(P.up,powers[id]);
       recalc();
@@ -141,7 +141,7 @@ const Relics = (() => {
   const number=i=>'No.'+String(i+1).padStart(2,'0');
   const rarity=i=>powers[i]?'神秘の秘宝':'通常の秘宝';
   const rate=p=>(p*100).toFixed(7).replace(/0+$/,'')+'%';
-  const wave=()=>P?S.floor:Journey.highest(selCls);
+  const wave=()=>P?S.floor:1;
 
   // 3列×4段の原画。絵の中心に合わせて350px四方を切り出す。
   const sheets=[

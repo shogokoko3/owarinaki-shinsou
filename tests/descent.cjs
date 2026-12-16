@@ -13,7 +13,10 @@ const assert=require('node:assert/strict');
 let seed=87631;
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 const nothing=()=>{}, recordMonster=nothing, banner=nothing, toast=nothing, sfx=nothing, markBag=nothing;
-const SND={ctx:null},JOY={},KEYS=new Set(),INPUT={x:0,y:0}, writeSave=()=>true, node={showModal:nothing}, $=()=>node;
+const SND={ctx:null},JOY={},KEYS=new Set(),INPUT={x:0,y:0}, writeSave=()=>true, node={showModal:nothing};
+const nodes={}, $=id=>nodes[id]??={showModal:nothing,close:nothing,addEventListener:nothing};
+const startGame=newRun;
+Journey.init();
 const onDeath=()=>{S.mode='dead';};
 const empty=()=>Training.load({mastery:{},autoSalv:-1,keepUp:true,bestiary:{},evos:{},best:{}});
 let SAVE=empty();
@@ -169,6 +172,26 @@ function step(){
   assert.equal(Journey.reward(S.isBoss),0);assert.equal(SAVE.gold,after);
   checkFloor(5);
 }
+// 旧版で W26 を開放済み。再開用の装備・レベルは消え、報酬や試練の記録は残る。
+const oldRun={lv:57,xp:10,subs:[],upN:{},gear:['weapon','armor','acc'].map(slot=>({slot,mods:[],fl:25}))};
+SAVE=Training.load({...empty(),gold:892,mastery:{warrior:125},journeys:{warrior:{
+  gates:Object.fromEntries([6,11,16,21,26].map(f=>[f,oldRun])),stars:[3,1,0,2,5]
+}}});
+assert.equal(Journey.highest('warrior'),26);
+assert(!('gates' in SAVE.journeys.warrior));
+SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+newRun('warrior',26,5,0);
+assert.equal(S.floor,1);assert.equal(P.lv,1);assert.equal(P.weapon.fl,1);
+assert.equal(SAVE.gold,892);assert.equal(SAVE.mastery.warrior,125);
+assert.equal(SAVE.journeys.warrior.stars[4],5);
+assert(!Journey.plan('warrior',{floor:26,kind:0,rank:1}));
+assert(!Journey.plan('warrior',{floor:21,kind:0,rank:7}));
+for(let f=1;f<=25;f++)step();
+assert.equal(S.firstPrize,0);
+for(let f=26;f<=30;f++)step();
+assert.equal(S.firstPrize,Journey.prize(30,0));
+assert.equal(Journey.highest('warrior'),31);
+SAVE=empty();
 for(const {id} of CLASSES){
   newRun(id,101,0);assert.equal(S.floor,1);
   for(let f=1;f<=100;f++){
@@ -183,22 +206,38 @@ for(const {id} of CLASSES){
     step();
   }
   assert.equal(S.mode,'gate');assert.equal(Journey.highest(id),101);
-  SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
-  newRun(id,101);
-  assert.equal(S.floor,101);assert.equal(S.allies.length,2);assert.equal(P.evoS,5);
-  assert.equal(P.subs.length,1);assert.equal(Training.settle(false).total,0);
-  assert.equal(P.upN[UPGRADES[0].id],1);
+  const player=P;
+  $('gateNext').onclick();
+  assert.equal(S.floor,101);assert.equal(P,player);assert.equal(S.allies.length,2);assert.equal(P.evoS,5);
+  assert.equal(P.subs.length,1);assert.equal(P.upN[UPGRADES[0].id],1);
+  clearWave();checkFloor(5);
   beginWave(105);spawnBoss();assert(S.boss.def);
-  const gate=JSON.stringify(SAVE.journeys[id].gates);
-  newRun(id,21,2);assert.equal(S.floor,1);
+  SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+  assert.equal(SAVE.journeys[id].record,101);
+  assert(!('gates' in SAVE.journeys[id]));
+  for(const f of [6,21,96,101]){
+    newRun(id,f,2,1);
+    assert.equal(S.floor,1);assert.equal(P.lv,1);assert.equal(P.xp,0);assert.equal(S.rank,0);
+    assert.equal(P.evoS,0);assert.equal(S.allies.length,0);assert.equal(P.subs.length,0);
+    for(const slot of ['weapon','armor','acc'])assert.equal(P[slot].name,CLS[id].start[slot].name);
+  }
   for(let k=0;k<3;k++)for(let i=1;i<=20;i++){
-    newRun(id,21,i,k);assert.equal(S.rank,i);
-    for(let j=0;j<5;j++)step();
+    if(i===1)newRun(id,{floor:21,rank:i,kind:k});
+    else $('gateNext').onclick();
+    assert.equal(S.floor,1);assert.equal(P.lv,1);
+    for(let f=1;f<=20;f++){assert.equal(S.rank,0);step();}
+    assert.equal(S.firstPrize,0);
+    for(let f=21;f<=25;f++){
+      assert.equal(S.floor,f);assert.equal(S.kind,k);assert.equal(S.rank,i);
+      step();
+    }
+    assert.equal(S.firstPrize,Journey.prize(25,i));
     assert.equal(S.mode,'gate');assert.equal(SAVE.journeys[id].stars[4+k*20],i);
   }
-  assert.equal(JSON.stringify(SAVE.journeys[id].gates),gate);
+  assert.equal(Journey.highest(id),101);
+  assert.equal(SAVE.journeys[id].record,101);
 }
-console.log('8 jobs, 100 waves, W101/105, trials, saves and non-duplicate payouts OK');
+console.log('8 jobs, W1 only, old saves, 100 waves, W101/105, trials and non-duplicate payouts OK');
 if(!process.argv.includes('--battle'))return;
 const sample=process.argv.includes('--trials'),samples=[];
 // 出現した実際の敵のウェーブを使い、珍しい秘宝の短時間の偏りをならす。
@@ -214,7 +253,7 @@ for(const {id} of CLASSES){
   function play(f,n,k=0){
   expectedDrops=0;
   const before=SAVE.gold;
-  newRun(id,f,n,k);
+  newRun(id,n?{floor:f,rank:n,kind:k}:null);
   const startLevel=P.lv;
   let swaps=0;
   for(let i=0;i<30*5400 && S.mode==='play';i++){

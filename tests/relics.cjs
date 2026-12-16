@@ -124,11 +124,11 @@ function verify(){
     area:.06,crit:.04,bond:.15,plate:.06,cdr:.03,affdmg:.1,skill:.4,ward:.1,leech:.01,hunt:.33,gateRevive:1};
   for(const c of CLASSES){
     newRun(c.id,6);
-    if(c.id==='warrior')assert.equal(S.floor,6);
+    assert.equal(S.floor,1);
     recalc();recalc();
     for(const [key,value] of Object.entries(relicStats))close(P.up[key],value);
   }
-  console.log('W1–250, 30 regular milestones, 6 independent instant powers, revival, duplicates, old saves, 8 jobs and checkpoint OK');
+  console.log('W1–250, 30 regular milestones, 6 independent instant powers, revival, duplicates, old saves, 8 jobs and W1 restart OK');
   for(const id of ['all','forge',...CLASSES.map(c=>c.id)]){
     for(const u of Training.options(id)){
       const max=Training.cap(id,u);

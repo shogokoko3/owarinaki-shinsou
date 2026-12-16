@@ -87,7 +87,7 @@ const Training = (() => {
     const training=effects.length ? '<h4>育成による追加効果</h4><p class="train-effects">'+effects.join(' ・ ')+'</p>' : '';
     return training+Relics.summary();
   }
-  const salePrice = it => it.inherited?0:Math.round([6,10,17,30,55][it.rar]*(1+.025*Math.min(70,(it.fl||1)-1)));
+  const salePrice = it => Math.round([6,10,17,30,55][it.rar]*(1+.025*Math.min(70,(it.fl||1)-1)));
   function estimate(items=[P.weapon,P.armor,P.acc,...P.bag]) {
     return money(items.reduce((n,it)=>it ? n+salePrice(it) : n,0));
   }
@@ -96,7 +96,7 @@ const Training = (() => {
     if (!gaveUp) {
       const equipped=[P.weapon,P.armor,P.acc];
       for (const it of [...equipped,...P.bag]) {
-        if (!it || it.inherited) continue;
+        if (!it) continue;
         rows.push({item:it, worn:equipped.includes(it), amount:salePrice(it)});
       }
     }
@@ -117,7 +117,7 @@ const Training = (() => {
     const list=rows.map(({item,worn,amount})=>`<div>
       ${bagIcon(item)}<span><small>${worn?'装備中':'かばん'} ・ ${RARITY[item.rar].name} ・ W${item.fl||1}</small>
       <b style="color:${RARITY[item.rar].c}">${item.name}</b></span><strong>${money(amount)}</strong></div>`);
-    $('saleRows').innerHTML=list.join('')+'<p>戦闘不能または踏破して帰還すると、装備中とかばんに残った品を換金します。分解済みの品と再開時に引き継いだ装備は含みません。</p>';
+    $('saleRows').innerHTML=list.join('')+'<p>戦闘不能または踏破して帰還すると、装備中とかばんに残った品を換金します。分解済みの品は含みません。</p>';
     balance();
   }
 

@@ -18,7 +18,6 @@ function tile(it,key) {
 }
 function itemLines(it) {
   const list=[];
-  if(it.inherited)list.push('引き継ぎ品 ・ 換金と分解経験値なし');
   if(it.slot==='weapon') list.push(badgeName(it.dtype)+(isAff(it.dtype)?' 得意':''),'威力 '+it.dmg,'攻撃間隔 '+it.cd+'秒');
   if(it.slot==='armor') list.push('最大HP +'+it.hp,'防御 +'+it.arm);
   return list.concat(it.mods.map(fmtMod)).map(t=>'<li>'+t+'</li>').join('');

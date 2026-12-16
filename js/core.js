@@ -113,7 +113,7 @@ function dropItem(x, y, rar) {
   const slot = pick(['weapon', 'weapon', 'armor', 'acc']);
   S.pickups.push({ type: 'item', item: makeItem(slot, S.floor, rar, P.cls), x, y, t: 0 });
 }
-const salvageXp = it => it.inherited?0:Math.round(4 * Math.pow(it.rar + 1, 1.5) * (1 + 0.15 * ((it.fl || 1) - 1)));
+const salvageXp = it => Math.round(4 * Math.pow(it.rar + 1, 1.5) * (1 + 0.15 * ((it.fl || 1) - 1)));
 function modScore(m) { const d = MODS[m.s]; return d ? m.v / d.r[1] : 0.5; }
 function itemPower(it) {
   const ms = it.mods.reduce((a, m) => a + modScore(m), 0);
@@ -129,11 +129,12 @@ function upRatio(it) {
 const isUpgrade = it => upRatio(it) > 0.02;
 
 // ---------- 新しい冒険 ----------
-function newRun(clsId, from=1, rank=0, kind=0) {
+function newRun(clsId, trial=null) {
   const cls = CLS[clsId];
   const mlv = masteryLevel(clsId).lv;
   S = freshState('play');
-  S.rank=0; S.bounty=0; S.firstPrize=0; S.start=1; S.cleared=0;
+  S.trial=Journey.plan(clsId,trial);
+  S.bounty=0; S.firstPrize=0; S.cleared=0;
   const [w, a, c] = startItems(cls, mlv);
   P = {
     cls, x: ROOM / 2, y: ROOM / 2, r: 14, face: { x: 1, y: 0 }, moving: false, aim: 0, swing: 0,
@@ -149,8 +150,7 @@ function newRun(clsId, from=1, rank=0, kind=0) {
     const ids = Object.keys(SUBS).filter(k => cls.aff.includes(SUBS[k].dtype));
     addSub(pick(ids));
   }
-  Journey.restore(from,rank,kind);
-  startFloor(S.start);
+  startFloor();
 }
 const xpNeed = lv => Math.floor(6 + 6 * lv + 0.5 * lv * lv + 0.012 * lv * lv * lv);
 
@@ -207,14 +207,14 @@ const sk = () => 1 + P.st.skill;
 // 決められた数を倒すとウェーブ突破：残った敵は退き、落とし物は手元に集まり、少し休んでから次のウェーブが来る。
 // 5の倍数のウェーブはボス戦。5ウェーブごとに区域（床の見た目）が変わる。
 const WAVE_BREAK = 3, BOSS_BREAK = 4.5; // 突破してから次のウェーブまでの秒数
-function startFloor(F) { // 冒険の最初だけ：部屋を作り、真ん中から始める
+function startFloor() { // 冒険の最初だけ：部屋を作り、真ん中から始める
   S.enemies = []; S.shots = []; S.eshots = []; S.zones = []; S.pickups = []; S.fx = []; S.parts = []; S.texts = []; S.hz = [];
-  S.theme = Descent.zone(F).theme;
+  S.theme = Descent.zone(1).theme;
   S.decor = makeDecor();
   P.x = ROOM / 2; P.y = ROOM / 2; P.dash = null;
   S.cam.x = P.x; S.cam.y = P.y;
   for (const m of S.minions) { m.x = P.x; m.y = P.y; m.st = 'idle'; m.tgt = null; }
-  beginWave(F);
+  beginWave(1);
 }
 function beginWave(F) {
   S.floor = F; S.floorT = 0; S.floorKills = 0; S.breakT = 0;

@@ -59,6 +59,10 @@ const Descent = (() => {
     return {k,z,quota,label:labels[k]};
   }
   function setup(F) {
+    // 試練を指定していても、その区域に着くまでは通常のウェーブを進める。
+    const active=S.trial && F>=S.trial.floor && F<S.trial.floor+5;
+    S.rank=active?S.trial.rank:0;
+    S.kind=active?S.trial.kind:0;
     const p=S.phase=phase(F);
     S.seal=null;S.seals=0;
     if(S.rank && p.k!=='b') {
@@ -146,67 +150,45 @@ const Descent = (() => {
   return {end,ranks,fields,zones,zone,area,phase,setup,progress,goal,subtitle,tick,cast,trial,trialText};
 })();
 
-// 再開地点は通過した職業ごとの「次の区域の開始時」。一時バフやかばん、取得済みの報酬は複製しない。
+// 攻略地図には職業別の踏破記録と試練の達成度だけを残す。
 const Journey = (() => {
-  const {zones,end,ranks}=Descent, copy=o=>JSON.parse(JSON.stringify(o));
+  const {zones,end,ranks}=Descent;
   const amount=n=>n.toLocaleString('ja-JP')+' G';
   const kinds=['踏破','狩猟','封印'];
-  let choice=1, job='', rank=0, kind=0, pendingPoint=1;
+  let job='', planned=null, pendingPoint=1;
   function load(save) {
     const paths={};
     for(const c of CLASSES) {
-      const path=save.journeys?.[c.id], gates={}, stars=[];
+      const old=save.journeys?.[c.id], stars=Array(zones.length*kinds.length).fill(0);
+      let clearedThrough=0;
       for(let i=0;i<zones.length;i++) {
-        const f=(i+1)*5+1, p=path?.gates?.[f];
-        if(p && Number.isSafeInteger(p.lv) && p.lv>0 && p.gear?.length===3 && Array.isArray(p.subs) &&
-           p.subs.every(s=>SUBS[s.id] && s.lv>0 && s.lv<=SUB_LV_MAX) && p.gear.every((it,j)=>it?.slot===['weapon','armor','acc'][j] && Array.isArray(it.mods)))gates[f]=p;
-        else break;
+        const f=(i+1)*5;
+        // 旧版の再開地点は直前のボスを倒した証としてのみ読み込む。
+        if(Number.isInteger(old?.clearedThrough)) {
+          if(f>old.clearedThrough)break;
+        } else if(!old?.gates?.[f+1])break;
+        clearedThrough=f;
         for(let j=0;j<kinds.length;j++){
-          const key=i+zones.length*j, n=path?.stars?.[key];
-          stars[key]=Number.isInteger(n)?clamp(n,0,ranks):0;
+          const key=i+zones.length*j, n=old.stars?.[key];
+          if(Number.isInteger(n))stars[key]=clamp(n,0,ranks);
         }
       }
-      paths[c.id]={gates,stars,record:Number.isSafeInteger(path?.record)?Math.max(0,path.record):0};
+      paths[c.id]={clearedThrough,stars,record:Number.isSafeInteger(old?.record)?Math.max(0,old.record):0};
     }
     save.journeys=paths;
   }
   const path=id=>SAVE.journeys[id];
-  const highest=id=>Object.keys(path(id).gates).length*5+1;
-  const cleared=(id,f)=>!!path(id).gates[f+5];
+  const highest=id=>path(id).clearedThrough+1;
+  const cleared=(id,f)=>f+4<=path(id).clearedThrough;
   const stage=(id,f,k=0)=>path(id).stars[Descent.area(f)+k*zones.length]||0;
   const score=(id,f)=>kinds.reduce((sum,_,k)=>sum+stage(id,f,k),0);
-  function unlock(id,f,n,k=0) {
-    return Number.isInteger(f) && f>=1 && f<=end+1 && f%5===1 && (f===1 || !!path(id).gates[f]) &&
-      Number.isInteger(k) && !!kinds[k] && Number.isInteger(n) && n>=0 && (!n || (cleared(id,f) && n<=Math.min(ranks,stage(id,f,k)+1)));
-  }
-  function restore(f,n,k=0) {
-    const id=P.cls.id;
-    if(!unlock(id,f,n,k))return;
-    S.kind=n?k:0;
-    S.start=f;S.rank=n;
-    if(f===1)return;
-    const p=copy(path(id).gates[f]);
-    P.lv=p.lv;P.xp=p.xp;P.need=xpNeed(P.lv);S.pending=p.pending||0;
-    [P.weapon,P.armor,P.acc]=p.gear;
-    for(const it of p.gear){it.uid=++UID;it.inherited=true;}
-    P.upN=p.upN;
-    // 過去の育成値のコピーは使わず、現在の永続強化に冒険中の選択分だけを足す。
-    for(const u of UPGRADES)for(let i=0;i<Math.min(u.max,p.upN[u.id]||0);i++)u.f(P);
-    P.subs=[];
-    for(const s of p.subs)for(let i=0;i<s.lv;i++)addSub(s.id);
-    P.evoLast=p.evoLast;
-    if(p.evoS && EVOS[id][p.evoI]) {
-      P.evoI=p.evoI;P.evoS=p.evoS;P.evo=EVOS[id][p.evoI];
-      if(P.evo.gain && !P.aff.includes(P.evo.dt))P.aff.push(P.evo.dt);
-      buildTraits();
-    }
-    recalc(); P.hp=P.st.maxHp; Allies.levelUp();
-  }
-  function snapshot() {
-    path(P.cls.id).gates[S.floor+1]=copy({
-      lv:P.lv,xp:P.xp,pending:S.pending,upN:P.upN,subs:P.subs.map(({id,lv})=>({id,lv})),
-      gear:[P.weapon,P.armor,P.acc],evoLast:P.evoLast,evoI:P.evoI,evoS:P.evoS
-    });
+  function plan(id,target) {
+    if(!target)return null;
+    const {floor,kind,rank}=target;
+    if(!Number.isInteger(floor) || floor<1 || floor%5!==1 || !cleared(id,floor))return null;
+    if(!Number.isInteger(kind) || !kinds[kind] || !Number.isInteger(rank) ||
+       rank<1 || rank>Math.min(ranks,stage(id,floor,kind)+1))return null;
+    return {floor,kind,rank};
   }
   function payout(f,n) {
     const base=30+Math.min(75,f)+(f%5===0?50:0);
@@ -220,13 +202,13 @@ const Journey = (() => {
     let first=0;
     if(boss && f<=end) {
       if(S.rank) {
-        if(S.rank>stage(id,S.start,S.kind)) {
+        if(S.rank>stage(id,f,S.kind)) {
           p.stars[Descent.area(f)+S.kind*zones.length]=S.rank;
           first=prize(f,S.rank);
         }
-      } else {
-        if(!p.gates[f+1])first=prize(f,0);
-        snapshot();
+      } else if(f>p.clearedThrough) {
+        first=prize(f,0);
+        p.clearedThrough=f;
       }
     }
     if(f>end)p.record=Math.max(p.record,f);
@@ -238,11 +220,7 @@ const Journey = (() => {
     return gain;
   }
   function finishArea() {
-    if(!S.rank) {
-      // ボス撃破直後の保存を、回収・レベルアップが終わった状態で更新する。
-      snapshot(); writeSave();
-      if(S.floor<end){toast('W'+(S.floor+1)+' から再開できます','#8be8cd');return false;}
-    }
+    if(!S.rank && S.floor<end)return false;
     S.mode='gate';KEYS.clear();JOY.on=false;
     const trial=!!S.rank;
     $('gateKicker').textContent=trial?S.theme.name+'　'+kinds[S.kind]+' '+S.rank:'WAVE 100　・　'+P.cls.name;
@@ -251,13 +229,14 @@ const Journey = (() => {
       '深淵の主を倒し、星環の先へ続く道が開いた。W101からは終わりのない戦いが始まります。';
     $('gatePrize').textContent='突破報酬　+'+amount(S.bounty)+(trial?'　装備 '+Training.estimate():'');
     $('gateNext').hidden=trial&&S.rank===ranks;
-    $('gateNext').textContent=trial?'次の試練へ ・ '+(S.rank+1):'無限モードへ ・ W101';
+    $('gateNext').textContent=trial?'W1から難度 '+(S.rank+1)+' に挑む':'無限モードへ ・ W101';
     $('gateDialog').showModal();
     return true;
   }
   function sync(id,reset=false) {
-    if(job!==id||reset||!unlock(id,choice,rank,kind)){job=id;choice=highest(id);rank=0;kind=0;}
-    $('mapCaption').textContent=choice>end?'無限 ・ W101':(rank?kinds[kind]+rank+'・':'')+'W'+choice+' から';
+    if(job!==id||reset)planned=null;
+    job=id;
+    $('mapCaption').textContent=planned?'W1→W'+planned.floor+'試練':'W1から開始';
   }
   function selectPoint(f) {
     pendingPoint=f;
@@ -267,8 +246,9 @@ const Journey = (() => {
     $('trialOpts').hidden=!ok;
     $('trialKind').innerHTML='<option value="-1">通常攻略</option>'+kinds.map((label,k)=>
       `<option value="${k}">${label} ${stage(job,f,k)}/${ranks}</option>`).join('');
-    $('trialKind').value=choice===f&&rank?String(kind):'-1';
-    levels(choice===f?rank:0);
+    const selected=planned?.floor===f?planned:null;
+    $('trialKind').value=selected?String(selected.kind):'-1';
+    levels(selected?.rank);
   }
   function levels(selected=0) {
     const k=Number($('trialKind').value), done=k<0?0:stage(job,pendingPoint,k);
@@ -280,15 +260,15 @@ const Journey = (() => {
   }
   function describe() {
     const n=Number($('trialLevel').value), f=pendingPoint, k=Number($('trialKind').value);
-    $('trialHint').textContent=f>end?'敵と地形の組み合わせが変わります。最高突破 '+(path(job).record||'—'):
-      n?['5戦を突破','精鋭を狙う','光る陣に入る'][k]+' ・ '+Descent.trialText(n)+' ・ 突破G +'+Number((n*3.5).toFixed(1))+'%':
-      (f===1?'初期装備で出発':('保存時のLv.'+path(job).gates[f].lv+'・装備・進化を引き継ぎます'))+'。5戦ごとに再開地点を保存。';
+    $('trialHint').textContent=f>end?'W100突破後、そのまま無限モードへ進めます。再挑戦はW1から。最高突破 '+(path(job).record?'W'+path(job).record:'—'):
+      n?'W1から進み、W'+f+'〜'+(f+4)+'で試練に挑戦。'+['5戦を突破','精鋭を狙う','光る陣に入る'][k]+' ・ '+Descent.trialText(n)+' ・ 突破G +'+Number((n*3.5).toFixed(1))+'%':
+      '毎回W1・Lv.1から初期装備で出発します。';
     if(f<=end) {
       const bonus=n?n>stage(job,f,k):!cleared(job,f);
       const pay=Array.from({length:5},(_,i)=>payout(f+i,n)).reduce((a,b)=>a+b,0);
       $('trialHint').textContent+='　5戦で '+amount(pay)+(bonus?' ＋ 初回 '+amount(prize(f+4,n)):'');
     }
-    $('applyRoute').textContent=(f>end?'無限':(n?kinds[k]+' '+n:Descent.zone(f).name))+' ・ W'+f+' を選択';
+    $('applyRoute').textContent=n?'W'+f+'〜'+(f+4)+'の試練を設定':planned?'試練を解除して通常攻略へ':'地図を閉じる';
   }
   function openMap(){
     const last=highest(job), count=path(job).stars.reduce((a,b)=>a+b,0);
@@ -304,15 +284,11 @@ const Journey = (() => {
       const note=z?(boss.length>1?'守護者3種':boss[0])+' ・ '+(i<2?ENEMIES[z.lead].name:Descent.fields[z.field]):'記録に挑戦';
       return `<button data-floor="${f}" type="button" style="--mark:${z?.theme.light||'#f8cc77'}" ${locked?'disabled':''}>
         <span>${z?'W'+f+'–'+(f+4):'W101〜'}</span><span><b>${name}</b><small>${note}</small></span>
-        <em>${locked?'未開放':done?'✓ '+score(job,f)+'/'+(ranks*kinds.length):'挑戦可'}</em></button>`;
+        <em>${locked?'未開放':done?'✓ '+score(job,f)+'/'+(ranks*kinds.length):z?'未踏破':'W100後'}</em></button>`;
     }).join('');
-    selectPoint(choice);
+    selectPoint(planned?.floor||1);
     $('routeMap').showModal();
     $('routeList').querySelector('[aria-pressed=true]').scrollIntoView({block:'center'});
-  }
-  function retry() {
-    if(S.rank)return {f:S.start,n:S.rank,k:S.kind};
-    return {f:Math.min(end+1,1+Math.floor((S.floor-1)/5)*5+(S.cleared===S.floor&&S.isBoss?5:0)),n:0};
   }
   function init(){
     $('openMap').onclick=openMap;
@@ -324,17 +300,19 @@ const Journey = (() => {
     $('trialKind').onchange=()=>levels();
     $('trialLevel').onchange=describe;
     $('applyRoute').onclick=()=>{
-      kind=Math.max(0,Number($('trialKind').value));choice=pendingPoint;rank=Number($('trialLevel').value);sync(job);$('routeMap').close();
+      planned=plan(job,{floor:pendingPoint,kind:Number($('trialKind').value),rank:Number($('trialLevel').value)});
+      sync(job);
+      $('routeMap').close();
     };
     $('gateDialog').addEventListener('cancel',e=>e.preventDefault());
     $('gateNext').onclick=()=>{
-      if(S.mode!=='gate')return;
+      if(S.mode!=='gate' || S.cleared!==S.floor || (S.rank?S.rank>=ranks:S.floor!==end))return;
       $('gateDialog').close();
       if(S.rank) {
         const id=P.cls.id;
         SAVE.mastery[id]=(SAVE.mastery[id]||0)+S.gain;
         const sale=Training.settle(false);
-        writeSave();startGame(id,S.start,S.rank+1,S.kind);
+        writeSave();startGame(id,{...S.trial,rank:S.rank+1});
         if(sale.total)toast('前の試練の装備　+'+amount(sale.total),'#f5ce78');
       } else {S.mode='play';beginWave(end+1);}
     };
@@ -343,6 +321,6 @@ const Journey = (() => {
       $('gateDialog').close();S.victory=true;onDeath(false);
     };
   }
-  return {load,init,restore,reward,finishArea,payout,prize,sync,retry,highest,unlock,
-    launch:()=>startGame(selCls,choice,rank,kind)};
+  return {load,init,plan,reward,finishArea,payout,prize,sync,highest,
+    launch:()=>startGame(selCls,planned)};
 })();

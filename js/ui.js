@@ -349,7 +349,7 @@ function evoMeterHtml() {
 }
 
 // ---------- 冒険の開始 ----------
-function startGame(id,from=1,rank=0,kind=0) {
+function startGame(id,trial=null) {
   Art.prepare(id);
   Art.sheet('companions');
   Art.sheet('companions-strike');
@@ -359,7 +359,7 @@ function startGame(id,from=1,rank=0,kind=0) {
   $('hud').inert = false;
   hudCache = {};
   $('moveHint').hidden = movedByTouch;
-  newRun(id,from,rank,kind);
+  newRun(id,trial);
   Voices.prepare(id);
   $('skillName').textContent = P.cls.skill.name;
   $('btnSkill').classList.toggle('long-name', P.cls.skill.name.length > 4);
@@ -669,8 +669,7 @@ function showOver(o) {
   Relics.link($('overRelics'));
   Training.result(o.sale,o.gaveUp);
   if (!o.saved) $('saleTotal').insertAdjacentHTML('beforeend','<p>この端末に保存できません。</p>');
-  const retry=Journey.retry();
-  $('btnRetry').textContent=retry.n?'試練 '+retry.n+' に再挑戦':retry.f>1?'W'+retry.f+' から挑む':c.name+'で再挑戦';
+  $('btnRetry').textContent=S.trial?'W1から試練に再挑戦':'W1から再挑戦';
   showScreen('over');
   $('resultBody').scrollTop=0;
   paintHero($('resultHero'),c.id,0,P.evo,P.evoS);
@@ -872,7 +871,7 @@ function init() {
   SoundRoom.init();
   // 試聴用URLで起動したときはホーム曲を自動再生しない。
   AudioMix.arm();
-  $('btnRetry').onclick = () => {const {f,n,k}=Journey.retry();startGame(P.cls.id,f,n,k);};
+  $('btnRetry').onclick = () => startGame(P.cls.id,S.trial);
   $('btnToSelect').onclick = () => { initDemo(); renderSelect(); showScreen('select'); unlockAudio(); };
   requestAnimationFrame(frame);
 }

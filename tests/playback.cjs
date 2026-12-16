@@ -189,6 +189,7 @@ const shots=process.env.BGM_SHOTS;
       await page.waitForFunction(()=>BGM.lvl===.50);
       await page.evaluate(()=>onDeath(false));await scene('homeD');
       await tap('#btnRetry');
+      assert.deepEqual(await page.evaluate(()=>[S.floor,P.lv]),[1,1]);
       await page.waitForFunction(()=>BGM.sg===SONGS[S.theme.music]);
       await page.evaluate(()=>onDeath(true));await scene('homeC');
       await tap('#btnToSelect');
