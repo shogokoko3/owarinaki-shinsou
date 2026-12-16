@@ -1,4 +1,4 @@
-"""Original K and L home themes. Run with the sample directory described in README.
+"""Original K–O home themes. Run with the sample directory described in README.
 Only the finished stereo mixes are used by the game. No network access.
 """
 from functools import lru_cache
@@ -40,7 +40,13 @@ def orchestra(part):
             key = 41.45 if 'Timpani1' in f.name else 49.5
         else:
             k = re.search('_([A-G]#?[0-9])_', f.name)[1]
-            key = note(k) + (-.085 if part == 'KSHarp' else 12)
+            if part == 'LLVln':
+                # Solo violin filenames use concert octaves. Tune the sustained
+                # centre of each bow, keeping the natural vibrato around it.
+                cents = {'A3':2,'C4':20,'E4':4,'G4':-4,'C5':-2,'E5':5,'A5':-4,'C6':-10}
+                key = note(k)+cents.get(k,0)/100
+            else:
+                key = note(k) + (-.085 if part == 'KSHarp' else 12)
             if part == 'susvib' and key > 57:
                 continue
         with av.open(str(f)) as src:
@@ -49,7 +55,17 @@ def orchestra(part):
         # Remove leading room tone while retaining the bow or hammer attack.
         start = np.argmax(abs(x).max(0) > .042*np.max(abs(x)))
         x = x[:, max(0, start-1200):]
-        x = x * (.1/x[:, :R].std())
+        if part=='LLVln':
+            # Narrow the widely spaced pair of mics, and soften the recorded
+            # crescendo so that longer bow strokes never leap out of the mix.
+            x = .36*x + .64*x.mean(axis=0)
+            hop = R//4
+            levels = np.array([x[:,i:i+hop].std() for i in range(0,x.shape[1],hop)])
+            smooth = np.convolve(np.pad(levels,1,mode='edge'),[.24,.52,.24],mode='valid')
+            gain = .10 / (np.maximum(smooth,levels.max()*.19)**.76 * levels.max()**.24)
+            x *= np.interp(np.arange(x.shape[1]), (np.arange(len(gain))+.5)*hop, gain)
+        else:
+            x = x * (.1/x[:, :R].std())
         bank[key] = x
     return bank
 
@@ -104,7 +120,7 @@ class Score:
             vol *= .42 if key>44 else .32
             # Tame the highly percussive D5–E5 sample group in the soft lead.
             if 74<=key<=76:
-                vol *= .79 if self.code=='K' else .90
+                vol *= .90 if self.code=='L' else .79
                 attack=.007
             pan += np.clip((key-62)/125,-.15,.16)
         elif instrument=='glass':
@@ -115,6 +131,15 @@ class Score:
                        for ratio,amp,decay in [(1,1,1.33),(2.006,.27,2.1),(2.73,.18,3.7),(4.08,.1,6.3)])
                        for side in [-1,1]],'f')
             family, attack, release = 'keys', .023, .4
+        elif instrument=='solo':
+            family = 'strings'
+            attack, release = min(.29,.30*dur)*swell, min(.37,.32*dur)
+            start -= attack*.65
+            # Change bows after a rest. Connected notes enter inside the stroke.
+            off = int((.08 if swell>1 else .52+self.rng.random()*.6)*R)
+            bank = orchestra('LLVln')
+            x = tune({k:y[:,off:] for k,y in bank.items()},key,dur+.85*release,drift)
+            x *= .83+.22*np.sin(np.linspace(0,np.pi,x.shape[1],dtype='f'))
         elif instrument in ('KSHarp','Timpani'):
             x = tune(orchestra(instrument),key,max(dur,2.4),drift)
             family, attack, release = 'keys', .001, .7
@@ -158,9 +183,26 @@ class Score:
                     vel *= self.rng.uniform(.93,1.06)*(.54 if offset else 1)
                     self.play('p',key,i*self.beats+j,min(hold+1.45,self.beats-j+.25),vel,lag=.034-.025*offset)
 
+    def violin(self, phrases):
+        # Independent solo part. Dashes sustain a bow, dots leave the phrase open.
+        last = -1
+        for bar, (level, phrase) in sorted(phrases.items()):
+            line = phrase.split()
+            assert len(line)==self.beats,(self.code,bar,line)
+            for j,k in enumerate(line):
+                if k in ('.','-'):
+                    continue
+                n=1
+                while j+n<len(line) and line[j+n]=='-':
+                    n+=1
+                a = bar*self.beats+j
+                self.play('solo', k, a, n, level*self.rng.uniform(.97,1.03), -.14,
+                          lag=.04, swell=.58 if last==a else 1.15)
+                last = a+n
+
     def render(self):
         master=np.zeros((2,self.size),'f')
-        spacious=self.code=='K'
+        spacious=self.code!='L'
         for part, wet,tail,warm in [('keys',.50,5.5,.22),('choir',.89,6.8,.38),('strings',.64,5.2,.43)]:
             stem = self.mix.pop(part)
             if not spacious:
@@ -364,8 +406,329 @@ D4 - - . . G4 | A4 - - F4 - D4 | . . F4 A4 - - | E4 - - . . .
     s.render()
 
 
+def moonlit_corridor():
+    # A descending question in B minor. The harp answers the last two piano
+    # notes from the other side of the hall. Only the inner voices change
+    # underneath the repeated high F sharp in the opening four bars.
+    s=Score('M','月影の回廊',64,8,"""
+B1 F#2 D3 A3 F#4
+G2 D3 B3 D4 F#4
+D2 A2 F#3 A3 F#4
+A1 E2 A3 C#4 F#4
+E2 B2 G3 B3 E4
+B1 F#2 F#3 D4 F#4
+G2 D3 B3 D4 A4
+F#2 C#3 F#3 A#3 E4
+B1 F#2 D3 B3 F#4
+A1 E2 E3 A3 C#4
+G2 D3 G3 B3 D4
+D2 A2 F#3 A3 E4
+E2 B2 G3 B3 G4
+C2 G2 E3 B3 E4
+G1 D2 G3 B3 D4
+F#2 C#3 E3 A#3 C#4
+B1 F#2 F#3 D4 A4
+A1 E2 A3 C#4 E4
+G2 D3 B3 D4 F#4
+D2 A2 F#3 A3 F#4
+E2 B2 G3 B3 E4
+B1 F#2 F#3 D4 F#4
+G1 D2 G3 B3 D4
+F#2 C#3 F#3 B3 C#4
+""")
+    s.melody("""
+F#5 - C#5 D5 - - A4 - | B4 - - . . D5 A4 - | F#4 - A4 E5 - D5 - . | C#5 - - - . . . A4 |
+B4 - G5 - F#5 E5 - D5 | F#5 - - . . B4 D5 - | E5 - D5 B4 - A4 B4 - | A#4 - - F#4 - - . . |
+F#5 - C#5 D5 - A4 B4 D5 | E5 - A4 - C#5 - - . | D5 - B4 G4 - . B4 A4 | F#4+A4 - - - . . . . |
+G4+B4 - E5 G5 - F#5 E5 B4 | E4+G4 - C5 B4 - - E5 - | G4+B4 - D5 A5 - G5 F#5 D5 | F#4+A#4 - - C#5 - - . . |
+D5+F#5 - C#5 D5 - B5 A5 F#5 | A4+E5 - C#5 E5 - A5 - . | B4+F#5 - D5 B4 - A4 D5 E5 | A4+F#5 - - E5 D5 - A4 - |
+G4+B4 - G5 - F#5 E5 - B4 | F#4 - D5 A4 - . . . | . . B4 - A4 - F#4 - | C#4 - - . . . . .
+""",[.72,.76,.79,.83,.94,.60])
+    echoes={0:'D5 A4',2:'E5 D5',4:'G5 E5',7:'C#5 A#4',
+            9:'E5 C#5',11:'A4 F#4',13:'C5 B4',15:'C#5 A#4',
+            17:'A5 E5',19:'F#5 D5',21:'D5 A4',23:'F#4 C#4'}
+    for i,(bass,fifth,low,mid,top) in enumerate(s.rows):
+        a=8*i
+        v=[.61,.73,.66,.85,.96,.58][i//4]
+        if i in echoes:
+            for j,k in enumerate(echoes[i].split()):
+                s.play('KSHarp',k,a+5.56+j*1.18,3.8,.215*v,.34)
+        if i not in (0,3,7,11,15,22,23):
+            s.play('p',bass,a+.025,6.75,.50*v)
+            s.play('p',fifth,a+1.03,4.4,.31*v)
+        if i in (0,4,6,8,12,16,18,21):
+            s.play('glass',note(top)+24,a+.045,5,.120*v,-.18)
+        if i in range(4,21) and i not in (7,11,15):
+            for j,k in enumerate([fifth,low,mid,top]):
+                s.play('KSHarp',k,a+1.93+.68*j,4,.14*v,-.27)
+        if i<23:
+            s.play('susvib',note(bass)+(12 if note(bass)<36 else 0),a+.10,7.73,.214*v,.16,swell=1.46)
+        if 4<=i<=20 and i!=11:
+            s.play('BKCtbss',bass,a,7.42,.176*v,.02,swell=1.08)
+        if i not in (11,23):
+            s.play('MOoh' if i<12 or i>=20 else 'MOh',mid,a+.15,7.4,.298*v,-.11,swell=1.22)
+        if i in range(2,22):
+            s.play('MOh',note(low)+(12 if note(low)<52 else 0),a+2.46,5.14,.19*v,.22,swell=1.43)
+        # The choir moves underneath the piano during the reprise.
+        if i!=11:
+            high=note(top)+12 if i<16 or i>=20 else note(mid)+12
+            s.play('FAh' if i in (12,14,16,17,18) else 'FOoh',high,
+                   a+(.12 if i%2==0 else .83),7.02,.268*v,.08,swell=1.18)
+        if i in (0,2,4,8,12,16,18,20):
+            common={0:'B4',2:'A4',4:'B4',8:'E5',12:'G4',16:'A4',18:'D5',20:'B4'}[i]
+            s.play('FOoh',common,a+5.3,5.9,.172*v,-.25,swell=1.58)
+    for i,keys in [(5,'B3 D4'),(6,'E4 D4'),(7,'C#4 .'),(10,'B3 D4'),(11,'E4 F#4'),
+                   (12,'G4 B4'),(13,'C5 B4'),(14,'A4 G4'),(15,'F#4 E4'),
+                   (16,'D5 B4'),(17,'C#5 A4'),(18,'B4 D5'),(19,'A4 F#4'),(20,'E4 .')]:
+        for j,k in enumerate(keys.split()):
+            s.play('VlnEns',k,8*i+3.96*j,4.28,.146 if i>=12 else .103,-.25,swell=1.18)
+    s.violin({
+        0:(.234,'. . . . . F#4 - A4'),
+        1:(.305,'B4 - - D5 - C#5 B4 -'),
+        2:(.275,'A4 - - . . . . .'),
+        3:(.280,'. . E5 - - C#5 A4 -'),
+        4:(.215,'G4 - - - . . . .'),
+        7:(.263,'. . . . C#5 - E5 -'),
+        8:(.321,'D5 - - - C#5 - B4 -'),
+        9:(.294,'A4 - - E5 - - C#5 -'),
+        10:(.301,'D5 - B4 - - A4 F#4 -'),
+        11:(.335,'E4 - - F#4 - A4 D5 -'),
+        12:(.321,'B4 - - - . . . .'),
+        14:(.293,'. . . . D5 - E5 -'),
+        15:(.347,'F#5 - - E5 - C#5 - -'),
+        16:(.358,'B4 - - F#5 - - E5 D5'),
+        17:(.372,'C#5 - - E5 - F#5 A5 -'),
+        18:(.355,'G5 - F#5 D5 - - . .'),
+        19:(.293,'. . A4 - D5 - F#5 -'),
+        20:(.285,'E5 - - D5 B4 - - .'),
+        21:(.208,'. . . . F#4 - A4 -'),
+        22:(.184,'B4 - - - . . . .')
+    })
+    s.render()
+
+
+def falling_stars():
+    # Three beats. The first, suspended B flat chord opens into G minor,
+    # then the violin sings the refrain in the relative major.
+    s=Score('N','星降る礼拝堂',68,6,"""
+Bb1 F2 D3 A3 D4
+F2 C3 A3 C4 F4
+G2 D3 G3 Bb3 D4
+Eb2 Bb2 G3 Bb3 F4
+Bb1 F2 F3 Bb3 D4
+D2 A2 F3 A3 F4
+C2 G2 Eb3 Bb3 G4
+F2 C3 G3 Bb3 F4
+Bb1 F2 D3 A3 F4
+D2 A2 F3 C4 E4
+G1 D2 G3 Bb3 D4
+Eb2 Bb2 G3 Bb3 G4
+C2 G2 G3 C4 Eb4
+Ab1 Eb2 G3 C4 Eb4
+Eb2 Bb2 G3 Bb3 D4
+F2 C3 A3 C4 F4
+G1 D2 Bb2 Bb3 D4
+F2 C3 G3 A3 E4
+Eb2 Bb2 G3 D4 F4
+Bb1 F2 D3 A3 D4
+C2 G2 Eb3 Bb3 G4
+D2 A2 F3 A3 E4
+Eb2 Bb2 G3 Bb3 F4
+F2 C3 A3 C4 F4
+Bb1 F2 F3 D4 F4
+F2 C3 A3 C4 E4
+G1 D2 G3 Bb3 D4
+Eb2 Bb2 G3 D4 G4
+C2 G2 Eb3 Bb3 G4
+Bb1 F2 D3 A3 D4
+Eb2 Bb2 G3 Bb3 F4
+F2 C3 G3 C4 F4
+""")
+    s.melody("""
+D5 - - F5 C5 - | A4 - - G4 - A4 | Bb4 - F5 - D5 C5 | Bb4 - - . . . |
+F4 - D5 - C5 Bb4 | A4 - F4 A4 - . | G4 Bb4 Eb5 G5 - F5 | C5 - - . . . |
+D5 - G5 F5 C5 - | A4 - - C5 E5 - | D5 - A4 Bb4 D5 - | F5 - - . . D5 |
+Eb5 - D5 C5 G4 - | C5 - Bb4 G4 Ab4 - | G4+Bb4 - G5 - F5 D5 | A4+C5 - - . . . |
+G4+Bb4 - - . . . | F4+A4 - . C5 - . | G4 - Bb4 . . . | F4+A4 - - . . . |
+Eb4+G4 - . Bb4 - . | F4+A4 - E5 - . . | G4 Bb4 D5 F5 - G5 | A4+C5 - . F5 - C5 |
+Bb4+D5 - - F5 C5 - | A4 - C5 A5 - G5 | D5+F5 - Bb5 A5 G5 F5 | G4+Bb4 - G5 F5 D5 - |
+C5 - - . . G4 | F4 - D5 - C5 A4 | Bb4 - - . G4 - | F4 - - . . .
+""",[.71,.72,.79,.86,.48,.70,.91,.57])
+    for i,(bass,fifth,low,mid,top) in enumerate(s.rows):
+        a=6*i
+        v=[.60,.65,.76,.82,.69,.82,.96,.56][i//4]
+        if i not in (3,7,15,23,31):
+            s.play('p',bass,a,5.4,.45*v)
+            s.play('p',fifth,a+1.93,3.6,.34*v)
+        # Stagger the plucks, leaving a different last note ringing each bar.
+        if i not in (0,7,15,30,31):
+            arpeggio=[fifth,low,mid,top,note(mid)+12,top]
+            if i%2:
+                arpeggio[2:]=[top,note(mid)+12,top,mid]
+            for j,k in enumerate(arpeggio):
+                if j in (1,4) and 16<=i<22:
+                    continue
+                s.play('KSHarp',k,a+j+.07,4.25,.151*v,-.28 if i%2 else .26)
+        if i in (0,3,6,8,11,14,18,22,24,27,29):
+            s.play('glass',note(top)+24,a+.18,4,.151*v,.25)
+        if i in (3,7,15,23):
+            for j,k in enumerate([top,mid,low,fifth]):
+                s.play('KSHarp',k,a+3.81+.47*j,3.8,.191*v,.3-.18*j)
+        if i not in (7,15,31):
+            s.play('susvib',note(bass)+(12 if note(bass)<36 else 0),a,5.96,.195*v,.14,swell=1.23)
+            s.play('MOoh',mid,a+.67,5.2,.26*v,-.13,swell=1.31)
+        if 8<=i<=27 and i not in (15,19):
+            s.play('BKCtbss',bass,a,5.45,.156*v,.01,swell=1.25)
+        if 16<=i<22:
+            # Keep the choir below the solo at the centre of the piece.
+            s.play('FOoh',top,a+.11,5.75,.171*v,.25,swell=1.21)
+        elif i!=31:
+            s.play('FAh' if 23<=i<28 or i in (12,13,14) else 'FOoh',
+                   note(top)+12,a+.10,5.97,.235*v,.18,swell=1.35)
+        if 4<=i<=14 or 21<=i<=29:
+            s.play('FOh' if 23<=i<28 else 'FOoh',note(mid)+12,a+2.17,4.25,.163*v,-.31,swell=1.15)
+        if i in (0,2,4,6,10,12,14,18,22,24,26,28):
+            common={0:'F4',2:'Bb4',4:'F4',6:'G4',10:'G4',12:'C5',
+                    14:'F4',18:'D5',22:'F4',24:'C5',26:'G4',28:'Bb4'}[i]
+            s.play('FOoh',common,a+3.28,5.26,.141*v,-.19,swell=1.24)
+        if i in range(22,29):
+            s.play('VlnEns',top,a+.01,6.07,.142*v,.28,swell=1.5)
+    s.violin({
+        1:(.225,'. . C5 - - A4'),
+        2:(.251,'G4 - - . . .'),
+        3:(.303,'G4 - Bb4 D5 - C5'),
+        4:(.263,'Bb4 - - . . .'),
+        6:(.231,'. . . G4 - Bb4'),
+        7:(.301,'C5 - - A4 - C5'),
+        8:(.259,'F4 - - . . .'),
+        10:(.252,'G4 - - D5 - -'),
+        11:(.281,'Eb5 - - D5 Bb4 G4'),
+        12:(.253,'C5 - - . . .'),
+        14:(.315,'. . Bb4 C5 D5 -'),
+        15:(.342,'F5 - - C5 - A4'),
+        16:(.394,'Bb4 - - D5 A4 -'),
+        17:(.395,'G4 - - A4 C5 -'),
+        18:(.413,'Bb4 - F5 - D5 C5'),
+        19:(.365,'D5 - - C5 A4 -'),
+        20:(.378,'G4 - C5 Eb5 - D5'),
+        21:(.402,'F5 - - E5 - C5'),
+        22:(.363,'D5 - - Bb4 G4 -'),
+        23:(.309,'C5 - - . . .'),
+        24:(.307,'F4 - Bb4 D5 - -'),
+        25:(.301,'C5 - - F5 - E5'),
+        26:(.314,'D5 - - . . .'),
+        27:(.296,'Bb4 - G4 - F4 -'),
+        28:(.267,'Eb4 - - G4 Bb4 -'),
+        29:(.225,'D5 - - . . .'),
+        30:(.218,'. . G4 - A4 Bb4'),
+        31:(.197,'C5 - - . . .')
+    })
+    s.render()
+
+
+def requiem():
+    # A low C-minor choir, an unaccompanied violin response and an
+    # ascending return. Let the last dominant resolve at the loop seam.
+    s=Score('O','名もなき鎮魂歌',60,8,"""
+C2 G2 Eb3 G3 D4
+Bb1 F2 F3 Bb3 D4
+Ab1 Eb2 G3 C4 Eb4
+G1 D2 F3 B3 D4
+C2 G2 Eb3 Bb3 G4
+Eb2 Bb2 G3 Bb3 F4
+F2 C3 Ab3 C4 Eb4
+G1 D2 G3 C4 D4
+Ab1 Eb2 G3 C4 Eb4
+Eb2 Bb2 G3 Bb3 D4
+Db2 Ab2 F3 Ab3 Eb4
+G1 D2 F3 B3 D4
+C2 G2 Eb3 G3 D4
+G1 D2 G3 Bb3 F4
+Ab1 Eb2 G3 C4 Eb4
+Eb2 Bb2 G3 Bb3 G4
+F2 C3 Ab3 C4 F4
+Db2 Ab2 F3 C4 Ab4
+Ab1 Eb2 G3 C4 Eb4
+G1 D2 F3 B3 D4
+C2 G2 Eb3 G3 Eb4
+Bb1 F2 F3 Bb3 D4
+Ab1 Eb2 Eb3 C4 G4
+G1 D2 G3 B3 D4
+""")
+    s.melody("""
+G3+C4 - - . . . G4 - | D4 - - . . . . . | Eb4 - G4 C5 - - Bb4 G4 | D4 - - . . . . . |
+G4 - C5 D5 - Eb5 - G4 | F4 - Bb4 - G4 - - . | Ab4 - G4 C5 - - F4 - | G4 - - . . . . . |
+Eb4+G4 - C5 G5 - Eb5 D5 - | F4+Bb4 - G4 Bb4 - . . . | F4+Ab4 - Eb5 - Db5 - C5 - | D4+G4 - - . . . . . |
+. . . . . . . . | . . . . . . . . | . . . . . Eb4 G4 - | F4 - G4 Bb4 - - G4 - |
+Ab4+C5 - F5 - Eb5 C5 Ab4 - | F4+Ab4 - Db5 Ab5 - G5 F5 Eb5 | G4+C5 - G5 - Eb5 D5 C5 - | G4+B4 - D5 G5 - F5 D5 - |
+G4+C5 - - D5 Eb5 - G4 - | F4 - Bb4 - . . F4 - | Eb4 - G4 C5 - - G4 - | D4 - - . . . . .
+""",[.59,.74,.80,.61,.91,.60])
+    for i,(bass,fifth,low,mid,top) in enumerate(s.rows):
+        a=i*8
+        v=[.65,.70,.78,.60,.99,.60][i//4]
+        if i==12:
+            continue
+        # Solo at bar thirteen. Bass choir and cello re-enter separately.
+        if i not in (13,23):
+            s.play('MOh' if i<4 or 8<=i<12 else 'MOoh',low,a+.06,7.8,.297*v,.16,swell=1.16)
+        if i!=23:
+            s.play('MAh' if 16<=i<20 else 'MOoh',mid,a+(.20 if i!=13 else 2.03),
+                   7.1 if i!=13 else 5.9,.303*v,-.145,swell=1.1)
+        if i not in (0,3,11,13,23):
+            s.play('FOh' if 14<=i<21 else 'FOoh',top,a+1.61,6.57,.241*v,.11,swell=1.4)
+        if i in (4,5,6,8,9,10,15,16,17,18,19,20):
+            s.play('FOoh' if i<16 else 'FAh',note(mid)+12,a+.11,7.47,.211*v,-.24,swell=1.22)
+        if 16<=i<20:
+            s.play('FOoh',note(top)+12,a+2.94,5.43,.151*v,.30,swell=1.46)
+        if i not in (11,13,23):
+            s.play('BKCtbss',bass,a-.02,7.78,.198*v,.02,swell=1.41)
+        if i not in (0,11,23):
+            s.play('susvib',note(bass)+12,a+.5,7.56,.219*v,.21,swell=1.24)
+        if 3<i<22 and i not in (7,11,13):
+            s.play('p',bass,a+.04,7,.465*v)
+            if i not in (14,21):
+                for j,k in enumerate([fifth,low,mid]):
+                    s.play('p',k,a+1.1+1.05*j,4.5-j,.24*v,-.10)
+        if i in (0,3,7,11,15,19,23):
+            # The toll recedes by a fifth and dies out before the next phrase.
+            s.play('glass','G5',a+.13,6,.12*v,.19)
+            s.play('glass','C6' if i in (0,7,15) else 'D6',a+3.91,4,.067*v,-.29)
+        if i in (5,6,8,9,10,14,15,16,17,18,20,22):
+            for j,k in enumerate([note(mid)+12,top,mid,low]):
+                s.play('KSHarp',k,a+4.29+j*.84,4.3,.155*v,.26)
+        if 15<=i<=20:
+            s.play('VlnEns',top,a+.36,7.41,.147*v,.24,swell=1.56)
+    s.violin({
+        0:(.260,'. . G4 - - D5 - Eb5'),
+        1:(.315,'D5 - - Bb4 - F4 G4 -'),
+        2:(.246,'Ab4 - - G4 - . . .'),
+        3:(.298,'. . . . F4 - G4 B4'),
+        4:(.255,'C5 - - . . . . .'),
+        5:(.252,'. . . Bb4 - G4 Eb4 -'),
+        6:(.292,'F4 - - Ab4 - G4 F4 -'),
+        7:(.318,'D4 - - G4 - Bb4 C5 -'),
+        8:(.294,'Eb5 - - D5 C5 - - .'),
+        9:(.327,'. . G4 - D5 - Eb5 -'),
+        10:(.324,'F5 - - Eb5 Db5 - Ab4 -'),
+        11:(.292,'B4 - - . . . . .'),
+        12:(.326,'G4 - - D5 - Eb5 C5 -'),
+        13:(.357,'Bb4 - - A4 G4 - D4 -'),
+        14:(.371,'Eb4 - G4 C5 - Bb4 G4 -'),
+        15:(.382,'F4 - G4 Bb4 - D5 Eb5 -'),
+        16:(.362,'F5 - - C5 - Ab4 C5 -'),
+        17:(.364,'Db5 - F5 Ab5 - - . .'),
+        18:(.373,'G5 - - Eb5 - D5 C5 -'),
+        19:(.316,'B4 - - D5 - - G4 -'),
+        20:(.300,'C5 - - Bb4 G4 - - .'),
+        21:(.233,'. . F4 - - D4 Eb4 F4'),
+        22:(.218,'G4 - - . . . . .'),
+        23:(.179,'. . D4 - - . . .')
+    })
+    s.render()
+
+
 if __name__=='__main__':
     source=Path(sys.argv[1])
     piano.BANK=dict(piano.samples(source/'UprightPianoKW-SFZ+FLAC-20220221'))
-    for code in sys.argv[2] if len(sys.argv)>2 else 'KL':
-        {'K':sanctuary,'L':threshold}[code]()
+    for code in sys.argv[2] if len(sys.argv)>2 else 'KLMNO':
+        {'K':sanctuary,'L':threshold,'M':moonlit_corridor,'N':falling_stars,'O':requiem}[code]()

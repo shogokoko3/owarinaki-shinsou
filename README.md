@@ -58,13 +58,13 @@
 
 ## 試聴と動作確認
 
-[ピアノ曲 F〜L（先頭で K・L・G を聴き比べ）](https://shogokoko3.github.io/owarinaki-shinsou/?music=piano) ・ [幻想曲 A〜E](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦28曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
+[ピアノ曲 F〜O（先頭で M・N・O・K を聴き比べ）](https://shogokoko3.github.io/owarinaki-shinsou/?music=piano) ・ [幻想曲 A〜E](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦28曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
 
 設定の「楽曲を試聴する」でタップした曲をループし、もう一度タップすると停止します。試聴にもBGMの音量と消音設定が適用されます。ボス戦は「通常」「怒り」を切り替えられます。ピアノ曲は下のバーで再生位置を変更できます。試聴画面を開いただけでは曲は流れず、閉じると直前の場面の曲に戻ります。
 
 ### 場面と音楽
 
-タイトルと職業選択のホーム曲はピアノ7曲・幻想曲5曲から選択できます。設定のプルダウンか、試聴中の「ホーム曲に設定」で保存します。初期値は「灯りを継ぐ者」。任意の「進行に合わせる（自動）」では選択職業の最高再開地点がW1・26・51・76・101に達するごとに G・F・I・H・J の順に切り替わります。
+タイトルと職業選択のホーム曲はピアノ10曲・幻想曲5曲から選択できます。設定のプルダウンか、試聴中の「ホーム曲に設定」で保存します。初期値は「灯りを継ぐ者」。任意の「進行に合わせる（自動）」では選択職業の最高再開地点がW1・26・51・76・101に達するごとに G・F・I・H・J の順に切り替わります。
 
 | 場面 | 曲・再生方法 |
 | --- | --- |
@@ -88,14 +88,18 @@ Web AudioでBGM・効果音・ボイスの出力を分け、ボイスや進化�
 
 - K「水底の聖堂」（1分28秒、66 BPM）はホ短調。ピアノの跳躍に、女声と男声が異なるタイミングで応えます。中盤から高い弦の旋律が加わり、最後は深い残響に戻ります。
 - L「門が目覚める刻」（1分18秒、84 BPM）はニ短調の6/8拍子。低弦と男声の呼び交わしから、ハープと高い弦、混声合唱へ広がります。
-- どちらも独自の旋律と編曲です。ピアノは上記の Upright Piano KW、弦・ハープ・ティンパニは [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)（Versilian Studios、CC0）を使用しました。
+- M「月影の回廊」（1分31秒、64 BPM）はロ短調。ピアノの下降する旋律をヴァイオリンが受け取り、ハープが反対側から応えます。
+- N「星降る礼拝堂」（1分25秒、68 BPM）は三拍子。約43秒からピアノが伴奏に回り、女声の合唱に重なってヴァイオリンが主旋律を奏でます。
+- O「名もなき鎮魂歌」（1分37秒、60 BPM）はハ短調。低い男声とピアノで始まり、約48秒でヴァイオリン独奏を挟み、混声合唱が戻ります。
+- いずれも独自の旋律と編曲です。ピアノは上記の Upright Piano KW、弦・ハープ・ティンパニは [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)（Versilian Studios、CC0）を使用しました。
 - 歌声は Julia Wilkins、Prem Seetharaman、Alison Wahl、Bryan Pardo による [VocalSet v1.1](https://doi.org/10.5281/zenodo.1203819)（2018）を FUNtasia Audio が選定・調整・重ね合わせた [Ernesta Choir v1.0.0](https://github.com/funtasiaaudio/Ernesta-Choir/releases/tag/v1.0.0) の音声です（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。本作では母音の長さと音高、強弱、定位を調整し、いくつかの声部に分けて残響を加えました。
-- 再生成は `python -B tools/render_choir.py <素材フォルダ> KL`。素材フォルダ内に `UprightPianoKW-SFZ+FLAC-20220221/`、`Ernesta_Choir_v1.0.0.zip`、`VSCO/` を置きます。VSCOフォルダに次のWAVを直接配置します。ゲームの再生にはMP3だけを使用します。
+- 再生成は `python -B tools/render_choir.py <素材フォルダ> KLMNO`。末尾に `MNO` と指定すると独奏を含む3曲だけを書き出せます。素材フォルダ内に `UprightPianoKW-SFZ+FLAC-20220221/`、`Ernesta_Choir_v1.0.0.zip`、`VSCO/` を置きます。VSCOフォルダに次のWAVを直接配置します。ゲームの再生にはMP3だけを使用します。
 
 | 楽器 | ファイル名と音名 |
 |---|---|
 | チェロ | `susvib_音名_v1_1.wav` の C1 E1 G1 B1 D2 F2 A2 |
-| バイオリン | `VlnEns_susVib_音名_v1.wav` の G2 B2 D3 F#3 A3 C4 E4 G4 |
+| ヴァイオリン独奏 | `LLVln_ArcoVib_音名_p.wav` の G3 A3 C4 E4 G4 A4 C5 E5 G5 A5 C6 |
+| ヴァイオリン合奏 | `VlnEns_susVib_音名_v1.wav` の G2 B2 D3 F#3 A3 C4 E4 G4 |
 | コントラバス | `BKCtbss_SusNV_音名_v1_rr1.wav` の E0 A#0 D1 |
 | ハープ | `KSHarp_音名_mf.wav` の A2 C3 E3 G3 B3 D4 F4 A4 C5 E5 |
 | ティンパニ | `Timpani1_Hit_v3_rr1_Sum.wav` と `Timpani3_Hit_v3_rr1_Sum.wav` |
