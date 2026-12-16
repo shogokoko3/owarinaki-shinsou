@@ -817,7 +817,6 @@ function init() {
     if (!b) return;
     selCls = b.dataset.id;
     unlockAudio();
-    sfx('attack', CLS[selCls].attack.id);
     Voices.play(selCls);
     renderSelect(false);
     $('classGrid').querySelector('.on').focus({preventScroll:true});

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root,file),'utf8');
 const ui = read('js/ui.js');
-const nodes = new Map(), starts = [], loads = [];
+const nodes = new Map(), starts = [], loads = [], effects = [];
 let stored = null, failures = 0;
 const audio = {
   state:'running', currentTime:0,
@@ -16,6 +16,7 @@ const audio = {
   })
 };
 const env = vm.createContext({
+  SoundEffects:{play(name){effects.push(name)}},
   console, performance, addEventListener(){}, bgmPlay(){}, banner(){}, toast(){}, markBag(){}, renderSelect(){}, resume(){},
   window:{AudioContext:function(){return audio}},
   document:{hidden:false,getElementById(id){
@@ -38,7 +39,11 @@ for(const file of ['data','descent','relics','core','allies','training','playbac
 run(ui.slice(0,ui.indexOf('// ---------- 共通の小物')));
 run(ui.slice(ui.indexOf("  $('classGrid').onclick"),ui.indexOf("  $('btnGiveUp').onclick")));
 const wait=()=>new Promise(resolve=>setImmediate(resolve));
-const pick=id=>nodes.get('classGrid').onclick({target:{closest:()=>({dataset:{id}})}});
+const pick=id=>{
+  effects.length=0;
+  nodes.get('classGrid').onclick({target:{closest:()=>({dataset:{id}})}});
+  assert(!effects.includes('attack'),id+'の選択時に武器音が鳴っています');
+};
 const skill=()=>nodes.get('btnSkill').pointerdown({preventDefault(){}});
 async function test(){
   assert.equal(loads.length,0);
