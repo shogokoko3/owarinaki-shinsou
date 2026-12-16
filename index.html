@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=ambient1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=trade1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -84,12 +84,26 @@
       <button type="button" data-relic-book disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9 7 3H17L22 9 12 21ZM2 9H22M7 9 12 3 17 9 12 21Z"/></svg>秘宝図鑑
       </button>
+      <button id="openFriends" type="button" aria-haspopup="dialog" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7.5" r="3.6"/><path d="M2 20v-1a7 6 0 0 1 14 0v1ZM16 4a3.5 3.5 0 0 1 0 7m2 3q4 1 4 6h-3"/></svg>フレンド
+      </button>
       <button id="openSettings" type="button" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.6 2.5-2.1 1.2L5 5 3 8.5l1.8 1.8v3.4L3 15.5 5 19l2.3-.7 2.1 1.2L10 22h4l.6-2.5 2.1-1.2 2.3.7 2-3.5-1.8-1.8v-3.4L21 8.5 19 5l-2.3.7-2.1-1.2L14 2Z"/><circle cx="12" cy="12" r="3.5"/></svg>設定
       </button>
     </div>
   </div>
 </section>
+
+<dialog id="friends" aria-labelledby="friendHeading">
+  <header><h2 id="friendHeading">フレンド</h2><button id="friendsClose" type="button" class="btn ghost">閉じる</button></header>
+  <div class="switcher" id="friendTabs">
+    <button type="button" data-tab="friends">フレンド</button>
+    <button type="button" data-tab="trade">秘宝交換</button>
+    <button type="button" data-tab="history">取引履歴</button>
+  </div>
+  <div id="friendBody"></div>
+  <p id="friendStatus" role="status" hidden></p>
+</dialog>
 
 <dialog id="settings" aria-labelledby="settingsHeading">
   <header><h2 id="settingsHeading">設定</h2><button class="btn ghost" type="button" id="closeSettings">閉じる</button></header>
@@ -424,20 +438,22 @@
     ['js/gallery.js?v=seals1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=seals1', () => typeof initInventory === 'function'],
-    ['js/relics.js?v=seals1', () => typeof Relics !== 'undefined'],
+    ['js/relics.js?v=trade1', () => typeof Relics !== 'undefined'],
+    ['js/friends.js?v=trade1', () => typeof Friends !== 'undefined', true],
     ['js/training.js?v=seals1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=ambient1', () => typeof init === 'function']
+    ['js/ui.js?v=trade1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@b763c15f715a37ac13482733c3ba9ee124e3fa61/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@35c54d99be47d2b1def202fe3fdbd1cf0bd37db7/';
   const integrity = {
+    'js/friends.js?v=trade1': 'sha256-bZcywSO0a44wmA9T/Fpheds+V4YumQcdqV7HnczQdUc=',
     'js/playback.js?v=island1': 'sha256-eq5QizpXaz/DUdLM7oyYX/rYQlqlYtB+FL+vdqQmq/Y=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
     'js/soundtrack.js?v=ambient1': 'sha256-5rzp6Hm1IZe7M4oe/CLC66wMWLZr9BAobz8E9TYqSME=',
-    'style.css?v=ambient1': 'sha256-xrwFRb7tGjpeum4Vz2q3ib7XfrbHYXMwbIyHNp5YaAs=',
+    'style.css?v=trade1': 'sha256-Er9rkLD2Veud6stzxseqkoHcxyx1iGvcNU+59Bj14pk=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
     'js/core.js?v=ambient1': 'sha256-kzZBjr1P+jkBVxB1FdYjS+qBUxHSimeXxpjqv2y7TG0=',
@@ -447,10 +463,10 @@
     'js/inventory.js?v=seals1': 'sha256-UncMXNOpfiu7OviVkP6KwxOO7eoq6eFBsmvuZ9vQkak=',
     'js/music.js?v=ambient1': 'sha256-Lax9X+ZgJV0BnFRNjvSkIFl8e6DCopvNq4thg/uJ9oQ=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
-    'js/relics.js?v=seals1': 'sha256-MFbF5QMuNmDntFCCjgAQiQ68IOIc4e7owDzsTldIZUg=',
+    'js/relics.js?v=trade1': 'sha256-ku8pXEkfCyQv8z1RUO4Su6+AEsrPjZoVbPvzMTtH+ig=',
     'js/training.js?v=seals1': 'sha256-+ZKeMziw0EVFE0UU27T2IZh/prcYJnlsqFqMx0W1oiw=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=ambient1': 'sha256-i+9529Nfj9FCPvoW8L9YYGQ1E5XIHLX4VHnQpCJZXPg='
+    'js/ui.js?v=trade1': 'sha256-dbz38HQDU8derTkcKmuWkAy9bos+eJxXs1pdV6gfBpQ='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
