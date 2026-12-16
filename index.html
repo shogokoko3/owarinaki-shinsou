@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=trade1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=autobgm1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -436,8 +436,8 @@
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
-    ['js/soundtrack.js?v=moonlit1', () => typeof SoundRoom !== 'undefined'],
-    ['js/playback.js?v=moonlit1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
+    ['js/soundtrack.js?v=autobgm1', () => typeof SoundRoom !== 'undefined'],
+    ['js/playback.js?v=autobgm1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
     ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=seals1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
@@ -446,18 +446,18 @@
     ['js/friends.js?v=trade1', () => typeof Friends !== 'undefined', true],
     ['js/training.js?v=seals1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=select1', () => typeof init === 'function']
+    ['js/ui.js?v=autobgm1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@52d6065442bb945a90e10d58733d7bcebadb1311/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@b5cfa1254e881760cd229f01a057806878401763/';
   const integrity = {
     'js/friends.js?v=trade1': 'sha256-bZcywSO0a44wmA9T/Fpheds+V4YumQcdqV7HnczQdUc=',
-    'js/playback.js?v=moonlit1': 'sha256-QeZkCyHD/SI8wKI88OaWmtXL29HUZMd3B2Sr937Sy9c=',
+    'js/playback.js?v=autobgm1': 'sha256-5qdVm6jEqYNorDMWRYpokSmFuVBqRv3xgTlPfpo7A1w=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
-    'js/soundtrack.js?v=moonlit1': 'sha256-q8Uv9YT3J+fHnSMDmyaFqzol1uoVIJ/YaxbUae+oKjs=',
-    'style.css?v=trade1': 'sha256-Er9rkLD2Veud6stzxseqkoHcxyx1iGvcNU+59Bj14pk=',
+    'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
+    'style.css?v=autobgm1': 'sha256-rTMJMe1ZSeQWUxpjFvJDDU+ziACb0J1p6VF6fE+fQ5c=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
     'js/core.js?v=ambient1': 'sha256-kzZBjr1P+jkBVxB1FdYjS+qBUxHSimeXxpjqv2y7TG0=',
@@ -470,7 +470,7 @@
     'js/relics.js?v=trade1': 'sha256-ku8pXEkfCyQv8z1RUO4Su6+AEsrPjZoVbPvzMTtH+ig=',
     'js/training.js?v=seals1': 'sha256-+ZKeMziw0EVFE0UU27T2IZh/prcYJnlsqFqMx0W1oiw=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=select1': 'sha256-HY/Q8tbVu2OkW3RoowhHumLlfQKUO129v0c0h+DEoIo='
+    'js/ui.js?v=autobgm1': 'sha256-/nByui41IX9+/2c7xdnt9Ij81L0LUbsWGsGzcsMm4GU='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
