@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=autobgm1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=home1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -505,38 +505,38 @@
     ['js/soundtrack.js?v=autobgm1', () => typeof SoundRoom !== 'undefined'],
     ['js/playback.js?v=previewmute1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
     ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
-    ['js/gallery.js?v=seals1', () => typeof Gallery !== 'undefined'],
+    ['js/gallery.js?v=home1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=seals1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=trade1', () => typeof Relics !== 'undefined'],
-    ['js/friends.js?v=trade1', () => typeof Friends !== 'undefined', true],
+    ['js/friends.js?v=home1', () => typeof Friends !== 'undefined', true],
     ['js/training.js?v=seals1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=previewmute1', () => typeof init === 'function']
+    ['js/ui.js?v=home1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@2f1d8f2d80b8bb06d6313a59774f5103a7af5694/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f1527fc1632c0166f09f1ffc86e925bbfb2e17d7/';
   const integrity = {
-    'js/friends.js?v=trade1': 'sha256-bZcywSO0a44wmA9T/Fpheds+V4YumQcdqV7HnczQdUc=',
+    'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=autobgm1': 'sha256-rTMJMe1ZSeQWUxpjFvJDDU+ziACb0J1p6VF6fE+fQ5c=',
+    'style.css?v=home1': 'sha256-ds93XdOcb8dRoTf7G4q8tcqWB/3MXZkXLdXhXTJ7AXk=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
     'js/core.js?v=ambient1': 'sha256-kzZBjr1P+jkBVxB1FdYjS+qBUxHSimeXxpjqv2y7TG0=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
-    'js/gallery.js?v=seals1': 'sha256-SnmMDcOMMi79dLOiVqhCAlRSzkT1+wg2zlw82T8tZS4=',
+    'js/gallery.js?v=home1': 'sha256-UTtCK4dEZtSF+I4FUg2X9h+DQYmfffyuFPW1eu8eTmE=',
     'js/inventory.js?v=seals1': 'sha256-UncMXNOpfiu7OviVkP6KwxOO7eoq6eFBsmvuZ9vQkak=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/relics.js?v=trade1': 'sha256-ku8pXEkfCyQv8z1RUO4Su6+AEsrPjZoVbPvzMTtH+ig=',
     'js/training.js?v=seals1': 'sha256-+ZKeMziw0EVFE0UU27T2IZh/prcYJnlsqFqMx0W1oiw=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=previewmute1': 'sha256-jSQo/HHPjd4XNkJ8l/wo/58AUX1ss0ijIq4OprO6x2U='
+    'js/ui.js?v=home1': 'sha256-76e2WZHTR20C9d+oRkoITZXn1vxVLmp/Hh0RXQQnqu8='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
