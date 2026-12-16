@@ -274,7 +274,14 @@ if(sample){
   summary(samples);
   const hours=samples.reduce((s,row)=>s+row.seconds,0)/3600;
   const hourly=key=>samples.reduce((s,row)=>s+row[key],0)/hours;
-  const needed=Array.from({length:24},(_,i)=>24/(i+1)).reduce((a,b)=>a+b,0);
+  // 未入手の通常 a 種、神話 b 種から全種が揃うまでの平均ドロップ個数。
+  const regular=Relics.mythStart, myth=Relics.total-regular, tickets=2*regular+myth;
+  const mean=Array.from({length:regular+1},()=>Array(myth+1).fill(0));
+  for(let a=0;a<=regular;a++)for(let b=0;b<=myth;b++) {
+    if(!a&&!b)continue;
+    mean[a][b]=(tickets+(a?2*a*mean[a-1][b]:0)+(b?b*mean[a][b-1]:0))/(2*a+b);
+  }
+  const needed=mean[regular][myth];
   console.log('Trial kills/h',Math.round(hourly('kills')),'expected relics/h',hourly('expectedDrops').toFixed(4),
-    'estimated hours to 24',Math.round(needed/hourly('expectedDrops')));
+    'expected relics to complete',needed.toFixed(2),'estimated hours to '+Relics.total,Math.round(needed/hourly('expectedDrops')));
 }

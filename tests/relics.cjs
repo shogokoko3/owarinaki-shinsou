@@ -18,17 +18,24 @@ function verify(){
     Math.random=()=>values.length?values.shift():real();
     try{return fn();}finally{Math.random=real;}
   }
-  const drop=(w,i)=>roll([Relics.chance(w)*.99999,(i+.5)/24],()=>Relics.roll(w));
-  assert.equal(Relics.chance(1),.000005);
-  assert.equal(Relics.chance(100),.0000149);
+  const ticket=(w,t)=>roll([Relics.chance(w)*.99999,(t+.5)/66],()=>Relics.roll(w));
+  const drop=(w,i)=>ticket(w,i<30?2*i:i+30);
+  assert.equal(Relics.total,36);
+  assert.equal(Relics.mythStart,30);
+  assert.equal(Relics.chance(1),.00001);
+  assert.equal(Relics.chance(100),.0000298);
+  assert(Relics.chance(1e6)<.0000498);
   S=freshState('play');
   for(let f=1;f<=250;f++) {
     assert(Relics.chance(f)<Relics.chance(f+1));
     assert(!roll([Relics.chance(f)],()=>Relics.roll(f)));
-    for(let id=0;id<24;id++)assert.equal(drop(f,id).id,id);
+    const hits=Array(36).fill(0);
+    for(let t=0;t<66;t++)hits[ticket(f,t).id]++;
+    assert.deepEqual(hits,[...Array(30).fill(2),...Array(6).fill(1)]);
   }
-  assert.equal(saves,6000);
-  assert.equal(SAVE.relics[23].n,250);
+  assert.equal(saves,66*250);
+  assert.equal(SAVE.relics[35].n,250);
+  assert.equal(SAVE.relics[23].n,500);
   assert.equal(SAVE.relics[23].wave,1);
   SAVE=Training.load({mastery:{},autoSalv:4,relics:{0:{n:-1,wave:1},100:{n:2,wave:7}}});
   newRun('warrior');
@@ -53,6 +60,19 @@ function verify(){
     assert.equal(Boolean(result.bonus),thresholds.includes(i+1));
     assert.equal(Relics.earned().length,thresholds.filter(n=>n<=i+1).length);
   }
+  // 全24種が揃った旧セーブの記録と報酬を維持。以後も新しい12種を入手できる。
+  SAVE=Training.load(JSON.parse(latest));
+  assert.equal(Object.keys(SAVE.relics).length,24);
+  assert.deepEqual(SAVE.relics[0],{wave:1,n:2});
+  assert.equal(Relics.earned().length,6);
+  assert(Math.abs(Training.bonuses('warrior').edge-.15)<1e-9);
+  for(let i=24;i<36;i++){
+    const result=drop(250,i);
+    assert.equal(result.id,i);
+    assert.equal(Boolean(result.bonus),[29,35].includes(i));
+  }
+  assert.equal(Relics.earned().length,8);
+  assert(!drop(251,35).bonus);
   S.floor=5;
   Journey.reward(true);
   SAVE=Training.load(JSON.parse(latest));
@@ -62,12 +82,13 @@ function verify(){
     assert.equal(P.up.hp,15);
     assert.equal(P.up.xp,.05);
     assert.equal(P.up.skill,.10);
-    assert(Math.abs(P.up.edge-.15)<1e-9);
+    assert.equal(P.up.hunt,.08);
+    assert.equal(P.up.edge,.25);
     assert.equal(P.up.plate,.06);
     recalc();recalc();
-    assert(Math.abs(P.up.edge-.15)<1e-9);
+    assert.equal(P.up.edge,.25);
   }
-  console.log('All 24 relics at W1–250, full bag, duplicates, 6 rewards, 8 classes and checkpoint OK');
+  console.log('All 36 relics at W1–250, weights, legacy save, full bag, duplicates, 8 rewards, 8 classes and checkpoint OK');
   for(const id of ['all','forge',...CLASSES.map(c=>c.id)]){
     for(const u of Training.options(id)){
       const max=Training.cap(id,u);

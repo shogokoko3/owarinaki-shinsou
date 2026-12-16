@@ -8,7 +8,7 @@ const Gallery = (() => {
   function init(){
     $('openBook').onclick=$('selectBook').onclick=$('beastsTab').onclick=()=>openBook(false);
     $('relicsTab').onclick=()=>openBook(true);
-    for(const b of document.querySelectorAll('[data-relic-book]'))b.onclick=()=>openBook(true);
+    for(const b of document.querySelectorAll('[data-relic-book]'))b.onclick=()=>openBook(true,b.id==='pauseRelics'||b.id==='overRelics');
     $('closeBook').onclick=()=>$('book').close();
     $('bookGrid').onclick=e=>{
       const b=e.target.closest('[data-monster]');
@@ -87,14 +87,14 @@ const Gallery = (() => {
     paths=[...$('classDetail').querySelectorAll('.branches canvas')];
     page(reset?'overview':currentPage);
   }
-  function openBook(relics){
+  function openBook(relics,inspectLast=false){
     $('beastsTab').setAttribute('aria-pressed',!relics);
     $('relicsTab').setAttribute('aria-pressed',relics);
     $('bookPage').hidden=$('bookGrid').hidden=relics;
     $('relicPage').hidden=!relics;
     if(!$('book').open)$('book').showModal();
     $('book').scrollTop=0;
-    if(relics){Relics.show();return;}
+    if(relics){Relics.show(inspectLast);return;}
     Art.sheet('bosses'); Art.sheet('bosses-strike'); Art.sheet('motionF');
     if (!bookIcons.length){
       $('bookGrid').innerHTML=monsters.map(id=>{

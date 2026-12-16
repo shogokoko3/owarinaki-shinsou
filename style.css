@@ -1386,35 +1386,80 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #relicEffects li span { min-width:58px; text-align:right; }
 #relicEffects .earned { color:#86efce; font-weight:700; }
 #relicRate { color:#ffda8c; }
-#relicDetail,#relicNotice {
-  display:flex; gap:15px; padding:10px 14px; align-items:center; color:#ffedba;
-  background:radial-gradient(ellipse at 12% 95%,#59433355,transparent 56%),linear-gradient(130deg,#142432,#0c151f);
-  border:1px solid #82714b; border-radius:10px; font:13px/1.45 var(--sans);
-}
-#relicDetail { position:sticky; z-index:1; top:64px; box-shadow:0 5px 16px #0309137a; }
-#relicDetail svg,#relicNotice svg { width:63px; filter:drop-shadow(0 4px 5px #000a); }
-#relicDetail small,#relicNotice small { display:block; font-size:12px; color:#d8c397; }
-#relicDetail span { color:#cbdcdd; }
-#relicDetail b,#relicNotice b { display:block; font:800 20px/1.55 var(--mincho); }
-#relicGrid h4 { color:var(--tint); display:flex; align-items:center; gap:8px; margin:15px 0 7px; font:700 16px/1.4 var(--mincho); }
-#relicGrid h4::after { content:""; background:linear-gradient(90deg,var(--tint),transparent); height:1px; flex:1; opacity:.35; }
-#relicGrid h4 small { font:12px var(--sans); color:#cedcdf; order:1; }
-#relicGrid section>div { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
+/* 幻想画は黒地の原画を背景の光に重ねる。入手状況は色と文字の両方で示す。 */
+.relic-art { display:block; overflow:hidden; aspect-ratio:1; mix-blend-mode:screen; pointer-events:none; }
+#relicGrid h4 { color:var(--tint); display:flex; align-items:center; gap:8px; margin:16px 0 9px; font:800 17px/1.4 var(--mincho); }
+#relicGrid h4::after { content:""; background:linear-gradient(90deg,var(--tint),transparent); height:1px; flex:1; opacity:.45; }
+#relicGrid h4 small { font:13px var(--sans); color:#cedcdf; order:1; }
+#relicGrid em { border:1px solid; padding:1px 6px; font:700 11px/1.4 var(--sans); border-radius:5px; }
+#relicGrid section>div { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; }
 #relicGrid button {
-  display:grid; justify-items:center; align-content:center; position:relative; min-height:78px;
-  background:#0d1923; color:#a7c1cc; border:1px solid #364d5a; border-radius:8px;
-  font:600 12px/1.4 var(--sans); padding:6px 0; gap:3px; touch-action:pan-y;
+  display:grid; justify-items:center; align-content:start; position:relative; isolation:isolate;
+  background:radial-gradient(ellipse at 50% 34%,#1d2730,#09111c 74%); color:#dbe6ec;
+  border:1px solid #354857; border-radius:9px; gap:3px; padding:3px 0 7px;
+  font:600 clamp(12px,3.35cqw,14px)/1.4 var(--sans); touch-action:pan-y;
 }
-#relicGrid svg { width:min(74%,49px); opacity:.64; filter:grayscale(1) brightness(.79) sepia(.16); }
-#relicGrid .found { color:#fff1ce; background:radial-gradient(ellipse at center top,color-mix(in srgb,var(--tint) 24%,#0f1b25),#0d1720); }
-#relicGrid .found svg { opacity:1; filter:drop-shadow(0 3px 4px #05050a); }
-#relicGrid button[aria-pressed=true] { border-color:var(--tint); box-shadow:inset 0 0 0 1px var(--tint); }
+#relicGrid .relic-art { width:min(96%,110px); opacity:.85; }
+#relicGrid button small { color:#9aabb9; font:11px/1.35 var(--sans); }
+#relicGrid .found {
+  background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--tint) 25%,#101522),#10131d 72%);
+  border-color:#ceaa67; color:#ffedc3; box-shadow:inset 0 0 12px #d2974926;
+}
+#relicGrid .found small { color:#f0cc83; }
+#relicGrid .found .relic-art { opacity:1; }
+#relicGrid button:active { border-color:var(--tint); transform:scale(.97); }
+#relicViewer {
+  --edge:#42515a; --tint:#e7c180; isolation:isolate; overflow:auto; overscroll-behavior:contain;
+  inset:var(--play-top,14px) 0 calc(var(--sb) + 10px); margin:auto;
+  width:min(428px,calc(var(--game-width) - 26px)); max-width:none; padding:0 16px 12px;
+  max-height:calc(100dvh - var(--play-top,14px) - var(--sb) - 14px);
+  border:1px solid #967d55; border-radius:16px; color:#fff1d4; box-shadow:0 18px 75px #000c;
+  background:linear-gradient(#0e1926,#090f1b 64%,#16232f);
+  font:14px/1.65 var(--sans); text-align:center; font-variant-numeric:tabular-nums;
+}
+#relicViewer::backdrop { background:#01050dce; backdrop-filter:blur(6px); }
+#relicViewer header,#relicViewer footer { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+#relicViewer header { color:var(--tint); padding:9px 0; }
+#relicViewer footer { padding-top:10px; border-top:1px solid var(--edge); color:#cfbd9b; }
+#relicViewer .btn { padding:6px 12px; min-height:44px; color:#ffeac3; border:1px solid #817052; font:700 14px var(--sans); }
+#relicViewer footer button { width:32%; }
+.relic-display {
+  display:grid; place-items:center; position:relative; margin-inline:-16px;
+  background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--tint) 14%,#0a1020),transparent);
+}
+.relic-display::before,.relic-display::after {
+  content:""; position:absolute; height:85%; aspect-ratio:1; border:1px solid var(--tint); border-radius:50%;
+  opacity:.26; box-shadow:0 0 22px color-mix(in srgb,var(--tint) 45%,transparent);
+}
+.relic-display::after { height:92%; border-style:dashed; opacity:.14; box-shadow:none; }
+.relic-display .relic-art { width:min(77%,32dvh,286px); z-index:1; }
+#relicDetail small { display:block; color:var(--tint); font:700 12px/1.5 var(--sans); margin:6px 0 2px; letter-spacing:.1em; }
+#relicTitle { font:800 clamp(22px,3.6dvh,28px)/1.45 var(--mincho); color:#ffebbe; letter-spacing:.08em; }
+#relicDetail p { max-width:22em; margin:9px auto 13px; text-align:left; color:#d2dee4; }
+.relic-record { color:#efd7a3; }
+.relic-chance { margin:5px 0 12px; color:#a3bac9; font:12px/1.5 var(--sans); }
 #relicNotice {
-  position:absolute; bottom:calc(124px + var(--sb)); left:50%; transform:translateX(-50%);
-  width:max-content; max-width:94%; box-shadow:0 5px 22px #000a; pointer-events:none;
+  position:absolute; bottom:calc(124px + var(--sb)); left:50%; transform:translateX(-50%); isolation:isolate;
+  display:flex; gap:10px; padding:7px 15px 7px 8px; align-items:center; color:#ffedba;
+  border:1px solid #d9ad61; border-radius:10px; font:13px/1.45 var(--sans);
+  background:radial-gradient(ellipse at 20% 55%,color-mix(in srgb,var(--tint) 18%,#0d1421),#0a1420 72%);
+  width:max-content; max-width:94%; box-shadow:0 5px 22px #000a,inset 0 0 11px #ffa64625; pointer-events:none;
 }
-#relicNotice svg { width:48px; }
-#relicNotice b { font-size:17px; }
+#relicNotice .relic-art { width:min(20vw,76px); }
+#relicNotice small { display:block; font-size:12px; color:#e3d7c1; }
+#relicNotice b { display:block; color:var(--tint); font:800 19px/1.55 var(--mincho); }
+@media (prefers-reduced-motion:no-preference) {
+  .relic-display .relic-art { animation:relic-rise .36s ease-out; }
+  #relicNotice .relic-art { animation:relic-rise .55s ease-out; }
+  @keyframes relic-rise { from { transform:translateY(8px) scale(.88); opacity:.35; } }
+}
+@media (max-height:665px) {
+  #relicViewer header { padding-block:5px; }
+  #relicViewer { padding-bottom:7px; }
+  #relicDetail p { margin:5px auto 8px; font-size:13px; }
+  .relic-display .relic-art { width:min(65%,29dvh); }
+  .relic-chance { margin:3px 0 6px; }
+}
 #hud:has(#relicNotice:not([hidden])) ~ #toasts { visibility:hidden; }
 .relic-link { width:100%; min-height:46px; border:1px solid #a68955; border-radius:8px; color:#ffe1a0; background:#312b25; font:700 14px/1.5 var(--sans); margin-top:10px; padding:8px; }
 #trainList strong small { display:block; font-size:12px; color:#a7dfeb; white-space:nowrap; }
