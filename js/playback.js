@@ -94,8 +94,16 @@ const AudioMix = (() => {
     param.setTargetAtTime(amount,now,.022);
     param.setTargetAtTime(1,holdUntil,.16);
   }
+  // iOSの「再生中」にゲーム音を載せないよう、初回出力と画面復帰時に用途を指定する。
+  function preferAmbient(){
+    try{
+      const session=window.navigator?.audioSession;
+      if(session && session.type!=='ambient')session.type='ambient';
+    }catch(_){ /* 用途を指定できない環境では通常のWeb Audioを使う */ }
+  }
   function unlock(){
     if(hidden()||!Object.keys(defaults).some(enabled))return;
+    preferAmbient();
     try{
       if(!SND.ctx||SND.ctx.state==='closed')SND.ctx=new (window.AudioContext||window.webkitAudioContext)();
       const c=SND.ctx;

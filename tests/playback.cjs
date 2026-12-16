@@ -7,7 +7,7 @@ const shots=process.env.BGM_SHOTS;
   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
   try{
     const errors=[];
-    for(const [width,height] of [[390,844],[320,568],[430,932]]){
+    for(const [width,height,session] of [[390,844,'supported'],[320,568,'missing'],[430,932,'blocked']]){
       const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
       const page=await ctx.newPage();
       page.setDefaultTimeout(5500);
@@ -26,10 +26,24 @@ const shots=process.env.BGM_SHOTS;
         }
         return route.fulfill({path:file});
       });
-      await page.addInitScript(()=>{
+      await page.addInitScript(mode=>{
+        // Chromeで用途指定の可否と、Web Audioの開始・復帰時点の設定を検証する。
+        const probe=window.audioProbe={type:'auto',created:[],resumed:[]};
+        Object.defineProperty(navigator,'audioSession',{value:mode==='missing'?undefined:{
+          get type(){return probe.type;},
+          set type(value){
+            if(mode==='blocked')throw new DOMException('blocked','InvalidStateError');
+            probe.type=value;
+          }
+        }});
+        window.AudioContext=class extends AudioContext {
+          constructor(...args){probe.created.push(probe.type);super(...args);}
+          resume(){probe.resumed.push(probe.type);return super.resume();}
+        };
         const key='owarinaki-shinsou-v1';
         if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({music:false,sound:false,voice:false,gold:1234}));
-      });
+      },session);
+      const expectedType=session==='supported'?'ambient':'auto';
       const tap=sel=>page.locator(sel).first().tap();
       const check=async sel=>assert(await page.locator(sel).evaluate(el=>el.scrollWidth<=el.clientWidth+1),width+' '+sel);
       const snap=async name=>{if(shots)await page.screenshot({path:path.join(shots,'bgm-'+name+width+'.png')})};
@@ -48,6 +62,7 @@ const shots=process.env.BGM_SHOTS;
       await tap('#openSettings');await check('#settings');
       await page.waitForTimeout(150);
       assert.deepEqual(music,[]);
+      assert.equal(await page.evaluate(()=>audioProbe.type),'auto');
       await tap('#titleMusic');
       await page.waitForFunction(()=>SND.ctx?.state==='running');
       await page.evaluate(()=>{
@@ -56,6 +71,7 @@ const shots=process.env.BGM_SHOTS;
       });
       await audible();
       assert.deepEqual(music,['G.mp3']);
+      assert.deepEqual(await page.evaluate(()=>audioProbe.created),[expectedType]);
       await page.locator('#musicVolume').evaluate(el=>{
         el.value=43;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'));
       });
@@ -72,8 +88,11 @@ const shots=process.env.BGM_SHOTS;
       assert.equal(music.filter(f=>f==='G.mp3').length,1);
       await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
       await page.waitForFunction(()=>SND.ctx.state==='suspended');
+      await page.evaluate(()=>{audioProbe.type='auto';audioProbe.resumed=[];});
       await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
       await page.waitForFunction(()=>GameMusic.previewState()?.time>=22.9);
+      assert.equal(await page.evaluate(()=>audioProbe.resumed[0]),expectedType);
+      await audible();
       await tap('#soundStop');
       await tap('[data-track="homeG"]');
       await page.waitForFunction(()=>GameMusic.previewState()?.time<2);
@@ -89,6 +108,7 @@ const shots=process.env.BGM_SHOTS;
       assert(await page.evaluate(()=>SAVE.homeMusic==='homeJ' && SAVE.levels.music===43 && SAVE.gold===1234 && !SND.ctx));
       await tap('#btnStart');
       await page.waitForFunction(()=>SND.ctx?.state==='running');
+      assert.deepEqual(await page.evaluate(()=>audioProbe.created),[expectedType]);
       await tap('#openMap');await scene('homeC');
       await tap('#closeMap');
       await tap('#selectBook');await scene('homeA');
@@ -143,7 +163,7 @@ const shots=process.env.BGM_SHOTS;
       await page.selectOption('#homeMusic','homeG');
       await page.waitForFunction(()=>!BGM.sg);
       assert(music.includes('battle.wav')&&music.includes('explore.wav'));
-      console.log(width,'title, mixer, preview, save, 3 menus, W1, mute, boss, rage, resume, win, infinite, defeat, retry, retreat, fallback OK');
+      console.log(width,session,'title, mixer, preview, save, 3 menus, W1, mute, boss, rage, resume, win, infinite, defeat, retry, retreat, fallback OK');
       await ctx.close();
     }
     assert.deepEqual(errors,[]);
