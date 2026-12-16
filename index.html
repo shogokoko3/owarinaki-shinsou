@@ -432,8 +432,8 @@
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
-    ['js/soundtrack.js?v=melody1', () => typeof SoundRoom !== 'undefined'],
-    ['js/playback.js?v=violin1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
+    ['js/soundtrack.js?v=moonlit1', () => typeof SoundRoom !== 'undefined'],
+    ['js/playback.js?v=moonlit1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
     ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=seals1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
@@ -446,13 +446,13 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@87403b23cc5dff6b0fabef45d95328d24562c54c/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@52d6065442bb945a90e10d58733d7bcebadb1311/';
   const integrity = {
     'js/friends.js?v=trade1': 'sha256-bZcywSO0a44wmA9T/Fpheds+V4YumQcdqV7HnczQdUc=',
-    'js/playback.js?v=violin1': 'sha256-MKmfKXvKknAPRTKA6/etCr3imrajrT2/cystfsc16RE=',
+    'js/playback.js?v=moonlit1': 'sha256-QeZkCyHD/SI8wKI88OaWmtXL29HUZMd3B2Sr937Sy9c=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
-    'js/soundtrack.js?v=melody1': 'sha256-wRLrb/IM768BmBusMwyy7Fe3+bGUFX4Oxc+/vS7k5io=',
+    'js/soundtrack.js?v=moonlit1': 'sha256-q8Uv9YT3J+fHnSMDmyaFqzol1uoVIJ/YaxbUae+oKjs=',
     'style.css?v=trade1': 'sha256-Er9rkLD2Veud6stzxseqkoHcxyx1iGvcNU+59Bj14pk=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
