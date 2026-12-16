@@ -442,11 +442,11 @@
     ['js/friends.js?v=trade1', () => typeof Friends !== 'undefined', true],
     ['js/training.js?v=seals1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=trade1', () => typeof init === 'function']
+    ['js/ui.js?v=select1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@35c54d99be47d2b1def202fe3fdbd1cf0bd37db7/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@73d4fa7dfc15f0922eb9e4c0c80b1cb2829da7d4/';
   const integrity = {
     'js/friends.js?v=trade1': 'sha256-bZcywSO0a44wmA9T/Fpheds+V4YumQcdqV7HnczQdUc=',
     'js/playback.js?v=island1': 'sha256-eq5QizpXaz/DUdLM7oyYX/rYQlqlYtB+FL+vdqQmq/Y=',
@@ -466,7 +466,7 @@
     'js/relics.js?v=trade1': 'sha256-ku8pXEkfCyQv8z1RUO4Su6+AEsrPjZoVbPvzMTtH+ig=',
     'js/training.js?v=seals1': 'sha256-+ZKeMziw0EVFE0UU27T2IZh/prcYJnlsqFqMx0W1oiw=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=trade1': 'sha256-dbz38HQDU8derTkcKmuWkAy9bos+eJxXs1pdV6gfBpQ='
+    'js/ui.js?v=select1': 'sha256-HY/Q8tbVu2OkW3RoowhHumLlfQKUO129v0c0h+DEoIo='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
