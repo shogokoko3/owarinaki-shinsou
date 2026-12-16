@@ -8,6 +8,7 @@ const SAVE_KEY = 'owarinaki-shinsou-v1';
 const INPUT = { x: 0, y: 0 };
 const KEYS = new Set();
 const JOY = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
+let savedCopy=null;
 let SAVE = AudioMix.settings(Training.load(loadSave()));
 let selCls = CLS[SAVE.last] ? SAVE.last : 'warrior';
 
@@ -16,7 +17,8 @@ function loadSave() {
   // evos: { 職業: { 道のid: 到達した段階 } } / autoSalv: 自動分解する品質（-1 はしない）/ keepUp: 強そうな品は分解しない
   const def = { mastery: {}, best: {}, evos: {}, bestiary: {}, sound: true, music: true, voice: true, last: 'warrior', autoSalv: -1, keepUp: true };
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    savedCopy=localStorage.getItem(SAVE_KEY);
+    const s = JSON.parse(savedCopy || 'null');
     if (s && typeof s === 'object') {
       const o = Object.assign(def, s);
       // 旧セーブで効果音を消していた端末は、初回のボイスもオフにする。
@@ -37,9 +39,16 @@ function recordMonster(id, defeated = false) {
   if (!prev) writeSave();
 }
 addEventListener('pagehide', () => { Voices.stop(); if (P) writeSave(); });
-function writeSave() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); return true; }
-  catch (e) { return false; }
+function writeSave(next=SAVE) {
+  try {
+    // 別のタブで成立した取引を古い所持数で上書きしない。
+    const current=localStorage.getItem(SAVE_KEY);
+    if(current!==savedCopy && (SAVE.social || JSON.parse(current||'null')?.social))return false;
+    const json=JSON.stringify(next);
+    localStorage.setItem(SAVE_KEY,json);
+    savedCopy=json;
+    return true;
+  } catch (e) { return false; }
 }
 
 // ---------- BGM・効果音・ボイスの設定 ----------
@@ -701,7 +710,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if (!S || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
+  if (!S || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
   if (S.mode === 'title') {
@@ -776,6 +785,8 @@ function init() {
   $('turnPhone').addEventListener('cancel', e => e.preventDefault());
   initDemo();
   Relics.init();
+  if(typeof Friends!=='undefined')Friends.init();
+  else $('openFriends').hidden=true;
   Gallery.init();
   showScreen('title');
   syncOrientation();

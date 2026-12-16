@@ -97,7 +97,15 @@ function verify(){
   }
   SAVE=Training.load(JSON.parse(latest));
   assert.equal(Object.keys(SAVE.relics).length,24);
-  assert.deepEqual(SAVE.relics[0],{wave:1,n:2});
+  assert.deepEqual(SAVE.relics[0],{wave:1,n:2,owned:2});
+  const legacy=Training.load({relics:{0:{wave:7,n:4},35:{wave:15,n:2}}});
+  assert.equal(legacy.relics[0].owned,4);
+  assert.equal(legacy.relics[35].owned,2);
+  legacy.relics[0].owned--;
+  assert(!Relics.acquire(legacy,0,25));
+  assert(Relics.acquire(legacy,31));
+  assert.deepEqual(Training.load(JSON.parse(JSON.stringify(legacy))).relics[0],{wave:7,n:5,owned:4});
+  assert.deepEqual(legacy.relics[31],{wave:0,n:1,owned:1});
   assert.equal(Relics.earned().length,24);
   close(Training.bonuses('warrior').edge,.15);
   for(let i=24;i<36;i++){

@@ -1526,3 +1526,66 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   #relicProgress span { font-size:12px; }
   #bookHeading { font-size:19px; }
 }
+
+/* フレンド・秘宝交換 */
+#staleSave { color:#fff; background:#162731; max-width:min(360px,92vw); border:1px solid #987a51; border-radius:12px; }
+#staleSave button { width:100%; margin-top:14px; }
+#staleSave::backdrop { background:#04111ddb; }
+.entry-links #openFriends { flex:1.25; }
+@media (max-width:360px) { .entry-menu { width:92%; } }
+#openFriends.waiting::after { content:""; position:absolute; top:5px; right:20%; border-radius:50%; width:9px; height:9px; background:#ff876a; box-shadow:0 0 6px #ffab45; }
+#friends {
+  --hint:#bfced4; --edge:#405660;
+  inset:var(--play-top,14px) 0 calc(var(--sb) + 10px); margin:auto; padding:0;
+  width:min(452px,calc(var(--game-width) - 20px)); max-width:none; height:min(745px,calc(100dvh - var(--play-top,14px) - var(--sb) - 14px)); max-height:none;
+  border:1px solid #907c5d; border-radius:14px; color:#eef5fa;
+  background:radial-gradient(ellipse at 85% 0,#2b404b66,transparent 60%),linear-gradient(150deg,#182f39,#0b1722);
+  font:16px/1.55 var(--sans); font-variant-numeric:tabular-nums; box-shadow:0 18px 64px #000a; overflow:hidden;
+}
+#friends[open] { display:flex; flex-direction:column; }
+#friends::backdrop { background:#010a12d9; backdrop-filter:blur(5px); }
+#friends header,#friends .friend-bar,.friend-line,.friend-search { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+#friends header { padding:10px 15px; border-bottom:1px solid var(--edge); }
+#friends h2,#friends h3 { color:#ffe8b3; font:800 23px/1.45 var(--mincho); letter-spacing:.055em; }
+#friends h3 { font-size:19px; margin:20px 0 9px; }
+#friends h3 span { font:14px var(--sans); color:var(--hint); }
+#friends .btn { padding:8px 13px; font:700 14px/1.4 var(--sans); min-height:44px; flex-shrink:0; }
+#friends .wide { width:100%; margin-top:10px; font-size:16px; min-height:48px; }
+#friends[aria-busy=true] :is(#friendBody,#friendTabs) button { opacity:.64; cursor:progress; }
+#friendBody { overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:0 16px 18px; flex:1; }
+#friends .friend-bar { padding:12px 0; border-bottom:1px solid var(--edge); }
+#friends .friend-bar strong { display:block; font-size:14px; color:#ffdf93; }
+.friend-person { display:grid; flex:1; line-height:1.55; overflow-wrap:anywhere; }
+.friend-person small { font:13px/1.6 ui-monospace,monospace; }
+#friends small,.friend-hint { color:var(--hint); font-size:14px; }
+.friend-hint { margin:8px 0; line-height:1.65; }
+#friendStatus { padding:10px 15px; color:#ffe3a4; background:#11191f; border-top:1px solid #8b7953; font-size:14px; }
+#friendStatus,.friend-person small,#friends input { -webkit-user-select:text; user-select:text; }
+.friend-intro { padding:14px 0; line-height:1.8; text-align:center; }
+#friendHero { display:block; margin:0 auto; width:min(50%,155px,20dvh); filter:drop-shadow(0 2px 16px #ffcc742a); }
+#friends .friend-intro h3 { font-size:20px; margin:5px 0 10px; }
+#friends input,#friends select { display:block; width:100%; min-height:47px; outline-offset:1px; padding:9px; color:#ecf5f9; font:16px var(--sans); background:#0b1924; border:1px solid #576e79; border-radius:8px; touch-action:manipulation; }
+#friends select { appearance:none; padding-right:28px; background:#0b1924 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10'%3E%3Cpath d='m2 2 6 6 6-6' fill='none' stroke='%23ffe1a5' stroke-width='2'/%3E%3C/svg%3E") right 10px center no-repeat; }
+#friends input::placeholder { color:#97b0bd; }
+#friends label { display:block; margin:12px 0 6px; font-size:15px; font-weight:700; }
+#friends select+input { margin-top:7px; }
+.friend-line { padding:9px 0; border-bottom:1px solid var(--edge); }
+.friend-tx { margin-bottom:14px; border:1px solid var(--edge); background:#10202c; border-radius:11px; padding:0 12px 12px; }
+.friend-tx .friend-line { border:0; }
+.friend-tx .friend-line>b { color:#9fedcb; font-size:14px; }
+.friend-pair { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:12px 0; text-align:center; }
+.friend-pair>div { padding:9px 3px; border-radius:8px; background:#08131e; border:1px solid var(--edge); overflow-wrap:anywhere; }
+.friend-pair>div>span { color:#ffda92; font:700 14px var(--sans); }
+.friend-pair>div+div>span { color:#8ce7d2; }
+.friend-asset { display:grid; justify-items:center; font-size:15px; }
+.friend-asset.mystic b { color:#ffbedc; }
+.friend-asset svg { width:min(98%,105px); height:100px; }
+.friend-asset .coin { display:grid; place-items:center; height:62px; width:62px; margin:19px 0; color:#ad6524; text-shadow:0 2px #ffe692; border-radius:50%; border:3px solid #ffd676; background:linear-gradient(135deg,#aa611a,#fff3ac 42%,#d38724); box-shadow:inset 0 0 0 3px #be771e,inset 0 0 0 5px #ffdf7a,0 0 18px #ffa23427; }
+.friend-asset .coin::before { content:"G"; font:900 34px Georgia,serif; }
+@media(max-width:370px) {
+  #friendBody { padding-inline:10px; }
+  #friends .btn { padding-inline:9px; }
+  #friends .friend-bar { gap:5px; }
+  #friends .friend-person small { font-size:12px; }
+  #friends .switcher button { font-size:13px; }
+}

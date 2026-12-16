@@ -84,8 +84,11 @@ const Relics = (() => {
     const records={};
     for (let i=0;i<items.length;i++) {
       const r=save.relics?.[i];
-      if (Number.isSafeInteger(r?.n) && r.n>0 && Number.isSafeInteger(r.wave) && r.wave>0)
-        records[i]={n:r.n,wave:r.wave};
+      // wave=0 は交換で初めて手に入れた秘宝。旧版は累計すべてが手元にある。
+      if (Number.isSafeInteger(r?.n) && r.n>0 && Number.isSafeInteger(r.wave) && r.wave>=0) {
+        const owned=r.owned===undefined?r.n:r.owned;
+        records[i]={n:r.n,wave:r.wave,owned:Number.isSafeInteger(owned)?Math.max(1,Math.min(owned,r.n)):1};
+      }
     }
     save.relics=records;
   }
@@ -110,20 +113,25 @@ const Relics = (() => {
     const extra=Math.max(0,wave-100);
     return (49+Math.min(100,wave)+100*extra/(100+extra))/5e6;
   }
+  function acquire(save,id,wave=0) {
+    if(!Number.isInteger(id)||id<0||id>=total)throw new RangeError('秘宝番号が不正です');
+    const r=save.relics[id];
+    if(!r)save.relics[id]={n:1,wave,owned:1};
+    else if(r.n<Number.MAX_SAFE_INTEGER){r.n++;r.owned++;}
+    return !r;
+  }
   function roll(wave) {
     if (Math.random()>=chance(wave)) return;
     const ticket=Math.floor(Math.random()*tickets);
     const id=ticket<2*normalTotal?Math.floor(ticket/2):ticket-normalTotal;
-    const r=SAVE.relics[id];
-    if (r) r.n++;
-    else SAVE.relics[id]={n:1,wave};
-    const reward=!r && (powers[id] || rewards[count()-1]);
+    const first=acquire(SAVE,id,wave);
+    const reward=first && (powers[id] || rewards[count()-1]);
     // 神秘の効果だけは初入手した冒険にも即時反映。再開時はapplyから一度だけ反映。
-    if (!r && powers[id] && P) {
+    if (first && powers[id] && P) {
       add(P.up,powers[id]);
       recalc();
     }
-    const drop={id,first:!r,bonus:reward?.[0]};
+    const drop={id,first,bonus:reward?.[0]};
     S.relicDrops.push(drop);
     const saved=writeSave();
     if (notify) notify(drop,saved);
@@ -154,7 +162,7 @@ const Relics = (() => {
       const node=$('relicNotice');
       node.style.setProperty('--tint',group(id)[1]);
       const progress=powers[id]?'':'　'+count()+' / '+normalTotal;
-      const info=bonus?(powers[id]?bonus:'次の冒険から　'+bonus):'累計 '+SAVE.relics[id].n+' 個';
+      const info=bonus?(powers[id]?bonus:'次の冒険から　'+bonus):'再入手　所持 '+SAVE.relics[id].owned+' 個';
       node.innerHTML=icon(id)+`<span><small>${rarity(id)}を${first?'初':''}入手${progress}</small>
         <b>${items[id][0]}</b><small>${saved?info:'端末に保存できません'}</small></span>`;
       node.hidden=false;
@@ -196,7 +204,7 @@ const Relics = (() => {
       <h3 id="relicTitle">${record?name:'封印された秘宝'}</h3>
       ${power?`<strong class="relic-power">${power[0]}</strong>`:''}
       <p>${record?story:hint}</p>
-      <div class="relic-record">${record?'初入手 W'+record.wave+'　累計 '+record.n+' 個':'全ウェーブで入手可能'}</div>
+      <div class="relic-record">${record?(record.wave?'初入手 W'+record.wave:'交換で初入手')+'　所持 '+record.owned+' 個　累計 '+record.n+' 個':'全ウェーブで入手可能'}</div>
       <div class="relic-chance">W${stage} でこの秘宝が落ちる確率<br>敵1体につき約 1 / ${Math.round(1/perItem).toLocaleString('ja-JP')}</div>`;
     $('relicIndex').textContent=power?(id+1-normalTotal)+' / '+(total-normalTotal):(id+1)+' / '+normalTotal;
     if(!viewer.open)viewer.showModal();
@@ -228,7 +236,7 @@ const Relics = (() => {
           return `<button type="button" data-relic="${i}" class="${found?'found':''}" aria-haspopup="dialog">
             ${found?icon(i):Gallery.seal}<span>${found?title:number(i)}</span>
             ${mystic?`<strong class="relic-power">${powers[i][0]}</strong>`:''}
-            <small>${found?'✓ 入手済み':'未入手'}</small></button>`;
+            <small>${found?'所持 '+SAVE.relics[i].owned+' 個':'未入手'}</small></button>`;
         }).join('')}</div></section>`;
     }).join('');
     if(last)detail(last.id);
@@ -239,5 +247,6 @@ const Relics = (() => {
     node.textContent=last?'秘宝　'+drops.map(d=>items[d.id][0]+(d.first?'（新）':'')).join('・')+'　›':
       '秘宝図鑑　通常 '+count()+' / '+normalTotal+'　›';
   }
-  return {init,load,apply,earned,summary,chance,roll,show,link,total,normalTotal};
+  const label=id=>SAVE.relics[id]?items[id][0]:number(id);
+  return {init,load,apply,earned,summary,chance,roll,show,link,total,normalTotal,acquire,label,number,icon,rarity};
 })();

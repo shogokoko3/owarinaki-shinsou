@@ -1,0 +1,129 @@
+'use strict';
+// Run against a disposable local test server. Only game files and the exchange route are served.
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.join(__dirname,'..');
+const url='https://shogokoko3.github.io/owarinaki-shinsou/';
+const key='owarinaki-shinsou-v1';
+const api='https://abyss-exchange-shogokoko3.shogokoko3.chatgpt.site/exchange';
+const shotDir=process.env.FRIEND_SHOTS;
+async function run(handle){
+ const b=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
+ const errors=[];
+ let lose=false;
+ try {
+  async function start(width,height,seed){
+   const ctx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
+   const page=await ctx.newPage();
+   page.setDefaultTimeout(12000);
+   page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
+   page.on('console',m=>{if(m.type()==='error'&&m.text().includes('CORS'))console.log(m.text().slice(0,230))});
+   await page.route('**/*',async route=>{
+     const u=route.request().url();
+     if(u===api){
+       const request=route.request();
+       const result=await handle(request);
+       if(lose&&request.postDataJSON()?.op==='accept'){lose=false;return route.abort();}
+       return route.fulfill(result);
+     }
+     if(!u.startsWith(url))return route.abort();
+     const file=path.resolve(root,u.slice(url.length).split('?')[0]||'index.html');
+     return file.startsWith(root+path.sep)&&fs.existsSync(file)?route.fulfill({path:file}):route.abort();
+   });
+   await page.addInitScript(({key,seed})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({...seed,muted:true}))},{key,seed});
+   const tap=async sel=>page.locator(sel).first().tap();
+   const wait=()=>page.waitForFunction(()=>document.getElementById('friends').getAttribute('aria-busy')!=='true');
+   const act=async op=>{await tap('[data-do="'+op+'"]');await wait()};
+   const tab=async name=>{await tap('[data-tab="'+name+'"]');await wait()};
+   const fill=(id,v)=>page.fill('#'+id,v);
+   const snap=async name=>{
+     const over=await page.evaluate(()=>[...document.querySelectorAll('#friends[open] #friendBody,.entry-links button,#friends[open] .btn')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.id,el.textContent.trim().slice(0,20)]));
+     assert.deepEqual(over,[]);
+     if(shotDir)await page.screenshot({path:path.join(shotDir,'friends-'+name+'.png')});
+   };
+   const data=()=>page.evaluate(()=>({gold:SAVE.gold,r:SAVE.relics,id:SAVE.social?.id,pending:!!SAVE.social?.pending}));
+   const info=()=>page.locator('#friendStatus').textContent();
+   const open=async()=>{await tap('#openFriends');await wait()};
+   const reg=async name=>{
+     await fill('friendName',name);await act('join');
+     const q=await data();assert(q.id,await info());return q.id;
+   };
+   const make=async(give,want)=>{
+     await tab('trade');
+     for(const [sel,v] of [['tradeGive',give],['tradeWant',want]]){
+       await page.selectOption('#'+sel,v>0?'gold':String(v));
+       if(v>0)await fill(sel+'G',String(v));
+     }
+     await snap('compose'+width);await act('verify');await snap('review'+width);await act('confirm');
+     assert((await info()).includes('申し込みました'),await info());
+   };
+   await page.goto(url);await page.waitForFunction(()=>!$('btnStart').disabled);
+   await snap('home'+width);
+   await open();
+   return {page,snap,act,tab,fill,tap,data,info,reg,open,make};
+  }
+  const a=await start(390,844,{gold:400,relics:{0:{wave:2,n:3},35:{wave:7,n:2}}});
+  const d=await start(320,568,{gold:500,relics:{3:{wave:13,n:2}}});
+  await a.snap('welcome');await d.snap('small');
+  const id=await a.reg('蒼の騎士'),id2=await d.reg('紅の旅人');
+  assert.notEqual(id,id2);
+  await a.fill('friendID',id);await a.act('request');assert((await a.info()).includes('12'));
+  await a.fill('friendID',id2);await a.act('request');assert((await a.info()).includes('送り'),await a.info());
+  await d.act('reload');await d.snap('request');await d.act('approve');
+  await a.act('reload');await a.snap('roster');
+  await a.make(-36,120);
+  assert.equal((await a.data()).r[35].owned,1);
+  await a.tab('trade');assert.equal(await a.page.locator('#tradeGive option[value="-36"]').count(),0);
+  await d.act('reload');await d.act('inbox');await d.snap('offer');
+  assert.equal(await d.page.locator('.friend-pair .sealed-art').count(),1);
+  await d.act('accept');lose=true;await d.act('confirm');
+  assert((await d.data()).pending,await d.info());
+  assert.equal((await d.data()).gold,380);
+  await d.page.reload();await d.open();
+  let y=await d.data();
+  assert.equal(y.gold,380);assert.deepEqual(y.r[35],{n:1,wave:0,owned:1});
+  assert(!y.pending,await d.info());
+  await a.act('reload');assert.equal((await a.data()).gold,520);
+  await d.make(-4,-1);await a.act('reload');await a.tab('history');await a.act('accept');await a.act('confirm');
+  await d.act('reload');assert.equal((await d.data()).r[0].owned,1);
+  assert.equal((await a.data()).r[3].owned,1);
+  assert.equal((await a.data()).r[0].owned,2);
+  await d.make(100,-1);await d.act('cancel');await d.act('confirm');
+  assert.equal((await d.data()).gold,380);
+  await a.make(-1,50);await d.act('reload');await d.tab('history');await d.act('decline');await d.act('confirm');
+  await a.act('reload');await a.snap('history');
+  assert.deepEqual((await a.data()).r[0],{wave:2,n:3,owned:2});
+  await a.tap('#friendsClose');await a.tap('[data-relic-book]');await a.tap('[data-relic="0"]');await a.snap('detail');
+  assert((await a.page.locator('#relicDetail').textContent()).includes('所持 2 個'));
+  await a.tap('#relicClose');await a.tap('#closeBook');await a.open();
+  await a.act('remove');await a.act('confirm');await d.act('reload');
+  assert.equal(await d.page.locator('[data-do="pick"]').count(),0);
+  // 冒険で再入手・育成で消費したあとも累計と現在庫が混同されない。
+  await d.page.evaluate(()=>{Relics.acquire(SAVE,35,22);SAVE.gold-=30;writeSave()});
+  await d.act('reload');await d.act('reload');
+  const after=await d.data();
+  assert.equal(after.gold,350);
+  assert.deepEqual(after.r[35],{wave:0,n:2,owned:2});
+  assert(!after.pending);
+  await d.page.evaluate(()=>{
+    const old=savedCopy,other=JSON.stringify({...SAVE,gold:SAVE.gold+5});
+    localStorage.setItem(SAVE_KEY,other);
+    dispatchEvent(new StorageEvent('storage',{key:SAVE_KEY,oldValue:old,newValue:other}));
+  });
+  assert(await d.page.evaluate(()=>$('staleSave').open&&!writeSave()&&JSON.parse(localStorage.getItem(SAVE_KEY)).gold===355));
+  assert.deepEqual(errors,[]);
+  console.log('Friendship, mythic for gold, normal swap, interrupted approval, recovery, duplicate protection, cancel, decline, ledger, removal OK');
+ }finally{await b.close()}
+}
+module.exports=run;
+if(require.main===module)(async()=>{
+ const home=process.env.ABYSS_SERVER||path.resolve(root,'../abyss-exchange');
+ const {execute}=await import(require('node:url').pathToFileURL(path.join(home,'worker/exchange.mjs')));
+ const {DatabaseSync}=require('node:sqlite');
+ const sqlite=new DatabaseSync(':memory:');
+ sqlite.exec(fs.readFileSync(path.join(home,'drizzle/0000_legal_calypso.sql'),'utf8'));
+ const db={prepare(sql){return {bind(...args){
+   const q=sqlite.prepare(sql);
+   return {async all(){return {results:q.all(...args)}},async run(){return {meta:q.run(...args)}}};
+ }}}};
+ await run(async r=>({json:await execute(db,JSON.parse(r.postData())),headers:{'Access-Control-Allow-Origin':new URL(url).origin}}));
+})().catch(e=>{console.error(e);process.exitCode=1});
