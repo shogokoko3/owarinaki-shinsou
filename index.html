@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=seals1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=ambient1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -93,9 +93,25 @@
 
 <dialog id="settings" aria-labelledby="settingsHeading">
   <header><h2 id="settingsHeading">設定</h2><button class="btn ghost" type="button" id="closeSettings">閉じる</button></header>
-  <button type="button" id="titleMusic" role="switch" aria-checked="true">BGM<span aria-hidden="true"></span></button>
-  <button type="button" id="titleSound" role="switch" aria-checked="true">効果音<span aria-hidden="true"></span></button>
-  <button type="button" id="titleVoice" role="switch" aria-checked="true">キャラクターボイス<span aria-hidden="true"></span></button>
+  <button type="button" id="muteAll" role="switch" aria-checked="false">すべて消音<span aria-hidden="true"></span></button>
+  <div class="audio-control">
+    <button type="button" id="titleMusic" role="switch" aria-checked="true">BGM<span aria-hidden="true"></span></button>
+    <input id="musicVolume" type="range" min="0" max="100" step="1" aria-label="BGMの音量">
+    <output id="musicValue" for="musicVolume"></output>
+  </div>
+  <div class="audio-control">
+    <button type="button" id="titleSound" role="switch" aria-checked="true">効果音<span aria-hidden="true"></span></button>
+    <input id="soundVolume" type="range" min="0" max="100" step="1" aria-label="効果音の音量">
+    <output id="soundValue" for="soundVolume"></output>
+  </div>
+  <div class="audio-control">
+    <button type="button" id="titleVoice" role="switch" aria-checked="true">ボイス<span aria-hidden="true"></span></button>
+    <input id="voiceVolume" type="range" min="0" max="100" step="1" aria-label="ボイスの音量">
+    <output id="voiceValue" for="voiceVolume"></output>
+  </div>
+  <label class="home-choice">ホームBGM
+    <select id="homeMusic"><option value="auto">進行に合わせる（自動）</option></select>
+  </label>
   <button class="btn" type="button" id="listen">楽曲を試聴する</button>
   <h3>操作方法</h3>
   <p>画面をなぞって移動。攻撃は自動です。右下でスキル、右上で装備や一時停止を使えます。</p>
@@ -107,7 +123,7 @@
   <div>
     <nav class="switcher" aria-label="楽曲の種類">
       <button type="button" data-album="piano">ピアノ</button>
-      <button type="button" data-album="home">前の5案</button>
+      <button type="button" data-album="home">幻想曲</button>
       <button type="button" data-album="area">探索</button>
       <button type="button" data-album="boss">ボス戦</button>
     </nav>
@@ -126,6 +142,7 @@
       </div>
     </div>
     <button id="soundStop" class="btn" disabled type="button">停止</button>
+    <button id="setHome" class="btn" hidden type="button">ホーム曲に設定</button>
   </footer>
 </dialog>
 
@@ -317,6 +334,7 @@
       <div id="pauseStats" class="kv"></div>
       <button class="relic-link" id="pauseRelics" type="button" data-relic-book></button>
       <div id="pauseEvo"></div>
+      <button class="btn" type="button" id="pauseSettings">音量・ホームBGMの設定</button>
       <div class="pause-options">
         <button class="btn" id="btnMusic" type="button">BGM：オン</button>
         <button class="btn" id="btnSound" type="button">効果音：オン</button>
@@ -395,42 +413,44 @@
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
     ['js/descent.js?v=echo1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=seals1', () => typeof update === 'function'],
+    ['js/core.js?v=ambient1', () => typeof update === 'function'],
     ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
-    ['js/music.js?v=treasure1', () => typeof bgmTick === 'function'],
-    ['js/soundtrack.js?v=echo1', () => typeof SoundRoom !== 'undefined'],
-    ['js/sfx.js?v=hall2', () => typeof SoundEffects !== 'undefined', true],
+    ['js/music.js?v=ambient1', () => typeof bgmTick === 'function'],
+    ['js/soundtrack.js?v=ambient1', () => typeof SoundRoom !== 'undefined'],
+    ['js/playback.js?v=ambient1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
+    ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=seals1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=seals1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=seals1', () => typeof Relics !== 'undefined'],
     ['js/training.js?v=seals1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=treasure1', () => typeof init === 'function']
+    ['js/ui.js?v=ambient1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@ccb5a53e30d546e3b231c6230fcad47c0da605f0/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@9a4f8e05ff44d0adb50684e73d52a091a052bc65/';
   const integrity = {
-    'js/sfx.js?v=hall2': 'sha256-X0nFoBiYdEwo6U5PeV57m4dmHnlylZsKSSkRjr7ph6M=',
+    'js/playback.js?v=ambient1': 'sha256-kKxdHPx5uDIvuFy55DWbSAB0HZcv+u2TB1o4MIGaJtk=',
+    'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
-    'js/soundtrack.js?v=echo1': 'sha256-kUvwRI8revo0Hg0kjdlPczxoKHHsTCKdkT3zUwDJ3eU=',
-    'style.css?v=seals1': 'sha256-EA1BN6mFGnLa4v6atva3AkKDhLMFODVrsNwDW0s52eA=',
+    'js/soundtrack.js?v=ambient1': 'sha256-5rzp6Hm1IZe7M4oe/CLC66wMWLZr9BAobz8E9TYqSME=',
+    'style.css?v=ambient1': 'sha256-xrwFRb7tGjpeum4Vz2q3ib7XfrbHYXMwbIyHNp5YaAs=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
-    'js/core.js?v=seals1': 'sha256-XbX7us3tNUM40DHXyoBthHAsKjlTyhsGRLdkebQOP7U=',
+    'js/core.js?v=ambient1': 'sha256-kzZBjr1P+jkBVxB1FdYjS+qBUxHSimeXxpjqv2y7TG0=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
     'js/gallery.js?v=seals1': 'sha256-SnmMDcOMMi79dLOiVqhCAlRSzkT1+wg2zlw82T8tZS4=',
     'js/inventory.js?v=seals1': 'sha256-UncMXNOpfiu7OviVkP6KwxOO7eoq6eFBsmvuZ9vQkak=',
-    'js/music.js?v=treasure1': 'sha256-OLuya2GV+tygUIQutrH2qeES2XoY+JY2NLZ3qfXMpdk=',
+    'js/music.js?v=ambient1': 'sha256-Lax9X+ZgJV0BnFRNjvSkIFl8e6DCopvNq4thg/uJ9oQ=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/relics.js?v=seals1': 'sha256-MFbF5QMuNmDntFCCjgAQiQ68IOIc4e7owDzsTldIZUg=',
     'js/training.js?v=seals1': 'sha256-+ZKeMziw0EVFE0UU27T2IZh/prcYJnlsqFqMx0W1oiw=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=treasure1': 'sha256-/vL+wKNuJafHzxz0yPq8dCkuT8EvsgOQ4c2ujRU0iwk='
+    'js/ui.js?v=ambient1': 'sha256-i+9529Nfj9FCPvoW8L9YYGQ1E5XIHLX4VHnQpCJZXPg='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
