@@ -496,8 +496,8 @@
   const label = start.querySelector('span');
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
-    ['js/descent.js?v=echo1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=ambient1', () => typeof update === 'function'],
+    ['js/descent.js?v=waveone1', () => typeof Journey !== 'undefined'],
+    ['js/core.js?v=waveone1', () => typeof update === 'function'],
     ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
@@ -507,36 +507,36 @@
     ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=home1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=seals1', () => typeof initInventory === 'function'],
-    ['js/relics.js?v=trade1', () => typeof Relics !== 'undefined'],
+    ['js/inventory.js?v=waveone1', () => typeof initInventory === 'function'],
+    ['js/relics.js?v=waveone1', () => typeof Relics !== 'undefined'],
     ['js/friends.js?v=home1', () => typeof Friends !== 'undefined', true],
-    ['js/training.js?v=seals1', () => typeof Training !== 'undefined'],
+    ['js/training.js?v=waveone1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=home1', () => typeof init === 'function']
+    ['js/ui.js?v=waveone1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f1527fc1632c0166f09f1ffc86e925bbfb2e17d7/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@19636423a166cff31ecfcb0c40d7d960e430b134/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
-    'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
+    'js/descent.js?v=waveone1': 'sha256-+ucmEwErDk9iyQ8iwKsGYXur/TfogpmsbV7D/jNTr9E=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
     'style.css?v=home1': 'sha256-ds93XdOcb8dRoTf7G4q8tcqWB/3MXZkXLdXhXTJ7AXk=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
-    'js/core.js?v=ambient1': 'sha256-kzZBjr1P+jkBVxB1FdYjS+qBUxHSimeXxpjqv2y7TG0=',
+    'js/core.js?v=waveone1': 'sha256-m18maWgFcpD7Nj1Tg21KBoNxi5hA71MzwZZBpktWhCU=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
     'js/gallery.js?v=home1': 'sha256-UTtCK4dEZtSF+I4FUg2X9h+DQYmfffyuFPW1eu8eTmE=',
-    'js/inventory.js?v=seals1': 'sha256-UncMXNOpfiu7OviVkP6KwxOO7eoq6eFBsmvuZ9vQkak=',
+    'js/inventory.js?v=waveone1': 'sha256-BnPzS4th4iEmIrNN7Gm0eb4uN5RPN9WT+hranqeVf5c=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
-    'js/relics.js?v=trade1': 'sha256-ku8pXEkfCyQv8z1RUO4Su6+AEsrPjZoVbPvzMTtH+ig=',
-    'js/training.js?v=seals1': 'sha256-+ZKeMziw0EVFE0UU27T2IZh/prcYJnlsqFqMx0W1oiw=',
+    'js/relics.js?v=waveone1': 'sha256-WNpKogg3RxzzOsGgTiypAjkcI59kDDfUQe7wAHsPkMI=',
+    'js/training.js?v=waveone1': 'sha256-0QoOwWlmB6rltFCJK8BjG3RuKe8R6g09HRylTxI5fPQ=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=home1': 'sha256-76e2WZHTR20C9d+oRkoITZXn1vxVLmp/Hh0RXQQnqu8='
+    'js/ui.js?v=waveone1': 'sha256-oxeMsqnGw69KuoCFU53+OND3BJPHtuIFUOz79XkT01g='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
