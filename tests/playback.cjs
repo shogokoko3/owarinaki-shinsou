@@ -65,7 +65,7 @@ const shots=process.env.BGM_SHOTS;
       await tap('#btnStart');await check('#home');
       assert(await page.evaluate(()=>$('home').scrollHeight<=$('home').clientHeight));
       assert.deepEqual(await page.locator('.home-menu button:visible').allTextContents().then(a=>a.map(t=>t.trim())),
-        ['ダンジョンに向かう','育成','魔物図鑑','秘宝図鑑','フレンド','設定']);
+        ['戦いの準備をする','育成','魔物図鑑','秘宝図鑑','フレンド','設定']);
       assert.equal(await page.textContent('#home [data-balance]'),'1,234 G');
       await snap('home');
       await tap('#home [data-train]');await page.waitForSelector('#training[open]');await tap('#closeTrain');
