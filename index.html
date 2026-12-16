@@ -431,9 +431,9 @@
     ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
-    ['js/music.js?v=choir1', () => typeof bgmTick === 'function'],
-    ['js/soundtrack.js?v=choir1', () => typeof SoundRoom !== 'undefined'],
-    ['js/playback.js?v=choir1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
+    ['js/music.js?v=violin1', () => typeof bgmTick === 'function'],
+    ['js/soundtrack.js?v=violin1', () => typeof SoundRoom !== 'undefined'],
+    ['js/playback.js?v=violin1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
     ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=seals1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
@@ -446,13 +446,13 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@cca27836759746b28ce03e178b5fc68109a4596d/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@24a60f3cb5a1afbadefba5de608200e029c72440/';
   const integrity = {
     'js/friends.js?v=trade1': 'sha256-bZcywSO0a44wmA9T/Fpheds+V4YumQcdqV7HnczQdUc=',
-    'js/playback.js?v=choir1': 'sha256-PI4ttRttRjb9M21Ltg1syiFxQrZNqhO1Jl6xABI6gYA=',
+    'js/playback.js?v=violin1': 'sha256-MKmfKXvKknAPRTKA6/etCr3imrajrT2/cystfsc16RE=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
-    'js/soundtrack.js?v=choir1': 'sha256-uJJmOKQlZEMrfGcAiwz0SbnpHm9SmV3q3yuWMTcfLWI=',
+    'js/soundtrack.js?v=violin1': 'sha256-6btBkWcot+0RjIQMkUAjCifrFaTL53qRmtYZd7yzEwQ=',
     'style.css?v=trade1': 'sha256-Er9rkLD2Veud6stzxseqkoHcxyx1iGvcNU+59Bj14pk=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
@@ -461,7 +461,7 @@
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
     'js/gallery.js?v=seals1': 'sha256-SnmMDcOMMi79dLOiVqhCAlRSzkT1+wg2zlw82T8tZS4=',
     'js/inventory.js?v=seals1': 'sha256-UncMXNOpfiu7OviVkP6KwxOO7eoq6eFBsmvuZ9vQkak=',
-    'js/music.js?v=choir1': 'sha256-zljFrPgRqaXGa50vWHG5Y0+F7bjvUkVMlogN7Nx7EAM=',
+    'js/music.js?v=violin1': 'sha256-WLMF2Uayn+sJ2e0wrluVqmg4yRZ1unvQwuMZUTRGdGA=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/relics.js?v=trade1': 'sha256-ku8pXEkfCyQv8z1RUO4Su6+AEsrPjZoVbPvzMTtH+ig=',
     'js/training.js?v=seals1': 'sha256-+ZKeMziw0EVFE0UU27T2IZh/prcYJnlsqFqMx0W1oiw=',
