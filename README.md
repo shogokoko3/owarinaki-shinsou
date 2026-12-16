@@ -58,13 +58,13 @@
 
 ## 試聴と動作確認
 
-[七音の主題（約5秒）](https://shogokoko3.github.io/owarinaki-shinsou/audio/piano/abyss-motif.mp3) ・ [ピアノ曲 F〜P](https://shogokoko3.github.io/owarinaki-shinsou/?music=piano) ・ [幻想曲 A〜E](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦28曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
+[Q・R・Sのピアノ聴き比べ（約34秒）](https://shogokoko3.github.io/owarinaki-shinsou/audio/piano/QRS-piano.mp3) ・ [Pの七音の主題（約5秒）](https://shogokoko3.github.io/owarinaki-shinsou/audio/piano/abyss-motif.mp3) ・ [ピアノ曲 F〜S](https://shogokoko3.github.io/owarinaki-shinsou/?music=piano) ・ [幻想曲 A〜E](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦28曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
 
 設定の「楽曲を試聴する」でタップした曲をループし、もう一度タップすると停止します。試聴にもBGMの音量と消音設定が適用されます。ボス戦は「通常」「怒り」を切り替えられます。ピアノ曲は下のバーで再生位置を変更できます。試聴画面を開いただけでは曲は流れず、閉じると直前の場面の曲に戻ります。
 
 ### 場面と音楽
 
-タイトルと職業選択のホーム曲はピアノ11曲・幻想曲5曲から選択できます。設定のプルダウンか、試聴中の「ホーム曲に設定」で保存します。初期値は「灯りを継ぐ者」。任意の「進行に合わせる（自動）」では選択職業の最高再開地点がW1・26・51・76・101に達するごとに G・F・I・H・J の順に切り替わります。
+タイトルと職業選択のホーム曲はピアノ14曲・幻想曲5曲から選択できます。設定のプルダウンか、試聴中の「ホーム曲に設定」で保存します。初期値は「灯りを継ぐ者」。任意の「進行に合わせる（自動）」では選択職業の最高再開地点がW1・26・51・76・101に達するごとに G・F・I・H・J の順に切り替わります。
 
 | 場面 | 曲・再生方法 |
 | --- | --- |
@@ -92,6 +92,10 @@ Web AudioでBGM・効果音・ボイスの出力を分け、ボイスや進化�
 - N「星降る礼拝堂」（1分25秒、68 BPM）は三拍子。約43秒からピアノが伴奏に回り、女声の合唱に重なってヴァイオリンが主旋律を奏でます。
 - O「名もなき鎮魂歌」（1分37秒、60 BPM）はハ短調。低い男声とピアノで始まり、約48秒でヴァイオリン独奏を挟み、混声合唱が戻ります。
 - P「終わりなき深淵」（約1分44秒、70 BPM）はホ短調の6/8拍子。「お・わ・り・な・き｜しん・えん」に合わせた「ミ・シ・ド・シ・ファ♯｜ソ・ミ」の七音を、ピアノ、独奏ヴァイオリン（約21秒）、合唱（約1分02秒）が順に奏でます。約1分13秒で、ピアノとヴァイオリンがオクターブで重なります。
+- Q「水鏡の祈り」（1分23秒、70 BPM）はヘ短調の三拍子。ピアノがゆっくりと下り、元の音に戻る旋律を、約21秒で独奏ヴァイオリンが引き継ぎます。
+- R「夜を渡る鳥」（1分24秒、86 BPM）はニ長調の6/8拍子。弾むように上がるフレーズが、約51秒でハープの独奏に戻ります。
+- S「水底の鐘」（1分23秒、70 BPM）はニ短調の四拍子。鐘のように二度鳴るピアノが、約41秒で低い合唱の呼び声に変わります。
+- 聴き比べ用の `QRS-piano.mp3` では、Q（冒頭）、R（11秒）、S（20秒）の順に各曲の最初の4小節を聴けます。全曲版と比較用音源をまとめて書き出すには、下記と同じ素材で `python -B tools/render_melodies.py <素材フォルダ>` を実行します。末尾に `Q` などの曲記号を付けると指定した曲だけを、`compare` を付けると既存の3曲から比較用音源だけを生成します。
 - いずれも独自の旋律と編曲です。ピアノは上記の Upright Piano KW、弦・ハープ・ティンパニは [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e)（Versilian Studios、CC0）を使用しました。
 - 歌声は Julia Wilkins、Prem Seetharaman、Alison Wahl、Bryan Pardo による [VocalSet v1.1](https://doi.org/10.5281/zenodo.1203819)（2018）を FUNtasia Audio が選定・調整・重ね合わせた [Ernesta Choir v1.0.0](https://github.com/funtasiaaudio/Ernesta-Choir/releases/tag/v1.0.0) の音声です（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。本作では母音の長さと音高、強弱、定位を調整し、いくつかの声部に分けて残響を加えました。
 - 再生成は `python -B tools/render_choir.py <素材フォルダ> KLMNOP`。末尾に `P` と指定すると全曲版 `P.mp3` と冒頭の主題 `abyss-motif.mp3` を書き出せます。素材フォルダ内に `UprightPianoKW-SFZ+FLAC-20220221/`、`Ernesta_Choir_v1.0.0.zip`、`VSCO/` を置きます。VSCOフォルダに次のWAVを直接配置します。ゲームの再生にはMP3だけを使用します。

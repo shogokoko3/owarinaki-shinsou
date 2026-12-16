@@ -150,6 +150,7 @@ const PIANO_FILES={
   'F.mp3':'45f97bf859','G.mp3':'3e704c0b44','H.mp3':'3250273dfe','I.mp3':'3c2903f4d0',
   'J.mp3':'7fcb0e7f31','K.mp3':'16db807040','L.mp3':'698dd0de23',
   'M.mp3':'bc74d34af4','N.mp3':'4cffca1611','O.mp3':'bf22e06b59','P.mp3':'048ad1d92b',
+  'Q.mp3':'34be15ee37','R.mp3':'a7acb0fd64','S.mp3':'fbf1cb6d14',
   'battle.wav':'ddf7ef04b4','explore.wav':'ba3214bab6'
 };
 const audioAsset=file=>'audio/piano/'+file+'?v='+PIANO_FILES[file];
