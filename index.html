@@ -437,7 +437,7 @@
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=autobgm1', () => typeof SoundRoom !== 'undefined'],
-    ['js/playback.js?v=autobgm1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
+    ['js/playback.js?v=previewmute1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
     ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=seals1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
@@ -446,14 +446,14 @@
     ['js/friends.js?v=trade1', () => typeof Friends !== 'undefined', true],
     ['js/training.js?v=seals1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=autobgm1', () => typeof init === 'function']
+    ['js/ui.js?v=previewmute1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@b5cfa1254e881760cd229f01a057806878401763/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@2f1d8f2d80b8bb06d6313a59774f5103a7af5694/';
   const integrity = {
     'js/friends.js?v=trade1': 'sha256-bZcywSO0a44wmA9T/Fpheds+V4YumQcdqV7HnczQdUc=',
-    'js/playback.js?v=autobgm1': 'sha256-5qdVm6jEqYNorDMWRYpokSmFuVBqRv3xgTlPfpo7A1w=',
+    'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=echo1': 'sha256-anp4CzVFoMXVw9pSxgfgUUqxiaF+7rYkR5QL2A0jumk=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
@@ -470,7 +470,7 @@
     'js/relics.js?v=trade1': 'sha256-ku8pXEkfCyQv8z1RUO4Su6+AEsrPjZoVbPvzMTtH+ig=',
     'js/training.js?v=seals1': 'sha256-+ZKeMziw0EVFE0UU27T2IZh/prcYJnlsqFqMx0W1oiw=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=autobgm1': 'sha256-/nByui41IX9+/2c7xdnt9Ij81L0LUbsWGsGzcsMm4GU='
+    'js/ui.js?v=previewmute1': 'sha256-jSQo/HHPjd4XNkJ8l/wo/58AUX1ss0ijIq4OprO6x2U='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
