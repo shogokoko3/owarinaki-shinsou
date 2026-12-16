@@ -20,7 +20,7 @@ let SAVE=empty();
 const legacy=Training.load({gold:879,training:{warrior:{armor:5},all:{hp:8}}});
 assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
 const pianoFiles=new Set();
-assert.equal(SoundRoom.albums.piano.map(row=>row[1]).join(''),'FGHIJ');
+assert.equal(SoundRoom.albums.piano.map(row=>row[1]).join(''),'KLGFHIJ');
 for (const [id,no] of SoundRoom.albums.piano) {
   const track=PIANO_TRACKS[id];
   assert(track.title && track.hint && track.bpm>0 && !SONGS[id]);
@@ -29,7 +29,7 @@ for (const [id,no] of SoundRoom.albums.piano) {
   assert(data.length>1e6 && data.includes(Buffer.from(track.title)),id);
   pianoFiles.add(require('node:crypto').createHash('sha256').update(data).digest('hex'));
 }
-assert.equal(pianoFiles.size,5);
+assert.equal(pianoFiles.size,7);
 // 試聴室と本編で使う音源・曲割りを同じデータで検証する。
 const document={hidden:false,getElementById:()=>node};
 assert.equal(PIANO_TRACKS[HOME_TRACK].title,'灯りを継ぐ者');
@@ -52,7 +52,7 @@ for(const b of BOSSES){
   }
 }
 for(const theme of THEMES)assert.equal(SceneMusic.select({mode:'play',theme}).id,theme.music);
-console.log('10 home choices, asset versions, 20 dungeons, 28 bosses and rage scenes OK');
+console.log('12 home choices, asset versions, 20 dungeons, 28 bosses and rage scenes OK');
 assert.equal(SoundRoom.albums.home.length,5);
 assert.equal(SoundRoom.albums.area.length,20);
 assert.equal(SoundRoom.albums.boss.length,28);

@@ -148,7 +148,8 @@ const SONG_PARTS = ['pad', 'bass', 'arp', 'lead', 'alt', 'piano', 'drum'];
 // ゲーム同梱の音源。差し替え時は音源のSHA-256先頭10桁を更新する。
 const PIANO_FILES={
   'F.mp3':'45f97bf859','G.mp3':'3e704c0b44','H.mp3':'3250273dfe','I.mp3':'3c2903f4d0',
-  'J.mp3':'7fcb0e7f31','battle.wav':'ddf7ef04b4','explore.wav':'ba3214bab6'
+  'J.mp3':'7fcb0e7f31','K.mp3':'16db807040','L.mp3':'698dd0de23',
+  'battle.wav':'ddf7ef04b4','explore.wav':'ba3214bab6'
 };
 const audioAsset=file=>'audio/piano/'+file+'?v='+PIANO_FILES[file];
 function makePianoBank({file, slot, first, count, soft = false}) {

@@ -11,7 +11,7 @@ const SceneMusic = (() => {
       const wave=Journey.highest(selCls);
       return wave>100?'homeJ':wave>=76?'homeH':wave>=51?'homeI':wave>=26?'homeF':HOME_TRACK;
     }
-    return /^home[A-J]$/.test(id) ? id : HOME_TRACK;
+    return /^home[A-L]$/.test(id) ? id : HOME_TRACK;
   }
   function select(s, menu, homeId, resultVisible) {
     if (menus[menu]) {
@@ -52,7 +52,7 @@ const AudioMix = (() => {
     }
     save.levels=levels;
     save.muted=save.muted===true;
-    if(!/^(auto|home[A-J])$/.test(save.homeMusic))save.homeMusic=HOME_TRACK;
+    if(!/^(auto|home[A-L])$/.test(save.homeMusic))save.homeMusic=HOME_TRACK;
     return save;
   }
   const hidden=()=>away||document.hidden;

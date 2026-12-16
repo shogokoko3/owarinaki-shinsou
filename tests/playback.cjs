@@ -96,8 +96,14 @@ const shots=process.env.BGM_SHOTS;
       await tap('#soundStop');
       await tap('[data-track="homeG"]');
       await page.waitForFunction(()=>GameMusic.previewState()?.time<2);
-      await tap('[data-track="homeJ"]');await tap('#setHome');
-      await page.waitForFunction(()=>GameMusic.previewState()?.id==='homeJ');
+      for(const track of ['homeJ','homeL','homeK']){
+        await tap('[data-track="'+track+'"]');
+        await page.waitForFunction(id=>GameMusic.previewState()?.id===id,track);
+        await audible();
+        await tap('#setHome');
+        assert.equal(await page.evaluate(()=>SAVE.homeMusic),track);
+      }
+      await snap('choir');
       await tap('[data-album="boss"]');
       await tap('#soundList button');
       await page.waitForFunction(()=>BGM.sg?.fury && !BGM.rage);
@@ -105,7 +111,7 @@ const shots=process.env.BGM_SHOTS;
       await tap('#soundClose');await tap('#closeSettings');
       await audible();
       await page.reload();await start();
-      assert(await page.evaluate(()=>SAVE.homeMusic==='homeJ' && SAVE.levels.music===43 && SAVE.gold===1234 && !SND.ctx));
+      assert(await page.evaluate(()=>SAVE.homeMusic==='homeK' && SAVE.levels.music===43 && SAVE.gold===1234 && !SND.ctx));
       await tap('#btnStart');
       await page.waitForFunction(()=>SND.ctx?.state==='running');
       assert.deepEqual(await page.evaluate(()=>audioProbe.created),[expectedType]);

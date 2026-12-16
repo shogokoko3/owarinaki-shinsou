@@ -427,8 +427,10 @@ for(const [id,row] of Object.entries(BATTLE_SCORES)){
 const HOME_TRACK='homeG';
 const pianoFile=id=>audioAsset(id.slice(-1)+'.mp3');
 const PIANO_TRACKS = {
-  homeF:{title:'門の下に朝は来ない',hint:'静寂と余韻の夜想曲',bpm:68},
+  homeK:{title:'水底の聖堂',hint:'ピアノと祈りの合唱',bpm:66},
+  homeL:{title:'門が目覚める刻',hint:'低い弦から広がる混声合唱',bpm:84},
   homeG:{title:'灯りを継ぐ者',hint:'希望を運ぶアルペジオ',bpm:92},
+  homeF:{title:'門の下に朝は来ない',hint:'静寂と余韻の夜想曲',bpm:68},
   homeH:{title:'影の足音',hint:'迫りくる低音のリズム',bpm:126},
   homeI:{title:'仮面たちの夜会',hint:'妖しいワルツ',bpm:104},
   homeJ:{title:'深淵に星を灯す',hint:'重厚な和音と高鳴り',bpm:79}
