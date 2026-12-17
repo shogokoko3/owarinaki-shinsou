@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-title" content="終わりなき深淵">
 <meta name="theme-color" content="#0b151f">
 <link rel="preload" href="art/entrance.webp" as="image" fetchpriority="high">
+<link rel="preload" href="art/home-training.webp?v=icons1" as="image" fetchpriority="low">
+<link rel="preload" href="art/home-bestiary.webp?v=icons1" as="image" fetchpriority="low">
+<link rel="preload" href="art/home-relics.webp?v=icons1" as="image" fetchpriority="low">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=fix1">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=slime1">
 <link rel="manifest" href="manifest.webmanifest?v=abyss1">
@@ -15,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=growth1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=icons1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -100,60 +103,16 @@
     <button id="btnDungeon" type="button"><span>戦いの準備をする</span></button>
     <div class="home-tools">
       <button type="button" data-train aria-haspopup="dialog">
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <defs>
-            <linearGradient id="homeGold" x2="0" y2="1">
-              <stop stop-color="#fffac0"/><stop offset=".26" stop-color="#edb660"/><stop offset=".53" stop-color="#fff1a7"/><stop offset="1" stop-color="#bb6629"/>
-            </linearGradient>
-            <linearGradient id="homeJade" x2=".4" y2="1">
-              <stop stop-color="#80fff6"/><stop offset=".55" stop-color="#0d9387"/><stop offset="1" stop-color="#013744"/>
-            </linearGradient>
-          </defs>
-          <g fill="url(#homeGold)" stroke="#703813" stroke-linejoin="round">
-            <path d="M22 23 2 13l3 10 9 6-7-1 3 7 13 6zm20 0 20-10-3 10-9 6 7-1-3 7-13 6z"/>
-            <path d="m32 4 21 10-3 21Q48 48 32 60 16 48 14 35l-3-21z"/>
-          </g>
-          <path fill="url(#homeJade)" stroke="#60371a" stroke-width="2" d="m32 10 16 7-3 18q-2 10-13 18-11-8-13-18l-3-18z"/>
-          <path d="m32 11-15 6 3 18 12 16z" fill="#96ffe6" opacity=".28"/>
-          <path fill="url(#homeGold)" stroke="#14424c" d="m32 15 12 17-8-3-1 11-3 6-3-6-1-11-8 3z"/>
-          <path d="m32 17-9 13 6-3 3 14z" fill="#fffdd8"/>
-        </svg>育成
+        <span id="trainingIcon" class="home-icon" aria-hidden="true"></span>育成
       </button>
       <button id="openTown" type="button" aria-haspopup="dialog">
         <img id="townIcon" width="64" height="64" alt="" fetchpriority="low">街の復興
       </button>
       <button id="openBook" type="button" aria-haspopup="dialog">
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <defs>
-            <linearGradient id="homeRuby" x2=".7" y2="1">
-              <stop stop-color="#ff9471"/><stop offset=".44" stop-color="#a02733"/><stop offset="1" stop-color="#3b1122"/>
-            </linearGradient>
-          </defs>
-          <g stroke-linejoin="round" transform="rotate(-10 32 32)">
-            <path fill="#49182b" stroke="#daa356" stroke-width="2" d="M53 6H16q-6 0-6 6v40q0 6 6 6h38z"/>
-            <path fill="#ffdda1" d="M52 48H16q-6 4 0 8h36l-2-3-22-1 22-1z"/>
-            <path fill="#b42931" d="M35 52v11l4-4 4 4V52z"/>
-            <path fill="url(#homeRuby)" stroke="url(#homeGold)" stroke-width="2" d="M16 5h38v43H16l-5 3V10z"/>
-            <path stroke="#ffde80" stroke-width="2" fill="none" d="M17 6v42M11 15h6m-6 24h6"/>
-            <path fill="url(#homeGold)" d="M42 6h12v12l-4-7zM42 47h12V35l-4 8z"/>
-            <path fill="url(#homeGold)" stroke="#4e1015" d="M25 23q-6-4-3-12 2 7 9 7h9q7 0 9-7 3 8-3 12l1 9-6 3-2 6-3-4-3 4-3-6-6-3z"/>
-            <path fill="#510e1c" d="m27 24 7 4-1 3-5-1zm17 0-7 4 1 3 5-1zm-8 7 2 4h-4z"/>
-          </g>
-        </svg>魔物図鑑
+        <span id="bestiaryIcon" class="home-icon" aria-hidden="true"></span>魔物図鑑
       </button>
       <button type="button" data-relic-book aria-haspopup="dialog">
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <g fill="url(#homeGold)" stroke="#6a421e" stroke-linejoin="round">
-            <path d="m32 1 8 11 13 5-4 20-17 23-17-23-4-20 13-5z"/>
-            <path d="m6 28 13 10-6-1 20 15 18-15-6 1 13-10-3 13-13 7 7-1-17 15-17-15 7 1-13-7z"/>
-          </g>
-          <path fill="#6734cb" stroke="#fff0b0" stroke-width="2" d="M32 7 14 21l5 15 13 12 13-12 5-15z"/>
-          <path fill="#efbdff" d="m14 21 18-14-6 13 6 6z"/>
-          <path fill="#bd83ff" d="m32 7 18 14-18 5 6-6zM14 21l5 15 13 12-8-16z"/>
-          <path fill="#351a8a" d="m50 21-5 15-13 12 8-16z"/>
-          <path fill="#9c53ff" d="m24 32 8-6 8 6-8 16z"/>
-          <path fill="#fffce6" d="m24 11 2 8 7 2-7 2-2 8-2-8-7-2 7-2zm30-9 1 6 5 1-5 1-1 6-2-6-5-1 5-1z"/>
-        </svg>秘宝図鑑
+        <span id="relicsIcon" class="home-icon" aria-hidden="true"></span>秘宝図鑑
       </button>
     </div>
     <div class="home-links">
@@ -551,40 +510,40 @@
     ['js/soundtrack.js?v=autobgm1', () => typeof SoundRoom !== 'undefined'],
     ['js/playback.js?v=previewmute1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
     ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
-    ['js/gallery.js?v=home1', () => typeof Gallery !== 'undefined'],
+    ['js/gallery.js?v=icons1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=town1', () => typeof initInventory === 'function'],
-    ['js/relics.js?v=crown1', () => typeof Relics !== 'undefined'],
+    ['js/relics.js?v=icons1', () => typeof Relics !== 'undefined'],
     ['js/friends.js?v=home1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/town.js?v=growth1', () => typeof Town !== 'undefined'],
-    ['js/training.js?v=crown1', () => typeof Training !== 'undefined'],
+    ['js/training.js?v=icons1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
     ['js/ui.js?v=stroll1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@ca42375d6d338b42cdf4acbff9021940fbc55040/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@fd530293e5335ce76f5f9365146329f766038c81/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=crown1': 'sha256-U0NNhb2+wbl/vpyCynStQ8iIIb4Iynonk+4Ps/QDzcs=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=growth1': 'sha256-SvRDAaLj/kALgTO6avYAAf1OvrJwjvMabAuRu5M/xQI=',
+    'style.css?v=icons1': 'sha256-xFOx54JykDw1JrZgCXWcuqTnv1Nn19m5uCWflNEPZI4=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
     'js/core.js?v=town1': 'sha256-yzAzLx2uD36MafFwodaeYyHjcbTPrAj6RRcBvJlkRpo=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
-    'js/gallery.js?v=home1': 'sha256-UTtCK4dEZtSF+I4FUg2X9h+DQYmfffyuFPW1eu8eTmE=',
+    'js/gallery.js?v=icons1': 'sha256-KVJkWOdpCPulUt6Vq9mhPpMtV+ZAE4/ePS6nqjKxnOU=',
     'js/inventory.js?v=town1': 'sha256-F2EsAm2onmO4CrM1/m0E4SEYbUK1gpPCBXkogZAMk5U=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
-    'js/relics.js?v=crown1': 'sha256-kfP+S0znMcI4HGP0gnzxqHsKLe15Nz6jkSuA1cUV3lY=',
+    'js/relics.js?v=icons1': 'sha256-cEwc26BLSZ9Pj70fGulwkkiY9pSWQI9Ow8vwrk9ci8k=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=growth1': 'sha256-rFkfm9PCWSHB+79rFkVGCz72EB2pktExbhb3GRA34Sk=',
-    'js/training.js?v=crown1': 'sha256-A0InC2eSaIguTWpgRtKT37CbqMStE8G0ysqwrbrpiMc=',
+    'js/training.js?v=icons1': 'sha256-wLQ5hyI8W49l7t4BM+asyX03UbkrdmhM1YmRJh4v7XE=',
     'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
     'js/ui.js?v=stroll1': 'sha256-ePoHexX2e9cefNk704jWP5NwbPFTOhDYxNrGPdyC4iM='
   };
