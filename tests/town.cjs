@@ -79,3 +79,61 @@ assert.equal(sold.rows[0].amount,7);
 assert.equal(amount,sold.total.toLocaleString('ja-JP')+' G');
 assert.equal(SAVE.gold,sold.total);
 console.log('Town OK: legacy save, storage errors, stale quotes, 25 levels, 8 jobs, bag and sales');
+
+// 復興済みの旧セーブから新しい4地区を順に建設する。
+const harbor=['beacon','shipyard','garden'],fort=['gate','range','armory'];
+const royal=['palace','library','opera'],legend=['tree','roost','skyport'];
+const districts=[harbor,fort,royal,legend];
+const amounts=[953600,900000,900000,450000];
+const plaza=Object.fromEntries(ids.map(k=>[k,5]));
+SAVE=Training.load({town:{...plaza,inn:4,beacon:5,skyport:5},gold:4000000});
+assert(Town.restore('beacon',0));
+newRun('warrior');
+assert.equal(P.up.area,0);
+assert.equal(P.up.edge,0);
+assert.equal(SAVE.gold,4000000);
+SAVE=Training.load({...old,town:{...plaza},gold:22399});
+assert(Town.restore('beacon',0));
+assert.equal(SAVE.gold,22399);
+SAVE.gold=4050000-846400;
+fail=true;
+assert(Town.restore('beacon',0));
+fail=false;
+assert.equal(SAVE.gold,3203600);
+assert.equal(SAVE.town.beacon,0);
+assert(Town.restore('beacon',1));
+for(const [i,group] of districts.entries()){
+  const start=SAVE.gold;
+  for(const id of group.slice().reverse()){
+    for(let lv=0;lv<5;lv++){
+      if(i<3)assert(Town.restore(districts[i+1][0],0));
+      const balance=SAVE.gold;
+      assert.equal(Town.restore(id,lv),'');
+      assert(SAVE.gold<balance);
+      assert(Town.restore(id,lv));
+      SAVE=Training.load(JSON.parse(raw));
+      assert.equal(SAVE.town[id],lv+1);
+      assert.equal(Town.saleBonus(),20);
+      assert.equal(Town.capacity(),17);
+    }
+    assert(Town.restore(id,5));
+  }
+  assert.equal(start-SAVE.gold,amounts[i]);
+}
+assert.equal(SAVE.gold,0);
+assert.equal(Object.keys(SAVE.town).length,17);
+assert.equal(Object.values(SAVE.town).reduce((a,n)=>a+n),85);
+const final={area:.05,spd:.05,regen:.5,ward:.02,crit:.03,armor:5,bond:.1,affdmg:.05,aspd:.05,plate:.05,hunt:.1,edge:.05};
+for(const c of CLASSES){
+  newRun(c.id);
+  recalc();recalc();
+  for(const [k,v] of Object.entries(final))assert.equal(P.up[k],v,c.id+' '+k);
+  assert.equal(P.lv,1);
+  assert.equal(P.up.xp,0);
+  assert.equal(S.floor,1);
+  const role=Allies.roles[c.id][0];
+  assert.equal(Allies.maxHp(role,30),Math.round(role.hp*1.1));
+}
+SAVE.training.forge.bond=5;
+assert.equal(Training.bonuses('warrior').bond,.2);
+console.log('City OK: four districts, prerequisites, costs, 60 upgrades and all 12 new bonuses');

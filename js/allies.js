@@ -107,7 +107,9 @@ const Allies = (() => {
     if (x < 18 || x > ROOM - 18) return { x:P.x, y:P.y + sign * 78 };
     return { x, y:P.y + sign * 26 };
   }
-  function maxHp(role, lv = P.lv) { return Math.round((role.hp+(lv-unlock)*4)*(1+(P?.up?.bond??(SAVE.training.forge.bond*.02)))); }
+  function maxHp(role, lv = P.lv, bond = P.up.bond) {
+    return Math.round((role.hp+(lv-unlock)*4)*(1+bond));
+  }
   function deploy(slot) {
     const id = P.cls.id, list = roles[id];
     // 同時復帰も1枠ずつ解決する。退場中の相方は抽選の対象から外さない。

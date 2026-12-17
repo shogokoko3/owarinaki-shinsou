@@ -234,7 +234,7 @@ function allyStars(role) {
 function allyBio(role, slot) {
   const u = slot?.unit;
   const level = role.evolved ? Allies.evolveAt : Allies.unlock;
-  const status = !slot ? `Lv.${level}　HP ${Allies.maxHp(role, level)}`
+  const status = !slot ? `Lv.${level}　HP ${Allies.maxHp(role, level, Training.bonuses(selCls).bond)}`
     : u ? `HP ${Math.ceil(u.hp)} / ${u.maxHp}` : `交代まで ${Allies.remaining(slot)}秒`;
   const skill = role.skill ? `<strong>${role.skill}</strong>　` : '';
   return `<div class="ally-bio">${allyIcon(role)}<b>${badge(role.ty)} ${role.name} ${allyStars(role)}</b><em>${status}</em><span>${skill}${role.desc}</span></div>`;

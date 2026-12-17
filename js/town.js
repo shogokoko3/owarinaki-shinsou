@@ -13,34 +13,100 @@ const Town = (() => {
     {id:'clock',name:'時計塔',price:1800,stat:'cdr',effect:'スキル短縮',step:1,unit:'%',x:51,y:31,
       stories:['止まった大時計に、新しい歯車をはめ込もう。','長い沈黙を破り、大時計が時を刻み始めた。','金色の文字盤が、夜道をゆく旅人を照らす。','行方知れずだった鐘守が、古い鍵を手に戻って来た。','修復した鐘の音が、谷の向こうまで響く。','すべての針が重なると、塔の頂に星の光が宿る。']}
   ];
-  const costs=[1,4,14,45,120], max=costs.length, limit=max*buildings.length;
+  // 施設ごとに建設費と4回分の改修費を合わせた総額を設定する。
+  // 住民の肖像は各地区につき左から3人。会話は施設レベルに連動する。
+  const districts=[
+    {name:'星灯りの街',title:'街の復興',sites:buildings,ending:'広場に星灯祭の灯がともり、海へ続く運河が開きました。'},
+    {name:'月凪の港',title:'街の拡張',map:'harbor',ending:'出港の鐘が響き、北の雪山から城門の鍵が届きました。',sites:[
+      {id:'beacon',name:'灯台',budget:280000,stat:'area',effect:'攻撃範囲',step:1,unit:'%',x:50,y:38,
+        role:'灯台守',npc:'ニナ',stories:['霧の夜も船が戻れるよう、岬に明かりをともそう。',
+          '灯りが見えた？　よかった。今夜から私が番をするね。','レンズを磨くとね、海の底の石畳まで見えるの。','青い灯りを二回。これは港に帰っていい合図だよ。','北の山に小さな火が見える。誰かが返事をしてる！','どんなに深く潜っても、帰り道は私が照らすよ。']},
+      {id:'shipyard',name:'造船所',budget:310000,stat:'spd',effect:'移動速度',step:1,unit:'%',x:22,y:73,
+        role:'船大工',npc:'ダン',stories:['水門のそばに船台を組み、大工を呼び寄せよう。',
+          'おう、立派な船台だ。まずは小舟を一隻、任せとけ。','この竜骨、昔は宿屋の太い梁だったんだぜ。','風を逃がさねえ帆の縫い方を、漁師に習ったよ。','北へ渡るなら氷を割る船首がいる。鋼を打つぞ。','進水式だ！　あんたが最初の客だ、さあ乗った。']},
+      {id:'garden',name:'温室',budget:363600,stat:'regen',effect:'HP再生',step:0.1,unit:'/秒',x:78,y:73,
+        role:'庭師',npc:'リゼ',stories:['潮風を防ぐガラスの屋根の下で、薬草を育てよう。',
+          '土を少し分けてくれる？　旅の種を植えたいの。','芽が出たわ。星の形のふた葉、初めて見るでしょう。','温室の窓に、雪山から渡ってきた蝶がとまったの。','この花の蜜を一さじ。凍えた指先も温まるわ。','金色の種がひとつ実ったの。いつか空に植えてね。']}
+    ]},
+    {name:'雪嶺の砦',title:'城塞都市',map:'fortress',ending:'北門が開きました。雪解けの街道の先に、王都の旗が見えます。',sites:[
+      {id:'gate',name:'城門',budget:280000,stat:'ward',effect:'被ダメージ軽減',step:0.4,unit:'%',x:50,y:40,
+        role:'守備隊長',npc:'ロルフ',stories:['北の街道を守るため、獅子の紋章を掲げよう。',
+          '灯台の合図を見ていたぞ。今度はこちらが港を守る番だ。','門をくぐる者の名を、一人ずつこの帳面に記す。','雪崩で孤立した村に、夜のうちに食糧を届けた。','昨晩初めて、全員の名に帰還の印を押せたよ。','この門は開けておこう。帰ってくる者がいる限り。']},
+      {id:'range',name:'弓場',budget:300000,stat:'crit',effect:'会心率',step:0.6,unit:'%',x:23,y:72,
+        role:'弓術師範',npc:'サヤ',stories:['城壁の風を読めるよう、雪原に的を立てよう。',
+          '弓を引いてみて。まずは、息を吐くことから。','雪が斜めに流れてる。狙いを指一本分だけ左へ。','的の奥の鈴が鳴った。今の感覚、忘れないで。','新入りが初めて的を射抜いた。今日はお祝いだね。','吹雪の向こうの旗が見える？　あれが王都だよ。']},
+      {id:'armory',name:'防具工房',budget:320000,stat:'armor',effect:'防御',step:1,unit:'',x:77,y:73,
+        role:'鎧職人',npc:'ブリナ',stories:['城壁の炉に火を入れ、雪にも強い鎧を作ろう。',
+          'この炉なら大盾も入るね！　ちょっと肩幅を測らせて。','留め金を替えたよ。ほら、腕が楽に上がるだろ？','竜の鱗をまねて、薄い鋼を何枚も重ねたんだ。','きずだらけの盾は取っておくよ。皆を守った証だ。','最高の鎧だ。あとは君の体に合わせて仕上げよう。']}
+    ]},
+    {name:'薔薇の王都',title:'王都',map:'palace',ending:'王都の祝歌に応え、雲の上へ続く星の橋が架かりました。',sites:[
+      {id:'palace',name:'王宮',budget:280000,stat:'bond',effect:'仲間のHP・威力',step:2,unit:'%',x:50,y:39,
+        role:'女王',npc:'セレネ',stories:['長く閉ざされた謁見の間を、街の人々に開こう。',
+          'おかえりなさい。あなたの仲間にも席を用意しました。','港からの最初の贈り物は、一輪の金色の花でした。','城門を守った人々の名を、この広間の壁に刻みましょう。','旅人と住民が同じ食卓を囲む。これが私の望んだ王都です。','星の橋を渡るあなたに、この国の旗を託します。']},
+      {id:'library',name:'大図書館',budget:300000,stat:'affdmg',effect:'得意属性倍率',step:0.01,unit:'',x:23,y:72,
+        role:'司書',npc:'ホルン',stories:['散逸した魔導書を集め、失われた術式を読み解こう。',
+          'ほう、来客かね。返却日は次の満月で頼むよ。','古い本の余白にね、逆さまの星図があるんだ。','星図を噴水に映してごらん。橋が見えるだろう？','最後の頁が白紙だ。何百年も書き手を待っている。','さあ、羽根ペンをどうぞ。この先は君が書く物語だ。']},
+      {id:'opera',name:'歌劇場',budget:320000,stat:'aspd',effect:'攻撃速度',step:1,unit:'%',x:77,y:72,
+        role:'吟遊詩人',npc:'フィオ',stories:['赤い緞帳を上げ、街じゅうに音楽を響かせよう。',
+          '最初の一曲は、君が宿屋に灯した小さな火の歌さ。','港の鐘の音を借りたよ。ほら、少し潮の匂いがする。','城門の兵士たちが足踏みで拍子をとってくれたんだ。','女王が口ずさんだ古い旋律を、ようやく思い出したよ。','客席の歌声が雲を割った！　さあ、最後の幕が上がる。']}
+    ]},
+    {name:'星冠の都',title:'伝説の都',map:'legend',ending:'星樹の枝に十二の灯がともり、星冠の都が伝説になりました。',sites:[
+      {id:'tree',name:'星樹の社',budget:140000,stat:'plate',effect:'最大HP',step:1,unit:'%',x:50,y:42,
+        role:'星樹の精',npc:'ルミナ',stories:['港の温室で実った金の種を、雲上の社に植えよう。',
+          'あの小さな種を覚えていますか。私の声、届きましたね。','根を伸ばすと、遠い広場の噴水の音が聞こえます。','枝の間に小さな星が宿りました。あれは誰かの願い。','葉の一枚一枚に、帰りを待つ人の顔が映っています。','さあ、手を重ねて。あなたの鼓動が、この都の時を刻みます。']},
+      {id:'roost',name:'銀竜の巣',budget:150000,stat:'hunt',effect:'精鋭・ボス特効',step:2,unit:'%',x:23,y:73,
+        role:'銀竜',npc:'ネーヴェ',stories:['蒼い炎で古い祭壇を温め、空の守り手を迎えよう。',
+          'ふわあ……。千年ぶりの客人か。少し隣へ寄るがよい。','地上の盾に我の鱗をまねたものがあるな。見事だ。','深淵の主の足音を知っておる。耳を澄ませてみよ。','雲の上からも灯台が見える。懐かしい、帰還の合図だ。','我が背に乗れ。そなたが築いた街を、共に眺めよう。']},
+      {id:'skyport',name:'飛空港',budget:160000,stat:'edge',effect:'全ダメージ',step:1,unit:'%',x:77,y:73,
+        role:'飛空艇長',npc:'エルド',stories:['星の風をつかむ桟橋を架け、空の航路を開こう。',
+          '港のダンが帆を縫ってくれた。今度は空の旅だぞ。','時計塔の鐘に合わせて、最初の便を飛ばそう。','王都からの手紙だ。乗客名簿がもう三冊目だよ。','下を見てみな。街の明かりがひとつの星座になってる。','行き先は決まったか？　どこへ飛んでも、ここが母港だ。']}
+    ]}
+  ];
+  const costs=[1,4,14,45,120], max=costs.length;
+  const shares=[8,12,18,26,36];
+  const sites=districts.flatMap((d,i)=>d.sites.map((b,j)=>{
+    b.district=i;
+    b.portrait=(i-1)*3+j;
+    b.fees=b.budget?shares.map(p=>b.budget/100*p):costs.map(m=>b.price*m);
+    return b;
+  }));
+  const residents=sites.filter(b=>b.npc);
   const gold=n=>n.toLocaleString('ja-JP')+' G';
-  const level=b=>SAVE.town[b.id];
-  const cost=b=>level(b)<max?b.price*costs[level(b)]:0;
-  const total=()=>buildings.reduce((sum,b)=>sum+level(b),0);
-  const opened=()=>buildings.filter(b=>level(b)>0).length;
-  const saleBonus=()=>opened()<buildings.length?0:total()===limit?20:10;
+  const level=b=>SAVE.town[b.id]||0;
+  const cost=b=>b.fees[level(b)]||0;
+  const total=d=>d.sites.reduce((sum,b)=>sum+level(b),0);
+  const complete=d=>total(d)===max*d.sites.length;
+  const unlocked=i=>i===0 || complete(districts[i-1]);
+  const opened=()=>buildings.filter(level).length;
+  const saleBonus=()=>complete(districts[0])?20:opened()===buildings.length?10:0;
   const capacity=()=>BAG_MAX+SAVE.town.market;
   function load(save) {
+    // 進行フラグを別に保存せず、直前の地区が完成している場合だけ次の施設を読み込む。
     const old=save.town;
-    save.town=Object.fromEntries(buildings.map(({id})=>{
-      const n=old?.[id];
-      return [id,Number.isSafeInteger(n)?Math.min(max,Math.max(0,n)):0];
-    }));
+    save.town={};
+    for(const d of districts){
+      for(const b of d.sites){
+        const n=old?.[b.id];
+        save.town[b.id]=Number.isSafeInteger(n)?Math.min(max,Math.max(0,n)):0;
+      }
+      if(d.sites.some(b=>save.town[b.id]<max))break;
+    }
   }
   function apply(stats) {
-    for(const b of buildings)if(b.stat && level(b))stats[b.stat]=(stats[b.stat]||0)+level(b)*b.step/(b.unit==='%'?100:1);
+    for(const b of sites)if(b.stat && level(b)){
+      stats[b.stat]=(stats[b.stat]||0)+level(b)*b.step/(b.unit==='%'?100:1);
+    }
   }
-  const value=(b,n)=>'+'+(b.step*n)+b.unit;
+  const value=(b,n)=>'+'+Number((b.step*n).toFixed(2))+b.unit;
   function summary() {
-    if(!total())return '';
-    const active=buildings.filter(level).map(b=>b.effect+' '+value(b,level(b)));
+    const active=sites.filter(level).map(b=>b.effect+' '+value(b,level(b)));
+    if(!active.length)return '';
     if(saleBonus())active.push('装備換金 +'+saleBonus()+'%');
-    return '<h4>街の復興効果</h4><p class="train-effects">'+active.join(' ・ ')+'</p>';
+    return '<details class="fold"><summary>街の復興・発展効果</summary><p class="train-effects">'+active.join(' ・ ')+'</p></details>';
   }
   function restore(id,expected) {
-    const b=buildings.find(x=>x.id===id);
-    if(!b || level(b)!==expected || expected>=max)return '施設の状態が変わりました。';
+    const b=sites.find(x=>x.id===id);
+    if(!b || !unlocked(b.district) || level(b)!==expected || expected>=max)return '施設の状態が変わりました。';
     const fee=cost(b);
     if(SAVE.gold<fee)return 'ゴールドが足りません。';
     // 引き落としと工事を一度に保存し、失敗時はどちらも適用しない。
@@ -51,67 +117,145 @@ const Town = (() => {
   }
 
   let selected=buildings[0], quote=null;
+  const district=()=>districts[selected.district];
+  const newest=()=>districts.find(d=>!complete(d))||districts.at(-1);
+  const portrait=b=>'<i class="town-face" aria-hidden="true" style="background-position:'+
+    (b.portrait%3*50)+'% '+(Math.floor(b.portrait/3)*100/3)+'%"></i>';
   function progressText() {
-    if(total()===limit)return '復興完了！　星灯祭が始まり、装備の換金額が20%増えました。';
-    if(saleBonus())return '噴水が復活！　装備の換金額 +10%。全施設Lv.5で +20%に。';
-    return '全5施設を開くと噴水が復活し、装備の換金額が10%増えます。';
+    if(saleBonus()===20)return '星灯祭が始まり、装備の換金額が20%増えました。';
+    if(saleBonus())return '噴水が復活！　装備の換金額 +10%。広場の全施設Lv.5で +20%に。';
+    return '広場の全5施設を開くと噴水が復活し、装備の換金額が10%増えます。';
   }
   function refresh() {
     if(!$('town')?.open)return;
-    const b=selected,n=level(b),fee=cost(b),done=n===max;
-    for(const place of buildings){
+    const b=selected,d=district(),n=level(b),fee=cost(b),done=n===max,finished=complete(d);
+    for(const place of d.sites){
       const lv=level(place),btn=$('pin-'+place.id),layer=$('site-'+place.id);
       btn.setAttribute('aria-pressed',String(b===place));
-      btn.setAttribute('aria-label',place.name+(lv?' レベル'+lv:' 未復興'));
+      btn.setAttribute('aria-label',place.name+(lv?' レベル'+lv+(place.npc?' '+place.npc:''):' 未開放'));
       btn.querySelector('small').textContent=lv?'Lv.'+lv:'';
+      if(place.npc)btn.querySelector('i').hidden=!lv;
       layer.classList.toggle('lit',lv>0);
       layer.style.setProperty('--light',String(.84+lv*.04));
     }
-    const complete=total()===limit;
-    $('townMap').classList.toggle('celebrate',complete);
-    if(complete && !$('townLights')){
-      const lights=document.createElement('div');
-      lights.id='townLights';
-      lights.setAttribute('aria-hidden','true');
-      for(let i=0;i<18;i++){
-        const spark=document.createElement('i');
-        spark.style.cssText='left:'+(6+i*37%88)+'%;top:'+(9+i*19%78)+'%;--rise:'+(6+i%5)+'s;--delay:-'+(i*.63)+'s';
-        lights.append(spark);
-      }
-      $('townMap').append(lights);
-    }
-    $('site-fountain').classList.toggle('lit',saleBonus()>0);
-    $('townCount').textContent=complete?'星灯祭 開催中':'復興度 '+total()+' / '+limit;
-    $('townProgress').value=total();
-    $('townName').innerHTML=b.name+' <small>'+(n?'Lv.'+n:'未復興')+'</small>';
+    $('townMap').classList.toggle('celebrate',finished);
+    if(!d.map)$('site-fountain').classList.toggle('lit',saleBonus()>0);
+    $('townTitle').textContent=d.title;
+    $('townDistrict').textContent=d.name;
+    $('townCount').textContent=finished?(d.map?'完成':'星灯祭 開催中'):
+      (d.map?'発展度 ':'復興度 ')+total(d)+' / '+(max*d.sites.length);
+    $('townProgress').max=max*d.sites.length;
+    $('townProgress').value=total(d);
+    $('townName').innerHTML=b.name+' <small>'+(n?'Lv.'+n:d.map?'未開放':'未復興')+'</small>';
     $('townStars').innerHTML='<b>'+'◆'.repeat(n)+'</b>'+'◇'.repeat(max-n);
+    $('townStory').hidden=!!(n && b.npc);
     $('townStory').textContent=b.stories[n];
+    $('townResident').hidden=!$('townStory').hidden;
+    if(n && b.npc)$('townResident').innerHTML=portrait(b)+'<span><b>'+b.role+'　'+b.npc+'</b><small>会話の記録 ›</small><br>'+b.stories[n]+'</span>';
     $('townBonus').innerHTML='<span>全職業</span>'+b.effect+' <strong>'+value(b,n)+(done?'':' → '+value(b,n+1))+'</strong>';
     const buy=$('townBuild');
-    buy.disabled=done||fee>SAVE.gold;
-    buy.textContent=done?b.name+'　復興完了':(n?'改修する':'復興する')+'　'+gold(fee)+(fee>SAVE.gold?'（あと '+gold(fee-SAVE.gold)+'）':'');
+    buy.disabled=!done && fee>SAVE.gold;
+    if(finished)buy.textContent=districts[b.district+1]?'次の地区へ　'+districts[b.district+1].name+' ›':'伝説の都　完成の記録 ›';
+    else if(done)buy.textContent='残りの施設を選ぶ ›';
+    else buy.textContent=(n?'改修する':d.map?'開設する':'復興する')+'　'+gold(fee)+(fee>SAVE.gold?'（あと '+gold(fee-SAVE.gold)+'）':'');
   }
   function focusSite(b) {
     selected=b;
     $('townNews').textContent='';
     refresh();
   }
-  function sheet(b) {
+  function view(plain) {
+    $('townPins').hidden=plain;
+    $('townAtlas').hidden=plain;
+    $('townMap').classList.toggle('plain',plain);
+    $('townView').setAttribute('aria-pressed',String(plain));
+    $('townView').textContent=plain?'施設を表示':'街を見る';
+  }
+  function visit(d) {
+    if(!unlocked(districts.indexOf(d)))return;
+    view(false);
+    const map=$('townMap');
+    map.setAttribute('aria-label',d.name+'の施設を選ぶ');
+    map.dataset.district=d.map||'square';
+    map.classList.remove('celebrate');
+    $('townFlare').classList.remove('shine');
+    $('townPins').replaceChildren();
+    for(const b of d.sites){
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.id='pin-'+b.id;
+      btn.style.left=b.x+'%';btn.style.top=b.y+'%';
+      btn.innerHTML=(b.npc?portrait(b):'')+'<span>'+b.name+'<small></small></span>';
+      btn.onclick=()=>focusSite(b);
+      $('townPins').append(btn);
+    }
+    const layers=d.map?d.sites:[...d.sites,{id:'fountain'}];
+    $('townLayers').innerHTML=layers.map(b=>'<i id="site-'+b.id+'"></i>').join('');
+    $('town').querySelector('.town-body').scrollTop=0;
+    focusSite(d.sites.find(b=>!level(b))||d.sites.find(b=>level(b)<max)||d.sites[0]);
+    if(complete(d))$('townNews').textContent=d.ending;
+  }
+  function sheet(title,html,b=null) {
     quote=b?{id:b.id,lv:level(b)}:null;
-    $('townSheetTitle').textContent=b?b.name+'　Lv.'+(level(b)+1)+' へ':'街の復興効果';
+    $('townSheetTitle').textContent=title;
+    $('townSheetBody').innerHTML=html;
     $('townPay').hidden=!b;
     $('townCancel').textContent=b?'やめる':'閉じる';
-    if(b){
-      $('townSheetBody').innerHTML='<p>全職業に永続効果が付きます。工事は必ず成功します。</p>'+
-        '<p><strong>'+b.effect+'　'+value(b,level(b))+' → '+value(b,level(b)+1)+'</strong></p>'+
-        '<p>所持金　'+gold(SAVE.gold)+' → '+gold(SAVE.gold-cost(b))+'</p>';
-      $('townPay').textContent=gold(cost(b))+' を使う';
-    }else{
-      $('townSheetBody').innerHTML='<p>次の冒険から全職業に適用されます。</p>'+
-        buildings.map(site=>'<div><b>'+site.name+' Lv.'+level(site)+'</b><span>'+site.effect+' '+value(site,level(site))+'</span></div>').join('')+
-        '<p><strong>広場の噴水　'+opened()+' / '+buildings.length+' 施設</strong></p><p>'+progressText()+'</p>';
-    }
+    if(b)$('townPay').textContent=gold(cost(b))+' を使う';
     $('townSheet').showModal();
+    $('townSheetBody').scrollTop=0;
+  }
+  function effects() {
+    const rows=districts.filter(d=>d===district()||total(d)).map(d=>
+      '<p><strong>'+d.name+'</strong></p>'+d.sites.map(b=>
+        '<div><b>'+b.name+' Lv.'+level(b)+'</b><span>'+b.effect+' '+value(b,level(b))+'</span></div>').join('')).join('');
+    sheet('街の効果','<p>次の冒険から全職業に適用されます。</p>'+rows+
+      '<p><strong>広場の噴水　'+opened()+' / '+buildings.length+' 施設</strong></p><p>'+progressText()+'</p>');
+  }
+  function atlas() {
+    const rows=districts.map((d,i)=>{
+      const remaining=d.sites.reduce((sum,b)=>sum+b.fees.slice(level(b)).reduce((a,c)=>a+c,0),0);
+      const status=complete(d)?'完成':unlocked(i)?'残り '+gold(remaining):districts[i-1].name+'の完成で開放';
+      const pic=unlocked(i)?'<i style="background-image:url(art/town'+(d.map?'-'+d.map:complete(d)?'':'-ruins')+'.webp)"></i>':'<i>◆</i>';
+      return '<button type="button" class="town-route" data-stage="'+i+'" '+(unlocked(i)?'':'disabled ')+
+        (district()===d?'aria-current="true"':'')+'>'+pic+'<span><b>'+d.title+'　'+d.name+'</b><br>'+status+'</span>'+
+        (unlocked(i)?'›':'')+'</button>';
+    });
+    sheet('発展地図','<p>地区の全施設をLv.5にすると次の地区へ進めます。</p>'+rows.join('')+
+      '<p>迎えた住民　'+residents.filter(level).length+' / '+residents.length+'</p>');
+    for(const btn of $('townSheetBody').querySelectorAll('[data-stage]')){
+      btn.onclick=()=>{
+        $('townSheet').close();
+        visit(districts[Number(btn.dataset.stage)]);
+      };
+    }
+  }
+  function dialogue() {
+    const b=selected;
+    if(!b.npc || !level(b))return;
+    const log=b.stories.slice(1,level(b)+1).map((line,i)=>'<p><strong>Lv.'+(i+1)+'</strong>　'+line+'</p>');
+    sheet(b.role+'　'+b.npc,'<section class="town-speaker">'+portrait(b)+'<b>'+district().name+'・'+b.name+'</b></section>'+log.join(''));
+  }
+  function finale() {
+    sheet('伝説の都、完成','<p>'+district().ending+'</p><section class="town-album">'+
+      residents.map(b=>'<span>'+portrait(b)+b.npc+'</span>').join('')+'</section>'+
+      '<p><strong>全17施設 Lv.5　住民12人</strong></p><p>最初に宿屋に灯した火は、今も雲の上から見えます。発展地図から、いつでも皆に会いに行けます。</p>');
+  }
+  function action() {
+    const b=selected,d=district(),n=level(b);
+    if(complete(d)){
+      const next=districts[b.district+1];
+      if(next)visit(next);
+      else finale();
+    }else if(n===max){
+      const remaining=d.sites.filter(site=>level(site)<max);
+      focusSite(remaining.sort((a,c)=>cost(a)-cost(c))[0]);
+    }else if(cost(b)<=SAVE.gold){
+      sheet(b.name+'　Lv.'+(n+1)+' へ','<p>全職業に永続効果が付きます。工事は必ず成功します。</p>'+
+        (!n && b.npc?'<p>'+b.role+'の'+b.npc+'が街に加わります。</p>':'')+
+        '<p><strong>'+b.effect+'　'+value(b,n)+' → '+value(b,n+1)+'</strong></p>'+
+        '<p>所持金　'+gold(SAVE.gold)+' → '+gold(SAVE.gold-cost(b))+'</p>',b);
+    }
   }
   function buy() {
     if(!quote || !$('townSheet').open || !$('town').open)return;
@@ -121,7 +265,12 @@ const Town = (() => {
     const error=restore(id,lv);
     Training.balance();
     if(error){$('townNews').textContent=error;return;}
-    $('townNews').textContent=oldBonus!==saleBonus()?progressText():selected.name+' Lv.'+(lv+1)+'　復興度 +1';
+    const d=district();
+    let news=selected.name+' Lv.'+(lv+1)+'　'+(d.map?'発展度':'復興度')+' +1';
+    if(!lv && selected.npc)news=selected.npc+'が街に加わりました。';
+    if(oldBonus!==saleBonus())news=progressText();
+    if(complete(d))news=d.map?d.ending:'星灯祭が開幕！　装備の換金額 +20%。港への道が開きました。';
+    $('townNews').textContent=news;
     $('townNews').scrollIntoView({block:'nearest'});
     const flare=$('townFlare');
     flare.style.left=selected.x+'%';
@@ -130,34 +279,28 @@ const Town = (() => {
     void flare.offsetWidth;
     flare.classList.add('shine');
     sfx('lvl');
+    if(complete(d) && d===districts.at(-1))finale();
   }
   function init() {
-    for(const b of buildings){
-      const btn=document.createElement('button');
-      btn.type='button';
-      btn.id='pin-'+b.id;
-      btn.style.left=b.x+'%';btn.style.top=b.y+'%';
-      btn.innerHTML='<span>'+b.name+'<small></small></span>';
-      btn.onclick=()=>focusSite(b);
-      $('townPins').append(btn);
+    for(let i=0;i<18;i++){
+      const spark=document.createElement('i');
+      spark.style.cssText='left:'+(6+i*37%88)+'%;top:'+(9+i*19%78)+'%;--rise:'+(6+i%5)+'s;--delay:-'+(i*.63)+'s';
+      $('townLights').append(spark);
     }
-    $('townLayers').innerHTML=[...buildings,{id:'fountain'}].map(b=>'<i id="site-'+b.id+'"></i>').join('');
-    function view(plain) {
-      $('townPins').hidden=plain;
-      $('townView').setAttribute('aria-pressed',String(plain));
-      $('townView').textContent=plain?'施設を表示':'街を見る';
-    }
-    $('townView').onclick=()=>view(!$('townPins').hidden);
-    $('openTown').onclick=()=>{
-      view(false);
-      $('town').showModal();
+    $('townView').onclick=()=>{
+      view(!$('townPins').hidden);
       $('town').querySelector('.town-body').scrollTop=0;
-      focusSite(buildings.find(b=>!level(b))||selected);
+    };
+    $('openTown').onclick=()=>{
+      $('town').showModal();
+      visit(newest());
     };
     $('closeTown').onclick=()=>$('town').close();
-    $('townEffects').onclick=()=>sheet(null);
+    $('townAtlas').onclick=atlas;
+    $('townResident').onclick=dialogue;
+    $('townEffects').onclick=effects;
     $('townCancel').onclick=()=>$('townSheet').close();
-    $('townBuild').onclick=()=>{if(cost(selected)>0 && cost(selected)<=SAVE.gold)sheet(selected);};
+    $('townBuild').onclick=action;
     $('townPay').onclick=buy;
   }
   return {load,apply,summary,capacity,saleBonus,restore,refresh,init};
