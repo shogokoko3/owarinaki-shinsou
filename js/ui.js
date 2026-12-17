@@ -39,11 +39,11 @@ function recordMonster(id, defeated = false) {
   if (!prev) writeSave();
 }
 addEventListener('pagehide', () => { Voices.stop(); if (P) writeSave(); });
-function writeSave(next=SAVE) {
+function writeSave(next=SAVE, checkCurrent=false) {
   try {
     // 別のタブで成立した取引を古い所持数で上書きしない。
     const current=localStorage.getItem(SAVE_KEY);
-    if(current!==savedCopy && (SAVE.social || JSON.parse(current||'null')?.social))return false;
+    if(current!==savedCopy && (checkCurrent || SAVE.social || JSON.parse(current||'null')?.social))return false;
     const json=JSON.stringify(next);
     localStorage.setItem(SAVE_KEY,json);
     savedCopy=json;
@@ -716,7 +716,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if (!S || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
+  if (!S || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
   if (S.mode === 'title') {
@@ -866,6 +866,7 @@ function init() {
   $('luConfirm').onclick = () => choose(luSelected);
   $('btnEvoOk').onclick = closeEvolve;
   initInventory();
+  Town.init();
   Training.init();
   Journey.init();
   SoundRoom.init();

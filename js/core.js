@@ -1334,7 +1334,7 @@ function autoSalvages(it) {
 }
 function gotItem(it) {
   const auto = autoSalvages(it);
-  const salvage = auto || P.bag.length >= BAG_MAX;
+  const salvage = auto || P.bag.length >= Town.capacity();
   if (salvage) {
     const xp = salvageXp(it);
     gainXp(xp);

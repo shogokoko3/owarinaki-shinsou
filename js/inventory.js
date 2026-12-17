@@ -91,7 +91,7 @@ function renderBag(){
   $('bagGrid').innerHTML=rows.length?rows.map(({it,index})=>tile(it,'bag:'+index)).join('')+
     '<p class="bag-tip">数値は装備中の品と比べた強さの目安です。▲ は強化候補です。</p>':
     '<div class="empty-bag"><b>かばんは空です</b><p>敵を倒して装備を拾いましょう。</p></div>';
-  $('bagCount').textContent=P.bag.length+' / '+BAG_MAX;
+  $('bagCount').textContent=P.bag.length+' / '+Town.capacity();
   $('bagHint').hidden=!rows.length;
   renderItemDetail();renderStats();renderSalvage();
 }

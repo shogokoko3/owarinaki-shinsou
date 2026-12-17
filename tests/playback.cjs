@@ -65,9 +65,14 @@ const shots=process.env.BGM_SHOTS;
       await tap('#btnStart');await check('#home');
       assert(await page.evaluate(()=>$('home').scrollHeight<=$('home').clientHeight));
       assert.deepEqual(await page.locator('.home-menu button:visible').allTextContents().then(a=>a.map(t=>t.trim())),
-        ['戦いの準備をする','育成','魔物図鑑','秘宝図鑑','フレンド','設定']);
+        ['戦いの準備をする','育成','街の復興','魔物図鑑','秘宝図鑑','フレンド','設定']);
       assert.equal(await page.textContent('#home [data-balance]'),'1,234 G');
       await snap('home');
+      await tap('#openTown');await page.waitForSelector('#town[open]');
+      await tap('#pin-market');await tap('#townBuild');
+      await page.waitForSelector('#townSheet[open]');await tap('#townCancel');
+      assert(await page.evaluate(()=>SAVE.gold===1234 && Town.capacity()===12));
+      await tap('#closeTown');
       await tap('#home [data-train]');await page.waitForSelector('#training[open]');await tap('#closeTrain');
       await tap('#openBook');await page.waitForSelector('#book[open] #bookGrid');await tap('#closeBook');
       await tap('#home [data-relic-book]');await page.waitForSelector('#book[open] #relicPage');await tap('#closeBook');

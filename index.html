@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=waveone2" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=town1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -119,6 +119,23 @@
           <path d="m32 17-9 13 6-3 3 14z" fill="#fffdd8"/>
         </svg>育成
       </button>
+      <button id="openTown" type="button" aria-haspopup="dialog">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="townRoof" x2=".75" y2="1">
+              <stop stop-color="#b4eeff"/><stop offset=".42" stop-color="#448ae2"/><stop offset="1" stop-color="#162976"/>
+            </linearGradient>
+          </defs>
+          <g stroke="#663824" stroke-width="1.4" stroke-linejoin="round">
+            <path d="M32 18V2l16 4-16 6" fill="#ef5243" stroke="#efbb6f"/>
+            <path d="M21 55V25h22v30M3 54V33h17v21m24 0V33h17v21" fill="url(#homeGold)"/>
+            <path d="M45 47v8H19v-8l13-13zM2 54h60v5H2z" fill="url(#homeGold)"/>
+            <path d="M0 35 11 14l12 21zm41 0 12-21 11 21zm-23-9L32 8l14 18z" fill="url(#townRoof)" stroke="#f7c86d"/>
+            <path d="M26 59v-9q6-12 12 0v9M9 48v-8l3-2 3 2v8zm41 0v-8l3-2 3 2v8z" fill="#112452"/>
+            <circle cx="32" cy="32" r="5" fill="#ffefb1"/><path d="M32 28v4l3 1" fill="none"/>
+          </g>
+        </svg>街の復興
+      </button>
       <button id="openBook" type="button" aria-haspopup="dialog">
         <svg viewBox="0 0 64 64" aria-hidden="true">
           <defs>
@@ -163,6 +180,43 @@
     </div>
   </nav>
 </section>
+
+<!-- 街の復興 -->
+<dialog id="town" aria-labelledby="townTitle">
+  <header class="town-head">
+    <button id="closeTown" type="button">‹ ホーム</button>
+    <h2 id="townTitle">街の復興</h2>
+    <strong data-balance></strong>
+  </header>
+  <div class="town-body">
+    <div id="townMap" role="group" aria-label="星灯りの街の施設を選ぶ">
+      <div id="townLayers" aria-hidden="true"></div>
+      <div id="townPins"></div>
+      <button id="townView" class="town-glass" type="button" aria-pressed="false">街を見る</button>
+      <div id="townFlare" aria-hidden="true"></div>
+    </div>
+    <div class="town-strip">
+      <div><h3>星灯りの街</h3><span id="townCount"></span></div>
+      <button type="button" class="town-glass" id="townEffects" aria-haspopup="dialog">復興効果 ›</button>
+      <progress id="townProgress" max="25" value="0" aria-label="街の復興度"></progress>
+    </div>
+    <article id="townDetail">
+      <div class="town-row"><h3 id="townName"></h3><span id="townStars" aria-hidden="true"></span></div>
+      <div id="townBonus"></div>
+      <p id="townStory"></p>
+      <p id="townNews" role="status"></p>
+    </article>
+  </div>
+  <footer><button class="btn primary" type="button" id="townBuild" aria-haspopup="dialog"></button></footer>
+</dialog>
+<dialog id="townSheet" aria-labelledby="townSheetTitle">
+  <h3 id="townSheetTitle"></h3>
+  <div id="townSheetBody"></div>
+  <div class="town-actions">
+    <button type="button" class="btn" id="townCancel">閉じる</button>
+    <button type="button" class="btn primary" id="townPay">復興する</button>
+  </div>
+</dialog>
 
 <dialog id="friends" aria-labelledby="friendHeading">
   <header><h2 id="friendHeading">フレンド</h2><button id="friendsClose" type="button" class="btn ghost">閉じる</button></header>
@@ -497,7 +551,7 @@
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
     ['js/descent.js?v=waveone2', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=waveone1', () => typeof update === 'function'],
+    ['js/core.js?v=town1', () => typeof update === 'function'],
     ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
@@ -507,36 +561,38 @@
     ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=home1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=waveone1', () => typeof initInventory === 'function'],
+    ['js/inventory.js?v=town1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=waveone1', () => typeof Relics !== 'undefined'],
     ['js/friends.js?v=home1', () => typeof Friends !== 'undefined', true],
-    ['js/training.js?v=waveone1', () => typeof Training !== 'undefined'],
+    ['js/town.js?v=town1', () => typeof Town !== 'undefined'],
+    ['js/training.js?v=town1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=waveone1', () => typeof init === 'function']
+    ['js/ui.js?v=town1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@94be2177b89ac0ef5932c8b9e829b66463e6ddb0/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@208c06f0ea19b62ce7952a5f5e705279c849c4ba/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=waveone2': 'sha256-rHKNUmizTBO87pS5Hz9i4zAAipkn8bY1PZx60UIgTyw=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=waveone2': 'sha256-MWLmOA/xFKXQRwO7uir3NJkHXAort47Fdma9paOBnik=',
+    'style.css?v=town1': 'sha256-7Idey0hgofgKGbh2ilPWLiWqoA5Y9fwaIf4WbakaHcw=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
-    'js/core.js?v=waveone1': 'sha256-m18maWgFcpD7Nj1Tg21KBoNxi5hA71MzwZZBpktWhCU=',
+    'js/core.js?v=town1': 'sha256-yzAzLx2uD36MafFwodaeYyHjcbTPrAj6RRcBvJlkRpo=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
     'js/gallery.js?v=home1': 'sha256-UTtCK4dEZtSF+I4FUg2X9h+DQYmfffyuFPW1eu8eTmE=',
-    'js/inventory.js?v=waveone1': 'sha256-BnPzS4th4iEmIrNN7Gm0eb4uN5RPN9WT+hranqeVf5c=',
+    'js/inventory.js?v=town1': 'sha256-F2EsAm2onmO4CrM1/m0E4SEYbUK1gpPCBXkogZAMk5U=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/relics.js?v=waveone1': 'sha256-WNpKogg3RxzzOsGgTiypAjkcI59kDDfUQe7wAHsPkMI=',
-    'js/training.js?v=waveone1': 'sha256-0QoOwWlmB6rltFCJK8BjG3RuKe8R6g09HRylTxI5fPQ=',
+    'js/town.js?v=town1': 'sha256-jIelfL2bIuBiYUM6F/0bFmUeEy5Ta9+D2s071ZMa3h0=',
+    'js/training.js?v=town1': 'sha256-RmLj1/icWzdUT+PokWuDLWzYf5OTQa2VvVqgEwyLCAI=',
     'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=waveone1': 'sha256-oxeMsqnGw69KuoCFU53+OND3BJPHtuIFUOz79XkT01g='
+    'js/ui.js?v=town1': 'sha256-Y5KnU7ULDmU9fCYCpze99eH1hfXuIN96pMZqO6PJ8l8='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

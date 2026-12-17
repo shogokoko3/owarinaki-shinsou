@@ -67,6 +67,7 @@ const Training = (() => {
     delete save.trainingMisses; // 旧版の失敗回数は引き継がない
     Relics.load(save);
     Journey.load(save);
+    Town.load(save);
     return save;
   }
   // 冒険開始時に一度だけ取り込む。装備変更による再計算で重複しない。
@@ -76,6 +77,7 @@ const Training = (() => {
       result[u.key]=u.step*SAVE.training[id][u.key];
     }
     Relics.apply(result);
+    Town.apply(result);
     return result;
   }
   function summary(clsId) {
@@ -85,9 +87,12 @@ const Training = (() => {
       if (lv) effects.push(u.name+' '+value(u,lv));
     }
     const training=effects.length ? '<h4>育成による追加効果</h4><p class="train-effects">'+effects.join(' ・ ')+'</p>' : '';
-    return training+Relics.summary();
+    return training+Town.summary()+Relics.summary();
   }
-  const salePrice = it => Math.round([6,10,17,30,55][it.rar]*(1+.025*Math.min(70,(it.fl||1)-1)));
+  const salePrice = it => {
+    const base=Math.round([6,10,17,30,55][it.rar]*(1+.025*Math.min(70,(it.fl||1)-1)));
+    return Math.round(base*(100+Town.saleBonus())/100);
+  };
   function estimate(items=[P.weapon,P.armor,P.acc,...P.bag]) {
     return money(items.reduce((n,it)=>it ? n+salePrice(it) : n,0));
   }
@@ -106,6 +111,7 @@ const Training = (() => {
   }
   function balance() {
     for (const node of document.querySelectorAll('[data-balance]')) node.textContent=money(SAVE.gold);
+    Town.refresh();
   }
   function result({rows,total},gaveUp) {
     $('saleTotal').innerHTML=`<h3>獲得合計 <b>+${money(total+S.bounty)}</b></h3>
