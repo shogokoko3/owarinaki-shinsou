@@ -406,10 +406,16 @@ h1, h2, h3, h4 { color: #edf0e8; }
   background:radial-gradient(ellipse at 50% 8%,#28516a,#102637 66%,#0a182a);
   box-shadow:0 3px 8px #02061588,inset 0 0 0 3px #071929,inset 0 0 0 4px #d0b77955;
 }
-.home-tools :is(svg, img) { height:56%; width:auto; filter:drop-shadow(0 2px 3px #000a); }
-#townIcon {
-  filter:drop-shadow(0 2px 3px #000a) drop-shadow(0 0 .32em rgb(255 202 98 / calc(.55 * var(--light, 0))));
+.home-tools :is(.home-icon, img) {
+  height:56%; width:auto; aspect-ratio:1;
+  filter:drop-shadow(0 2px 3px #000a) drop-shadow(0 0 .32em rgb(var(--halo, 255 202 98) / calc(.55 * var(--light, 0))));
 }
+.home-icon { background-size:400% 200%; background-repeat:no-repeat; transform:scale(1.18); }
+.home-icon:is([data-rank="6"],[data-rank="7"],[data-rank="8"]) { transform:scale(1.06); }
+#trainingIcon { background-image:url("art/home-training.webp?v=icons1"); --halo:74 255 181; }
+#bestiaryIcon { background-image:url("art/home-bestiary.webp?v=icons1"); --halo:255 104 54; }
+#relicsIcon { background-image:url("art/home-relics.webp?v=icons1"); --halo:208 130 255; }
+#relicsIcon[data-rank="1"] { transform:scale(1.32); }
 .home-tools button:hover { border-color:#ffe7b7; filter:brightness(1.12); }
 .home-tools button:active { transform:scale(.96); }
 .home-links { display:flex; position:relative; padding-top:clamp(4px,.9dvh,12px); }

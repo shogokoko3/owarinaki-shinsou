@@ -29,6 +29,15 @@ const Training = (() => {
   ];
   const options = id => id==='all' ? common : id==='forge'?forge:[unique[id],...specialties];
   const cap = (id,u) => u.max || (id==='all' ? 10 : 6);
+  const scopes = ['all','forge',...CLASSES.map(c=>c.id)];
+  function progress() {
+    let level=0, max=0;
+    for(const id of scopes) for(const u of options(id)) {
+      level+=SAVE.training[id][u.key];
+      max+=cap(id,u);
+    }
+    return {level,max};
+  }
   // 導入の能力は数戦で入手できる。鍛造と職業の奥義は別の曲線で積み上げる。
   function targetCost(id,u,lv) {
     if(id==='forge') return Math.round(200+25*lv+1.95*lv**2);
@@ -42,7 +51,7 @@ const Training = (() => {
   const price=(id,u,lv)=>Math.round(targetCost(id,u,lv)/priceDivisors[tier(id,u,lv)]);
   function budget() {
     const totals={};
-    for(const id of ['all','forge',...CLASSES.map(c=>c.id)]) {
+    for(const id of scopes) {
       totals[id]=0;
       for(const u of options(id))for(let n=0;n<cap(id,u);n++)totals[id]+=price(id,u,n)*100/odds(id,u,n);
       totals[id]=Math.round(totals[id]);
@@ -57,7 +66,7 @@ const Training = (() => {
   function load(save) {
     save.gold=natural(save.gold);
     const levels={};
-    for (const id of ['all','forge',...CLASSES.map(c=>c.id)]) {
+    for (const id of scopes) {
       levels[id]={};
       for (const u of options(id)) {
         levels[id][u.key]=Math.min(cap(id,u),natural(save.training?.[id]?.[u.key]));
@@ -112,6 +121,7 @@ const Training = (() => {
   function balance() {
     for (const node of document.querySelectorAll('[data-balance]')) node.textContent=money(SAVE.gold);
     Town.refresh();
+    Gallery.refreshHomeIcons();
   }
   function result({rows,total},gaveUp) {
     const crown=Town.blessing.active && S.bounty>0?
@@ -227,5 +237,5 @@ const Training = (() => {
     };
     $('trainBuy').onclick=buy;
   }
-  return { load, init, bonuses, summary, estimate, settle, result, budget, price, odds, attempt, options, cap, balance };
+  return { load, init, bonuses, summary, estimate, settle, result, budget, price, odds, attempt, options, cap, balance, progress };
 })();

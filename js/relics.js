@@ -251,5 +251,5 @@ const Relics = (() => {
       '秘宝図鑑　通常 '+count()+' / '+normalTotal+'　›';
   }
   const label=id=>SAVE.relics[id]?items[id][0]:number(id);
-  return {init,load,apply,earned,summary,chance,roll,show,link,total,normalTotal,acquire,label,number,icon,rarity};
+  return {init,load,apply,earned,summary,chance,roll,show,link,total,normalTotal,count,acquire,label,number,icon,rarity};
 })();

@@ -3,6 +3,25 @@
 const Gallery = (() => {
   const seal='<svg class="sealed-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#sealedMark"/></svg>';
   const monsters=[...Object.keys(ENEMIES), ...BOSSES.map(b=>b.id)];
+  const seenCount=()=>monsters.filter(id=>SAVE.bestiary[id]!=null).length;
+  // 各シートは上段左から4列×2段。段階の間も進み具合に応じて光を強める。
+  function homeIcon(id,label,value,steps) {
+    const icon=$(id), button=icon.parentElement;
+    const rank=steps.filter(n=>value>=n).length;
+    const start=steps[rank-1]||0, next=steps[rank];
+    const fraction=next?(value-start)/(next-start):0;
+    icon.dataset.rank=rank+1;
+    icon.style.backgroundPosition=(rank%4*100/3)+'% '+(rank<4?0:100)+'%';
+    icon.style.setProperty('--light',(rank+fraction)/steps.length);
+    button.title=label+' '+value+' / '+steps.at(-1)+(next?'　次の姿まであと'+(next-value):'　最終段階');
+    button.setAttribute('aria-description',button.title);
+  }
+  function refreshHomeIcons() {
+    const {level,max}=Training.progress();
+    homeIcon('trainingIcon','育成の合計レベル',level,[1,10,30,100,300,700,max]);
+    homeIcon('bestiaryIcon','遭遇した魔物の種類',seenCount(),[1,5,10,16,24,32,monsters.length]);
+    homeIcon('relicsIcon','通常の秘宝の種類',Relics.count(),[1,3,6,12,18,24,Relics.normalTotal]);
+  }
   const firstWave=id=>BOSS_BY_ID[id]?(BOSS_BY_ID[id].tier+1)*5:ENEMIES[id].from;
   const patterns={...Descent.fields,summon:'召喚',charge:'突進',trail:'火走り',ring:'全方位弾',spiral:'渦巻き弾',fan:'扇状弾',meteor:'落下攻撃',nova:'衝撃波',lines:'光線',leap:'跳躍',blink:'瞬間移動',wall:'弾の壁'};
   let path=0, stage=1, monster='skelking', lastPaint=-1, actionAt=-5;
@@ -130,7 +149,7 @@ const Gallery = (() => {
     }).join('');
     bookIcons=[...$('bookGrid').querySelectorAll('canvas')];
     iconsReady=false;
-    const seen=monsters.filter(id=>SAVE.bestiary[id]!=null).length;
+    const seen=seenCount();
     const beaten=monsters.filter(id=>SAVE.bestiary[id]>0).length;
     $('bookHeading').innerHTML='魔物図鑑 <small>遭遇 '+seen+'　撃破 '+beaten+' / '+monsters.length+'</small>';
     for(const b of $('bookGrid').children) {
@@ -174,5 +193,5 @@ const Gallery = (() => {
       for(const cv of $('classGrid').querySelectorAll('canvas'))Art.portrait(cv,cv.dataset.hero,t);
     }
   }
-  return {init,panel,select,draw,seal};
+  return {init,panel,select,draw,seal,refreshHomeIcons};
 })();
