@@ -26,10 +26,10 @@ const TreasureView = (() => {
   function setup(b) {
     current=b; cue=0;
     const g=S.gift, mystic=b.relic?.id>=Relics.normalTotal;
-    const cards=b.loot.map(({item,salvage})=>{
+    const cards=b.loot.map(({item})=>{
       const art=typeof equipmentIcon==='function'?equipmentIcon(item):SLOT_NAME[item.slot];
       return '<div class="chest-item" style="--rar:'+RARITY[item.rar].c+'">'+art+
-        '<b>'+RARITY[item.rar].name+'</b>'+(salvage?'<small>分解</small>':'')+'</div>';
+        '<b>'+RARITY[item.rar].name+'</b><small hidden>分解</small></div>';
     }).join('');
     const perk=g?g.desc:b.tier===2?'得意武器を含むレジェンド装備2点以上':b.tier?'レジェンド装備確定':'';
     layer.dataset.tier=b.tier;
@@ -215,6 +215,7 @@ const TreasureView = (() => {
     details.style.opacity=show*hide;
     for (let i=0;i<tiles.length;i++) {
       const tile=tiles[i], p=ease((dt-.075*i)*3.35);
+      if (b.loot[i].salvage && tile.lastElementChild.hidden) tile.lastElementChild.hidden=false;
       tile.style.opacity=p;
       if (!idle) tile.style.transform='translate('+((tiles.length-1)/2-i)*68*(1-p)+'px,'+
         (-135*(1-p)-Math.sin(p*Math.PI)*29)+'px) scale('+(.48+.52*p)+')';

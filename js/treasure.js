@@ -51,8 +51,9 @@ const Treasure = (() => {
       const item=makeItem(slot,floor,rollRarity(min),P.cls,ty);
       return {item};
     });
-    // かばんの空きが少ないときは高品質の品から収納する。
+    // 開封画面は品質順。かばんに残す品は通常の拾い物と同じ強化率で選ぶ。
     loot.sort((a,b)=>b.item.rar-a.item.rar);
+    S.chest={floor,tier,loot,boss:boss.def.name,x:boss.x,y:boss.y};
     for (const row of loot) row.salvage=gotItem(row.item,true);
     P.hp=Math.min(P.st.maxHp,P.hp+Math.round(P.st.maxHp*.5));
     const relic=Relics.roll(floor,true);
@@ -60,7 +61,7 @@ const Treasure = (() => {
     const returnGold=floor===Descent.end && !S.rank ? Training.salePrice({rar:3,fl:floor}) : 0;
     const bonus=sub ? SUBS[sub.id].name+'  Lv.'+(sub.lv-1)+' → '+sub.lv :
       S.gift ? S.gift.name+'　W'+(floor+1)+'〜'+S.gift.until : '得意属性の武器　'+loot.find(r=>r.item.dtype && isAff(r.item.dtype)).item.name;
-    S.lastChest=S.chest={floor,tier,loot,relic,bonus,returnGold,boss:boss.def.name,x:boss.x,y:boss.y};
+    S.lastChest=Object.assign(S.chest,{relic,bonus,returnGold});
   }
   function beam(a,ty,dmg) {
     const x=P.x+Math.cos(a)*650, y=P.y+Math.sin(a)*650;

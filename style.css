@@ -780,6 +780,7 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #bagHint { display:flex; align-items:center; gap:8px; color:var(--hint); font-size:clamp(11px,3.1cqw,13px); }
 #bagHint span { color:var(--mint); border-right:1px solid var(--edge); padding-right:8px; }
 .baggrid { display:grid; gap:6px; }
+#bagFull { margin:0 0 8px; color:var(--mint); font:600 12px/1.5 var(--sans); }
 .empty-bag,.bag-tip { color:var(--hint); }
 .empty-bag { padding:34px 0; text-align:center; }
 .bag-tip { margin:6px 0 12px; font-size:13px; }

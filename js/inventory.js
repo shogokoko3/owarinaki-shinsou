@@ -8,8 +8,8 @@ function bagIcon(it) {
 }
 function tile(it,key) {
   const eq=key.startsWith('eq:'), up=!eq && isUpgrade(it);
-  const quality=RARITY[it.rar], percent=eq ? 0 : Math.round(upRatio(it)*100);
-  const change=(up?'▲ ':'')+(percent>0?'+':'')+percent+'%';
+  const quality=RARITY[it.rar];
+  const change=eq?'':(up?'▲ ':'')+upPercent(it);
   return `<button type="button" class="tile" data-k="${key}" aria-controls="itemDetail" aria-pressed="${bagSel===key}" style="--r:${quality.c}">
     <span class="item-art">${bagIcon(it)}</span>
     <span class="tile-name"><small>${SLOT_NAME[it.slot]}${eq?'':' ・ '+quality.name}</small><b>${it.name}</b></span>
@@ -88,6 +88,7 @@ function renderBag(){
   // 表示だけを強化率順にして、装備・分解の対象は元の添字で参照する。
   const rows=P.bag.map((it,index)=>({it,index,ratio:upRatio(it)}))
     .sort((a,b)=>b.ratio-a.ratio);
+  $('bagFull').hidden=rows.length<Town.capacity();
   $('bagGrid').innerHTML=rows.length?rows.map(({it,index})=>tile(it,'bag:'+index)).join('')+
     '<p class="bag-tip">数値は装備中の品と比べた強さの目安です。▲ は強化候補です。</p>':
     '<div class="empty-bag"><b>かばんは空です</b><p>敵を倒して装備を拾いましょう。</p></div>';

@@ -260,8 +260,14 @@ function checkTreasure() {
   ready(5);evolve();addSub('blades');grant(0);
   assert.equal(P.subs[0].lv,2);
   P.subs[0].lv=5;grant(0);assert.equal(P.subs[0].lv,5);assert(S.chest.bonus.includes('得意'));
-  ready(25);P.bag=Array(Town.capacity()-1).fill(P.armor);grant(2);
-  assert.equal(P.bag.at(-1).rar,4);assert.equal(S.salvN,4);
+  ready(25);P.bag=Array.from({length:Town.capacity()-1},()=>({...P.armor}));grant(2);
+  assert.equal(P.bag.length,Town.capacity());assert.equal(S.salvN,4);
+  const box=S.chest;
+  for(const row of box.loot)assert.equal(!row.salvage,P.bag.includes(row.item));
+  assert(box.loot.filter(row=>!row.salvage).length>1);
+  // 撃破直後に集まる通常ドロップにも同じ選別を適用し、箱の履歴を更新する。
+  for(let i=0;i<Town.capacity();i++)gotItem({...P.weapon,dmg:1e7});
+  assert(box.loot.every(row=>row.salvage==='満杯で分解'));
   ready(20);SAVE.autoSalv=4;SAVE.keepUp=false;grant(2);assert.equal(S.salvN,5);assert.equal(P.bag.length,0);
 
   for (const boss of BOSSES) {
@@ -313,6 +319,49 @@ function checkTreasure() {
   console.log('Boss chests OK: 3 grades, 8 jobs, 28 powers, salvage, independent relic rolls and W100 return');
 }
 checkTreasure();
+// 満杯時に残す品と分解経験値。比較の基準は常に現在装備中の同じ部位。
+function checkBagPriority(){
+  for(const market of [0,5]){
+    SAVE=empty();SAVE.town.market=market;newRun('warrior');
+    P.need=1e8;
+    const cap=Town.capacity(), worn=[P.weapon,P.armor,P.acc];
+    const weapon=(power,rar=0)=>({...P.weapon,dmg:P.weapon.dmg*power,rar});
+    const armor=power=>({...P.armor,hp:P.armor.hp*power,arm:P.armor.arm*power});
+    const low=weapon(.8,4), incoming=armor(1.3);
+    P.bag=Array.from({length:cap},(_,i)=>weapon(1.1+i*.01));
+    P.bag[3]=low;
+    const xp=P.xp;
+    collect({type:'item',item:incoming});
+    assert.equal(P.bag.length,cap);assert(P.bag.includes(incoming) && incoming.isNew);
+    assert(!P.bag.includes(low));assert.equal(P.xp-xp,salvageXp(low));
+    assert.deepEqual([P.weapon,P.armor,P.acc],worn);
+    const before=P.bag.slice();
+    assert.equal(gotItem(weapon(.9,4)),'満杯で分解');
+    assert.equal(gotItem({...before[0]}),'満杯で分解');
+    assert.deepEqual(P.bag,before);assert.equal(S.salvN,3);
+    // 全品が▲でも強化率が高い新着に入れ替える。品質指定と保護はそのまま。
+    SAVE.autoSalv=3;SAVE.keepUp=false;
+    const best=weapon(2);
+    assert.equal(gotItem(best),'自動分解');assert.deepEqual(P.bag,before);
+    SAVE.keepUp=true;
+    const fresh=weapon(2);
+    assert.equal(gotItem(fresh),'');assert(P.bag.includes(fresh));assert(!P.bag.includes(before[0]));
+    // 武器を着け替えると手持ちの武器の強化率が下がり、比較結果も変わる。
+    SAVE.autoSalv=-1;
+    [P.weapon,P.bag[0]]=[P.bag[0],P.weapon];recalc();
+    assert.equal(gotItem(armor(1.01)),'');assert(!P.bag.includes(worn[0]));
+    const all=P.bag.slice();
+    for(let i=0;i<80;i++){
+      const item=makeItem(['weapon','armor','acc'][i%3],1+i%30,i%5,P.cls);
+      all.push(item);gotItem(item,true);
+    }
+    const order=(a,b)=>upRatio(b)-upRatio(a);
+    assert.deepEqual(P.bag.slice().sort(order).map(upRatio),all.sort(order).slice(0,cap).map(upRatio));
+    assert.equal(S.salvN,86);
+  }
+  console.log('Bag OK: 12/17 slots, mixed upgrades, ties, salvage XP, protection, equipment changes and consecutive loot');
+}
+checkBagPriority();
 if(!process.argv.includes('--battle'))return;
 const sample=process.argv.includes('--trials'),samples=[];
 // 出現した実際の敵のウェーブを使い、珍しい秘宝の短時間の偏りをならす。

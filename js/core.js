@@ -127,6 +127,10 @@ function upRatio(it) {
   return (itemPower(it) - pc) / Math.max(0.01, pc);
 }
 const isUpgrade = it => upRatio(it) > 0.02;
+function upPercent(it) {
+  const pct = Math.round(upRatio(it) * 100);
+  return (pct > 0 ? '+' : '') + pct + '%';
+}
 
 // ---------- 新しい冒険 ----------
 function newRun(clsId, trial=null) {
@@ -1350,22 +1354,45 @@ function autoSalvages(it) {
   if (it.rar > SAVE.autoSalv) return false;
   return !(SAVE.keepUp && isUpgrade(it));
 }
+// 満杯なら一覧と同じ強化率で比較。最下位が同率なら新着を分解する。
+function bagSlotFor(it) {
+  if (P.bag.length < Town.capacity()) return P.bag.length;
+  let slot = -1, lowest = upRatio(it);
+  for (let i = P.bag.length - 1; i >= 0; i--) {
+    const ratio = upRatio(P.bag[i]);
+    if (ratio < lowest) { lowest = ratio; slot = i; }
+  }
+  return slot;
+}
 function gotItem(it, quiet = false) {
   const auto = autoSalvages(it);
-  const salvage = auto || P.bag.length >= Town.capacity();
-  if (salvage) {
-    const xp = salvageXp(it);
-    gainXp(xp);
-    S.salvN = (S.salvN || 0) + 1;
-    if (!quiet) toast(`${auto ? '自動分解' : 'かばんが一杯で分解'}：${RARITY[it.rar].name}　${it.name}（経験値 +${xp}）`, RARITY[it.rar].c, it);
-  } else {
+  const slot = auto ? -1 : bagSlotFor(it);
+  const removed = slot < 0 ? it : P.bag[slot];
+  if (slot >= 0) {
     it.isNew = true;
-    P.bag.push(it);
-    if (!quiet) toast(`${SLOT_NAME[it.slot]}・${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c, it);
+    P.bag[slot] = it;
     markBag();
   }
-  if (!quiet) sfx(salvage ? 'salvage' : 'item');
-  return salvage ? (auto ? '自動分解' : '満杯で分解') : '';
+  const reason = auto ? '自動分解' : '満杯で分解';
+  if (removed) {
+    const xp = salvageXp(removed);
+    gainXp(xp);
+    S.salvN = (S.salvN || 0) + 1;
+    // 同じ箱の後続品や、撃破後に集まる落とし物で入れ替わった場合も記録する。
+    if (slot >= 0 && S.chest) {
+      const row = S.chest.loot.find(r => r.item === removed);
+      if (row) row.salvage = reason;
+    }
+    if (!quiet) {
+      const msg = slot < 0 ? `${reason}　${RARITY[it.rar].name}　${it.name}` :
+        `${it.name} ${upPercent(it)} を収納　${removed.name} ${upPercent(removed)} を分解`;
+      toast(`${msg}（経験値 +${xp}）`, RARITY[it.rar].c, it);
+    }
+  } else if (!quiet) {
+    toast(`${SLOT_NAME[it.slot]}・${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c, it);
+  }
+  if (!quiet) sfx(slot < 0 ? 'salvage' : 'item');
+  return slot < 0 ? reason : '';
 }
 
 // ---------- 演出 ----------
