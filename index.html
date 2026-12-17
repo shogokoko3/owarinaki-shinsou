@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=icons1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=opening1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -76,10 +76,6 @@
   </header>
   <div class="entry-menu">
     <p id="loadError" role="alert" hidden>読み込めませんでした。通信環境を確認してください。</p>
-    <button id="startMusic" type="button" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l11-3v11M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg>
-      タップでBGMを再生
-    </button>
     <button id="btnStart" type="button" disabled><span aria-live="polite">読み込み中…</span></button>
   </div>
 </section>
@@ -508,7 +504,7 @@
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=autobgm1', () => typeof SoundRoom !== 'undefined'],
-    ['js/playback.js?v=previewmute1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
+    ['js/playback.js?v=opening1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
     ['js/sfx.js?v=ambient1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=icons1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
@@ -519,18 +515,18 @@
     ['js/town.js?v=growth1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=icons1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=stroll1', () => typeof init === 'function']
+    ['js/ui.js?v=opening1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@fd530293e5335ce76f5f9365146329f766038c81/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@3332c7715b053523b9ef5f4b9b21e5bf80d67169/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
-    'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
+    'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=crown1': 'sha256-U0NNhb2+wbl/vpyCynStQ8iIIb4Iynonk+4Ps/QDzcs=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=icons1': 'sha256-xFOx54JykDw1JrZgCXWcuqTnv1Nn19m5uCWflNEPZI4=',
+    'style.css?v=opening1': 'sha256-/fcQKUICv4boKGZeErFcNGoXOk3ZJVMOJAj4btP+IyM=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
     'js/core.js?v=town1': 'sha256-yzAzLx2uD36MafFwodaeYyHjcbTPrAj6RRcBvJlkRpo=',
@@ -545,7 +541,7 @@
     'js/town.js?v=growth1': 'sha256-rFkfm9PCWSHB+79rFkVGCz72EB2pktExbhb3GRA34Sk=',
     'js/training.js?v=icons1': 'sha256-wLQ5hyI8W49l7t4BM+asyX03UbkrdmhM1YmRJh4v7XE=',
     'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
-    'js/ui.js?v=stroll1': 'sha256-ePoHexX2e9cefNk704jWP5NwbPFTOhDYxNrGPdyC4iM='
+    'js/ui.js?v=opening1': 'sha256-gzeGCvbn4DayaiWyP+J9xlpdNrCiRetWLdsT1UO4r88='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
@@ -586,7 +582,7 @@
     }
     if (!document.getElementById('btnRetry').onclick) throw new Error('初期化失敗');
     label.textContent = 'ゲームスタート';
-    for (const button of document.querySelectorAll('#title button')) button.disabled = false;
+    start.disabled = false;
   } catch (error) {
     console.error(error);
     document.getElementById('loadError').hidden = false;
