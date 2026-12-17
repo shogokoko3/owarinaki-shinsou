@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=chest1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=bagkeep1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -383,6 +383,7 @@
         <div class="sale-estimate"><h3>装備中</h3><span id="sellEstimate"></span></div>
         <div class="equip" id="equipSlots"></div>
         <div class="bag-label"><h3>かばん <span id="bagCount"></span></h3><span id="bagHint" hidden><span>強化率順</span>ダブルタップで装備</span></div>
+        <p id="bagFull" hidden>満杯時は強化率が最も低い1点を自動分解します。</p>
         <div id="bagGrid" class="baggrid"></div>
       </div>
       <aside id="itemDetail" class="itemdetail" aria-live="polite"></aside>
@@ -395,7 +396,7 @@
           <p>拾ったときに経験値に変えます。分解した品は換金されません。設定は次の冒険にも引き継がれます。</p>
           <label class="quality">対象の品質<select id="autoSalv"></select></label>
         </section>
-        <label class="protect"><input type="checkbox" id="keepUp"><span>強化候補（▲）を保護<small>自動分解と一括分解の対象から外します。</small></span></label>
+        <label class="protect"><input type="checkbox" id="keepUp"><span>強化候補（▲）を保護<small>品質による自動分解と一括分解の対象から外します。満杯時は▲の中でも強化率が高い品を優先します。</small></span></label>
         <section>
           <h3>かばんの中を一括分解</h3>
           <label class="quality">対象の品質<select id="bulkSalv"></select></label>
@@ -502,9 +503,9 @@
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
     ['js/descent.js?v=chest1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=chest1', () => typeof update === 'function'],
-    ['js/treasure.js?v=chest1', () => typeof Treasure !== 'undefined'],
-    ['js/treasureview.js?v=chest1', () => typeof TreasureView !== 'undefined'],
+    ['js/core.js?v=bagkeep1', () => typeof update === 'function'],
+    ['js/treasure.js?v=bagkeep1', () => typeof Treasure !== 'undefined'],
+    ['js/treasureview.js?v=bagkeep1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=refuge1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
@@ -514,7 +515,7 @@
     ['js/sfx.js?v=chest1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=icons1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=town1', () => typeof initInventory === 'function'],
+    ['js/inventory.js?v=bagkeep1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=chest1', () => typeof Relics !== 'undefined'],
     ['js/friends.js?v=home1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
@@ -525,23 +526,23 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@0f57fcdabbf12ee62f7f8884cd7b4c63362113d3/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@32cba4c45200de4bbcbfd8f5e81a8cb51d286f59/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/descent.js?v=chest1': 'sha256-clu4vctTPGWCG54lSPNOepEYj5JvwZf9IxelH/iGXqM=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=chest1': 'sha256-iGR8asa/FgBJkZBbKGiHacxV+a7NYbQtzafqMH6tjcc=',
+    'style.css?v=bagkeep1': 'sha256-jrTD3AeQjwyUeb+TCMZgRHwW/kbFvzlh3iVgD3j8gAE=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
-    'js/core.js?v=chest1': 'sha256-NqL7vgGrjSksIYcylIg3F/qjTg8r6XKhdNtIQSRQtAg=',
-    'js/treasure.js?v=chest1': 'sha256-2zMPG8ZLrDZvS1trdv57U3mtv0ExYdyBUTn0RReta5A=',
-    'js/treasureview.js?v=chest1': 'sha256-xxRQTRCMs7u56KgitVFgzrFiydsIx5lLSnzNwdeK3eM=',
+    'js/core.js?v=bagkeep1': 'sha256-6qp6UatV5h0nZXITefyQOv09YOgotLa5cGBjc3bVfVY=',
+    'js/treasure.js?v=bagkeep1': 'sha256-dGF3CiwBWOXWSTm0DfAv5fpfaB+Gf1+vIoFaTXdsLbk=',
+    'js/treasureview.js?v=bagkeep1': 'sha256-uID2SFMbBqgxUP1rAWj13h4iaN0QPUemquIEMXhNs8I=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
     'js/gallery.js?v=icons1': 'sha256-KVJkWOdpCPulUt6Vq9mhPpMtV+ZAE4/ePS6nqjKxnOU=',
-    'js/inventory.js?v=town1': 'sha256-F2EsAm2onmO4CrM1/m0E4SEYbUK1gpPCBXkogZAMk5U=',
+    'js/inventory.js?v=bagkeep1': 'sha256-jUcQj7BIF3Il7mbmaBEBeEC3FBWTy6iJs7IVmkiSLTM=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/relics.js?v=chest1': 'sha256-iumNeRF1Vvl7GpaZggFOAOLRDbNb9QsNQaHPxzp+66k=',
