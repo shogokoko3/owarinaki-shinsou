@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=city1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=crown1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -190,11 +190,12 @@
   </header>
   <div class="town-body">
     <div class="town-tools">
-      <button id="townAtlas" class="town-glass" type="button" aria-haspopup="dialog">発展地図 ›</button>
+      <button id="townAtlas" class="town-glass" type="button" aria-haspopup="dialog">発展地図 ›<small id="townPopulation"></small></button>
       <button id="townView" class="town-glass" type="button" aria-pressed="false">街を見る</button>
     </div>
     <div id="townMap" role="group" aria-label="星灯りの街の施設を選ぶ">
       <div id="townLayers" aria-hidden="true"></div>
+      <div id="townWalkers" aria-hidden="true"></div>
       <div id="townLights" aria-hidden="true"></div>
       <div id="townPins"></div>
       <div id="townFlare" aria-hidden="true"></div>
@@ -341,7 +342,7 @@
     <details class="fold"><summary>入手確率と仕組み</summary>
       <b id="relicRate"></b>
       <p>どの敵からも全36種が手に入ります。当選したとき、通常の秘宝30種は各1/33、神秘の秘宝6種は各1/66の確率で選ばれます。</p>
-      <p>ドロップ率はW1で0.001%、W100で0.00298%。無限でも上昇します。</p>
+      <p id="relicExamples"></p>
       <p>入手時に自動登録され、かばんの枠は使いません。重複は入手数に記録されます。</p>
     </details>
     <div id="relicGrid"></div>
@@ -555,7 +556,7 @@
   const label = start.querySelector('span');
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
-    ['js/descent.js?v=waveone2', () => typeof Journey !== 'undefined'],
+    ['js/descent.js?v=crown1', () => typeof Journey !== 'undefined'],
     ['js/core.js?v=town1', () => typeof update === 'function'],
     ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
@@ -567,23 +568,23 @@
     ['js/gallery.js?v=home1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=town1', () => typeof initInventory === 'function'],
-    ['js/relics.js?v=waveone1', () => typeof Relics !== 'undefined'],
+    ['js/relics.js?v=crown1', () => typeof Relics !== 'undefined'],
     ['js/friends.js?v=home1', () => typeof Friends !== 'undefined', true],
-    ['js/town.js?v=city1', () => typeof Town !== 'undefined'],
-    ['js/training.js?v=town1', () => typeof Training !== 'undefined'],
+    ['js/town.js?v=crown1', () => typeof Town !== 'undefined'],
+    ['js/training.js?v=crown1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
     ['js/ui.js?v=city1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@317023188c2c50ca0c459cd829ccec8bd5b0e731/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f00becf9e9c4892402eb9e225ddccf9aa56d1db2/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
-    'js/descent.js?v=waveone2': 'sha256-rHKNUmizTBO87pS5Hz9i4zAAipkn8bY1PZx60UIgTyw=',
+    'js/descent.js?v=crown1': 'sha256-U0NNhb2+wbl/vpyCynStQ8iIIb4Iynonk+4Ps/QDzcs=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=city1': 'sha256-dEbkq8Rum6Qv8CVWfdebUm6QKmaiUqHzQdzdTUxZRIQ=',
+    'style.css?v=crown1': 'sha256-6EzUueFRQTbBhYHi0KD6L+VhvhD/Wqjjm3iEfV4EJK4=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
     'js/core.js?v=town1': 'sha256-yzAzLx2uD36MafFwodaeYyHjcbTPrAj6RRcBvJlkRpo=',
@@ -593,9 +594,9 @@
     'js/inventory.js?v=town1': 'sha256-F2EsAm2onmO4CrM1/m0E4SEYbUK1gpPCBXkogZAMk5U=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
-    'js/relics.js?v=waveone1': 'sha256-WNpKogg3RxzzOsGgTiypAjkcI59kDDfUQe7wAHsPkMI=',
-    'js/town.js?v=city1': 'sha256-Geoo9IKPeidnP4YhFWV/pfIc2XDqxxC37enZc7TCEnc=',
-    'js/training.js?v=town1': 'sha256-RmLj1/icWzdUT+PokWuDLWzYf5OTQa2VvVqgEwyLCAI=',
+    'js/relics.js?v=crown1': 'sha256-kfP+S0znMcI4HGP0gnzxqHsKLe15Nz6jkSuA1cUV3lY=',
+    'js/town.js?v=crown1': 'sha256-z8QUFxaXRoF/OJKkplHLBGGTPDWtsieGyy+rdttdkzw=',
+    'js/training.js?v=crown1': 'sha256-A0InC2eSaIguTWpgRtKT37CbqMStE8G0ysqwrbrpiMc=',
     'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
     'js/ui.js?v=city1': 'sha256-l5JUxlWeUJL/1IlJitGjSNOLYuREb5vVfDC73F1WMFM='
   };
