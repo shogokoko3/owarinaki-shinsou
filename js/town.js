@@ -144,22 +144,68 @@ const Town = (() => {
     return '広場の全5施設を開くと噴水が復活し、装備の換金額が10%増えます。';
   }
 
+  // 同じ構図の廃墟・再開直後・発展後を施設ごとに重ねる。全施設が次の段階に
+  // 入ったら道や噴水などの共有部分も更新する。描画は既存セーブのレベルだけで決まる。
+  function scenery(d,lv) {
+    const phase=lv===0?'-ruins':lv<3?'-early':'';
+    return 'art/town'+(d.map?'-'+d.map:'')+phase+'.webp?v=refuge1';
+  }
+
+  // 敷地の輪郭、完成時に輝く場所の座標（原画に対する%）。道や隣の建物は含めない。
+  const plots={
+    inn:     ['-2,16 32,16 33,34 42,44 41,51 26,52 0,51 -2,51',35,39],
+    smith:   ['-2,51 30,52 38,57 47,65 46,85 -2,85',24,72],
+    market:  ['54,65 65,54 87,51 102,51 102,84 55,84',81,54],
+    stars:   ['69,13 102,13 102,50 86,51 63,52 60,41 69,34',89,24],
+    clock:   ['33,-2 68,-2 69,33 58,41 44,41 33,33',51.5,15],
+    beacon:  ['24,-2 102,-2 102,31 70,39 57,45 43,45 27,38',51,8],
+    shipyard:['-2,38 30,38 45,46 49,65 41,81 -2,82',27,52],
+    garden:  ['57,51 71,38 102,36 102,81 58,81 53,73',78,52],
+    gate:    ['-2,-2 102,-2 102,38 79,38 56,45 44,45 20,38 -2,38',50,16],
+    range:   ['-2,38 25,39 44,52 44,82 -2,86',24,57],
+    armory:  ['56,52 76,38 102,38 102,84 55,80',78,52],
+    palace:  ['-2,-2 102,-2 102,33 77,33 68,42 54,46 46,46 32,42 23,33 -2,33',50,14],
+    library: ['-2,33 23,33 34,46 39,64 44,81 -2,86',22,62],
+    opera:   ['102,33 77,33 66,46 61,64 56,81 102,86',82,50],
+    tree:    ['12,-2 90,-2 90,30 74,36 56,44 44,44 15,36',50,21],
+    roost:   ['-2,36 16,36 40,44 40,62 45,76 -2,84',34,54],
+    skyport: ['59,49 73,36 87,30 102,28 102,84 56,76 60,66',85,44]
+  };
+  function makePlot(b,thumb=false) {
+    const [outline,x,y]=plots[b.id];
+    // 背景をつなぐ縁だけをぼかす。小さな画面でも敷地の内側は鮮明に保つ。
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'+
+      '<filter id="edge"><feGaussianBlur stdDeviation=".9"/></filter>'+
+      '<polygon points="'+outline+'" fill="white" filter="url(#edge)"/></svg>';
+    const layer=document.createElement(thumb?'em':'i');
+    layer.style.setProperty('--plot','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
+    if(thumb)return layer;
+    layer.id='site-'+b.id;
+    layer.style.setProperty('--glint-x',x+'%');
+    layer.style.setProperty('--glint-y',y+'%');
+    layer.style.setProperty('--entrance',b.x+'% '+(b.y-4)+'%');
+    layer.style.setProperty('--offset',-(b.x%7)*.6+'s');
+    return layer;
+  }
+
   function refresh() {
     if(!$('town')?.open)return;
     const b=selected,d=district(),n=level(b),fee=cost(b),done=n===max,finished=complete(d);
+    const levels=d.sites.map(level);
+    const base=scenery(d,Math.min(...levels));
+    $('townMap').style.backgroundImage='url("'+base+'")';
     for(const place of d.sites){
       const lv=level(place),btn=$('pin-'+place.id),layer=$('site-'+place.id);
       btn.setAttribute('aria-pressed',String(b===place));
       btn.setAttribute('aria-label',place.name+(lv?' レベル'+lv+(place.npc?' '+place.npc:''):' 未開放'));
       btn.querySelector('small').textContent=lv?'Lv.'+lv:'';
       if(place.npc)btn.querySelector('i').hidden=!lv;
-      layer.classList.toggle('lit',lv>0);
-      layer.style.setProperty('--light',String(.84+lv*.04));
+      layer.dataset.level=lv;
+      layer.style.backgroundImage=lv && !finished?'url("'+scenery(d,lv)+'")':'none';
     }
     $('townMap').classList.toggle('celebrate',finished);
     $('townPopulation').textContent='総人口 '+population()+'人';
-    if(typeof Townsfolk!=='undefined')Townsfolk.populate(d.sites.map(level),max);
-    if(!d.map)$('site-fountain').classList.toggle('lit',saleBonus()>0);
+    if(typeof Townsfolk!=='undefined')Townsfolk.populate(levels,max);
     $('townTitle').textContent=d.title;
     $('townDistrict').textContent=d.name;
     $('townCount').textContent=finished?(d.map?'完成':'星灯祭 開催中'):
@@ -210,8 +256,7 @@ const Town = (() => {
       btn.onclick=()=>focusSite(b);
       $('townPins').append(btn);
     }
-    const layers=d.map?d.sites:[...d.sites,{id:'fountain'}];
-    $('townLayers').innerHTML=layers.map(b=>'<i id="site-'+b.id+'"></i>').join('');
+    $('townLayers').replaceChildren(...d.sites.map(b=>makePlot(b)));
     $('town').querySelector('.town-body').scrollTop=0;
     focusSite(d.sites.find(b=>!level(b))||d.sites.find(b=>level(b)<max)||d.sites[0]);
     if(complete(d) && !blessing.active)$('townNews').textContent=d.ending;
@@ -237,7 +282,7 @@ const Town = (() => {
     const rows=districts.map((d,i)=>{
       const remaining=d.sites.reduce((sum,b)=>sum+b.fees.slice(level(b)).reduce((a,c)=>a+c,0),0);
       const status=complete(d)?'完成':unlocked(i)?'残り '+gold(remaining):districts[i-1].name+'の完成で開放';
-      const pic=unlocked(i)?'<i style="background-image:url(art/town'+(d.map?'-'+d.map:complete(d)?'':'-ruins')+'.webp)"></i>':'<i>◆</i>';
+      const pic=unlocked(i)?'<i aria-hidden="true"></i>':'<i>◆</i>';
       return '<button type="button" class="town-route" data-stage="'+i+'" '+(unlocked(i)?'':'disabled ')+
         (district()===d?'aria-current="true"':'')+'>'+pic+'<span><b>'+d.title+'　'+d.name+'</b><br>'+status+'</span>'+
         (unlocked(i)?'›':'')+'</button>';
@@ -246,9 +291,21 @@ const Town = (() => {
       '<p>総人口 '+population()+'人　・　施設の住民 '+residents.filter(level).length+' / '+residents.length+'人</p>'+
       '<p>施設の開設・改修ごとに住民が1人増えます。</p>'+blessingPanel());
     for(const btn of $('townSheetBody').querySelectorAll('[data-stage]')){
+      if(btn.disabled)continue;
+      // 建物が混在する時も、発展地図には実際に復興した敷地だけを重ねる。
+      const d=districts[Number(btn.dataset.stage)],pic=btn.querySelector('i');
+      const base=scenery(d,Math.min(...d.sites.map(level)));
+      pic.style.backgroundImage='url("'+base+'")';
+      for(const b of d.sites){
+        const image=scenery(d,level(b));
+        if(image===base)continue;
+        const layer=makePlot(b,true);
+        layer.style.backgroundImage='url("'+image+'")';
+        pic.append(layer);
+      }
       btn.onclick=()=>{
         $('townSheet').close();
-        visit(districts[Number(btn.dataset.stage)]);
+        visit(d);
       };
     }
   }
@@ -306,9 +363,15 @@ const Town = (() => {
     if(blessing.active)finale();
   }
   function init() {
+    // 物語の結末で星樹に灯る、各地区で出会った12人の灯り。
+    const stars=[[23,10],[30,12],[33,5],[36,8],[41,12],[45,4],[50,9],[55,4],[59,10],[64,6],[68,14],[71,8]];
     for(let i=0;i<18;i++){
       const spark=document.createElement('i');
-      spark.style.cssText='left:'+(6+i*37%88)+'%;top:'+(9+i*19%78)+'%;--rise:'+(6+i%5)+'s;--delay:-'+(i*.63)+'s';
+      spark.style.cssText='--fly-x:'+(6+i*37%88)+'%;--fly-y:'+(9+i*19%78)+'%;--rise:'+(6+i%5)+'s;--delay:-'+(i*.63)+'s';
+      if(stars[i]){
+        spark.style.setProperty('--branch-x',stars[i][0]+'%');
+        spark.style.setProperty('--branch-y',stars[i][1]+'%');
+      }
       $('townLights').append(spark);
     }
     $('townView').onclick=()=>{

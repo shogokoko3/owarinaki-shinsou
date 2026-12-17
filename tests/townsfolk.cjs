@@ -26,6 +26,9 @@ for(const name of ['square','harbor','fortress','palace','legend']){
       const upgrades=levels.reduce((a,b)=>a+b,0)-open;
       assert.equal(s.people.length,open+Math.floor(upgrades*(limit-count)/(4*count)));
       assert.ok(s.people.filter(p=>!p.local).length>old/2);
+      if(s.people.length>=3){
+        assert.ok(s.people.slice(0,3).some(p=>!p.local && [2,5,11].includes(p.id)),'夜道を照らす町人');
+      }
       for(let j=0;j<55;j++)s.step(1/30);
     }
   }

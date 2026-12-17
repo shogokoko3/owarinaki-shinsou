@@ -11,7 +11,7 @@ const Art = (() => {
   const accent = (id, ev) => ev ? ev.look.aura : tints[jobs.indexOf(id)];
   function image(id, ext = 'webp') {
     const img = new Image();
-    const src = 'art/' + id + '.' + ext + '?v=fix1';
+    const src = 'art/' + id + '.' + ext + (id.startsWith('town-') ? '?v=refuge1' : '?v=fix1');
     let retries = 0;
     img.onerror = () => {
       if (window.ART_FILES?.[id] || retries >= 2) return;

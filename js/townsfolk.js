@@ -15,7 +15,7 @@ const Townsfolk = (() => {
         [34,53],[26,51],[19,50],[66,52],[74,50],[82,47]
       ],
       lanes: [[3,24,25,26],[9,27,28,29]],
-      starts: [24,12,16,27,1,5,22,15,8,19], locals: [0,1,2,3,4,6]
+      starts: [24,13,17,27,1,4,22,15,8,19], locals: [0,1,2,3,4,6]
     },
     harbor: {
       points: [
@@ -43,11 +43,13 @@ const Townsfolk = (() => {
         [50,35],[49,42],[51,49],[46,54],[41,60],[44,65],[50,67],[56,65],[59,60],[56,54],
         [51,72.5],[49,78],[42,77],[36,77],[29,77],[22,75],[56,77],[63,77],[70,75],[77,72],
         [45,82],[54,82],[50,87],[51,93]
-      ], locals: [11,5,10,3,8]
+      ], starts: [1,13,17,4,8,22,15,10,19], locals: [11,5,10,3,8]
     }
   };
   const sheets=['town-market','town-quay','town-lane'];
   const height=y=>5.25+y*.034;
+  const lanterns=[2,5,11]; // 夜回り、港の案内人、旅人
+  const cloakEdges=[0,256,490,740,990,1272,1536];
   class Street {
     constructor(key,random=Math.random) {
       const map=maps[key];
@@ -100,7 +102,12 @@ const Townsfolk = (() => {
         const at=this.free(start)?start:this.points.map((_,n)=>n).filter(n=>this.free(n)).sort((a,b)=>dist(a)-dist(b))[0];
         const [x,y]=this.points[at];
         const local=i===this.starts.length-3||i===this.starts.length-1;
-        const id=this.take(local?this.locals:this.common);
+        // 最初の3人には必ず1人、夜道を照らす人を含める。
+        let id;
+        if(this.people.length===2 && lanterns.every(n=>this.common.includes(n))){
+          id=lanterns[Math.floor(this.random()*lanterns.length)];
+          this.common.splice(this.common.indexOf(id),1);
+        }else id=this.take(local?this.locals:this.common);
         this.people.push({slot:i,local,id,at,x,y,to:null,prev:null,left:x>50,back:false,
           wait:this.random()*1.35,pace:3.5+this.random()*1.9,stride:this.random(),age:0});
       });
@@ -197,12 +204,27 @@ const Townsfolk = (() => {
       ctx.save();
       ctx.globalAlpha=calm?1:Math.min(1,p.age*2.5);
       ctx.translate(p.x*unit,p.y*unit);
+      if(p.local?p.id===4:lanterns.includes(p.id)){
+        // 提灯を持つ人の足元だけに淡い光が落ちる。
+        ctx.save();
+        ctx.scale(1,.44);
+        const spill=ctx.createRadialGradient(0,0,0,0,0,size*.76);
+        spill.addColorStop(0,'rgba(255,191,89,.52)');
+        spill.addColorStop(1,'rgba(255,145,44,0)');
+        ctx.fillStyle=spill;
+        ctx.fillRect(-size,-size,2*size,2*size);
+        ctx.restore();
+      }
       ctx.fillStyle='rgba(9,6,20,.49)';
       ctx.beginPath();ctx.ellipse(0,0,size*.29,size*.08,0,0,Math.PI*2);ctx.fill();
       if(p.left)ctx.scale(-1,1);
       const lift=walk ? .026*Math.sin(p.stride*2*Math.PI)**2 : 0;
       const center=p.local ? .50 : p.back ? .48 : .55;
-      ctx.drawImage(img,col*w,row*h,w,h,-size*center,-size*(.96+lift),size,size);
+      // 職人の最下段は騎士のマントが左へなびく。隣の人物を拾わない余白で区切る。
+      const edges=p.local && row===3 ? cloakEdges : null;
+      const start=edges?edges[col]:col*w;
+      const width=edges?edges[col+1]-start:w;
+      ctx.drawImage(img,start,row*h,width,h,-size*center*width/w,-size*(.96+lift),size*width/w,size);
       ctx.restore();
     }
   }

@@ -1693,44 +1693,51 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #townMap {
   position:relative; width:100%; aspect-ratio:1; isolation:isolate; overflow:hidden;
   font:700 clamp(12px,3.5vw,16px)/1.3 var(--sans);
-  background:#0a1726 url('art/town-ruins.webp') center/cover;
+  background:#081a2d center 27%/cover;
 }
-#townLayers,#townLayers i { position:absolute; inset:0; pointer-events:none; }
-#townLayers i { background:url('art/town.webp') center/cover; opacity:0; }
-#townLayers .lit { opacity:1; filter:brightness(var(--light,1)); }
-#site-clock { clip-path:polygon(37% 0,68% 0,70% 32%,66% 37%,53% 40%,44% 39%,37% 35%,33% 32%,34% 25%,37% 24%); }
-#site-inn { clip-path:polygon(0 18%,32% 18%,33% 32%,38% 36%,42% 46%,41% 51%,34% 53%,23% 54%,9% 52%,0 50%); }
-#site-stars { clip-path:polygon(70% 15%,100% 15%,100% 49%,84% 50%,70% 51%,62% 49%,62% 39%,68% 34%); }
-#site-smith { clip-path:polygon(0 50%,9% 52%,23% 54%,34% 53%,42% 57%,47% 68%,43% 85%,10% 88%,0 80%); }
-#site-market { clip-path:polygon(56% 66%,66% 55%,79% 51%,100% 51%,100% 85%,60% 85%); }
-#site-fountain { clip-path:ellipse(10% 8% at 50% 53%); }
-#townMap.celebrate #townLayers i { clip-path:none; filter:none; }
-#townMap.celebrate #townLayers i:not(:last-child) { display:none; }
-#townMap[data-district=harbor] { --scenery:url('art/town-harbor.webp'); }
-#townMap[data-district=fortress] { --scenery:url('art/town-fortress.webp'); }
-#townMap[data-district=palace] { --scenery:url('art/town-palace.webp'); }
-#townMap[data-district=legend] { --scenery:url('art/town-legend.webp'); }
-/* 新地区は港の灯台など、開設した場所から明かりと色が戻る。 */
-#townMap[data-district]:not([data-district=square]) { background-image:var(--scenery); }
-#townMap:not([data-district=square]) #townLayers { background:var(--scenery) center/cover; }
-#townMap:not([data-district=square]) #townLayers i {
-  background:var(--scenery) center/cover; opacity:1; filter:saturate(.2) brightness(.46);
-  mask-image:radial-gradient(ellipse 31% 29% at var(--place),#000 59%,transparent);
-}
-#townMap:not([data-district=square]) #townLayers i.lit { filter:brightness(var(--light)); }
-#townMap:not([data-district=square]) #townLayers i:first-child { --place:50% 20%; }
-#townMap:not([data-district=square]) #townLayers i:nth-child(2) { --place:20% 60%; }
-#townMap:not([data-district=square]) #townLayers i:last-child { --place:80% 60%; }
-#townMap.celebrate:not([data-district=square]) #townLayers { display:none; }
-#townWalkers {
-  position:absolute; left:0; top:27%; width:100%; height:auto; transform:translateY(-27%);
+/* 背景、敷地、歩行の原点をそろえ、縦に狭い端末でも一緒にトリミングする。 */
+#townLayers,#townWalkers,#townLights {
+  position:absolute; left:0; top:27%; width:100%; height:auto; aspect-ratio:1; transform:translateY(-27%);
   pointer-events:none;
 }
-#townLights { display:none; position:absolute; inset:0; pointer-events:none; }
+#townLayers i,.town-route i em {
+  position:absolute; inset:0; background:center/cover no-repeat;
+  -webkit-mask:var(--plot) center/100% 100% no-repeat;
+  mask:var(--plot) center/100% 100% no-repeat;
+}
+#townLayers i[data-level="0"] { display:none; }
+#townLayers i[data-level="1"],#townLayers i[data-level="3"] { filter:brightness(.86) saturate(.86); }
+#townLayers i::before {
+  content:""; position:absolute; inset:0; opacity:0;
+  background:radial-gradient(ellipse 13% 9% at var(--entrance),#ffad4552,transparent);
+}
+#townLayers i:is([data-level="2"],[data-level="4"],[data-level="5"])::before { opacity:1; }
+#townLayers i[data-level="5"]::after {
+  content:""; position:absolute; left:var(--glint-x); top:var(--glint-y);
+  transform:translate(-50%,-50%); width:6%; aspect-ratio:1; opacity:.8;
+  background:radial-gradient(ellipse 7% 50%,#fffcec,transparent),
+    radial-gradient(ellipse 50% 7%,#fffcec,transparent),radial-gradient(closest-side,#ffeccdbf,transparent);
+}
+#townLights { display:none; }
 #townMap.celebrate #townLights { display:block; }
 #townLights i {
-  position:absolute; width:4px; height:6px; border-radius:2px 2px 4px 4px; opacity:.85;
-  background:#fffac1; box-shadow:0 0 4px 2px #ffb441,0 0 12px 5px #ff862b7a;
+  position:absolute; left:var(--fly-x); top:var(--fly-y); width:3px; height:3px; border-radius:50%; opacity:.48;
+  background:#fffac1; box-shadow:0 0 3px 1px #ffbe5b,0 0 8px 3px #ff862b6b;
+}
+#townMap[data-district=harbor] #townLights i:nth-child(odd),
+#townMap[data-district=fortress] #townLights i {
+  background:#edffff; box-shadow:0 0 4px #64deff;
+}
+#townMap[data-district=palace] #townLights i {
+  width:5px; border-radius:70% 0 70% 0; background:#ec7892; box-shadow:0 0 4px #b0194e;
+}
+#townMap[data-district=legend] #townLights i:nth-child(-n+12) {
+  left:var(--branch-x); top:var(--branch-y); width:1.25%; height:auto; aspect-ratio:1;
+  opacity:.95; box-shadow:0 0 3px 1px #ffca65,0 0 10px 3px #ffb54590;
+}
+#townMap[data-district=legend] #townLights i:nth-child(-n+12)::before {
+  content:""; position:absolute; bottom:50%; left:50%; width:1px; height:300%;
+  background:linear-gradient(transparent,#fff4b9);
 }
 #townPins button {
   position:absolute; z-index:2; transform:translate(-50%,-72%); display:flex; align-items:end;
@@ -1759,7 +1766,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #townView[aria-pressed=true] { opacity:.84; }
 .town-face {
   flex:none; display:block; width:clamp(52px,15vw,72px); aspect-ratio:1;
-  background:#091027 url('art/town-people.webp') 0 0/300% 400%;
+  background:#091027 url('art/town-people.webp?v=refuge1') 0 0/300% 400%;
   border-radius:50%; box-shadow:0 0 0 1px #fad386,0 2px 7px #000c;
 }
 #townPins .town-face { position:relative; width:clamp(28px,8vw,36px); margin-right:-5px; }
@@ -1820,7 +1827,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   color:var(--pale); background:#0b1929; touch-action:pan-y;
 }
 .town-route[aria-current] { border-color:#f4c26c; background:#233442; }
-.town-route i { flex:none; display:grid; place-items:center; width:52px; aspect-ratio:1; background:#182b40 center/cover; border-radius:6px; }
+.town-route i { flex:none; position:relative; overflow:hidden; display:grid; place-items:center; width:52px; aspect-ratio:1; background:#182b40 center/cover; border-radius:6px; }
 .town-route span { flex:1; font-size:.9em; }
 .town-route b { color:var(--pale); font-size:1.08em; }
 #townSheetBody .town-route:disabled :is(span,b,i) { color:#98adbf; }
@@ -1832,9 +1839,23 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 .town-actions button { flex:1; padding-inline:5px; font:700 14px var(--sans); }
 #townPay { flex:1.8; }
 @media (prefers-reduced-motion:no-preference) {
-  #townLayers i { transition:opacity .85s,filter .65s; }
+  #townLayers i { transition:filter .65s; }
+  #townLayers i::before { transition:opacity .65s; }
+  #townLayers i[data-level="5"]::after { animation:town-glint 5s ease-in-out var(--offset) infinite; }
   #townFlare.shine { animation:town-light 1.2s ease-out; }
   #townMap.celebrate #townLights i { animation:town-lights var(--rise) linear infinite var(--delay); }
+  #townMap:is([data-district=fortress],[data-district=palace]).celebrate #townLights i { animation-direction:reverse; }
+  #townMap[data-district=legend].celebrate #townLights i:nth-child(-n+12) {
+    animation:town-star 3.6s ease-in-out var(--delay) infinite;
+  }
+}
+@keyframes town-star {
+  0%,100% { opacity:.55; transform:scale(.76); }
+  50% { opacity:1; transform:scale(1.06); }
+}
+@keyframes town-glint {
+  0%,70%,100% { opacity:.18; transform:translate(-50%,-50%) scale(.65); }
+  85% { opacity:1; transform:translate(-50%,-50%) scale(1.15); }
 }
 @keyframes town-light {
   from { opacity:0;transform:translate(-50%,-50%) scale(.3); }
@@ -1852,8 +1873,6 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
     aspect-ratio:1.24;
     background-position:50% 27%;
   }
-  #townMap:not([data-district=square]):not(.plain) #townLayers,
-  #townMap:not([data-district=square]):not(.plain) #townLayers i { background-position:50% 27%; }
   #townMap:not([data-district=square]) #townPins button:not(:first-child) { margin-top:4%; }
   .town-strip { padding:0 11px 4px; margin-top:-43px; gap:2px; }
   #townDetail { padding:6px 12px 2px; }
