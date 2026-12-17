@@ -192,7 +192,8 @@ const Journey = (() => {
   }
   function payout(f,n) {
     const base=30+Math.min(75,f)+(f%5===0?50:0);
-    return Math.round(base*(1+n*.035));
+    const coins=Math.round(base*(1+n*.035));
+    return Town.blessing.active?Math.round(coins*(100+Town.blessing.gold)/100):coins;
   }
   function prize(f,n) { return n ? 80+10*n : 150+f*3; }
   function reward(boss) {
@@ -268,6 +269,7 @@ const Journey = (() => {
       const pay=Array.from({length:5},(_,i)=>payout(f+i,n)).reduce((a,b)=>a+b,0);
       $('trialHint').textContent+='　5戦で '+amount(pay)+(bonus?' ＋ 初回 '+amount(prize(f+4,n)):'');
     }
+    if(Town.blessing.active)$('trialHint').textContent+='　'+Town.blessing.name+'で突破G +'+Town.blessing.gold+'%'+(f<=end?'（反映済み）':'');
     $('applyRoute').textContent=n?'W'+f+'〜'+(f+4)+'の試練を設定':planned?'試練を解除して通常攻略へ':'地図を閉じる';
   }
   function openMap(){

@@ -111,7 +111,8 @@ const Relics = (() => {
   // W1で0.001%、W100で0.00298%。無限でも上がり続け、0.00498%に近づく。
   function chance(wave) {
     const extra=Math.max(0,wave-100);
-    return (49+Math.min(100,wave)+100*extra/(100+extra))/5e6;
+    const base=(49+Math.min(100,wave)+100*extra/(100+extra))/5e6;
+    return Town.blessing.active?base*Town.blessing.relic:base;
   }
   function acquire(save,id,wave=0) {
     if(!Number.isInteger(id)||id<0||id>=total)throw new RangeError('秘宝番号が不正です');
@@ -205,7 +206,7 @@ const Relics = (() => {
       ${power?`<strong class="relic-power">${power[0]}</strong>`:''}
       <p>${record?story:hint}</p>
       <div class="relic-record">${record?(record.wave?'初入手 W'+record.wave:'交換で初入手')+'　所持 '+record.owned+' 個　累計 '+record.n+' 個':'全ウェーブで入手可能'}</div>
-      <div class="relic-chance">W${stage} でこの秘宝が落ちる確率<br>敵1体につき約 1 / ${Math.round(1/perItem).toLocaleString('ja-JP')}</div>`;
+      <div class="relic-chance">W${stage} でこの秘宝が落ちる確率<br>敵1体につき約 1 / ${Math.round(1/perItem).toLocaleString('ja-JP')}${Town.blessing.active?'<br>'+Town.blessing.name+' ×'+Town.blessing.relic+' 反映済み':''}</div>`;
     $('relicIndex').textContent=power?(id+1-normalTotal)+' / '+(total-normalTotal):(id+1)+' / '+normalTotal;
     if(!viewer.open)viewer.showModal();
     viewer.scrollTop=0;
@@ -224,6 +225,8 @@ const Relics = (() => {
       `<li class="${owned>i?'earned':i===owned?'next':''}"><span>${owned>i?'✓ ':i===owned?'次 ':''}${i+1}種</span>${label}</li>`).join('');
     const stage=wave();
     $('relicRate').textContent='W'+stage+'　敵1体あたり '+rate(chance(stage));
+    $('relicExamples').textContent=(Town.blessing.active?Town.blessing.name+'（'+Town.blessing.relic+'倍）反映済み。':'')+
+      'ドロップ率はW1で'+rate(chance(1))+'、W100で'+rate(chance(100))+'。無限でも上昇します。';
     $('relicGrid').classList.toggle('mystic',mystic);
     $('relicGrid').innerHTML=sets.map(([name,color],j)=>{
       const start=j*6;

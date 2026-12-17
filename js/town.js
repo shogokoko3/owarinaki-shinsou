@@ -80,6 +80,22 @@ const Town = (() => {
   const opened=()=>buildings.filter(level).length;
   const saleBonus=()=>complete(districts[0])?20:opened()===buildings.length?10:0;
   const capacity=()=>BAG_MAX+SAVE.town.market;
+  // 人口と祝福は施設のレベルから求める。旧セーブも再購入や受取操作は不要。
+  const population=()=>sites.reduce((sum,b)=>sum+level(b),0);
+  const blessing={
+    get active(){return sites.every(b=>level(b)===max);},
+    name:'星冠の祝福', relic:1.5, gold:20
+  };
+  const blessingText='秘宝ドロップ率 '+blessing.relic+'倍　突破G +'+blessing.gold+'%';
+  function blessingPanel() {
+    const active=blessing.active;
+    return '<section class="town-blessing'+(active?' active':'')+'">'+
+      '<strong>✦　'+blessing.name+'　✦</strong><small>'+
+      (active?'全職業で発動中':'全17施設をLv.5にすると発動')+'</small>'+
+      '<b>通常・神秘の秘宝ドロップ率 <em>×'+blessing.relic+'</em></b>'+
+      '<b>ウェーブ突破ゴールド <em>+'+blessing.gold+'%</em></b>'+
+      '<small>初回ボーナスと装備換金は対象外</small></section>';
+  }
   function load(save) {
     // 進行フラグを別に保存せず、直前の地区が完成している場合だけ次の施設を読み込む。
     const old=save.town;
@@ -102,6 +118,7 @@ const Town = (() => {
     const active=sites.filter(level).map(b=>b.effect+' '+value(b,level(b)));
     if(!active.length)return '';
     if(saleBonus())active.push('装備換金 +'+saleBonus()+'%');
+    if(blessing.active)active.unshift(blessing.name+'　'+blessingText);
     return '<details class="fold"><summary>街の復興・発展効果</summary><p class="train-effects">'+active.join(' ・ ')+'</p></details>';
   }
   function restore(id,expected) {
@@ -126,6 +143,56 @@ const Town = (() => {
     if(saleBonus())return '噴水が復活！　装備の換金額 +10%。広場の全施設Lv.5で +20%に。';
     return '広場の全5施設を開くと噴水が復活し、装備の換金額が10%増えます。';
   }
+
+  // 先頭は各施設の帰還者。続く通行人は改修が進むにつれて増える。
+  // [歩行絵の番号, 始点x, 始点y, 終点x, 終点y] は原画に対する足元の百分率。
+  const streets={
+    square:[
+      [0,35,52,41,53],[1,39,81,45,81],[2,55,82,61,82],[3,59,52,66,51],[4,48,44,52,48],
+      [8,39,59,46,61],[6,54,61,61,59],[10,47,68,51,74],[7,46,86,48,90],[9,52,90,54,85]
+    ],
+    harbor:[
+      [5,46,49,53,50],[2,35,70,44,69],[6,56,70,65,74],
+      [8,43,57,49,56],[0,48,64,54,64],[4,11,43,22,40],[9,44,78,48,84],[10,52,83,55,78],[3,52,55,58,54]
+    ],
+    fortress:[
+      [7,45,48,54,48],[8,38,73,45,69],[1,55,70,62,74],
+      [10,38,54,43,57],[4,56,57,61,54],[2,45,80,48,84],[6,52,84,55,80],[5,48,68,51,72],[0,47,35,53,35]
+    ],
+    palace:[
+      [10,44,46,55,46],[3,32,82,43,79],[9,57,79,67,82],
+      [11,46,62,53,65],[6,36,55,41,59],[2,57,59,62,54],[8,46,73,53,75],[0,45,86,48,89],[7,52,89,56,85]
+    ],
+    legend:[
+      [11,46,51,53,52],[10,35,77,43,70],[5,57,70,65,77],
+      [3,42,57,46,59],[8,46,65,54,65],[9,54,59,58,57],[7,45,81,48,77],[6,52,77,55,81],[2,48,89,52,86]
+    ]
+  };
+  function populate(d) {
+    const street=$('townWalkers'), key=d.map||'square';
+    const routes=streets[key], open=d.sites.filter(level).length;
+    const extras=Math.floor((total(d)-open)*(routes.length-d.sites.length)/(d.sites.length*(max-1)));
+    // 押すたびに歩行が先頭に戻らないよう、既にいる住民はそのままにする。
+    if(street.dataset.place!==key){
+      street.replaceChildren();
+      street.dataset.place=key;
+    }
+    routes.forEach(([sprite,x,y,toX,toY],i)=>{
+      const present=i<d.sites.length?level(d.sites[i])>0:i<d.sites.length+extras;
+      const old=street.querySelector('[data-path="'+i+'"]');
+      if(!present){old?.remove();return;}
+      if(old)return;
+      const walker=document.createElement('span'), size=5.2+y*.034;
+      walker.dataset.path=i;
+      const dx=(toX-x)*100/size,dy=(toY-y)*100/size;
+      const cycle=5+(i%4)*.6;
+      walker.style.cssText='left:'+x+'%;top:'+y+'%;width:'+size+'%;z-index:'+y+
+        ';--walk:translate('+dx+'%,'+dy+'%);--cycle:'+cycle+'s;--offset:'+(-cycle*((i*7)%11)/11)+'s;'+
+        '--frame:'+(sprite%3*40)+'%;--row:'+(Math.floor(sprite/3)*100/3)+'%';
+      walker.innerHTML='<i></i>';
+      street.append(walker);
+    });
+  }
   function refresh() {
     if(!$('town')?.open)return;
     const b=selected,d=district(),n=level(b),fee=cost(b),done=n===max,finished=complete(d);
@@ -139,6 +206,8 @@ const Town = (() => {
       layer.style.setProperty('--light',String(.84+lv*.04));
     }
     $('townMap').classList.toggle('celebrate',finished);
+    $('townPopulation').textContent='総人口 '+population()+'人';
+    populate(d);
     if(!d.map)$('site-fountain').classList.toggle('lit',saleBonus()>0);
     $('townTitle').textContent=d.title;
     $('townDistrict').textContent=d.name;
@@ -161,7 +230,7 @@ const Town = (() => {
   }
   function focusSite(b) {
     selected=b;
-    $('townNews').textContent='';
+    $('townNews').textContent=blessing.active?blessing.name+'　'+blessingText:'';
     refresh();
   }
   function view(plain) {
@@ -193,7 +262,7 @@ const Town = (() => {
     $('townLayers').innerHTML=layers.map(b=>'<i id="site-'+b.id+'"></i>').join('');
     $('town').querySelector('.town-body').scrollTop=0;
     focusSite(d.sites.find(b=>!level(b))||d.sites.find(b=>level(b)<max)||d.sites[0]);
-    if(complete(d))$('townNews').textContent=d.ending;
+    if(complete(d) && !blessing.active)$('townNews').textContent=d.ending;
   }
   function sheet(title,html,b=null) {
     quote=b?{id:b.id,lv:level(b)}:null;
@@ -209,7 +278,7 @@ const Town = (() => {
     const rows=districts.filter(d=>d===district()||total(d)).map(d=>
       '<p><strong>'+d.name+'</strong></p>'+d.sites.map(b=>
         '<div><b>'+b.name+' Lv.'+level(b)+'</b><span>'+b.effect+' '+value(b,level(b))+'</span></div>').join('')).join('');
-    sheet('街の効果','<p>次の冒険から全職業に適用されます。</p>'+rows+
+    sheet('街の効果',blessingPanel()+'<p>次の冒険から全職業に適用されます。</p>'+rows+
       '<p><strong>広場の噴水　'+opened()+' / '+buildings.length+' 施設</strong></p><p>'+progressText()+'</p>');
   }
   function atlas() {
@@ -222,7 +291,8 @@ const Town = (() => {
         (unlocked(i)?'›':'')+'</button>';
     });
     sheet('発展地図','<p>地区の全施設をLv.5にすると次の地区へ進めます。</p>'+rows.join('')+
-      '<p>迎えた住民　'+residents.filter(level).length+' / '+residents.length+'</p>');
+      '<p>総人口 '+population()+'人　・　施設の住民 '+residents.filter(level).length+' / '+residents.length+'人</p>'+
+      '<p>施設の開設・改修ごとに住民が1人増えます。</p>'+blessingPanel());
     for(const btn of $('townSheetBody').querySelectorAll('[data-stage]')){
       btn.onclick=()=>{
         $('townSheet').close();
@@ -237,9 +307,9 @@ const Town = (() => {
     sheet(b.role+'　'+b.npc,'<section class="town-speaker">'+portrait(b)+'<b>'+district().name+'・'+b.name+'</b></section>'+log.join(''));
   }
   function finale() {
-    sheet('伝説の都、完成','<p>'+district().ending+'</p><section class="town-album">'+
+    sheet('伝説の都、完成',blessingPanel()+'<p>'+district().ending+'</p><section class="town-album">'+
       residents.map(b=>'<span>'+portrait(b)+b.npc+'</span>').join('')+'</section>'+
-      '<p><strong>全17施設 Lv.5　住民12人</strong></p><p>最初に宿屋に灯した火は、今も雲の上から見えます。発展地図から、いつでも皆に会いに行けます。</p>');
+      '<p><strong>全17施設 Lv.5　総人口 '+population()+'人</strong></p><p>最初に宿屋に灯した火は、今も雲の上から見えます。発展地図から、いつでも皆に会いに行けます。</p>');
   }
   function action() {
     const b=selected,d=district(),n=level(b);
@@ -254,6 +324,7 @@ const Town = (() => {
       sheet(b.name+'　Lv.'+(n+1)+' へ','<p>全職業に永続効果が付きます。工事は必ず成功します。</p>'+
         (!n && b.npc?'<p>'+b.role+'の'+b.npc+'が街に加わります。</p>':'')+
         '<p><strong>'+b.effect+'　'+value(b,n)+' → '+value(b,n+1)+'</strong></p>'+
+        (population()===sites.length*max-1?'<p>この改修で「'+blessing.name+'」が発動します。</p>':'')+
         '<p>所持金　'+gold(SAVE.gold)+' → '+gold(SAVE.gold-cost(b))+'</p>',b);
     }
   }
@@ -266,10 +337,11 @@ const Town = (() => {
     Training.balance();
     if(error){$('townNews').textContent=error;return;}
     const d=district();
-    let news=selected.name+' Lv.'+(lv+1)+'　'+(d.map?'発展度':'復興度')+' +1';
+    let news=selected.name+' Lv.'+(lv+1)+'　住民 +1人';
     if(!lv && selected.npc)news=selected.npc+'が街に加わりました。';
     if(oldBonus!==saleBonus())news=progressText();
     if(complete(d))news=d.map?d.ending:'星灯祭が開幕！　装備の換金額 +20%。港への道が開きました。';
+    if(blessing.active)news=blessing.name+'　'+blessingText;
     $('townNews').textContent=news;
     $('townNews').scrollIntoView({block:'nearest'});
     const flare=$('townFlare');
@@ -279,7 +351,7 @@ const Town = (() => {
     void flare.offsetWidth;
     flare.classList.add('shine');
     sfx('lvl');
-    if(complete(d) && d===districts.at(-1))finale();
+    if(blessing.active)finale();
   }
   function init() {
     for(let i=0;i<18;i++){
@@ -303,5 +375,5 @@ const Town = (() => {
     $('townBuild').onclick=action;
     $('townPay').onclick=buy;
   }
-  return {load,apply,summary,capacity,saleBonus,restore,refresh,init};
+  return {load,apply,summary,capacity,saleBonus,population,blessing,restore,refresh,init};
 })();

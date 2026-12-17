@@ -23,6 +23,8 @@ const invalid=Training.load({town:fixture});
 assert.deepEqual(invalid.town,{inn:0,smith:0,market:0,stars:3,clock:5});
 const old={gold:299,mastery:{},best:{mage:{floor:40}},evos:{},bestiary:{slime:123},training:{all:{hp:2}},autoSalv:-1};
 let SAVE=Training.load(old);
+assert.equal(Town.population(),0);
+assert(!Town.blessing.active);
 assert.equal(Town.capacity(),12);
 assert.equal(Town.saleBonus(),0);
 assert(Town.restore('inn',0));
@@ -47,6 +49,8 @@ for(let n=0;n<5;n++){
     assert(Town.restore(id,n)); // 二重決済
     assert.equal(SAVE.gold,before-base[i]*[1,4,14,45,120][n]);
     SAVE=Training.load(JSON.parse(raw));
+    assert.equal(Town.population(),n*5+i+1);
+    assert(!Town.blessing.active);
     assert.equal(SAVE.town[id],n+1);
     if(n===0&&i<4)assert.equal(Town.saleBonus(),0);
   }
@@ -102,13 +106,26 @@ fail=false;
 assert.equal(SAVE.gold,3203600);
 assert.equal(SAVE.town.beacon,0);
 assert(Town.restore('beacon',1));
+let population=25;
 for(const [i,group] of districts.entries()){
   const start=SAVE.gold;
   for(const id of group.slice().reverse()){
     for(let lv=0;lv<5;lv++){
       if(i<3)assert(Town.restore(districts[i+1][0],0));
       const balance=SAVE.gold;
+      assert(!Town.blessing.active);
+      if(population===84){
+        fail=true;
+        assert(Town.restore(id,lv));
+        fail=false;
+        assert.equal(Town.population(),84);
+        assert(!Town.blessing.active);
+        assert.equal(Journey.payout(100,0),155);
+        assert.equal(Relics.chance(100),.0000298);
+      }
       assert.equal(Town.restore(id,lv),'');
+      assert.equal(Town.population(),++population);
+      assert.equal(Town.blessing.active,population===85);
       assert(SAVE.gold<balance);
       assert(Town.restore(id,lv));
       SAVE=Training.load(JSON.parse(raw));
@@ -137,3 +154,51 @@ for(const c of CLASSES){
 SAVE.training.forge.bond=5;
 assert.equal(Training.bonuses('warrior').bond,.2);
 console.log('City OK: four districts, prerequisites, costs, 60 upgrades and all 12 new bonuses');
+
+// 完成済みの旧セーブでも自動適用。どの施設が最後でも全施設が必要。
+const finished=JSON.parse(raw);
+for(const id of Object.keys(finished.town)){
+  SAVE=Training.load({...finished,town:{...finished.town,[id]:4}});
+  assert(!Town.blessing.active);
+  assert.equal(Journey.payout(1,0),31);
+  assert.equal(Relics.chance(1),.00001);
+}
+SAVE=Training.load(JSON.parse(raw));
+assert.equal(Town.population(),85);
+assert(Town.blessing.active);
+assert(Town.summary().includes('星冠の祝福'));
+for(const c of CLASSES) {
+  newRun(c.id);
+  assert(Town.blessing.active);
+  assert.equal(Town.saleBonus(),20);
+  assert.equal(Journey.reward(false),37);
+  assert.equal(Journey.reward(false),0);
+  S.floor=5;
+  assert.equal(Journey.reward(true),102+165);
+  assert.equal(S.firstPrize,165);
+  assert.equal(S.bounty,37+102+165);
+}
+assert.equal(SAVE.gold,8*(37+102+165));
+assert.equal(Array.from({length:100},(_,i)=>Journey.payout(i+1,0)).reduce((a,b)=>a+b),10470);
+assert.equal(Journey.payout(101,0),126);
+assert.equal(Journey.payout(105,0),186);
+assert.equal(Journey.payout(5,10),138);
+assert.equal(Journey.prize(5,10),180);
+const random=Math.random;
+try {
+  for(const w of [1,100,101,250,1e6]){
+    const base=(49+Math.min(100,w)+100*Math.max(0,w-100)/Math.max(100,w))/5e6;
+    assert.equal(Relics.chance(w),base*1.5);
+    Math.random=()=>base*1.5;
+    assert(!Relics.roll(w));
+    for(const [ticket,id] of [[0,0],[65,35]]){
+      const rolls=[base*1.25,(ticket+.5)/66];
+      Math.random=()=>rolls.shift();
+      assert.equal(Relics.roll(w).id,id);
+    }
+  }
+} finally {Math.random=random;}
+SAVE=Training.load(JSON.parse(raw));
+assert.equal(Relics.chance(100),.0000298*1.5);
+assert.equal(SAVE.relics[35].n,5);
+console.log('Blessing OK: population 0–85, saved completion, trials, infinite rewards and both relic tiers');

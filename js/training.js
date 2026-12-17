@@ -114,8 +114,10 @@ const Training = (() => {
     Town.refresh();
   }
   function result({rows,total},gaveUp) {
+    const crown=Town.blessing.active && S.bounty>0?
+      '<br>'+Town.blessing.name+'　突破G +'+Town.blessing.gold+'% 反映済み':'';
     $('saleTotal').innerHTML=`<h3>獲得合計 <b>+${money(total+S.bounty)}</b></h3>
-      <p>突破 ${money(S.bounty-S.firstPrize)} ・ 初回 ${money(S.firstPrize)}<br>装備の換金 ${money(total)}</p>
+      <p>突破 ${money(S.bounty-S.firstPrize)} ・ 初回 ${money(S.firstPrize)}<br>装備の換金 ${money(total)}${crown}</p>
       <span>所持ゴールド <strong data-balance></strong></span>`;
     const detail=$('saleDetail');
     detail.open=false;
