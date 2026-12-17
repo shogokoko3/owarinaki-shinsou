@@ -68,12 +68,7 @@ const AudioMix = (() => {
   }
   const hidden=()=>away||document.hidden;
   const enabled=key=>!hidden()&&!muted()&&SAVE[key]&&SAVE.levels[key]>0;
-  function syncMusicPrompt(){
-    const button=$('startMusic');
-    if(button)button.hidden=!enabled('music')||!SND.ctx||SND.ctx.state==='running';
-  }
   function refresh(){
-    syncMusicPrompt();
     if(!outputs)return;
     for(const key in outputs){
       const param=outputs[key].gain;
@@ -123,16 +118,20 @@ const AudioMix = (() => {
     try{
       if(!SND.ctx||SND.ctx.state==='closed'){
         SND.ctx=new (window.AudioContext||window.webkitAudioContext)();
-        SND.ctx.onstatechange=syncMusicPrompt;
+        SND.ctx.onstatechange=()=>{
+          if(SND.ctx.state==='running' && !hidden())GameMusic.tick();
+        };
       }
       const c=SND.ctx;
       if(c.state==='suspended'||c.state==='interrupted')c.resume()?.catch(()=>{});
       if(prepareEffects&&enabled('sound'))SND.effects?.prepare?.(c);
     }catch(_){ /* 音声が利用できない場合も戦闘は続く */ }
-    syncMusicPrompt();
   }
   function startHome(){
-    if(enabled('music')&&!audition()&&!$('title').hidden)unlock(false);
+    if(!enabled('music')||audition()||$('title').hidden)return;
+    // 初期化と同時に曲を用意し、再生可能ならそのままループを開始する。
+    unlock(false);
+    GameMusic.tick();
   }
   function pause(){
     away=true;
@@ -151,13 +150,6 @@ const AudioMix = (() => {
     else startHome();
   }
   function arm(){
-    // 自動再生や復帰が保留されたら、再生ボタンを含む最初の操作で再試行。
-    const gesture=()=>{
-      if(!document.hidden && away)resume();
-      if(SND.ctx?.state!=='running')unlock();
-    };
-    for(const type of ['pointerdown','touchend','keydown','click'])
-      document.addEventListener(type,gesture,{capture:true,passive:true});
     addEventListener('pagehide',pause);
     addEventListener('pageshow',()=>{if(away)resume();});
     document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
@@ -269,7 +261,7 @@ const GameMusic = (() => {
     if(mutedByError)return;
     const scene=SceneMusic.current();
     if(SND.ctx.state!=='running'){
-      // タップ待ちの間にホーム曲だけデコードし、再生許可後に同じバッファを使う。
+      // 自動再生が保留された場合もホーム曲の読込を済ませ、許可後に同じ音源を使う。
       if(SND.ctx.state==='suspended'&&scene?.key==='home'&&PIANO_TRACKS[scene.id]
           &&!pending&&!active&&!cache.has(scene.id))request(scene);
       return;

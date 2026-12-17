@@ -26,7 +26,8 @@ async function check(allowed){
       const ready=setInterval(()=>{
         if(document.querySelector('#btnStart:enabled') && typeof SAVE!=='undefined'){
           clearInterval(ready);
-          console.log('title-ready',navigator.userActivation.hasBeenActive);
+          console.log('title-ready',navigator.userActivation.hasBeenActive,
+            [...document.querySelectorAll('#title button')].map(b=>b.id).join(','));
         }
       },40);
       const start=AudioBufferSourceNode.prototype.start;
@@ -44,10 +45,10 @@ async function check(allowed){
       const ready=page.waitForEvent('console',{predicate:m=>m.text().startsWith('title-ready')});
       await page.goto('http://audio.test/'+suffix,{waitUntil:'domcontentloaded'});
       const message=await ready;
-      if(!suffix)assert.equal(message.text(),'title-ready false');
+      assert.equal(message.text(),'title-ready false btnStart');
     }
     async function playing(){
-      await page.waitForFunction(()=>SND.ctx?.state==='running' && loops.length>0 && $('startMusic').hidden);
+      await page.waitForFunction(()=>SND.ctx?.state==='running' && loops.length>0);
       await page.evaluate(()=>{
         window.meter=SND.ctx.createAnalyser();
         AudioMix.output('music').connect(meter);
@@ -61,16 +62,16 @@ async function check(allowed){
     const loopStart=page.waitForEvent('console',{predicate:m=>m.text().startsWith('loop-start')});
     await open();
     if(!allowed){
-      await page.waitForSelector('#startMusic');
       await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('M.mp3')));
       assert(await page.evaluate(()=>SND.ctx.state==='suspended'&&!loops.length));
-      if(shots)await page.screenshot({path:path.join(shots,'bgm-tap.png')});
-      await page.tap('#startMusic');
+      if(shots)await page.screenshot({path:path.join(shots,'bgm-title.png')});
+      await page.tap('#btnStart');
     }
     assert.equal((await loopStart).text(),'loop-start '+!allowed);
     await playing();
-    assert(await page.evaluate(()=>!$('title').hidden && SAVE.homeMusic==='homeM'));
-    await page.tap('#btnStart');
+    assert.equal(await page.evaluate(()=>$('title').hidden),!allowed);
+    assert.equal(await page.evaluate(()=>SAVE.homeMusic),'homeM');
+    if(allowed)await page.tap('#btnStart');
     await page.waitForSelector('#home');
     assert(await page.evaluate(()=>$('title').hidden && $('select').hidden && loops.length===1));
     await page.tap('#btnDungeon');
@@ -98,7 +99,7 @@ async function check(allowed){
         window.dispatchEvent(new Event('pagehide'));
         window.dispatchEvent(new Event('pageshow'));
       });
-      assert(await page.evaluate(()=>!SND.ctx && !loops.length && $('startMusic').hidden &&
+      assert(await page.evaluate(()=>!SND.ctx && !loops.length &&
         ['music','sound','voice'].every(k=>!AudioMix.enabled(k)) &&
         JSON.parse(localStorage.getItem(SAVE_KEY)).muted===false));
       assert.deepEqual(files,[]);
@@ -127,7 +128,7 @@ async function check(allowed){
         await page.evaluate(s=>localStorage.setItem('owarinaki-shinsou-v1',JSON.stringify(s)),save);
         await open();
         await page.waitForTimeout(200);
-        assert(await page.evaluate(()=>!SND.ctx && $('startMusic').hidden && !loops.length));
+        assert(await page.evaluate(()=>!SND.ctx && !loops.length));
         assert.deepEqual(files,[]);
       }
       console.log('Preview, mute, BGM off, volume zero OK');

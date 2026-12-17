@@ -61,7 +61,7 @@ const shots=process.env.BGM_SHOTS;
       });
       await page.goto('http://audio.test/');
       await start();
-      assert(await page.evaluate(()=>!SND.ctx && $('startMusic').hidden));
+      assert(await page.evaluate(()=>!SND.ctx));
       await tap('#btnStart');await check('#home');
       assert(await page.evaluate(()=>$('home').scrollHeight<=$('home').clientHeight));
       assert.deepEqual(await page.locator('.home-menu button:visible').allTextContents().then(a=>a.map(t=>t.trim())),
@@ -139,7 +139,7 @@ const shots=process.env.BGM_SHOTS;
       await audible();
       await page.reload();await start();
       assert(await page.evaluate(()=>SAVE.homeMusic==='homeS' && SAVE.levels.music===43 && SAVE.gold===1234));
-      await page.waitForFunction(()=>SND.ctx?.state==='running' && $('startMusic').hidden);
+      await page.waitForFunction(()=>SND.ctx?.state==='running');
       await page.evaluate(()=>{
         window.meter=SND.ctx.createAnalyser();
         AudioMix.output('music').connect(meter);

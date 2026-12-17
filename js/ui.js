@@ -802,6 +802,8 @@ function init() {
   syncOrientation();
 
   $('btnStart').onclick = $('selBack').onclick = () => {
+    // 自動再生が制限された端末では通常のゲーム開始操作で音声を有効にする。
+    if(SND.ctx?.state!=='running')unlockAudio();
     showScreen('home');
     $('btnDungeon').focus({preventScroll:true});
   };
