@@ -612,7 +612,7 @@ function openPause() {
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
     ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
-  $('pauseEvo').innerHTML = (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
+  $('pauseEvo').innerHTML = TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
   giveUpArm = false; $('btnGiveUp').textContent = '冒険をあきらめる';
   Relics.link($('pauseRelics'));
@@ -772,10 +772,11 @@ function frame(now) {
     if (S.mode === 'play') {
       readInput();
       update(dt);
-      if (S.mode === 'play' && S.pending > 0) openLevelUp();
+      if (S.mode === 'play' && S.pending > 0 && (!S.chest || S.breakT < .15)) openLevelUp();
     } else if (S.mode === 'dead') updateFx(dt);
     if (S.mode !== 'title') draw();
     if (P && S.mode !== 'title' && !$('hud').hidden) updateHUD();
+    TreasureView.frame();
     if ($('town').open && !$('townSheet').open && typeof Townsfolk !== 'undefined') Townsfolk.tick(dt);
     if ($('training').open) paintHero($('trainHero'),selCls,now/1000);
     else if (S.mode === 'title' || $('book').open) Gallery.draw(now / 1000);

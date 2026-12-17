@@ -229,6 +229,7 @@ const Journey = (() => {
     $('gateText').textContent=trial?'5ウェーブを生き抜いた。'+(S.rank===ranks?'この試練の全難度を制覇！':'次の難度に挑戦できます。'):
       '深淵の主を倒し、星環の先へ続く道が開いた。W101からは終わりのない戦いが始まります。';
     $('gatePrize').textContent='突破報酬　+'+amount(S.bounty)+(trial?'　装備 '+Training.estimate():'');
+    if (S.chest?.returnGold) $('gatePrize').textContent+='　帰還時はさらに +'+amount(S.chest.returnGold);
     $('gateNext').hidden=trial&&S.rank===ranks;
     $('gateNext').textContent=trial?'W1から難度 '+(S.rank+1)+' に挑む':'無限モードへ ・ W101';
     $('gateDialog').showModal();
@@ -320,6 +321,11 @@ const Journey = (() => {
     };
     $('gateReturn').onclick=()=>{
       if(S.mode!=='gate')return;
+      if (S.chest?.returnGold) {
+        S.bounty+=S.chest.returnGold;
+        SAVE.gold+=S.chest.returnGold;
+        S.chest.returnGold=0;
+      }
       $('gateDialog').close();S.victory=true;onDeath(false);
     };
   }

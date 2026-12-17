@@ -1894,3 +1894,67 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   #townCount { font-size:11px; }
   #townStars { letter-spacing:1px; }
 }
+
+/* 撃破の余韻を現行の休憩時間に重ねる。装備・停止・移動は操作可能。 */
+#treasure {
+  position:absolute; inset:0; pointer-events:none; z-index:6; isolation:isolate;
+  font:700 15px/1.45 var(--sans); text-align:center; color:#fff3d9;
+}
+#hud[hidden] ~ #treasure,#treasure:not([hidden]) ~ #toasts { visibility:hidden; }
+#hud:has(+ #treasure:not([hidden])) :is(#banner,#moveHint,#allyHUD,#subIcons,.wave-status,#btnSkill) { visibility:hidden; }
+#treasure::before {
+  content:""; position:absolute; inset:0; opacity:var(--veil); background:
+    radial-gradient(ellipse at 50% 46%,#21153f33,transparent 55%),
+    linear-gradient(#03081766,#050917f2 18%,#060c18f7 62%,#07131ff5 82%,#03081899);
+}
+#treasure canvas { position:absolute; inset:0; width:100%; height:100%; }
+.chest-stage { position:absolute; left:50%; top:50%; width:380px; margin-left:-190px; transform:scale(var(--zoom)); }
+.chest-head { position:absolute; top:-225px; width:100%; filter:drop-shadow(0 3px 3px #080616); }
+.chest-head span {
+  display:flex; align-items:center; justify-content:center; gap:10px; color:#ffe4a7;
+  font-size:15px; letter-spacing:.1em; text-shadow:0 2px 4px #000;
+}
+.chest-head span::before,.chest-head span::after {
+  content:""; width:57px; height:8px; background:linear-gradient(90deg,transparent,#ffd686);
+  clip-path:polygon(0 45%,85% 35%,92% 0,100% 50%,92% 100%,85% 65%,0 55%);
+}
+.chest-head span::after { transform:scaleX(-1); }
+.chest-head strong {
+  display:block; font:900 39px/1.45 var(--mincho); padding-left:.12em; letter-spacing:.12em;
+  color:#fff5cc; background:linear-gradient(#fff8d0 12%,#fffde9 41%,#ffce64 63%,#ffecb3 79%,#e9a03c 90%);
+  background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 2px #7b3622) drop-shadow(0 0 12px #ffe0aa4a);
+}
+#treasure[data-tier="2"] .chest-head strong { font-size:46px; line-height:1.24; }
+.chest-result { position:absolute; top:66px; width:100%; }
+.chest-loot { display:flex; justify-content:center; gap:7px; margin-bottom:15px; }
+.chest-item {
+  display:grid; place-items:center; width:62px; height:76px; padding:2px 0 3px; position:relative;
+  background:linear-gradient(#121426a1,#0c0c1c 89%),var(--rar);
+  border:1.5px solid var(--rar); border-radius:9px;
+  box-shadow:0 4px 12px #08071a,0 0 10px color-mix(in srgb,var(--rar) 48%,transparent),inset 0 0 0 2px #0706159c;
+}
+.chest-item .gear-art { width:49px; height:49px; filter:drop-shadow(0 3px 2px #000a); }
+.chest-item b { color:color-mix(in srgb,var(--rar) 75%,white); font-size:11.5px; line-height:16px; }
+.chest-item small {
+  position:absolute; right:-3px; top:-6px; padding:2px 4px; border:1px solid #8195ac;
+  border-radius:5px; font:700 11px/1 var(--sans); background:#0d1b2a; color:#d6e3ed;
+}
+.chest-bonus {
+  margin:0 auto; width:96%; padding:8px 2px 9px; background:
+    linear-gradient(90deg,transparent,#d5ab66,transparent) top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,#d5ab66,transparent) bottom/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,#0d1829ee 16%,#191728ee 50%,#0d1829ee 84%,transparent);
+}
+.chest-bonus b { display:block; font:800 19px/1.5 var(--mincho); color:#ffe5a1; }
+.chest-bonus span { display:block; font-size:14px; color:#e0e4f2; }
+.chest-sum { margin-top:10px; color:#ffdf9a; text-shadow:0 2px 5px #000; }
+.chest-sum span { color:#99ebc5; }
+.chest-secret { position:absolute; width:100%; }
+.chest-secret .relic-art {
+  position:absolute; top:-139px; left:95px; width:190px; height:190px;
+  mask-image:radial-gradient(circle closest-side,black 75%,transparent 100%);
+}
+.chest-secret .chest-bonus { position:absolute; top:89px; left:2%; padding-block:16px; }
+.chest-secret .chest-bonus b { font-size:27px; }
+.chest-secret .chest-bonus span { font-size:16px; }

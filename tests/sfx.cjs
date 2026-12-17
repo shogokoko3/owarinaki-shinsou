@@ -3,7 +3,7 @@
 const {OfflineAudioContext}=require('node-web-audio-api');
 const fs=require('node:fs'),path=require('node:path');
 const assert=require('node:assert/strict');
-const src=['data','sfx'].map(f=>fs.readFileSync(path.join(__dirname,'../js/'+f+'.js'),'utf8')).join('\n');
+const src=['data','music','sfx'].map(f=>fs.readFileSync(path.join(__dirname,'../js/'+f+'.js'),'utf8')).join('\n');
 const files=new Map();
 async function fetchLocal(url){
   const name=url.split('?')[0];
@@ -49,6 +49,8 @@ async function inspect(){
   const effects=[...attacks,...DT_KEYS.map(v=>['hit',v]),
     ...CLASSES.map(c=>['skill',c.skill.id]),...Object.keys(ENEMIES).map(id=>['kill',id])];
   effects.push(...Array.from({length:20},(_,i)=>['ambient',i]),['rare',2],['rare',4]);
+  for(const tier of [0,1,2])effects.push(['lock',tier],['treasure',tier]);
+  effects.push(['unseal',0],['unseal',1]);
   for(const name of 'critical kill hurt item equip salvage heal seal lvl evolve wave clear boss warning rage defeatBoss dead'.split(' '))effects.push([name]);
   const db=v=>20*Math.log10(v);
   const signal=buffer=>{

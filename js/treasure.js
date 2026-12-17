@@ -1,0 +1,124 @@
+'use strict';
+// ボスの力は1枠。無限で再登場する最初の12体にも力を持たせる。
+const Treasure = (() => {
+  const powers = {
+    warden5:  ['千瞳の光線','最寄りの敵を貫く聖光','beam','holy',3.2],
+    warden6:  ['翠毒の牙','命中した敵を2秒間、毒で蝕む','venom','dark'],
+    warden7:  ['砂塵の震脚','足元から衝撃波で押し返す','quake','blunt',3.8],
+    warden8:  ['獅子の炎冠','敵が集まる場所に火柱を立てる','pillar','fire',3.6],
+    warden9:  ['水鏡の鱗','20%で攻撃を防ぎ、氷で反撃','mirror','ice'],
+    warden10: ['禁書の一節','闇の光線で敵を貫く','beam','dark',2.8],
+    warden11: ['紫電の翼','最大6体へ連鎖する雷','chain','thunder',3.4],
+    warden12: ['黒鉄の鎖','重力で敵を一か所に集める','gravity','blunt',3.5],
+    warden13: ['月蝕の環','周囲を闇の輪で薙ぎ払う','ring','dark',3.2],
+    warden14: ['白骨の砲列','貫通する三連砲撃','fan','pierce',3.6],
+    warden15: ['戦灰の陣','炎の輪で包囲を破る','ring','fire',3.5],
+    warden16: ['極光の輪','氷の輪で周囲の敵を遅くする','ring','ice',3.4],
+    warden17: ['星喰い','敵の集団に闇の柱を落とす','pillar','dark',3],
+    warden18: ['天秤の裁き','三方向に裁きの光を放つ','fan','holy',3.2],
+    warden19: ['虚無の渦','周囲の敵を闇に引き寄せる','gravity','dark',3],
+    warden20: ['深淵の双星','聖光と闇の波で同時攻撃','duality','holy',3.5],
+    skelking: ['骸の槍','骨の槍で敵を貫く','beam','pierce',2.6],
+    slimequeen:['沼の雫','命中した敵を2秒間、毒で蝕む','venom','dark'],
+    goblinking:['略奪の刃','三方向に刃を飛ばす','fan','slash',3.1],
+    flamebeast:['業火の爪','敵の集団に火柱を落とす','pillar','fire',3.3],
+    colossus: ['岩窟崩し','足元から衝撃波で押し返す','quake','blunt',3.2],
+    frostwyrm:['氷晶の息吹','貫通する氷の息で減速','beam','ice',2.9],
+    abysseye: ['深淵の視線','闇の光線で敵を貫く','beam','dark',2.7],
+    thunderbird:['雷鳴の羽','最大6体へ連鎖する雷','chain','thunder',3.2],
+    deathknight:['亡騎の大剣','周囲を斬撃の輪で薙ぎ払う','ring','slash',3],
+    demonlord:['魔界の門','敵を闇の渦に引き寄せる','gravity','dark',3.1],
+    hydra:    ['大蛇の毒牙','命中した敵を2秒間、毒で蝕む','venom','dark'],
+    fallen:   ['堕天の翼','聖光と闇の波で同時攻撃','duality','holy',3.8],
+  };
+  function gift(id, floor) {
+    const [name,desc,kind,ty,period] = powers[id];
+    return {name,desc,kind,ty,period,cd:.65,until:floor+5};
+  }
+  const grade = r => r < .03 ? 2 : r < .20 ? 1 : 0;
+  const minimum = [[3,2],[4,3,2],[4,4,3,3,2]];
+  function open(boss) {
+    // 抽選と付与は撃破時に完結。表示・音の再開時に再抽選しない。
+    const floor=S.floor, tier=grade(Math.random());
+    const sub=floor===5 && P.evo && pick(P.subs.filter(s=>s.lv<SUB_LV_MAX));
+    if (sub) addSub(sub.id);
+    // 試練の最終戦はその場で冒険が終わるので、次の区域の力は得意武器に置き換える。
+    const carry=floor>=25 && !S.rank;
+    const favored=tier===2 || (!carry && !sub);
+    const loot=minimum[tier].map((min,i)=>{
+      const ty=i===0 && favored ? pick(P.cls.aff) : null;
+      const slot=ty ? 'weapon' : pick(['weapon','weapon','armor','acc']);
+      const item=makeItem(slot,floor,rollRarity(min),P.cls,ty);
+      return {item};
+    });
+    // かばんの空きが少ないときは高品質の品から収納する。
+    loot.sort((a,b)=>b.item.rar-a.item.rar);
+    for (const row of loot) row.salvage=gotItem(row.item,true);
+    P.hp=Math.min(P.st.maxHp,P.hp+Math.round(P.st.maxHp*.5));
+    const relic=Relics.roll(floor,true);
+    S.gift=carry ? gift(boss.id,floor) : null;
+    const returnGold=floor===Descent.end && !S.rank ? Training.salePrice({rar:3,fl:floor}) : 0;
+    const bonus=sub ? SUBS[sub.id].name+'  Lv.'+(sub.lv-1)+' → '+sub.lv :
+      S.gift ? S.gift.name+'　W'+(floor+1)+'〜'+S.gift.until : '得意属性の武器　'+loot.find(r=>r.item.dtype && isAff(r.item.dtype)).item.name;
+    S.lastChest=S.chest={floor,tier,loot,relic,bonus,returnGold,boss:boss.def.name,x:boss.x,y:boss.y};
+  }
+  function beam(a,ty,dmg) {
+    const x=P.x+Math.cos(a)*650, y=P.y+Math.sin(a)*650;
+    S.fx.push({k:'line',x:P.x,y:P.y,x2:x,y2:y,w:15,c:DT[ty].c,t:0,dur:.36});
+    for (const e of S.enemies) {
+      if (!e.dead && segDist(P.x,P.y,x,y,e.x,e.y)<e.r+10) hitEnemy(e,dmg,ty);
+    }
+  }
+  function ring(ty,dmg) {
+    S.zones.push({k:'ring',x:P.x,y:P.y,r:0,R:186*areaM(),life:.45,dmg,ty,hit:new Set()});
+  }
+  function crowd() {
+    const near=enemiesInView();
+    let center, best=0;
+    for (const e of near) {
+      let count=0;
+      for (const other of near) if (d2(e.x,e.y,other.x,other.y)<95**2) count++;
+      if (count>best) { center=e; best=count; }
+    }
+    return center;
+  }
+  function tick(dt) {
+    const g=S.gift;
+    if (!g.period || (g.cd-=dt)>0) return;
+    const {kind,ty}=g, dmg=W().dmg;
+    const e=kind==='pillar'||kind==='gravity' ? crowd() : nearest(P.x,P.y,490);
+    if (!e) { g.cd=.22; return; }
+    g.cd=g.period;
+    const a=Math.atan2(e.y-P.y,e.x-P.x);
+    switch (kind) {
+      case 'beam': beam(a,ty,dmg*1.6); break;
+      case 'fan':
+        for (const offset of [-.44,0,.44]) beam(a+offset,ty,dmg*.9);
+        break;
+      case 'duality': beam(a,'holy',dmg*1.65); ring('dark',dmg*1.3); break;
+      case 'ring': ring(ty,dmg*1.25); break;
+      case 'quake': explodeAt(P.x,P.y,168*areaM(),dmg*1.45,ty,{kb:320,fx:'quake'}); break;
+      case 'pillar': explodeAt(e.x,e.y,95*areaM(),dmg*1.65,ty,{kb:40,fx:'pillar'}); break;
+      case 'gravity':
+        for (const foe of S.enemies) {
+          if (foe.dead || d2(foe.x,foe.y,e.x,e.y)>155**2) continue;
+          foe.kx+=(e.x-foe.x)*6*foe.kbRes;
+          foe.ky+=(e.y-foe.y)*6*foe.kbRes;
+        }
+        explodeAt(e.x,e.y,155,dmg,ty,{kb:0});
+        break;
+      case 'chain': {
+        const pts=[[P.x,P.y]], hit=new Set();
+        let target=e;
+        while (target && hit.size<6) {
+          hit.add(target); pts.push([target.x,target.y]);
+          hitEnemy(target,dmg*1.15,ty);
+          target=nearest(target.x,target.y,178,hit);
+        }
+        S.fx.push({k:'bolt',pts,t:0,dur:.42});
+        break;
+      }
+    }
+  }
+  return {open,tick,grade};
+})();

@@ -1,5 +1,5 @@
 'use strict';
-// 音の素材と加工は tools/render_dungeon.py。戦闘中は録音済みの区間を再生するだけにする。
+// 音の素材と加工は tools/render_dungeon.py。宝箱には戦闘用ピアノを重ねる。
 const SoundEffects = (() => {
   const climates = ['water','wind','ember','iceAir','echo','water','wind','ember','water','echo',
     'wind','echo','iceAir','water','ember','iceAir','echo','wind','wind','echo'];
@@ -9,6 +9,7 @@ const SoundEffects = (() => {
     attack:[.24,.132], hit:[.19,.104,.035], critical:[.37,.235,.035], kill:[.17,.235,.083],
     hurt:[.39,.28], skill:[.38,.55], warning:[.43,.85], ambient:[.077,8],
     boss:[.53,1], rage:[.49,1], defeatBoss:[.48,1], dead:[.39,1],
+    lock:[.26,.4], treasure:[.23,.6], unseal:[.27,.5],
     wave:[.19,.65], clear:[.21,.6], lvl:[.26,.65], evolve:[.36,1.1], seal:[.28,.4],
     rare:[.29,.62,.13], item:[.18,.19], equip:[.25,.12], salvage:[.15,.25], heal:[.17,.4]
   };
@@ -79,11 +80,36 @@ const SoundEffects = (() => {
     setTimeout(()=>out.disconnect(),60);
   }
   function keyFor(name,variant) {
+    if (name==='lock') return 'equip';
+    if (name==='treasure') return 'item';
+    if (name==='unseal') return 'seal';
     if (name==='attack'||name==='hit'||name==='skill') return variant;
     if (name==='kill') return deaths[variant] || 'fall';
     if (name==='rare' && variant>=4) return 'legend';
     if (name==='ambient') return climates[variant];
     return name;
+  }
+  // 錠の音から開封の上昇音型へ。大当たりは低音と和音を加え、封印解放で転調。
+  function flourish(name,tier,start) {
+    const {ctx,input,room}=bus;
+    const channel=ctx.createGain();
+    channel.gain.value=.76;
+    channel.connect(input);channel.connect(room);
+    const piano=(at,key,accent,len)=>BossPiano.strike(ctx,channel,start+at,key,len,accent);
+    if (name==='lock') {
+      if (tier) piano(.04,45,.88,.37);
+      if (tier===2) {piano(.23,52,.7,.4);piano(.39,57,.6,.36);}
+      return;
+    }
+    const secret=name==='unseal';
+    const notes=secret ? (tier?[48,55,64,71,74,79,83,84]:[60,67,74,79,76]) :
+      [[62,69,74],[50,57,65,69,76,81],[38,45,57,62,65,69,76,81,86]][tier];
+    notes.forEach((key,i)=>piano(.025+i*.078,key,i===0?1.2:.85,.66));
+    if (tier===2 || secret && tier) {
+      const chord=secret?[48,67,76]:[50,69,77];
+      chord.forEach(key=>piano(.71,key,.8,.94));
+      if (typeof AudioMix!=='undefined') AudioMix.duck(.75,.56);
+    }
   }
   function play(name,variant,point) {
     const ctx=SND.ctx;
@@ -104,6 +130,7 @@ const SoundEffects = (() => {
     if (name==='hit' && now-last.critical<.145) return;
     if (name==='kill' && now-last.defeatBoss<.6) return;
     last[name]=now;
+    if (name==='lock'||name==='treasure'||name==='unseal') flourish(name,variant,now);
     if (['skill','hurt','warning','boss','rage','defeatBoss','evolve','dead'].includes(name)) {
       // 発動と同時に命中した音や、すでに鳴っている環境音も滑らかに下げる。
       bus.focusUntil=Math.max(bus.focusUntil,now+(name==='hurt' ? .26 : .64));

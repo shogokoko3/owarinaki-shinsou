@@ -74,12 +74,12 @@ function addMods(it, n, cls, F) {
     it.mods.push({ s, v: rollMod(s, F, it.rar) });
   }
 }
-function makeItem(slot, F, rar, cls) {
+function makeItem(slot, F, rar, cls, forcedType) {
   const R = RARITY[rar], fs = 1 + 0.14 * (F - 1);
   const it = { uid: ++UID, slot, rar, mods: [], fl: F };
   if (slot === 'weapon') {
     const w = cls.start.weapon;
-    it.dtype = Math.random() < 0.55 ? pick(cls.aff) : pick(DT_KEYS);
+    it.dtype = forcedType || (Math.random() < 0.55 ? pick(cls.aff) : pick(DT_KEYS));
     it.dmg = Math.max(1, Math.round(w.dmg * fs * R.mult * rand(0.9, 1.1)));
     it.cd = Math.round(w.cd * rand(0.9, 1.08) * 100) / 100;
     it.name = DT_PREFIX[it.dtype] + cls.wkind;
@@ -217,6 +217,8 @@ function startFloor() { // 冒険の最初だけ：部屋を作り、真ん中�
   beginWave(1);
 }
 function beginWave(F) {
+  S.chest = null;
+  if (S.gift && F > S.gift.until) S.gift = null;
   S.floor = F; S.floorT = 0; S.floorKills = 0; S.breakT = 0;
   S.boss = null; S.bossSpawned = false;
   Descent.setup(F);
@@ -260,7 +262,8 @@ function clearWave(boss) {
   S.seal=null;
   const coins=Journey.reward(boss);
   S.breakT = S.breakMax = boss ? BOSS_BREAK : WAVE_BREAK;
-  if (boss) toast(`W${F} 突破　+${coins} G ・ 熟練度 +${gain}`, '#f3c34f');
+  if (boss && S.chest) Object.assign(S.chest, {coins, mastery:gain+BOSS_MASTERY});
+  else if (boss) toast(`W${F} 突破　+${coins} G ・ 熟練度 +${gain}`, '#f3c34f');
   else banner(`ウェーブ ${F} 突破`, `+${coins} G ・ 熟練度 +${gain}`);
   sfx(boss ? 'defeatBoss' : 'clear');
 }
@@ -573,6 +576,13 @@ function updateEnemies(dt) {
   for (const e of S.enemies) {
     if (e.dead) continue;
     e.flash -= dt; e.slow -= dt;
+    if (e.venom && (e.venom.time -= dt) <= 0) {
+      const venom = e.venom;
+      venom.time += .5;
+      if (!--venom.ticks) e.venom = null;
+      hitEnemy(e, venom.damage, 'dark', {dot:true, kb:0});
+      if (e.dead) continue;
+    }
     if (e.burn > 0) {
       e.burn -= dt;
       const bd = e.burnDps * dt;
@@ -665,6 +675,10 @@ function hitEnemy(e, base, dtype, o = {}) {
   if (crit) d *= 2;
   d = Math.max(1, Math.round(d * rand(0.92, 1.08)));
   e.hp -= d; e.flash = 0.1;
+  if (S.gift?.kind === 'venom' && !o.dot && e.hp > 0) {
+    // 連続命中しても次の毒ダメージを先送りしない。
+    e.venom = {time:e.venom?.time ?? .5, ticks:4, damage:W().dmg * .085};
+  }
   if (!o.dot && S.fx.length < 95) {
     const origin = o.from || P;
     S.fx.push({ k:'impact', x:e.x, y:e.y, ty:dtype, c:DT[dtype].c, a:Math.atan2(e.y-origin.y,e.x-origin.x),
@@ -710,13 +724,10 @@ function kill(e, dtype) {
   if (aff) S.affKills++;
   burst(e.x, e.y, e.def.c, e.boss ? 50 : e.elite ? 20 : 8);
   if (e.boss) {
-    dropItem(e.x - 26, e.y, rollRarity(2));
-    dropItem(e.x + 26, e.y, rollRarity(3));
-    S.pickups.push({ type: 'heal', big: true, x: e.x, y: e.y + 30, t: 0 });
+    Treasure.open(e);
     S.boss = null; S.bossKills++; S.hz = [];
     S.gain += BOSS_MASTERY; S.gainBoss += BOSS_MASTERY;
     S.shake = 18;
-    banner('撃破！', `${e.def.name}を倒した　熟練度 +${BOSS_MASTERY}`, true);
     clearWave(true);
   } else {
     if (Math.random() < (e.elite ? 1 : 0.022)) dropItem(e.x, e.y, rollRarity(e.elite ? 1 : 0));
@@ -761,6 +772,13 @@ function gainXp(x) {
 }
 function hurtPlayer(d) {
   if (P.inv > 0 || P.dash || S.mode !== 'play') return;
+  if (S.gift?.kind === 'mirror' && !S.breakT && Math.random() < .2) {
+    P.inv = .55;
+    addText(P.x, P.y-28, '反射', DT.ice.c, 17);
+    const target = nearest(P.x, P.y, Infinity);
+    if (target) explodeAt(target.x, target.y, 86, W().dmg*1.6, 'ice');
+    return;
+  }
   const red = P.st.armor / (P.st.armor + 25);
   d = Math.max(1, Math.round(d * (1 - red) * (1-P.up.ward)));
   P.hp -= d; P.inv = 0.55; P.hurt = 0.3;
@@ -1332,21 +1350,22 @@ function autoSalvages(it) {
   if (it.rar > SAVE.autoSalv) return false;
   return !(SAVE.keepUp && isUpgrade(it));
 }
-function gotItem(it) {
+function gotItem(it, quiet = false) {
   const auto = autoSalvages(it);
   const salvage = auto || P.bag.length >= Town.capacity();
   if (salvage) {
     const xp = salvageXp(it);
     gainXp(xp);
     S.salvN = (S.salvN || 0) + 1;
-    toast(`${auto ? '自動分解' : 'かばんが一杯で分解'}：${RARITY[it.rar].name}　${it.name}（経験値 +${xp}）`, RARITY[it.rar].c, it);
+    if (!quiet) toast(`${auto ? '自動分解' : 'かばんが一杯で分解'}：${RARITY[it.rar].name}　${it.name}（経験値 +${xp}）`, RARITY[it.rar].c, it);
   } else {
     it.isNew = true;
     P.bag.push(it);
-    toast(`${SLOT_NAME[it.slot]}・${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c, it);
+    if (!quiet) toast(`${SLOT_NAME[it.slot]}・${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c, it);
     markBag();
   }
-  sfx(salvage ? 'salvage' : 'item');
+  if (!quiet) sfx(salvage ? 'salvage' : 'item');
+  return salvage ? (auto ? '自動分解' : '満杯で分解') : '';
 }
 
 // ---------- 演出 ----------
@@ -1391,6 +1410,7 @@ function update(dt) {
   }
   updateSubs(dt);
   updateEvo(dt);
+  if (S.gift && !S.breakT) Treasure.tick(dt);
   updateMinions(dt);
   if (S.allies.length) Allies.update(dt);
   Descent.tick(dt);

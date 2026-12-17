@@ -237,5 +237,5 @@ const Training = (() => {
     };
     $('trainBuy').onclick=buy;
   }
-  return { load, init, bonuses, summary, estimate, settle, result, budget, price, odds, attempt, options, cap, balance, progress };
+  return { load, init, bonuses, summary, estimate, salePrice, settle, result, budget, price, odds, attempt, options, cap, balance, progress };
 })();

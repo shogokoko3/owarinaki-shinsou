@@ -1,7 +1,7 @@
 'use strict';
 // node tests/descent.cjs [--battle]  ブラウザのセーブを使わず、ゲーム本体と同じ戦闘関数を検証する。
 const fs=require('node:fs'),path=require('node:path');
-const source=['data','descent','relics','core','town','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
+const source=['data','descent','relics','core','treasure','town','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
 const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
 const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function choiceHtml'));
 const test=fs.readFileSync(__filename,'utf8').replaceAll('\r','').split('// BODY\n').pop();
@@ -232,18 +232,93 @@ for(const {id} of CLASSES){
       step();
     }
     assert.equal(S.firstPrize,Journey.prize(25,i));
+    assert(!S.gift && S.chest.bonus.includes('得意'));
     assert.equal(S.mode,'gate');assert.equal(SAVE.journeys[id].stars[4+k*20],i);
   }
   assert.equal(Journey.highest(id),101);
   assert.equal(SAVE.journeys[id].record,101);
 }
 console.log('8 jobs, W1 only, old saves, 100 waves, W101/105, trials and non-duplicate payouts OK');
+// 開封演出や端末の有無によらず、戦闘側だけで報酬が確定する。
+function checkTreasure() {
+  const rng=Math.random;
+  const at=(value,fn)=>{
+    Math.random=()=>{Math.random=rng;return value;};
+    try {return fn();} finally {Math.random=rng;}
+  };
+  const ready=(floor,id='warrior')=>{SAVE=empty();newRun(id);beginWave(floor);spawnBoss();};
+  const grant=tier=>at([.8,.19,.02][tier],()=>Treasure.open(S.boss));
+  assert.deepEqual([0,.02999,.03,.19999,.2,.99].map(Treasure.grade),[2,2,1,1,0,0]);
+  for (const {id} of CLASSES) for (const f of [5,10,15,20]) for (const n of [0,1,2]) {
+    ready(f,id);P.hp=1;grant(n);
+    assert.equal(P.bag.length,[2,3,5][n]);
+    assert(P.bag[0].rar>=3 && P.bag.at(-1).rar>=2);
+    assert(P.bag.some(it=>it.slot==='weapon' && isAff(it.dtype) && it.rar>=(n?4:3)));
+    assert(P.hp>=P.st.maxHp*.5 && !S.gift);
+    if (n===2) assert.equal(P.bag[1].rar,4);
+  }
+  ready(5);evolve();addSub('blades');grant(0);
+  assert.equal(P.subs[0].lv,2);
+  P.subs[0].lv=5;grant(0);assert.equal(P.subs[0].lv,5);assert(S.chest.bonus.includes('得意'));
+  ready(25);P.bag=Array(Town.capacity()-1).fill(P.armor);grant(2);
+  assert.equal(P.bag.at(-1).rar,4);assert.equal(S.salvN,4);
+  ready(20);SAVE.autoSalv=4;SAVE.keepUp=false;grant(2);assert.equal(S.salvN,5);assert.equal(P.bag.length,0);
+
+  for (const boss of BOSSES) {
+    ready(105);S.boss.id=boss.id;S.boss.def=boss;
+    const dead=S.boss;
+    kill(dead,'slash');
+    const first=S.chest;
+    assert(first && S.gift && S.gift.until===110 && first.mastery>0 && first.coins>0);
+    assert.equal(S.breakT,4.5);assert.equal(S.allies.length,P.lv>=30?2:0);
+    kill(dead,'slash');assert.equal(S.chest,first);assert.equal(S.bossKills,1);
+    checkFloor(5);
+    assert(!S.chest && S.gift && S.floor===106);
+    S.viewW=500;S.viewH=950;
+    const e=S.enemies.find(foe=>!foe.dead);Object.assign(e,{x:P.x+50,y:P.y,hp:100000,maxHp:100000});
+    if (S.gift.kind==='mirror') {
+      const health=P.hp;at(.1,()=>hurtPlayer(5));assert.equal(P.hp,health);
+    } else if (S.gift.kind==='venom') {
+      hitEnemy(e,1,'slash');const health=e.hp;updateEnemies(.51);
+      assert(e.venom && e.hp<health);
+    } else {
+      Treasure.tick(1);updateZones(.45);
+    }
+    assert(e.hp<100000,boss.id+' '+S.gift.name);
+    beginWave(110);assert(S.gift);beginWave(111);assert(!S.gift);
+  }
+  ready(100);P.bag=Array(Town.capacity()).fill(P.armor);
+  const real=Relics.roll, rolls=[];
+  Relics.roll=(floor,chest)=>{
+    rolls.push(!!chest);
+    if (!chest) return at(.99,()=>real(floor));
+    const values=[.00297,.999];Math.random=()=>values.shift()??rng();
+    try {return real(floor,true);} finally {Math.random=rng;}
+  };
+  kill(S.boss,'slash');
+  assert.deepEqual(rolls,[false,true]);assert.equal(S.relicDrops.length,1);
+  assert.equal(S.chest.relic.id,Relics.total-1);assert(S.chest.relic.first && S.chest.relic.saved);
+  assert.equal(P.up.gateRevive,1);
+  assert(!Relics.roll(100,true).first);assert.equal(SAVE.relics[Relics.total-1].owned,2);
+  Relics.roll=real;
+  assert(!at(.002981,()=>Relics.roll(100,true)));
+  assert(at(.003,()=>Relics.roll(105,true)));
+  checkFloor(5);assert.equal(S.mode,'gate');
+  const before=SAVE.gold, extra=Training.salePrice({fl:100,rar:3});
+  $('gateReturn').onclick();$('gateReturn').onclick();assert.equal(SAVE.gold,before+extra);
+  ready(100);kill(S.boss,'slash');checkFloor(5);
+  const proceed=SAVE.gold;$('gateNext').onclick();assert.equal(SAVE.gold,proceed);
+  assert.equal(S.gift.until,105);
+  newRun('warrior');assert(!S.chest && !S.gift && !S.lastChest);
+  console.log('Boss chests OK: 3 grades, 8 jobs, 28 powers, salvage, independent relic rolls and W100 return');
+}
+checkTreasure();
 if(!process.argv.includes('--battle'))return;
 const sample=process.argv.includes('--trials'),samples=[];
 // 出現した実際の敵のウェーブを使い、珍しい秘宝の短時間の偏りをならす。
 let expectedDrops=0;
 const realDrop=Relics.roll;
-Relics.roll=f=>{expectedDrops+=Relics.chance(f);return realDrop(f);};
+Relics.roll=(f,chest)=>{expectedDrops+=Relics.chance(f)*(chest?100:1);return realDrop(f,chest);};
 for(const {id} of CLASSES){
   SAVE=empty();
   const full=Number(process.argv[3]||0);
