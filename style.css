@@ -1723,34 +1723,8 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #townMap:not([data-district=square]) #townLayers i:last-child { --place:80% 60%; }
 #townMap.celebrate:not([data-district=square]) #townLayers { display:none; }
 #townWalkers {
-  position:absolute; width:100%; aspect-ratio:1; top:27%; transform:translateY(-27%);
-  pointer-events:none; isolation:isolate;
-}
-#townWalkers span { position:absolute; aspect-ratio:1; transform:translate(-50%,-96%); }
-#townWalkers span::before {
-  content:""; position:absolute; left:13%; right:13%; bottom:-3%; height:20%; border-radius:50%;
-  background:radial-gradient(ellipse,#0a0713c9 20%,#0a071300 74%);
-}
-#townWalkers i {
-  display:block; position:relative; height:100%;
-  background:url('art/town-walkers.webp') var(--frame) var(--row)/600% 400%;
-  filter:brightness(1.14) drop-shadow(0 1px 1px #0b061db5);
-}
-#townWalkers span:nth-child(even) i { transform:scaleX(-1); }
-@media (prefers-reduced-motion:no-preference) {
-  #townWalkers span { animation:town-walk var(--cycle) linear var(--offset) infinite, town-arrival .6s ease-out; }
-  #townWalkers i { animation:town-stride var(--cycle) steps(1) var(--offset) infinite; }
-}
-@keyframes town-arrival { from { opacity:0; } to { opacity:1; } }
-@keyframes town-walk {
-  0%,12%,88%,100% { transform:translate(-50%,-96%); }
-  38%,62% { transform:translate(-50%,-96%) var(--walk); }
-}
-@keyframes town-stride {
-  0%,18%,24%,30%,36% { background-position-x:var(--frame); transform:scaleX(1); }
-  15%,21%,27%,33% { background-position-x:calc(var(--frame) + 20%); transform:translateY(-4%); }
-  50%,68%,74%,80%,86% { background-position-x:var(--frame); transform:scaleX(-1); }
-  65%,71%,77%,83% { background-position-x:calc(var(--frame) + 20%); transform:translateY(-4%) scaleX(-1); }
+  position:absolute; left:0; top:27%; width:100%; height:auto; transform:translateY(-27%);
+  pointer-events:none;
 }
 #townLights { display:none; position:absolute; inset:0; pointer-events:none; }
 #townMap.celebrate #townLights { display:block; }

@@ -776,6 +776,7 @@ function frame(now) {
     } else if (S.mode === 'dead') updateFx(dt);
     if (S.mode !== 'title') draw();
     if (P && S.mode !== 'title' && !$('hud').hidden) updateHUD();
+    if ($('town').open && !$('townSheet').open && typeof Townsfolk !== 'undefined') Townsfolk.tick(dt);
     if ($('training').open) paintHero($('trainHero'),selCls,now/1000);
     else if (S.mode === 'title' || $('book').open) Gallery.draw(now / 1000);
     if (!$('over').hidden) paintHero($('resultHero'),P.cls.id,now/1000,P.evo,P.evoS);

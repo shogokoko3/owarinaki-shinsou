@@ -144,55 +144,6 @@ const Town = (() => {
     return '広場の全5施設を開くと噴水が復活し、装備の換金額が10%増えます。';
   }
 
-  // 先頭は各施設の帰還者。続く通行人は改修が進むにつれて増える。
-  // [歩行絵の番号, 始点x, 始点y, 終点x, 終点y] は原画に対する足元の百分率。
-  const streets={
-    square:[
-      [0,35,52,41,53],[1,39,81,45,81],[2,55,82,61,82],[3,59,52,66,51],[4,48,44,52,48],
-      [8,39,59,46,61],[6,54,61,61,59],[10,47,68,51,74],[7,46,86,48,90],[9,52,90,54,85]
-    ],
-    harbor:[
-      [5,46,49,53,50],[2,35,70,44,69],[6,56,70,65,74],
-      [8,43,57,49,56],[0,48,64,54,64],[4,11,43,22,40],[9,44,78,48,84],[10,52,83,55,78],[3,52,55,58,54]
-    ],
-    fortress:[
-      [7,45,48,54,48],[8,38,73,45,69],[1,55,70,62,74],
-      [10,38,54,43,57],[4,56,57,61,54],[2,45,80,48,84],[6,52,84,55,80],[5,48,68,51,72],[0,47,35,53,35]
-    ],
-    palace:[
-      [10,44,46,55,46],[3,32,82,43,79],[9,57,79,67,82],
-      [11,46,62,53,65],[6,36,55,41,59],[2,57,59,62,54],[8,46,73,53,75],[0,45,86,48,89],[7,52,89,56,85]
-    ],
-    legend:[
-      [11,46,51,53,52],[10,35,77,43,70],[5,57,70,65,77],
-      [3,42,57,46,59],[8,46,65,54,65],[9,54,59,58,57],[7,45,81,48,77],[6,52,77,55,81],[2,48,89,52,86]
-    ]
-  };
-  function populate(d) {
-    const street=$('townWalkers'), key=d.map||'square';
-    const routes=streets[key], open=d.sites.filter(level).length;
-    const extras=Math.floor((total(d)-open)*(routes.length-d.sites.length)/(d.sites.length*(max-1)));
-    // 押すたびに歩行が先頭に戻らないよう、既にいる住民はそのままにする。
-    if(street.dataset.place!==key){
-      street.replaceChildren();
-      street.dataset.place=key;
-    }
-    routes.forEach(([sprite,x,y,toX,toY],i)=>{
-      const present=i<d.sites.length?level(d.sites[i])>0:i<d.sites.length+extras;
-      const old=street.querySelector('[data-path="'+i+'"]');
-      if(!present){old?.remove();return;}
-      if(old)return;
-      const walker=document.createElement('span'), size=5.2+y*.034;
-      walker.dataset.path=i;
-      const dx=(toX-x)*100/size,dy=(toY-y)*100/size;
-      const cycle=5+(i%4)*.6;
-      walker.style.cssText='left:'+x+'%;top:'+y+'%;width:'+size+'%;z-index:'+y+
-        ';--walk:translate('+dx+'%,'+dy+'%);--cycle:'+cycle+'s;--offset:'+(-cycle*((i*7)%11)/11)+'s;'+
-        '--frame:'+(sprite%3*40)+'%;--row:'+(Math.floor(sprite/3)*100/3)+'%';
-      walker.innerHTML='<i></i>';
-      street.append(walker);
-    });
-  }
   function refresh() {
     if(!$('town')?.open)return;
     const b=selected,d=district(),n=level(b),fee=cost(b),done=n===max,finished=complete(d);
@@ -207,7 +158,7 @@ const Town = (() => {
     }
     $('townMap').classList.toggle('celebrate',finished);
     $('townPopulation').textContent='総人口 '+population()+'人';
-    populate(d);
+    if(typeof Townsfolk!=='undefined')Townsfolk.populate(d.sites.map(level),max);
     if(!d.map)$('site-fountain').classList.toggle('lit',saleBonus()>0);
     $('townTitle').textContent=d.title;
     $('townDistrict').textContent=d.name;
@@ -246,6 +197,7 @@ const Town = (() => {
     const map=$('townMap');
     map.setAttribute('aria-label',d.name+'の施設を選ぶ');
     map.dataset.district=d.map||'square';
+    if(typeof Townsfolk!=='undefined')Townsfolk.visit(map.dataset.district);
     map.classList.remove('celebrate');
     $('townFlare').classList.remove('shine');
     $('townPins').replaceChildren();
