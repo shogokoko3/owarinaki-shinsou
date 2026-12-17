@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=refuge1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=clock1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -120,21 +120,7 @@
         </svg>育成
       </button>
       <button id="openTown" type="button" aria-haspopup="dialog">
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <defs>
-            <linearGradient id="townRoof" x2=".75" y2="1">
-              <stop stop-color="#b4eeff"/><stop offset=".42" stop-color="#448ae2"/><stop offset="1" stop-color="#162976"/>
-            </linearGradient>
-          </defs>
-          <g stroke="#663824" stroke-width="1.4" stroke-linejoin="round">
-            <path d="M32 18V2l16 4-16 6" fill="#ef5243" stroke="#efbb6f"/>
-            <path d="M21 55V25h22v30M3 54V33h17v21m24 0V33h17v21" fill="url(#homeGold)"/>
-            <path d="M45 47v8H19v-8l13-13zM2 54h60v5H2z" fill="url(#homeGold)"/>
-            <path d="M0 35 11 14l12 21zm41 0 12-21 11 21zm-23-9L32 8l14 18z" fill="url(#townRoof)" stroke="#f7c86d"/>
-            <path d="M26 59v-9q6-12 12 0v9M9 48v-8l3-2 3 2v8zm41 0v-8l3-2 3 2v8z" fill="#112452"/>
-            <circle cx="32" cy="32" r="5" fill="#ffefb1"/><path d="M32 28v4l3 1" fill="none"/>
-          </g>
-        </svg>街の復興
+        <img src="art/town-icon.webp?v=clock1" width="64" height="64" alt="" fetchpriority="low">街の復興
       </button>
       <button id="openBook" type="button" aria-haspopup="dialog">
         <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -578,14 +564,14 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@81761bdbbdc047ee3fbb2bd8d504bc1b9ce28ec7/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@8c29c7d25a4f0c51e18643ce6d1a85b57e762960/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=crown1': 'sha256-U0NNhb2+wbl/vpyCynStQ8iIIb4Iynonk+4Ps/QDzcs=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=refuge1': 'sha256-4q7JUAck0FqkFlMM/2WNoqjBvTOPxQB5jrJZMAc/a2s=',
+    'style.css?v=clock1': 'sha256-oAqMJkKxLkKczhILP+RCFzSZ4Q9jLeh1Qi3UiKrt8aY=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
     'js/core.js?v=town1': 'sha256-yzAzLx2uD36MafFwodaeYyHjcbTPrAj6RRcBvJlkRpo=',
