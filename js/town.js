@@ -136,6 +136,21 @@ const Town = (() => {
   let selected=buildings[0], quote=null;
   const district=()=>districts[selected.district];
   const newest=()=>districts.find(d=>!complete(d))||districts.at(-1);
+  // 発展地図で見ている地区と切り離し、セーブから最新の街の姿を決める。
+  function refreshIcon() {
+    const d=newest(), built=opened(), current=total(d), limit=max*d.sites.length;
+    const stage=blessing.active?'crown':d.map||
+      (built===0?'ruins':built<buildings.length?'early':'square');
+    const icon=$('townIcon');
+    const progress=stage==='crown'?blessing.name:d.name+'　'+current+' / '+limit;
+    $('openTown').setAttribute('aria-description',progress);
+    icon.style.setProperty('--light',current/limit);
+    if(icon.dataset.stage===stage)return;
+    icon.dataset.stage=stage;
+    const clock='art/town-icon.webp?v=clock1';
+    icon.onerror=()=>{icon.onerror=null;icon.src=clock;};
+    icon.src=stage==='square'?clock:'art/town-icon-'+stage+'.webp?v=growth1';
+  }
   const portrait=b=>'<i class="town-face" aria-hidden="true" style="background-position:'+
     (b.portrait%3*50)+'% '+(Math.floor(b.portrait/3)*100/3)+'%"></i>';
   function progressText() {
@@ -189,6 +204,7 @@ const Town = (() => {
   }
 
   function refresh() {
+    refreshIcon();
     if(!$('town')?.open)return;
     const b=selected,d=district(),n=level(b),fee=cost(b),done=n===max,finished=complete(d);
     const levels=d.sites.map(level);
