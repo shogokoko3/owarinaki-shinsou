@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=town1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=city1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -189,21 +189,26 @@
     <strong data-balance></strong>
   </header>
   <div class="town-body">
+    <div class="town-tools">
+      <button id="townAtlas" class="town-glass" type="button" aria-haspopup="dialog">発展地図 ›</button>
+      <button id="townView" class="town-glass" type="button" aria-pressed="false">街を見る</button>
+    </div>
     <div id="townMap" role="group" aria-label="星灯りの街の施設を選ぶ">
       <div id="townLayers" aria-hidden="true"></div>
+      <div id="townLights" aria-hidden="true"></div>
       <div id="townPins"></div>
-      <button id="townView" class="town-glass" type="button" aria-pressed="false">街を見る</button>
       <div id="townFlare" aria-hidden="true"></div>
     </div>
     <div class="town-strip">
-      <div><h3>星灯りの街</h3><span id="townCount"></span></div>
-      <button type="button" class="town-glass" id="townEffects" aria-haspopup="dialog">復興効果 ›</button>
-      <progress id="townProgress" max="25" value="0" aria-label="街の復興度"></progress>
+      <div><h3 id="townDistrict">星灯りの街</h3><span id="townCount"></span></div>
+      <button type="button" class="town-glass" id="townEffects" aria-haspopup="dialog">街の効果 ›</button>
+      <progress id="townProgress" max="25" value="0" aria-label="この地区の進み具合"></progress>
     </div>
     <article id="townDetail">
       <div class="town-row"><h3 id="townName"></h3><span id="townStars" aria-hidden="true"></span></div>
       <div id="townBonus"></div>
       <p id="townStory"></p>
+      <button id="townResident" type="button" aria-haspopup="dialog" hidden></button>
       <p id="townNews" role="status"></p>
     </article>
   </div>
@@ -564,21 +569,21 @@
     ['js/inventory.js?v=town1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=waveone1', () => typeof Relics !== 'undefined'],
     ['js/friends.js?v=home1', () => typeof Friends !== 'undefined', true],
-    ['js/town.js?v=town1', () => typeof Town !== 'undefined'],
+    ['js/town.js?v=city1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=town1', () => typeof Training !== 'undefined'],
-    ['js/allies.js?v=voyage1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=town1', () => typeof init === 'function']
+    ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
+    ['js/ui.js?v=city1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@c4d5ea94daa625715fec2465af2616dac974a67e/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@317023188c2c50ca0c459cd829ccec8bd5b0e731/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=waveone2': 'sha256-rHKNUmizTBO87pS5Hz9i4zAAipkn8bY1PZx60UIgTyw=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=town1': 'sha256-7Idey0hgofgKGbh2ilPWLiWqoA5Y9fwaIf4WbakaHcw=',
+    'style.css?v=city1': 'sha256-dEbkq8Rum6Qv8CVWfdebUm6QKmaiUqHzQdzdTUxZRIQ=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
     'js/core.js?v=town1': 'sha256-yzAzLx2uD36MafFwodaeYyHjcbTPrAj6RRcBvJlkRpo=',
@@ -589,10 +594,10 @@
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/relics.js?v=waveone1': 'sha256-WNpKogg3RxzzOsGgTiypAjkcI59kDDfUQe7wAHsPkMI=',
-    'js/town.js?v=town1': 'sha256-jIelfL2bIuBiYUM6F/0bFmUeEy5Ta9+D2s071ZMa3h0=',
+    'js/town.js?v=city1': 'sha256-Geoo9IKPeidnP4YhFWV/pfIc2XDqxxC37enZc7TCEnc=',
     'js/training.js?v=town1': 'sha256-RmLj1/icWzdUT+PokWuDLWzYf5OTQa2VvVqgEwyLCAI=',
-    'js/allies.js?v=voyage1': 'sha256-UaGUcK6DsRMbCaCVP4/Pf3D09yUDptzziE+X+tcndOA=',
-    'js/ui.js?v=town1': 'sha256-Y5KnU7ULDmU9fCYCpze99eH1hfXuIN96pMZqO6PJ8l8='
+    'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
+    'js/ui.js?v=city1': 'sha256-l5JUxlWeUJL/1IlJitGjSNOLYuREb5vVfDC73F1WMFM='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
