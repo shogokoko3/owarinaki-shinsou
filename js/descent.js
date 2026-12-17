@@ -49,20 +49,14 @@ const Descent = (() => {
     return {...a,lead:b.lead,wing:b.wing,order:b.order,field:zones[(j+Math.floor(i/20))%20].field};
   }
   const labels={n:'討伐',r:'大群',h:'精鋭狩り',s:'生存',p:'包囲',b:'ボス'};
-  // 本編は強化・装備選びを含めてW100まで約25分。少ない撃破数でも進化の時期を保つ。
-  const campaign={waveBreak:1,bossBreak:2,spawnDelay:.45,eliteInterval:1.8,enemyXp:3.25};
-  const endless={waveBreak:3,bossBreak:4.5,spawnDelay:1.2,eliteInterval:2.65,enemyXp:1};
-  function quotaFor(F,k) {
-    if(F>end) return {s:48,h:12,b:65,r:170,n:145,p:145}[k];
-    if(k==='s')return 12+Math.floor(F/20);
-    if(k==='h')return Math.min(5,2+Math.floor(F/22));
-    if(k==='b')return Math.min(15,7+Math.floor(F/3));
-    const scale=clamp((F-5)/35,0,1);
-    return Math.min(8+F*2,36+Math.floor(scale*8))+(k==='r'?8:0);
-  }
   function phase(F) {
     const z=zone(F), k=F%5===0?'b':z.order[(F-1)%5];
-    return {k,z,quota:quotaFor(F,k),label:labels[k],pace:F<=end?campaign:endless};
+    const scale=Math.min(1,Math.max(0,(F-5)/35));
+    const quota=k==='s'?Math.min(48,28+Math.floor(F/5)):
+      k==='h'?Math.min(12,4+Math.floor(F/10)):
+      k==='b'?Math.min(65,15+F*2):
+      Math.min(26+F*6,105+Math.floor(scale*40))+(k==='r'?25:0);
+    return {k,z,quota,label:labels[k]};
   }
   function setup(F) {
     // 試練を指定していても、その区域に着くまでは通常のウェーブを進める。
@@ -132,7 +126,7 @@ const Descent = (() => {
       }
     }
     if(k==='h' && (S.eliteT-=dt)<=0 && S.enemies.length<ENEMY_CAP) {
-      spawnEnemy(S.hunted%2?z.wing:z.lead,{elite:true}); S.eliteT=S.phase.pace.eliteInterval;
+      spawnEnemy(S.hunted%2?z.wing:z.lead,{elite:true}); S.eliteT=2.65;
     }
     if(S.rank>=10 && (S.ambushT-=dt)<=0 && !S.boss && S.enemies.length<ENEMY_CAP-4){
       S.ambushT=12;
@@ -153,7 +147,7 @@ const Descent = (() => {
     return '敵HP ×'+t.hp.toFixed(2)+'・攻撃 ×'+t.dmg.toFixed(2)+'・移動 +'+Math.round(1.2*n)+'%'+
       (n>=3?'・地形攻撃': '')+(n>=5?'2種':'')+(n>=6?'・突破回復減':'')+(n>=8?'・予告頻度増':'')+(n>=10?'・増援'+(n>=15?4:2)+'体':'');
   }
-  return {end,ranks,fields,zones,zone,area,campaign,phase,setup,progress,goal,subtitle,tick,cast,trial,trialText};
+  return {end,ranks,fields,zones,zone,area,phase,setup,progress,goal,subtitle,tick,cast,trial,trialText};
 })();
 
 // 攻略地図には職業別の踏破記録と試練の達成度だけを残す。

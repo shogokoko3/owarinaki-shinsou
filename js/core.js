@@ -206,6 +206,7 @@ const sk = () => 1 + P.st.skill;
 // S.floor はウェーブの番号（敵の強さ・ボス・熟練度はこの番号で決まる）。
 // 決められた数を倒すとウェーブ突破：残った敵は退き、落とし物は手元に集まり、少し休んでから次のウェーブが来る。
 // 5の倍数のウェーブはボス戦。5ウェーブごとに区域（床の見た目）が変わる。
+const WAVE_BREAK = 3, BOSS_BREAK = 4.5; // 突破してから次のウェーブまでの秒数
 function startFloor() { // 冒険の最初だけ：部屋を作り、真ん中から始める
   S.enemies = []; S.shots = []; S.eshots = []; S.zones = []; S.pickups = []; S.fx = []; S.parts = []; S.texts = []; S.hz = [];
   S.theme = Descent.zone(1).theme;
@@ -222,7 +223,7 @@ function beginWave(F) {
   const th = S.phase.z.theme;
   if (th !== S.theme) { S.theme = th; S.decor = makeDecor(); S.flash = 1; } // 新しい区域へ
   if (F % 5 === 1) S.ambientT = 0;
-  S.spawnT = S.phase.pace.spawnDelay;
+  S.spawnT = 1.2;
   for (let i = 0; i < 6; i++) spawnEnemy();
   banner((F>Descent.end?'無限 ':S.rank?'試練 '+S.rank+' ・ W':'ウェーブ ')+F, Descent.subtitle());
   if (F > 1) sfx('wave');
@@ -258,7 +259,7 @@ function clearWave(boss) {
   recoverParty(0.25*S.enchant.heal);
   S.seal=null;
   const coins=Journey.reward(boss);
-  S.breakT = S.breakMax = boss ? S.phase.pace.bossBreak : S.phase.pace.waveBreak;
+  S.breakT = S.breakMax = boss ? BOSS_BREAK : WAVE_BREAK;
   if (boss) toast(`W${F} 突破　+${coins} G ・ 熟練度 +${gain}`, '#f3c34f');
   else banner(`ウェーブ ${F} 突破`, `+${coins} G ・ 熟練度 +${gain}`);
   sfx(boss ? 'defeatBoss' : 'clear');
@@ -283,14 +284,8 @@ function pickType() {
 function spawnPos() {
   const R = Math.hypot(S.viewW / 2, S.viewH / 2) + 40;
   for (let i = 0; i < 10; i++) {
-    const a = Math.random() * TAU, dx = Math.cos(a), dy = Math.sin(a);
-    // 縦長の画面では、左右から来る敵が画面外を歩く時間を短縮する。
-    let radius = R;
-    if (S.floor <= Descent.end) {
-      const edge = Math.min((S.viewW/2 + 60) / Math.abs(dx), (S.viewH/2 + 60) / Math.abs(dy));
-      radius = Math.min(R, Math.max(420, edge));
-    }
-    const x = P.x + dx * radius, y = P.y + dy * radius;
+    const a = Math.random() * TAU;
+    const x = P.x + Math.cos(a) * R, y = P.y + Math.sin(a) * R;
     if (x > 30 && y > 30 && x < ROOM - 30 && y < ROOM - 30) return { x, y };
   }
   for (let i = 0; i < 12; i++) {
@@ -309,7 +304,7 @@ function spawnEnemy(id, o = {}) {
     def: d, id, x: pos.x, y: pos.y, r: d.r * (elite ? 1.3 : 1),
     spd: d.spd * S.enchant.speed * rand(0.9, 1.1) * (elite ? 1.08 : 1),
     dmg: d.dmg * dmgScale(F) * (elite ? 1.4 : 1),
-    xp: d.xp * S.phase.pace.enemyXp * (1 + 0.1 * (F - 1)) * (elite ? 4 : 1),
+    xp: d.xp * (1 + 0.1 * (F - 1)) * (elite ? 4 : 1),
     elite, kx: 0, ky: 0, kbRes: d.kb || 1, slow: 0, burn: 0, burnDps: 0, burnAcc: 0, flash: 0,
     shootT: rand(1, 3), ph: Math.random() * TAU, dead: false, boss: false, minion: false,
   };
