@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=stroll1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=refuge1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -558,7 +558,7 @@
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
     ['js/descent.js?v=crown1', () => typeof Journey !== 'undefined'],
     ['js/core.js?v=town1', () => typeof update === 'function'],
-    ['js/art.js?v=voyage1', () => typeof Art !== 'undefined'],
+    ['js/art.js?v=refuge1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
@@ -570,24 +570,24 @@
     ['js/inventory.js?v=town1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=crown1', () => typeof Relics !== 'undefined'],
     ['js/friends.js?v=home1', () => typeof Friends !== 'undefined', true],
-    ['js/townsfolk.js?v=stroll1', () => typeof Townsfolk !== 'undefined', true],
-    ['js/town.js?v=stroll1', () => typeof Town !== 'undefined'],
+    ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
+    ['js/town.js?v=refuge1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=crown1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
     ['js/ui.js?v=stroll1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@0c0ddedb6be41059c1a7447933d4dfb896f97001/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@81761bdbbdc047ee3fbb2bd8d504bc1b9ce28ec7/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=previewmute1': 'sha256-BH0jHSo8mIvY06/QS1DPj7CUu7KfiPajbuAq7DfNmsA=',
     'js/sfx.js?v=ambient1': 'sha256-X1qW7QTWqATNUKNaCWjnlqOrZy3ombo0kuClRqroMWQ=',
     'js/descent.js?v=crown1': 'sha256-U0NNhb2+wbl/vpyCynStQ8iIIb4Iynonk+4Ps/QDzcs=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=stroll1': 'sha256-2HGUqnzrvZnrfeuSqlHmwfcIp8EKx+pxWcm8nuuHuNY=',
+    'style.css?v=refuge1': 'sha256-4q7JUAck0FqkFlMM/2WNoqjBvTOPxQB5jrJZMAc/a2s=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
-    'js/art.js?v=voyage1': 'sha256-Fr2hsXivNa45kvdVV3X8gYuMXdT6zrFsTdkNeUj8wMw=',
+    'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
     'js/core.js?v=town1': 'sha256-yzAzLx2uD36MafFwodaeYyHjcbTPrAj6RRcBvJlkRpo=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
@@ -596,8 +596,8 @@
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/relics.js?v=crown1': 'sha256-kfP+S0znMcI4HGP0gnzxqHsKLe15Nz6jkSuA1cUV3lY=',
-    'js/townsfolk.js?v=stroll1': 'sha256-OxJkv4armWq4uV7SQTVVSa0gW/r7rlmChD6zXO71H5M=',
-    'js/town.js?v=stroll1': 'sha256-rgYyLvQQjf3ycZnxJEFxUFwFuvSm0IgNLXxedeA6AQU=',
+    'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
+    'js/town.js?v=refuge1': 'sha256-Gtj/KwFxoKf6e2tP49fMzPM/qg88/+MGEGv6PfipzeM=',
     'js/training.js?v=crown1': 'sha256-A0InC2eSaIguTWpgRtKT37CbqMStE8G0ysqwrbrpiMc=',
     'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
     'js/ui.js?v=stroll1': 'sha256-ePoHexX2e9cefNk704jWP5NwbPFTOhDYxNrGPdyC4iM='
