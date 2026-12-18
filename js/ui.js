@@ -15,7 +15,7 @@ let selCls = CLS[SAVE.last] ? SAVE.last : 'warrior';
 // ---------- セーブ（この端末のブラウザだけに残る）----------
 function loadSave() {
   // evos: { 職業: { 道のid: 到達した段階 } } / autoSalv: 自動分解する品質（-1 はしない）/ keepUp: 強そうな品は分解しない
-  const def = { mastery: {}, best: {}, evos: {}, bestiary: {}, sound: true, music: true, voice: true, last: 'warrior', autoSalv: -1, keepUp: true };
+  const def = { mastery: {}, best: {}, evos: {}, bestiary: {}, sound: true, music: true, voice: true, chestHaptics: true, last: 'warrior', autoSalv: -1, keepUp: true };
   try {
     savedCopy=localStorage.getItem(SAVE_KEY);
     const s = JSON.parse(savedCopy || 'null');
@@ -135,7 +135,7 @@ function audioChanged() {
 }
 function syncSoundSettings() {
   $('muteAll').setAttribute('aria-checked',String(AudioMix.muted()));
-  $('pauseSettings').textContent=AudioMix.muted()?'すべて消音中　音の設定を開く':'音量・ホームBGMの設定';
+  $('pauseSettings').textContent=AudioMix.muted()?'すべて消音中　設定を開く':'音量・振動・ホームBGMの設定';
   for(const key of ['music','sound','voice']){
     $(key+'Volume').value=SAVE.levels[key];
     $(key+'Value').textContent=SAVE.levels[key]+'%';
@@ -603,6 +603,7 @@ function closeEvolve() {
 let giveUpArm = false;
 function openPause() {
   if (!S || S.mode !== 'play') return;
+  TreasureView.stopHaptics();
   Voices.stop();
   S.mode = 'paused'; KEYS.clear(); JOY.on = false;
   const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
@@ -796,6 +797,7 @@ function init() {
   $('turnPhone').addEventListener('cancel', e => e.preventDefault());
   initDemo();
   Relics.init();
+  TreasureView.initHaptics();
   if(typeof Friends!=='undefined')Friends.init();
   else $('openFriends').hidden=true;
   Gallery.init();

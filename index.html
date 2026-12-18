@@ -65,6 +65,10 @@
 <div id="treasure" hidden>
   <canvas aria-hidden="true"></canvas>
   <div class="chest-stage" role="status"></div>
+  <label id="chestTap" hidden>
+    <input id="chestLatch" type="checkbox" switch autocomplete="off" aria-label="宝箱を開ける">
+    <span>タップで開封</span>
+  </label>
 </div>
 <div id="toasts"></div>
 
@@ -202,6 +206,14 @@
     <select id="homeMusic"><option value="auto">進行に合わせる（自動）</option></select>
   </label>
   <button class="btn" type="button" id="listen">楽曲を試聴する</button>
+  <div class="chest-feedback">
+    <button type="button" id="chestHaptics" role="switch" aria-checked="true" aria-describedby="chestHint">宝箱の振動<span aria-hidden="true"></span></button>
+    <button type="button" class="btn ghost" id="testHaptics" hidden>試す</button>
+    <label class="btn ghost" id="testTouch" hidden>
+      <input type="checkbox" switch autocomplete="off" aria-label="宝箱の振動を試す">試す
+    </label>
+  </div>
+  <p id="chestHint"></p>
   <h3>操作方法</h3>
   <p>画面をなぞって移動。攻撃は自動です。右下でスキル、右上で装備や一時停止を使えます。</p>
   <p class="key-guide">WASD・矢印で移動、Space でスキル、E で装備、Esc で一時停止。</p>
@@ -425,7 +437,7 @@
       <div id="pauseStats" class="kv"></div>
       <button class="relic-link" id="pauseRelics" type="button" data-relic-book></button>
       <div id="pauseEvo"></div>
-      <button class="btn" type="button" id="pauseSettings">音量・ホームBGMの設定</button>
+      <button class="btn" type="button" id="pauseSettings">音量・振動・ホームBGMの設定</button>
       <div class="pause-options">
         <button class="btn" id="btnMusic" type="button">BGM：オン</button>
         <button class="btn" id="btnSound" type="button">効果音：オン</button>

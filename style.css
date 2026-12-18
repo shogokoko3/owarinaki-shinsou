@@ -472,6 +472,13 @@ h1, h2, h3, h4 { color: #edf0e8; }
 .audio-control button span { font-size:12px; }
 .audio-control output { text-align:right; color:#ffe2a6; font-variant-numeric:tabular-nums; }
 .audio-control input { width:100%; height:44px; margin:0; touch-action:none; accent-color:#edc67e; }
+.chest-feedback { display:flex; gap:8px; border-top:1px solid #42606a; margin-top:16px; padding-top:14px; }
+#settings .chest-feedback button { margin:0; min-height:44px; }
+#testHaptics,#testTouch { flex:none; }
+#testTouch { position:relative; display:flex; align-items:center; margin:0; }
+#testHaptics:disabled,#testTouch:has(:disabled) { opacity:.45; cursor:default; }
+#testTouch:focus-within { outline:2px solid white; }
+#settings #chestHint { margin-top:6px; font-size:13px; line-height:1.6; }
 .home-choice { display:grid; gap:7px; border-top:1px solid #42606a; padding-top:14px; margin-top:9px; color:#ffdfa2; font-weight:700; }
 .home-choice select { min-width:0; width:100%; padding:9px; min-height:44px; background:#0b1824; color:#e5f4ef; border:1px solid #60747c; border-radius:7px; font:16px var(--sans); }
 @media(max-width:350px) {
@@ -1919,6 +1926,17 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 }
 #treasure canvas { position:absolute; inset:0; width:100%; height:100%; }
 .chest-stage { position:absolute; left:50%; top:50%; width:380px; margin-left:-190px; transform:scale(var(--zoom)); }
+#chestTap {
+  position:absolute; left:50%; top:50%; margin:-128px 0 0 -90px; width:180px; height:218px;
+  transform-origin:50% 128px; transform:scale(var(--zoom)); pointer-events:auto; touch-action:manipulation;
+  display:flex; align-items:flex-end; justify-content:center;
+}
+#chestLatch,#testTouch input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+#chestTap span {
+  pointer-events:none; border:1px solid #e6ba74; border-radius:24px; padding:9px 22px;
+  background:#0b1929ee; color:#ffe7ac; box-shadow:0 0 16px #0009; letter-spacing:.08em;
+}
+#chestLatch:focus-visible + span { outline:2px solid white; outline-offset:3px; }
 .chest-head { position:absolute; top:-225px; width:100%; filter:drop-shadow(0 3px 3px #080616); }
 .chest-head span {
   display:flex; align-items:center; justify-content:center; gap:10px; color:#ffe4a7;

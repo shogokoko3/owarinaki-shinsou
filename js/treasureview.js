@@ -12,7 +12,61 @@ const TreasureView = (() => {
   const ease=x=>1-(1-clamp(x,0,1))**3;
   const fade=x=>clamp(x,0,1);
   const reveal=2.76;
-  let current, heading, details, tiles, seal, cue;
+  let current, heading, details, tiles, seal, cue, opening;
+  const tap=layer.querySelector('#chestTap'), latch=layer.querySelector('#chestLatch');
+  const canVibrate=typeof navigator.vibrate==='function';
+  // WebKitのスイッチはユーザーが直接操作したときだけ触覚フィードバックを返す。
+  const tapOnly=!canVibrate && navigator.maxTouchPoints>0 && 'switch' in latch;
+  const rhythms=[[40],[36,52,70],[48,55,48,60,115]];
+  let vibratingUntil=0;
+  function pulse(pattern) {
+    if (!canVibrate || !SAVE.chestHaptics || document.hidden) return false;
+    try {
+      if (!navigator.vibrate(pattern)) return false;
+      vibratingUntil=performance.now()+pattern.reduce((sum,ms)=>sum+ms,0);
+      return true;
+    } catch (_) { return false; }
+  }
+  function stopHaptics() {
+    if (vibratingUntil>performance.now()) {
+      try { navigator.vibrate(0); } catch (_) { /* 端末側で停止済み */ }
+    }
+    vibratingUntil=0;
+  }
+  function initHaptics() {
+    const toggle=$('chestHaptics'), test=$('testHaptics'), hint=$('chestHint');
+    const touchTest=$('testTouch');
+    toggle.disabled=!canVibrate && !tapOnly;
+    test.hidden=!canVibrate;
+    touchTest.hidden=!tapOnly;
+    function sync() {
+      toggle.setAttribute('aria-checked',String(!toggle.disabled && SAVE.chestHaptics));
+      test.disabled=!SAVE.chestHaptics;
+      touchTest.querySelector('input').disabled=!SAVE.chestHaptics;
+      hint.textContent=canVibrate?'通常は1回、当たりは2回、大当たりは3回振動します。振動の有無は端末の設定によります。':
+        tapOnly?'iOS 18以降の対応端末では、宝箱をタップして開けると振動します。自動開封時は振動しません。':
+        'このブラウザは宝箱の振動に対応していません。';
+    }
+    toggle.onclick=()=>{
+      SAVE.chestHaptics=!SAVE.chestHaptics;
+      if (!SAVE.chestHaptics) stopHaptics();
+      sync();
+      writeSave();
+    };
+    test.onclick=()=>{
+      sync();
+      if (!pulse(rhythms[1])) hint.textContent='振動を開始できませんでした。端末の設定をご確認ください。';
+    };
+    latch.onchange=()=>{
+      if (tap.hidden || layer.hidden || S.mode!=='play' || S.chest!==current || !SAVE.chestHaptics) return;
+      // 報酬は撃破時に確定済み。タップで早めるのはふたを開く演出だけ。
+      opening=S.breakMax-S.breakT;
+      tap.hidden=true;
+    };
+    document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopHaptics(); });
+    addEventListener('pagehide',stopHaptics);
+    sync();
+  }
   function history() {
     const b=S.lastChest;
     if (!b) return '';
@@ -25,6 +79,8 @@ const TreasureView = (() => {
   }
   function setup(b) {
     current=b; cue=0;
+    latch.checked=false;
+    opening=tapOnly && SAVE.chestHaptics?1.45:[.82,1,1.22][b.tier];
     const g=S.gift, mystic=b.relic?.id>=Relics.normalTotal;
     const cards=b.loot.map(({item})=>{
       const art=typeof equipmentIcon==='function'?equipmentIcon(item):SLOT_NAME[item.slot];
@@ -183,23 +239,32 @@ const TreasureView = (() => {
   function frame() {
     const b=S.chest;
     if (!b || S.mode!=='play' || S.breakT<=.15) {
-      if (!layer.hidden) layer.hidden=true;
+      if (!layer.hidden) { layer.hidden=true; stopHaptics(); }
       if (!b) current=null;
       return;
     }
     if (current!==b) setup(b);
     layer.hidden=false;
-    const t=S.breakMax-S.breakT, opening=[.82,1,1.22][b.tier];
+    const t=S.breakMax-S.breakT;
     const dt=t-opening, secret=b.relic && t>=reveal, mystic=secret && b.relic.id>=Relics.normalTotal;
     const age=secret?t-reveal:dt, tier=mystic?2:secret?1:b.tier;
+    tap.hidden=!(tapOnly && SAVE.chestHaptics && t>=.34 && dt<0);
     if (cue===0 && t>=.34) {sfx('lock',b.tier);cue=1;}
-    if (cue===1 && dt>=0) {sfx('treasure',b.tier);cue=2;}
-    if (cue===2 && secret) {sfx('unseal',mystic?1:0);cue=3;}
+    if (cue===1 && dt>=0) {
+      sfx('treasure',b.tier);
+      if (!secret) pulse(rhythms[b.tier]);
+      cue=2;
+    }
+    if (cue===2 && secret) {
+      sfx('unseal',mystic?1:0);
+      pulse(mystic?[65,65,125]:[85]);
+      cue=3;
+    }
     const w=layer.clientWidth, h=layer.clientHeight, zoom=Math.min(w/380,h/612,1.36);
     const ratio=Math.min(2,window.devicePixelRatio||1);
     if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
       canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
-      stage.style.setProperty('--zoom',zoom);
+      layer.style.setProperty('--zoom',zoom);
     }
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
     ctx.setTransform(ratio*zoom,0,0,ratio*zoom,canvas.width/2,canvas.height/2-44*ratio*zoom);
@@ -228,5 +293,5 @@ const TreasureView = (() => {
       }
     }
   }
-  return {frame,history};
+  return {frame,history,initHaptics,stopHaptics};
 })();
