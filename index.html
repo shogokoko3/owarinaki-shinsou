@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=citycard1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=garden1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -568,25 +568,25 @@
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=bagkeep1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicbonus3', () => typeof Relics !== 'undefined'],
-    ['js/friends.js?v=citycard1', () => typeof Friends !== 'undefined', true],
+    ['js/friends.js?v=garden1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
-    ['js/town.js?v=citycard1', () => typeof Town !== 'undefined'],
+    ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=chest1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=haptic1', () => typeof init === 'function']
+    ['js/ui.js?v=garden1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f2d9812ca8d29626c36ec96529a777f5a0ccabaa/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@7c80f4044308b1c7aa2094bb2a45658908ed3da9/';
   const integrity = {
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
-    'js/friends.js?v=citycard1': 'sha256-hPRi1TQ09V3NSDqVvpwu2ry76vI3OYgG5xtsgT5ZflY=',
+    'js/friends.js?v=garden1': 'sha256-21EofxqUZ05rpddooim16e57UcAIrorHhjxEfZV4a7Q=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/descent.js?v=chest1': 'sha256-clu4vctTPGWCG54lSPNOepEYj5JvwZf9IxelH/iGXqM=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=citycard1': 'sha256-ma2vjpMdBrzQ2XZWiqOGLh3qUil2OwZ33KriUUbDMQY=',
+    'style.css?v=garden1': 'sha256-63Z0gpozF7b4G7kH9fcRwwfUXBpQLdMq4xICPM0tifU=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
     'js/core.js?v=bagkeep1': 'sha256-6qp6UatV5h0nZXITefyQOv09YOgotLa5cGBjc3bVfVY=',
@@ -600,10 +600,10 @@
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
     'js/relics.js?v=relicbonus3': 'sha256-XIz0BJWxNgOyAcfKU5SmucQ7a3Jbk4X667+ImHmBp0k=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
-    'js/town.js?v=citycard1': 'sha256-eVmIVcPlGV5H33dqnqqWiIefLM/ebVQm3rbzlJ7+rjE=',
+    'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=chest1': 'sha256-uUlgsaW+UZ96uJCUPaNPw/x5fDT3sC0D6IlhCSYNxbs=',
     'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
-    'js/ui.js?v=haptic1': 'sha256-JO2pnI9b2TGMnL73HumYOb8ZH6WiTOfmuBRASfad+bM='
+    'js/ui.js?v=garden1': 'sha256-wI+ROQhe4zprFZgyPJnQpo8QUezjL+UmD0BjBe2YF4o='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
