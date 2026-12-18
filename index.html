@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=bagkeep1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=relicbonus1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -286,8 +286,9 @@
     </details>
     <details class="fold"><summary>入手確率と仕組み</summary>
       <b id="relicRate"></b>
-      <p>どの敵からも全36種が手に入ります。当選したとき、通常の秘宝30種は各1/33、神秘の秘宝6種は各1/66の確率で選ばれます。</p>
-      <p id="relicExamples"></p>
+      <p>敵の撃破と宝箱の開封で別々に抽選します。通常の宝箱が基準の1倍で、同じウェーブの敵1体の100倍です。無限モードでも確率は上がります。</p>
+      <div id="relicExamples"></div>
+      <p>どの敵・宝箱からも全36種が手に入ります。当選時に選ばれる確率は通常の秘宝30種が各1/33、神秘の秘宝6種が各1/66です。</p>
       <p>入手時に自動登録され、かばんの枠は使いません。重複は入手数に記録されます。</p>
     </details>
     <div id="relicGrid"></div>
@@ -504,7 +505,7 @@
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
     ['js/descent.js?v=chest1', () => typeof Journey !== 'undefined'],
     ['js/core.js?v=bagkeep1', () => typeof update === 'function'],
-    ['js/treasure.js?v=bagkeep1', () => typeof Treasure !== 'undefined'],
+    ['js/treasure.js?v=relicbonus1', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=bagkeep1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=refuge1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
@@ -516,7 +517,7 @@
     ['js/gallery.js?v=icons1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=bagkeep1', () => typeof initInventory === 'function'],
-    ['js/relics.js?v=chest1', () => typeof Relics !== 'undefined'],
+    ['js/relics.js?v=relicbonus1', () => typeof Relics !== 'undefined'],
     ['js/friends.js?v=home1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/town.js?v=growth1', () => typeof Town !== 'undefined'],
@@ -526,18 +527,18 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@32cba4c45200de4bbcbfd8f5e81a8cb51d286f59/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f2e1d318e0189be66d26dd5317586f540649c1c9/';
   const integrity = {
     'js/friends.js?v=home1': 'sha256-OB6zrgOufIQ8ofSxhj6BUCYareJu62uUD2edTiCv1uY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/descent.js?v=chest1': 'sha256-clu4vctTPGWCG54lSPNOepEYj5JvwZf9IxelH/iGXqM=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=bagkeep1': 'sha256-jrTD3AeQjwyUeb+TCMZgRHwW/kbFvzlh3iVgD3j8gAE=',
+    'style.css?v=relicbonus1': 'sha256-MTd4lfhBM7xqUwCfWeG1ckX+Mef05RI7s/gAWhzPUew=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
     'js/core.js?v=bagkeep1': 'sha256-6qp6UatV5h0nZXITefyQOv09YOgotLa5cGBjc3bVfVY=',
-    'js/treasure.js?v=bagkeep1': 'sha256-dGF3CiwBWOXWSTm0DfAv5fpfaB+Gf1+vIoFaTXdsLbk=',
+    'js/treasure.js?v=relicbonus1': 'sha256-seFBChZrNEMBBDvxSn8boRiek/0YkkaKBL2WbTrJArs=',
     'js/treasureview.js?v=bagkeep1': 'sha256-uID2SFMbBqgxUP1rAWj13h4iaN0QPUemquIEMXhNs8I=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
@@ -545,7 +546,7 @@
     'js/inventory.js?v=bagkeep1': 'sha256-jUcQj7BIF3Il7mbmaBEBeEC3FBWTy6iJs7IVmkiSLTM=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
-    'js/relics.js?v=chest1': 'sha256-iumNeRF1Vvl7GpaZggFOAOLRDbNb9QsNQaHPxzp+66k=',
+    'js/relics.js?v=relicbonus1': 'sha256-3n5l0Bi6WuXlm0Ll+p+EON5dbXk0tdPXSR1+lgNvfJ4=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=growth1': 'sha256-rFkfm9PCWSHB+79rFkVGCz72EB2pktExbhb3GRA34Sk=',
     'js/training.js?v=chest1': 'sha256-uUlgsaW+UZ96uJCUPaNPw/x5fDT3sC0D6IlhCSYNxbs=',
