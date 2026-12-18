@@ -56,7 +56,7 @@ const Treasure = (() => {
     S.chest={floor,tier,loot,boss:boss.def.name,x:boss.x,y:boss.y};
     for (const row of loot) row.salvage=gotItem(row.item,true);
     P.hp=Math.min(P.st.maxHp,P.hp+Math.round(P.st.maxHp*.5));
-    const relic=Relics.roll(floor,true);
+    const relic=Relics.roll(floor,true,tier);
     S.gift=carry ? gift(boss.id,floor) : null;
     const returnGold=floor===Descent.end && !S.rank ? Training.salePrice({rar:3,fl:floor}) : 0;
     const bonus=sub ? SUBS[sub.id].name+'  Lv.'+(sub.lv-1)+' → '+sub.lv :

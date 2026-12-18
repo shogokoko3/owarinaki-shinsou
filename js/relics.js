@@ -114,7 +114,9 @@ const Relics = (() => {
     const base=(49+Math.min(100,wave)+100*extra/(100+extra))/5e6;
     return Town.blessing.active?base*Town.blessing.relic:base;
   }
-  const chestChance=wave=>chance(wave)*100;
+  // 通常箱の1倍は同じウェーブの敵1体の100倍。星冠の祝福はchanceで適用済み。
+  const tiers=[['通常',1],['当たり',2],['大当たり',5]];
+  const chestChance=(wave,tier=0)=>chance(wave)*100*tiers[tier][1];
   function acquire(save,id,wave=0) {
     if(!Number.isInteger(id)||id<0||id>=total)throw new RangeError('秘宝番号が不正です');
     const r=save.relics[id];
@@ -122,8 +124,8 @@ const Relics = (() => {
     else if(r.n<Number.MAX_SAFE_INTEGER){r.n++;r.owned++;}
     return !r;
   }
-  function roll(wave, chest=false) {
-    if (Math.random()>=(chest?chestChance(wave):chance(wave))) return;
+  function roll(wave, chest=false, tier=0) {
+    if (Math.random()>=(chest?chestChance(wave,tier):chance(wave))) return;
     const ticket=Math.floor(Math.random()*tickets);
     const id=ticket<2*normalTotal?Math.floor(ticket/2):ticket-normalTotal;
     const first=acquire(SAVE,id,wave);
@@ -143,8 +145,18 @@ const Relics = (() => {
   const group=i=>sets[Math.floor(i/6)];
   const number=i=>'No.'+String(i+1).padStart(2,'0');
   const rarity=i=>powers[i]?'神秘の秘宝':'通常の秘宝';
-  const rate=p=>(p*100).toFixed(7).replace(/0+$/,'')+'%';
+  const rate=(p,digits=7)=>Number((p*100).toFixed(digits))+'%';
   const wave=()=>P?S.floor:1;
+  const bossWave=stage=>Math.ceil(stage/5)*5;
+  function chestRates(stage) {
+    const floor=bossWave(stage);
+    const waves=floor===100?[5,100]:[floor,100].sort((a,b)=>a-b);
+    const head=waves.map(f=>`<th scope="col">W${f}</th>`).join('');
+    const rows=tiers.map(([label,mult],i)=>`<tr><th scope="row">${label} <span>${mult}倍</span></th>${
+      waves.map(f=>`<td>${rate(chestChance(f,i),5)}</td>`).join('')}</tr>`).join('');
+    return `<table class="chest-rates" aria-label="宝箱1個からいずれかの秘宝が出る確率">
+      <thead><tr><th scope="col">宝箱1個</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+  }
 
   // 3列×4段の原画。絵の中心に合わせて350px四方を切り出す。
   const sheets=[
@@ -198,7 +210,7 @@ const Relics = (() => {
     current=id;
     const record=SAVE.relics[id], [set,color]=group(id), [name,story]=items[id];
     const viewer=$('relicViewer'), stage=wave();
-    const weight=(id<normalTotal?2:1)/tickets, chestWave=Math.ceil(stage/5)*5;
+    const weight=(id<normalTotal?2:1)/tickets, chestWave=bossWave(stage);
     const odds=p=>Math.round(1/(p*weight)).toLocaleString('ja-JP');
     viewer.style.setProperty('--tint',color);
     $('relicNumber').textContent=number(id)+'　'+set;
@@ -209,7 +221,9 @@ const Relics = (() => {
       ${power?`<strong class="relic-power">${power[0]}</strong>`:''}
       <p>${record?story:hint}</p>
       <div class="relic-record">${record?(record.wave?'初入手 W'+record.wave:'交換で初入手')+'　所持 '+record.owned+' 個　累計 '+record.n+' 個':'全ウェーブで入手可能'}</div>
-      <div class="relic-chance">この秘宝が落ちる確率<br>W${stage} 敵1体　約 1 / ${odds(chance(stage))}<br>W${chestWave} ボス宝箱　約 1 / ${odds(chestChance(chestWave))}${Town.blessing.active?'<br>'+Town.blessing.name+' ×'+Town.blessing.relic+' 反映済み':''}</div>`;
+      <div class="relic-chance">この秘宝が落ちる確率<br>W${stage} 敵1体　約 1 / ${odds(chance(stage))}
+        ${tiers.map(([label],i)=>`<br>W${chestWave} ${label}の宝箱　約 1 / ${odds(chestChance(chestWave,i))}`).join('')}
+        ${Town.blessing.active?'<br>'+Town.blessing.name+' ×'+Town.blessing.relic+' 反映済み':''}</div>`;
     $('relicIndex').textContent=power?(id+1-normalTotal)+' / '+(total-normalTotal):(id+1)+' / '+normalTotal;
     if(!viewer.open)viewer.showModal();
     viewer.scrollTop=0;
@@ -228,8 +242,8 @@ const Relics = (() => {
       `<li class="${owned>i?'earned':i===owned?'next':''}"><span>${owned>i?'✓ ':i===owned?'次 ':''}${i+1}種</span>${label}</li>`).join('');
     const stage=wave();
     $('relicRate').textContent='W'+stage+'　敵1体あたり '+rate(chance(stage));
-    $('relicExamples').textContent=(Town.blessing.active?Town.blessing.name+'（'+Town.blessing.relic+'倍）反映済み。':'')+
-      '敵からはW1で'+rate(chance(1))+'、W100で'+rate(chance(100))+'。無限でも上昇します。ボス宝箱は別枠で敵1体の100倍（W5で'+rate(chestChance(5))+'、W100で'+rate(chestChance(100))+'）。';
+    $('relicExamples').innerHTML=chestRates(stage)+(Town.blessing.active?
+      `<p>${Town.blessing.name}（${Town.blessing.relic}倍）反映済み</p>`:'');
     $('relicGrid').classList.toggle('mystic',mystic);
     $('relicGrid').innerHTML=sets.map(([name,color],j)=>{
       const start=j*6;
@@ -254,5 +268,5 @@ const Relics = (() => {
       '秘宝図鑑　通常 '+count()+' / '+normalTotal+'　›';
   }
   const label=id=>SAVE.relics[id]?items[id][0]:number(id);
-  return {init,load,apply,earned,summary,chance,roll,show,link,total,normalTotal,count,acquire,label,number,icon,rarity};
+  return {init,load,apply,earned,summary,chance,chestChance,roll,show,link,total,normalTotal,count,acquire,label,number,icon,rarity};
 })();

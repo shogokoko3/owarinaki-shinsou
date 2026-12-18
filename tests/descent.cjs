@@ -249,6 +249,19 @@ function checkTreasure() {
   const ready=(floor,id='warrior')=>{SAVE=empty();newRun(id);beginWave(floor);spawnBoss();};
   const grant=tier=>at([.8,.19,.02][tier],()=>Treasure.open(S.boss));
   assert.deepEqual([0,.02999,.03,.19999,.2,.99].map(Treasure.grade),[2,2,1,1,0,0]);
+  // W100で各箱の当落を分ける乱数を開封処理に渡し、敵の抽選とは独立に検証。
+  const original=Relics.roll;
+  for(const [tier,draw,won] of [[0,.004,false],[1,.004,true],[1,.01,false],[2,.01,true],[2,.015,false]]){
+    ready(100);
+    let calls=0;
+    Relics.roll=(f,chest,grade)=>{
+      calls++;assert(chest);assert.equal(grade,tier);
+      return at(draw,()=>original(f,chest,grade));
+    };
+    try {grant(tier);} finally {Relics.roll=original;}
+    assert.equal(calls,1);assert.equal(!!S.chest.relic,won);
+    assert.equal(S.relicDrops.length,Number(won));
+  }
   for (const {id} of CLASSES) for (const f of [5,10,15,20]) for (const n of [0,1,2]) {
     ready(f,id);P.hp=1;grant(n);
     assert.equal(P.bag.length,[2,3,5][n]);
@@ -295,11 +308,11 @@ function checkTreasure() {
   }
   ready(100);P.bag=Array(Town.capacity()).fill(P.armor);
   const real=Relics.roll, rolls=[];
-  Relics.roll=(floor,chest)=>{
+  Relics.roll=(floor,chest,tier)=>{
     rolls.push(!!chest);
     if (!chest) return at(.99,()=>real(floor));
     const values=[.00297,.999];Math.random=()=>values.shift()??rng();
-    try {return real(floor,true);} finally {Math.random=rng;}
+    try {return real(floor,true,tier);} finally {Math.random=rng;}
   };
   kill(S.boss,'slash');
   assert.deepEqual(rolls,[false,true]);assert.equal(S.relicDrops.length,1);
@@ -367,7 +380,10 @@ const sample=process.argv.includes('--trials'),samples=[];
 // 出現した実際の敵のウェーブを使い、珍しい秘宝の短時間の偏りをならす。
 let expectedDrops=0;
 const realDrop=Relics.roll;
-Relics.roll=(f,chest)=>{expectedDrops+=Relics.chance(f)*(chest?100:1);return realDrop(f,chest);};
+Relics.roll=(f,chest,tier)=>{
+  expectedDrops+=chest?Relics.chestChance(f,tier):Relics.chance(f);
+  return realDrop(f,chest,tier);
+};
 for(const {id} of CLASSES){
   SAVE=empty();
   const full=Number(process.argv[3]||0);
