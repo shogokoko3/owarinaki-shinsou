@@ -139,6 +139,7 @@ const Friends = (() => {
       person(id,own?state.name:state.links[id].name)+button('roster','戻る','ghost')+'</div>'+
       '<div class="friend-job"><canvas width="180" height="180" id="recordHero"></canvas><div><small>'+(c.floor?'最高到達の職業':'選択中の職業')+'</small><b>'+job.name+'　熟練 Lv.'+c.lv+'</b></div></div>'+
       '<dl>'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+
+      (c.city.garden?.length?button('garden','マイスペースを見る','wide',id):'')+
       heading(names[district],done+' / 5 地区完成')+Town.postcard(c.city,district)+
       (names.length>1?'<nav aria-label="訪問する地区">'+places+'</nav>':'')+
       (own?'<p class="friend-hint">'+(state.card?'フレンドに共有中です。':'自分だけに表示されています。')+'</p>':
@@ -299,12 +300,17 @@ const Friends = (() => {
       if(state.card)return update({op:'share',card:null});
       screen='review';action={op:'share',card:myCard()};
       body().innerHTML=heading('進捗を共有しますか？')+Town.postcard(action.card.city)+
-        '<p class="friend-hint">最高ウェーブとその職業・熟練度、秘宝の種類数、街の名前・装飾・施設の発展度を保存し、承認済みのフレンドに共有します。所持金・装備・秘宝の内訳は相手に見えません。</p>'+
+        '<p class="friend-hint">最高ウェーブとその職業・熟練度、秘宝の種類数、街の名前・装飾・発展度とマイスペースの配置を保存し、承認済みのフレンドに共有します。所持金・装備・秘宝の内訳は相手に見えません。</p>'+
         '<p class="friend-hint">ホームで自動更新されます。共有をオフにすると、サーバー上の進捗カードを削除します。</p>'+
         button('confirm','フレンドに共有する','primary wide')+button('back','戻る','ghost wide');
       body().scrollTop=0;return;
     }
     if(op==='record')return record(key);
+    if(op==='garden'){
+      const c=cardFor(key);
+      if(c?.city.garden?.length)Courtyard.open(c.city,key===state.id?state.name:state.links[key].name);
+      return;
+    }
     if(op==='visit')return record(body().querySelector('[data-owner]').dataset.owner,Number(key));
     if(op==='mode')return show('trade',$('tradePeer').value,key);
     if(op==='pick')return show('trade',key);
@@ -363,6 +369,7 @@ const Friends = (() => {
       }catch{ /* オフラインの冒険には影響させない */ }
     }
     setTimeout(checkInbox,1200);
+    $('courtyard').addEventListener('close',()=>{if(config()?.share)checkInbox();});
     setInterval(checkInbox,60000);
     $('openFriends').onclick=()=>{
       if(busy)return;

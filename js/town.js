@@ -221,7 +221,9 @@ const Town = (() => {
     const canEdit=levels.slice(0,5).every(Boolean);
     const rank=districts.filter(d=>d.sites.every(b=>levels[sites.indexOf(b)]===max)).length;
     const pick=(k,n)=>canEdit&&Number.isInteger(style?.[k])&&style[k]>=0&&style[k]<=n?style[k]:0;
-    return {levels,name:canEdit&&safeName(style?.name)?style.name:'',hue:pick('hue',5),mark:pick('mark',Math.min(6,2+rank)),weather:pick('weather',rank)};
+    const result={levels,name:canEdit&&safeName(style?.name)?style.name:'',hue:pick('hue',5),mark:pick('mark',Math.min(6,2+rank)),weather:pick('weather',rank)};
+    if(canEdit&&typeof Courtyard!=='undefined'&&Courtyard.valid(style?.garden,rank))result.garden=style.garden;
+    return result;
   }
   const city=()=>identity(sites.map(level),SAVE.cityStyle);
   function crest(c){
@@ -293,7 +295,7 @@ const Town = (() => {
     $('townPay').textContent='保存する';
     $('townPay').onclick=()=>{
       if(!safeName(input.value.trim()))return;
-      const {levels,...cityStyle}=draft, next={...SAVE,cityStyle};
+      const {levels,...cityStyle}=draft, next={...SAVE,cityStyle:{...SAVE.cityStyle,...cityStyle}};
       if(!writeSave(next,true)){$('cityError').textContent='保存できません。再読み込みしてください。';return;}
       SAVE=next;
       $('townSheet').close();
@@ -326,6 +328,7 @@ const Town = (() => {
       $('townDress').innerHTML=(opened()===buildings.length?crest(look):'')+'街を飾る';
     }
     $('townDress').classList.toggle('locked',opened()<buildings.length);
+    $('townSpace').classList.toggle('locked',opened()<buildings.length);
     $('townPopulation').textContent='総人口 '+population()+'人';
     if(typeof Townsfolk!=='undefined')Townsfolk.populate(levels,max);
     $('townTitle').textContent=d.title;
@@ -474,7 +477,7 @@ const Town = (() => {
     let news=selected.name+' Lv.'+(lv+1)+'　住民 +1人';
     if(!lv && selected.npc)news=selected.npc+'が街に加わりました。';
     if(oldBonus!==saleBonus())news=progressText();
-    if(!oldBonus&&saleBonus())news+=' 「街を飾る」が開放されました。';
+    if(!oldBonus&&saleBonus())news+=' 「街を飾る」と「マイスペース」が開放されました。';
     if(complete(d))news=d.map?d.ending:'星灯祭が開幕！　装備の換金額 +20%。港への道が開きました。';
     if(blessing.active)news=blessing.name+'　'+blessingText;
     if(complete(d))news+=' 空の演出「'+skies[selected.district+1]+'」が開放されました。';
@@ -512,11 +515,21 @@ const Town = (() => {
     $('closeTown').onclick=()=>$('town').close();
     $('townAtlas').onclick=atlas;
     $('townDress').onclick=decorate;
+    if(typeof Courtyard==='undefined')$('townSpace').hidden=true;
+    else {
+      Courtyard.init();
+      $('townSpace').onclick=()=>{
+        if(opened()<buildings.length){
+          sheet('マイスペース','<p>広場の5施設をすべてLv.1以上にすると、自分の庭に好きな建物や庭飾りを置けます。</p>'+
+            '<p><strong>開設済み '+opened()+' / 5</strong>　残りは'+buildings.filter(b=>!level(b)).map(b=>b.name).join('、')+'です。</p>');
+        }else Courtyard.open(city());
+      };
+    }
     $('townResident').onclick=dialogue;
     $('townEffects').onclick=effects;
     $('townCancel').onclick=()=>$('townSheet').close();
     $('townBuild').onclick=action;
     $('townPay').onclick=buy;
   }
-  return {load,apply,summary,capacity,saleBonus,population,blessing,restore,refresh,init,city,crest,postcard,describe,identity};
+  return {load,apply,summary,capacity,saleBonus,population,blessing,restore,refresh,init,city,crest,postcard,describe,identity,decor};
 })();

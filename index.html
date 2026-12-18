@@ -153,6 +153,7 @@
     </div>
     <div class="town-strip">
       <div><h3 id="townDistrict">星灯りの街</h3><span id="townCount"></span></div>
+      <button type="button" class="town-glass" id="townSpace" aria-haspopup="dialog">マイスペース</button>
       <button type="button" class="town-glass" id="townEffects" aria-haspopup="dialog">街の効果 ›</button>
       <progress id="townProgress" max="25" value="0" aria-label="この地区の進み具合"></progress>
     </div>
@@ -165,6 +166,41 @@
     </article>
   </div>
   <footer><button class="btn primary" type="button" id="townBuild" aria-haspopup="dialog"></button></footer>
+</dialog>
+<dialog id="courtyard" aria-labelledby="yardTitle">
+  <header>
+    <button class="btn ghost" id="yardClose" type="button">戻る</button>
+    <h2 id="yardTitle">マイスペース</h2>
+    <button class="btn ghost" id="yardPreview" type="button">鑑賞</button>
+  </header>
+  <div id="yardScene" class="yard-scene">
+    <div id="yardBoard" role="group" aria-label="建物と庭飾りの配置"></div>
+    <div id="yardSky" aria-hidden="true"></div>
+  </div>
+  <div id="yardTools">
+    <div class="yard-line">
+      <span id="yardCount"></span>
+      <button id="yardNext" type="button" aria-label="次の建物や庭飾りを選択">次を選択</button>
+      <button id="yardUndo" type="button">元に戻す</button>
+      <button id="yardClear" type="button">全てしまう</button>
+    </div>
+    <p id="yardHint" role="status"></p>
+    <div id="yardSelection" hidden>
+      <button id="yardSize" type="button">大きさ</button>
+      <button id="yardFlip" type="button">反転</button>
+      <button id="yardReplace" type="button">外観変更</button>
+      <button id="yardRemove" type="button">しまう</button>
+    </div>
+    <div id="yardTabs" class="switcher">
+      <button type="button" data-group="0">建物</button>
+      <button type="button" data-group="1">庭飾り</button>
+    </div>
+    <div id="yardPalette"></div>
+  </div>
+  <footer>
+    <p id="yardNotice" role="status"></p>
+    <button type="button" id="yardSave" class="btn primary">配置を保存</button>
+  </footer>
 </dialog>
 <dialog id="townSheet" aria-labelledby="townSheetTitle">
   <h3 id="townSheetTitle"></h3>
@@ -534,6 +570,7 @@
     ['js/relics.js?v=relicbonus3', () => typeof Relics !== 'undefined'],
     ['js/friends.js?v=citycard1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
+    ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
     ['js/town.js?v=citycard1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=chest1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
@@ -543,6 +580,7 @@
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
   window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f2d9812ca8d29626c36ec96529a777f5a0ccabaa/';
   const integrity = {
+    'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=citycard1': 'sha256-hPRi1TQ09V3NSDqVvpwu2ry76vI3OYgG5xtsgT5ZflY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',

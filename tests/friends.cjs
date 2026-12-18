@@ -80,7 +80,9 @@ async function run(handle){
   await d.act('reload');await d.snap('request');await d.act('approve');
   await a.act('reload');await a.snap('roster');
   // Both players start private. Restore the square, save the design and visit from a second device.
-  await a.tap('#friendsClose');await a.tap('#openTown');await a.tap('#townDress');
+  await a.tap('#friendsClose');await a.tap('#openTown');await a.tap('#townSpace');
+  assert(await a.page.isVisible('#townSheet'));assert(await a.page.isHidden('#courtyard'));
+  await a.tap('#townCancel');await a.tap('#townDress');
   assert.equal(await a.page.locator('#cityName').count(),0);
   await a.tap('#townCancel');
   await a.page.evaluate(()=>{
@@ -94,6 +96,39 @@ async function run(handle){
   await a.fill('cityName','蒼月の都');await a.tap('[data-part="mark"][data-choice="1"]');
   await a.tap('[data-part="hue"][data-choice="3"]');await a.tap('#townPay');
   assert.equal(await a.page.locator('#townDecor strong').textContent(),'蒼月の都');
+  await a.tap('#townSpace');
+  assert(await a.page.isDisabled('[data-kind="4"]'));
+  await a.snap('yardWelcome');
+  await a.tap('#yardNext');
+  assert.equal(await a.page.locator('.yard-piece[aria-pressed="true"]').getAttribute('aria-label'),'赤屋根の家');
+  await a.tap('[data-group="1"]');
+  for(let j=0;j<5;j++)await a.tap('[data-kind="13"]');
+  assert.equal(await a.page.locator('#yardBoard .yard-piece').count(),12);
+  await a.tap('#yardRemove');
+  assert.equal(await a.page.locator('#yardBoard .yard-piece').count(),11);
+  for(let j=0;j<5;j++)await a.tap('#yardUndo');
+  assert.equal(await a.page.locator('#yardBoard .yard-piece').count(),8);
+  await a.tap('[data-group="0"]');
+  await a.tap('#yardClear');await a.tap('#yardUndo');await a.tap('[data-piece="0"]');
+  await a.tap('#yardReplace');await a.tap('[data-kind="2"]');
+  await a.tap('#yardSize');await a.tap('#yardFlip');await a.snap('yardPicked');
+  const board=await a.page.locator('#yardBoard').boundingBox();
+  const home=await a.page.locator('[data-piece="0"]').boundingBox();
+  await a.page.mouse.move(home.x+home.width/2,home.y+home.height/2);
+  await a.page.mouse.down();
+  await a.page.mouse.move(home.x+home.width/2+board.width*.05,home.y+home.height/2+board.height*.08,{steps:6});
+  await a.page.mouse.up();
+  await a.tap('#yardPreview');await a.snap('yardLook');
+  await a.page.evaluate(()=>{window.realWriteSave=writeSave;window.writeSave=()=>false;});
+  await a.tap('#yardSave');
+  assert.match(await a.page.locator('#yardNotice').textContent(),/保存できません/);
+  assert(await a.page.evaluate(()=>!SAVE.cityStyle.garden));
+  await a.page.evaluate(()=>{window.writeSave=realWriteSave;});
+  await a.tap('#yardSave');
+  assert.deepEqual(await a.page.evaluate(()=>SAVE.cityStyle.garden[0]),[2,25,56,2,1]);
+  await a.tap('#townSpace');await a.tap('#yardClear');await a.tap('#yardClose');
+  assert(await a.page.isVisible('#courtyard'));await a.tap('#yardClose');
+  assert.equal(await a.page.evaluate(()=>SAVE.cityStyle.garden.length),8);
   await a.page.evaluate(()=>{
     Object.assign(SAVE.town,{inn:5,stars:5,clock:5,smith:5,market:5,beacon:3});
     writeSave();Town.refresh();
@@ -108,6 +143,13 @@ async function run(handle){
   await d.tap('.friend-entry [data-do="record"]');await d.snap('visit');
   assert.match(await d.page.locator('.friend-record').innerText(),/W123/);
   assert.equal(await d.page.locator('.friend-record .city-ribbon').textContent(),'蒼月の都');
+  await d.act('garden');await d.snap('yardVisit');
+  assert(await d.page.isHidden('#yardSave'));assert(await d.page.isHidden('#yardTools'));
+  assert.equal(await d.page.locator('#yardBoard .yard-piece').count(),8);
+  assert.equal(await d.page.locator('#yardBoard .yard-piece').first().getAttribute('aria-label'),'森の隠れ家');
+  assert.equal(await d.page.locator('#yardBoard .yard-piece').first().evaluate(el=>el.style.left),'25%');
+  assert.equal(await d.page.locator('#yardBoard .yard-piece').first().evaluate(el=>el.style.getPropertyValue('--flip')),'-1');
+  await d.tap('#yardClose');
   await d.act('visit');await d.snap('square');await d.act('roster');
   await a.page.evaluate(()=>{SAVE.best.ranger.floor=155;writeSave();});
   await a.act('reload');await d.act('reload');
