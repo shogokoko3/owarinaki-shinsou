@@ -35,7 +35,10 @@ const Treasure = (() => {
     const [name,desc,kind,ty,period] = powers[id];
     return {name,desc,kind,ty,period,cd:.65,until:floor+5};
   }
-  const grade = r => r < .03 ? 2 : r < .20 ? 1 : 0;
+  // 出現率（%）。通常・当たり・大当たりの順で図鑑にも同じ値を表示する。
+  const hit=17, jackpot=1;
+  const appearance=Object.freeze([100-hit-jackpot,hit,jackpot]);
+  const grade = r => r < jackpot/100 ? 2 : r < (jackpot+hit)/100 ? 1 : 0;
   const minimum = [[3,2],[4,3,2],[4,4,3,3,2]];
   function open(boss) {
     // 抽選と付与は撃破時に完結。表示・音の再開時に再抽選しない。
@@ -121,5 +124,5 @@ const Treasure = (() => {
       }
     }
   }
-  return {open,tick,grade};
+  return {open,tick,grade,appearance};
 })();

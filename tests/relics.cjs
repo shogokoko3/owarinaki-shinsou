@@ -38,7 +38,7 @@ function verify(){
   assert.equal(SAVE.relics[23].n,500);
   assert.equal(SAVE.relics[23].wave,1);
   for(const w of [5,50,100,105,200,1e6]){
-    for(const [i,mult] of [1,1.5,3].entries()){
+    for(const [i,mult] of [1,1.5,10].entries()){
       const p=Relics.chestChance(w,i);
       assert.equal(p,Relics.chance(w)*100*mult);
       assert(!roll([p],()=>Relics.roll(w,true,i)));
@@ -48,7 +48,7 @@ function verify(){
       }
     }
   }
-  console.log('Chest relics OK: normal x1, hit x1.5, jackpot x3, same ticket weights, W5 to infinite');
+  console.log('Chest relics OK: normal x1, hit x1.5, jackpot x10, same ticket weights, W5 to infinite');
   SAVE=Training.load({mastery:{},autoSalv:4,relics:{0:{n:-1,wave:1},100:{n:2,wave:7}}});
   newRun('warrior');
   const base=P.st.maxHp;

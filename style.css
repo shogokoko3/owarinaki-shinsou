@@ -1509,7 +1509,9 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #relicRate { color:#ffda8c; }
 .chest-rates { width:100%; margin:8px 0 12px; border-collapse:collapse; font:600 13px/1.5 var(--sans); color:#f3eee2; }
 .chest-rates th,.chest-rates td { padding:6px 3px; border-bottom:1px solid #394e58; text-align:right; }
-.chest-rates th:first-child { text-align:left; }
+.chest-rates th[scope="row"],.chest-rates thead tr:first-child th:first-child { text-align:left; }
+.chest-rates thead th[colspan] { text-align:center; padding-block:3px; }
+.chest-rates tbody td:first-of-type,.chest-rates thead th:nth-child(2)[rowspan] { padding-right:9px; border-right:1px solid #394e58; }
 .chest-rates thead,.chest-rates span { color:#aec4ce; }
 .chest-rates tbody tr:nth-child(2) { color:#95d8ff; }
 .chest-rates tbody tr:last-child { color:#ffdb8b; background:#e7b8510d; }

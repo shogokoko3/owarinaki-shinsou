@@ -247,11 +247,15 @@ function checkTreasure() {
     try {return fn();} finally {Math.random=rng;}
   };
   const ready=(floor,id='warrior')=>{SAVE=empty();newRun(id);beginWave(floor);spawnBoss();};
-  const grant=tier=>at([.8,.19,.02][tier],()=>Treasure.open(S.boss));
-  assert.deepEqual([0,.02999,.03,.19999,.2,.99].map(Treasure.grade),[2,2,1,1,0,0]);
+  const grant=tier=>at([.8,.1,.005][tier],()=>Treasure.open(S.boss));
+  assert.deepEqual([0,.00999,.01,.17999,.18,.99].map(Treasure.grade),[2,2,1,1,0,0]);
+  const counts=[0,0,0];
+  for(let i=0;i<10000;i++)counts[Treasure.grade(i/10000)]++;
+  assert.deepEqual(counts,[8200,1700,100]);
+  assert.deepEqual(Treasure.appearance,counts.map(n=>n/100));
   // W100で各箱の当落を分ける乱数を開封処理に渡し、敵の抽選とは独立に検証。
   const original=Relics.roll;
-  for(const [tier,draw,won] of [[0,.004,false],[1,.00446,true],[1,.00448,false],[2,.00893,true],[2,.00895,false]]){
+  for(const [tier,draw,won] of [[0,.004,false],[1,.00446,true],[1,.00448,false],[2,.02979,true],[2,.02981,false]]){
     ready(100);
     let calls=0;
     Relics.roll=(f,chest,grade)=>{

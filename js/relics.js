@@ -115,7 +115,7 @@ const Relics = (() => {
     return Town.blessing.active?base*Town.blessing.relic:base;
   }
   // 通常箱の1倍は同じウェーブの敵1体の100倍。星冠の祝福はchanceで適用済み。
-  const tiers=[['通常',1],['当たり',1.5],['大当たり',3]];
+  const tiers=[['通常',1],['当たり',1.5],['大当たり',10]];
   const chestChance=(wave,tier=0)=>chance(wave)*100*tiers[tier][1];
   function acquire(save,id,wave=0) {
     if(!Number.isInteger(id)||id<0||id>=total)throw new RangeError('秘宝番号が不正です');
@@ -152,10 +152,12 @@ const Relics = (() => {
     const floor=bossWave(stage);
     const waves=floor===100?[5,100]:[floor,100].sort((a,b)=>a-b);
     const head=waves.map(f=>`<th scope="col">W${f}</th>`).join('');
-    const rows=tiers.map(([label,mult],i)=>`<tr><th scope="row">${label} <span>${mult}倍</span></th>${
+    const rows=tiers.map(([label,mult],i)=>`<tr><th scope="row">${label} <span>${mult}倍</span></th><td>${Treasure.appearance[i]}%</td>${
       waves.map(f=>`<td>${rate(chestChance(f,i),5)}</td>`).join('')}</tr>`).join('');
-    return `<table class="chest-rates" aria-label="宝箱1個からいずれかの秘宝が出る確率">
-      <thead><tr><th scope="col">宝箱1個</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+    return `<table class="chest-rates" aria-label="宝箱の出現率と1箱あたりの秘宝当選率">
+      <thead><tr><th scope="col" rowspan="2">宝箱</th><th scope="col" rowspan="2">出現率</th>
+        <th scope="colgroup" colspan="2">秘宝の当選率</th></tr>
+        <tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   // 3列×4段の原画。絵の中心に合わせて350px四方を切り出す。
