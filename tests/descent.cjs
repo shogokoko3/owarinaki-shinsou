@@ -251,7 +251,7 @@ function checkTreasure() {
   assert.deepEqual([0,.02999,.03,.19999,.2,.99].map(Treasure.grade),[2,2,1,1,0,0]);
   // W100で各箱の当落を分ける乱数を開封処理に渡し、敵の抽選とは独立に検証。
   const original=Relics.roll;
-  for(const [tier,draw,won] of [[0,.004,false],[1,.004,true],[1,.01,false],[2,.01,true],[2,.015,false]]){
+  for(const [tier,draw,won] of [[0,.004,false],[1,.00446,true],[1,.00448,false],[2,.00893,true],[2,.00895,false]]){
     ready(100);
     let calls=0;
     Relics.roll=(f,chest,grade)=>{

@@ -115,7 +115,7 @@ const Relics = (() => {
     return Town.blessing.active?base*Town.blessing.relic:base;
   }
   // 通常箱の1倍は同じウェーブの敵1体の100倍。星冠の祝福はchanceで適用済み。
-  const tiers=[['通常',1],['当たり',2],['大当たり',5]];
+  const tiers=[['通常',1],['当たり',1.5],['大当たり',3]];
   const chestChance=(wave,tier=0)=>chance(wave)*100*tiers[tier][1];
   function acquire(save,id,wave=0) {
     if(!Number.isInteger(id)||id<0||id>=total)throw new RangeError('秘宝番号が不正です');

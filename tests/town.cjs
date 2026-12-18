@@ -189,7 +189,7 @@ try {
   for(const w of [1,100,101,250,1e6]){
     const base=(49+Math.min(100,w)+100*Math.max(0,w-100)/Math.max(100,w))/5e6;
     assert.equal(Relics.chance(w),base*1.5);
-    for(const [tier,mult] of [1,2,5].entries()){
+    for(const [tier,mult] of [1,1.5,3].entries()){
       assert.equal(Relics.chestChance(w,tier),base*1.5*100*mult);
     }
     Math.random=()=>base*1.5;
