@@ -40,9 +40,18 @@ const Treasure = (() => {
   const appearance=Object.freeze([100-hit-jackpot,hit,jackpot]);
   const grade = r => r < jackpot/100 ? 2 : r < (jackpot+hit)/100 ? 1 : 0;
   const minimum = [[3,2],[4,3,2],[4,4,3,3,2]];
-  function open(boss) {
-    // 抽選と付与は撃破時に完結。表示・音の再開時に再抽選しない。
-    const floor=S.floor, tier=grade(Math.random());
+  // 撃破時は箱の種類だけ決める。中身の抽選・付与は本人が開けたときの一度だけ。
+  function drop(boss) {
+    S.chest={floor:S.floor,tier:grade(Math.random()),boss:boss.def.name,bossId:boss.id,
+      x:boss.x,y:boss.y,opened:false,wait:0,loot:[]};
+  }
+  function open(box) {
+    if (!box || S.chest!==box || box.opened || S.mode!=='play' || S.breakT<=0) return false;
+    box.opened=true;
+    const {floor,tier}=box;
+    // 開封後の演出時間は従来と同じ。待ち時間は休憩の残り秒数に影響させない。
+    box.openAt=[.82,1,1.22][tier];
+    S.breakT=S.breakMax-box.openAt;
     const sub=floor===5 && P.evo && pick(P.subs.filter(s=>s.lv<SUB_LV_MAX));
     if (sub) addSub(sub.id);
     // 試練の最終戦はその場で冒険が終わるので、次の区域の力は得意武器に置き換える。
@@ -56,15 +65,16 @@ const Treasure = (() => {
     });
     // 開封画面は品質順。かばんに残す品は通常の拾い物と同じ強化率で選ぶ。
     loot.sort((a,b)=>b.item.rar-a.item.rar);
-    S.chest={floor,tier,loot,boss:boss.def.name,x:boss.x,y:boss.y};
+    box.loot=loot;
     for (const row of loot) row.salvage=gotItem(row.item,true);
     P.hp=Math.min(P.st.maxHp,P.hp+Math.round(P.st.maxHp*.5));
     const relic=Relics.roll(floor,true,tier);
-    S.gift=carry ? gift(boss.id,floor) : null;
+    S.gift=carry ? gift(box.bossId,floor) : null;
     const returnGold=floor===Descent.end && !S.rank ? Training.salePrice({rar:3,fl:floor}) : 0;
     const bonus=sub ? SUBS[sub.id].name+'  Lv.'+(sub.lv-1)+' → '+sub.lv :
       S.gift ? S.gift.name+'　W'+(floor+1)+'〜'+S.gift.until : '得意属性の武器　'+loot.find(r=>r.item.dtype && isAff(r.item.dtype)).item.name;
-    S.lastChest=Object.assign(S.chest,{relic,bonus,returnGold});
+    S.lastChest=Object.assign(box,{relic,bonus,returnGold});
+    return true;
   }
   function beam(a,ty,dmg) {
     const x=P.x+Math.cos(a)*650, y=P.y+Math.sin(a)*650;
@@ -124,5 +134,5 @@ const Treasure = (() => {
       }
     }
   }
-  return {open,tick,grade,appearance};
+  return {drop,open,tick,grade,appearance};
 })();

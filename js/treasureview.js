@@ -12,7 +12,7 @@ const TreasureView = (() => {
   const ease=x=>1-(1-clamp(x,0,1))**3;
   const fade=x=>clamp(x,0,1);
   const reveal=2.76;
-  let current, heading, details, tiles, seal, cue, opening;
+  let current, heading, details, tiles, seal, cue;
   const tap=layer.querySelector('#chestTap'), latch=layer.querySelector('#chestLatch');
   const canVibrate=typeof navigator.vibrate==='function';
   // WebKitのスイッチはユーザーが直接操作したときだけ触覚フィードバックを返す。
@@ -43,8 +43,12 @@ const TreasureView = (() => {
       toggle.setAttribute('aria-checked',String(!toggle.disabled && SAVE.chestHaptics));
       test.disabled=!SAVE.chestHaptics;
       touchTest.querySelector('input').disabled=!SAVE.chestHaptics;
+      // 開封操作は全端末で共通。iPhoneの触覚を使う場合だけネイティブスイッチにする。
+      const nativeSwitch=tapOnly && SAVE.chestHaptics;
+      latch.type=nativeSwitch?'checkbox':'button';
+      latch.toggleAttribute('switch',nativeSwitch);
       hint.textContent=canVibrate?'通常は1回、当たりは2回、大当たりは3回振動します。振動の有無は端末の設定によります。':
-        tapOnly?'iOS 18以降の対応端末では、宝箱をタップして開けると振動します。自動開封時は振動しません。':
+        tapOnly?'iOS 18以降の対応端末では、宝箱をタップして開けると振動します。':
         'このブラウザは宝箱の振動に対応していません。';
     }
     toggle.onclick=()=>{
@@ -57,17 +61,17 @@ const TreasureView = (() => {
       sync();
       if (!pulse(rhythms[1])) hint.textContent='振動を開始できませんでした。端末の設定をご確認ください。';
     };
-    latch.onchange=()=>{
-      if (tap.hidden || layer.hidden || S.mode!=='play' || S.chest!==current || !SAVE.chestHaptics) return;
-      // 報酬は撃破時に確定済み。タップで早めるのはふたを開く演出だけ。
-      opening=S.breakMax-S.breakT;
-      tap.hidden=true;
+    latch.onclick=()=>{
+      if (tap.hidden || layer.hidden || document.hidden) return;
+      if (Treasure.open(current)) tap.hidden=true;
     };
     document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopHaptics(); });
     addEventListener('pagehide',stopHaptics);
     sync();
   }
   function history() {
+    if (S.chest?.opened===false) return '<div class="evometer pausetr"><p class="evohead">W'+S.chest.floor+
+      ' 宝箱　未開封</p><p class="small">再開後に宝箱をタップして、中身を受け取れます。</p></div>';
     const b=S.lastChest;
     if (!b) return '';
     const g=S.gift;
@@ -78,9 +82,7 @@ const TreasureView = (() => {
       (b.relic?'<p class="small">'+Relics.rarity(b.relic.id)+'　'+Relics.label(b.relic.id)+'</p>':'')+'</div>';
   }
   function setup(b) {
-    current=b; cue=0;
-    latch.checked=false;
-    opening=tapOnly && SAVE.chestHaptics?1.45:[.82,1,1.22][b.tier];
+    stage.hidden=false;
     const g=S.gift, mystic=b.relic?.id>=Relics.normalTotal;
     const cards=b.loot.map(({item})=>{
       const art=typeof equipmentIcon==='function'?equipmentIcon(item):SLOT_NAME[item.slot];
@@ -88,8 +90,6 @@ const TreasureView = (() => {
         '<b>'+RARITY[item.rar].name+'</b><small hidden>分解</small></div>';
     }).join('');
     const perk=g?g.desc:b.tier===2?'得意武器を含むレジェンド装備2点以上':b.tier?'レジェンド装備確定':'';
-    layer.dataset.tier=b.tier;
-    layer.style.setProperty('--flare',colors[b.tier]);
     stage.innerHTML='<div class="chest-head"><span>W'+b.floor+'　'+b.boss+' 撃破</span><strong>'+titles[b.tier]+'</strong></div>'+
       '<div class="chest-result"><div class="chest-loot">'+cards+'</div>'+
       '<div class="chest-bonus"><b>'+b.bonus+'</b>'+(perk?'<span>'+perk+'</span>':'')+'</div>'+
@@ -243,14 +243,22 @@ const TreasureView = (() => {
       if (!b) current=null;
       return;
     }
-    if (current!==b) setup(b);
+    if (current!==b) {
+      current=b; cue=0;
+      latch.checked=false;
+      stage.hidden=true;
+      layer.dataset.tier=b.tier;
+      layer.style.setProperty('--flare',colors[b.tier]);
+    }
+    if (b.opened && stage.hidden) setup(b);
     layer.hidden=false;
-    const t=S.breakMax-S.breakT;
-    const dt=t-opening, secret=b.relic && t>=reveal, mystic=secret && b.relic.id>=Relics.normalTotal;
+    const t=b.opened?S.breakMax-S.breakT:b.wait;
+    const dt=b.opened?Math.max(0,t-b.openAt):-.4;
+    const secret=b.opened && b.relic && t>=reveal, mystic=secret && b.relic.id>=Relics.normalTotal;
     const age=secret?t-reveal:dt, tier=mystic?2:secret?1:b.tier;
-    tap.hidden=!(tapOnly && SAVE.chestHaptics && t>=.34 && dt<0);
+    tap.hidden=b.opened || t<.34;
     if (cue===0 && t>=.34) {sfx('lock',b.tier);cue=1;}
-    if (cue===1 && dt>=0) {
+    if (cue===1 && b.opened) {
       sfx('treasure',b.tier);
       if (!secret) pulse(rhythms[b.tier]);
       cue=2;
@@ -274,6 +282,7 @@ const TreasureView = (() => {
     if (t>.24) aura(tier,idle?1:t,age,colors[tier],secret);
     jewel(b,t,age,secret);
     motes(tier,t,age,colors[tier],secret);
+    if (!b.opened) return;
     const show=ease((dt+.04)*3.7), hide=b.relic?fade((2.65-t)*5):1;
     heading.style.opacity=show*hide;
     heading.style.transform='scale('+(idle?1:1.36-.36*show)+')';

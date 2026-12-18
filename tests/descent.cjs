@@ -164,6 +164,9 @@ function step(){
     assert(S.boss);assert.equal(S.boss.def.tier,Descent.area(S.floor));
     for(const skill of S.boss.def.pat)startPat(S.boss,skill,1,0);
     kill(S.boss,'slash');
+    checkFloor(120);
+    assert.equal(S.mode,'play');assert.equal(S.chest.opened,false);
+    assert(Treasure.open(S.chest));
   }else{
     S.seals=S.hunted=S.floorKills=S.quota;S.floorT=S.quota;checkFloor(.01);
   }
@@ -239,7 +242,7 @@ for(const {id} of CLASSES){
   assert.equal(SAVE.journeys[id].record,101);
 }
 console.log('8 jobs, W1 only, old saves, 100 waves, W101/105, trials and non-duplicate payouts OK');
-// 開封演出や端末の有無によらず、戦闘側だけで報酬が確定する。
+// ボス撃破と宝箱の開封を別の操作として検証する。
 function checkTreasure() {
   const rng=Math.random;
   const at=(value,fn)=>{
@@ -247,7 +250,11 @@ function checkTreasure() {
     try {return fn();} finally {Math.random=rng;}
   };
   const ready=(floor,id='warrior')=>{SAVE=empty();newRun(id);beginWave(floor);spawnBoss();};
-  const grant=tier=>at([.8,.1,.005][tier],()=>Treasure.open(S.boss));
+  const grant=tier=>{
+    at([.8,.1,.005][tier],()=>Treasure.drop(S.boss));
+    S.breakT=S.breakMax=BOSS_BREAK;
+    assert(Treasure.open(S.chest));
+  };
   assert.deepEqual([0,.00999,.01,.17999,.18,.99].map(Treasure.grade),[2,2,1,1,0,0]);
   const counts=[0,0,0];
   for(let i=0;i<10000;i++)counts[Treasure.grade(i/10000)]++;
@@ -292,9 +299,18 @@ function checkTreasure() {
     const dead=S.boss;
     kill(dead,'slash');
     const first=S.chest;
-    assert(first && S.gift && S.gift.until===110 && first.mastery>0 && first.coins>0);
+    assert(first && !first.opened && !S.gift && !S.lastChest && first.mastery>0 && first.coins>0);
     assert.equal(S.breakT,4.5);assert.equal(S.allies.length,P.lv>=30?2:0);
     kill(dead,'slash');assert.equal(S.chest,first);assert.equal(S.bossKills,1);
+    const stats=()=>[S.floor,S.t,S.floorT,S.breakT,P.skillT,P.hp,P.bag.length,S.relicDrops.length,SAVE.gold,S.gain];
+    const before=stats();
+    update(600);checkFloor(600);useSkill();
+    assert.deepEqual(stats(),before);assert.equal(first.loot.length,0);
+    S.mode='paused';assert(!Treasure.open(first));S.mode='play';
+    assert(!Treasure.open({...first}));assert(Treasure.open(first));
+    assert(S.gift && S.gift.until===110 && S.lastChest===first);
+    const after=stats();
+    assert(!Treasure.open(first));assert.deepEqual(stats(),after);
     checkFloor(5);
     assert(!S.chest && S.gift && S.floor===106);
     S.viewW=500;S.viewH=950;
@@ -319,6 +335,9 @@ function checkTreasure() {
     try {return real(floor,true,tier);} finally {Math.random=rng;}
   };
   kill(S.boss,'slash');
+  checkFloor(600);
+  assert.deepEqual(rolls,[false]);assert.equal(S.floor,100);assert.equal(S.mode,'play');
+  assert(Treasure.open(S.chest));assert(!Treasure.open(S.chest));
   assert.deepEqual(rolls,[false,true]);assert.equal(S.relicDrops.length,1);
   assert.equal(S.chest.relic.id,Relics.total-1);assert(S.chest.relic.first && S.chest.relic.saved);
   assert.equal(P.up.gateRevive,1);
@@ -329,7 +348,7 @@ function checkTreasure() {
   checkFloor(5);assert.equal(S.mode,'gate');
   const before=SAVE.gold, extra=Training.salePrice({fl:100,rar:3});
   $('gateReturn').onclick();$('gateReturn').onclick();assert.equal(SAVE.gold,before+extra);
-  ready(100);kill(S.boss,'slash');checkFloor(5);
+  ready(100);kill(S.boss,'slash');Treasure.open(S.chest);checkFloor(5);
   const proceed=SAVE.gold;$('gateNext').onclick();assert.equal(SAVE.gold,proceed);
   assert.equal(S.gift.until,105);
   newRun('warrior');assert(!S.chest && !S.gift && !S.lastChest);
@@ -411,6 +430,7 @@ for(const {id} of CLASSES){
     }
     if(i%6===0)useSkill();
     update(1/30);
+    if(S.chest?.opened===false)Treasure.open(S.chest);
     if(S.mode!=='play')break;
     while(S.pending>0){
       S.pending--;const lv=P.lv-S.pending;

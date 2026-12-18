@@ -245,6 +245,7 @@ function makeDecor() {
   return d;
 }
 function checkFloor(dt) {
+  if (S.chest?.opened===false) return;
   if (S.breakT > 0) {
     if ((S.breakT -= dt) <= 0) {
       if (S.isBoss && S.floor<=Descent.end && Journey.finishArea()) return;
@@ -728,7 +729,7 @@ function kill(e, dtype) {
   if (aff) S.affKills++;
   burst(e.x, e.y, e.def.c, e.boss ? 50 : e.elite ? 20 : 8);
   if (e.boss) {
-    Treasure.open(e);
+    Treasure.drop(e);
     S.boss = null; S.bossKills++; S.hz = [];
     S.gain += BOSS_MASTERY; S.gainBoss += BOSS_MASTERY;
     S.shake = 18;
@@ -1051,7 +1052,7 @@ function dashSkill(dist, dmg, ty, dur, width = 34, grace = 0.3) {
 }
 function skillCd() { return P.cls.skill.cd * (1 - P.st.cdr); }
 function useSkill() {
-  if (!S || S.mode !== 'play' || P.skillT > 0 || P.dash) return;
+  if (!S || S.mode !== 'play' || S.chest?.opened===false || P.skillT > 0 || P.dash) return;
   const sx = P.x, sy = P.y;
   if (SKILLS[P.cls.skill.id]() === false) return;
   P.skillT = skillCd();
@@ -1422,6 +1423,12 @@ function updateFx(dt) {
 
 // ---------- 1フレームの更新 ----------
 function update(dt) {
+  if (S.chest?.opened===false) {
+    // 未開封の間は演出だけを進め、生存時間・自然回復・スキルの再使用時間を止める。
+    S.chest.wait+=dt;
+    updateFx(dt);
+    return;
+  }
   S.t += dt; S.floorT += dt;
   if (!S.bossSpawned && S.breakT <= 0 && (S.ambientT -= dt) <= 0) {
     sfx('ambient', S.phase.z.index);

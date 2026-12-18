@@ -54,17 +54,46 @@ const root=path.resolve(__dirname,'..');
       }
       await tap('#closeSettings');await tap('#btnDungeon');await tap('#btnGo');
       await page.waitForFunction(()=>S.mode==='play');
+      // まず本来のゲームループで長時間待ち、装備・一時停止・タップと再開を確認する。
       await page.evaluate(()=>{
-        window.update=()=>{};
         P.need=1e8;
         window.cues=[];
         window.sfx=name=>{if (name==='treasure'||name==='unseal') cues.push(name);};
+        beginWave(5);spawnBoss();kill(S.boss,'slash');S.pending=0;
+        S.chest.tier=0;
+        window.timeAtKill=S.t;
+        update(600);
+      });
+      await page.waitForSelector('#chestTap:not([hidden])');
+      await tap('#btnBag');await tap('#bagClose');
+      await tap('#btnPause');
+      assert.match(await page.locator('#pauseEvo').textContent(),/未開封/);
+      await tap('#btnResume');
+      await page.waitForSelector('#chestTap:not([hidden])');
+      assert.deepEqual(await page.evaluate(()=>[S.floor,S.t===timeAtKill,S.chest.loot.length,S.breakT,cues,pulses]),
+        [5,true,0,4.5,[],[]]);
+      assert.equal(await page.locator('#chestLatch').getAttribute('type'),mode==='tap'?'checkbox':'button');
+      await tap('#chestLatch');
+      await page.waitForFunction(()=>cues.length===1);
+      assert(await page.isHidden('#chestTap'));
+      assert.deepEqual(await page.evaluate(()=>{
+        $('chestLatch').click();TreasureView.frame();
+        return [S.chest.opened,S.chest.loot.length,cues,pulses];
+      }),[true,2,['treasure'],[]]);
+      await page.waitForFunction(()=>S.floor===6);
+      await page.evaluate(()=>{
+        window.update=()=>{};
+        cues.length=0;
         window.step=t=>{S.breakT=S.breakMax-t;TreasureView.frame();};
         window.chest=(tier,id)=>{
           beginWave(5);spawnBoss();kill(S.boss,'slash');S.pending=0;
           S.chest.tier=tier;
+          S.chest.wait=600;
+          TreasureView.frame();
+          if (S.chest.opened||$('chestTap').hidden) throw Error('not waiting for tap');
+          $('chestLatch').click();
           S.chest.relic=id==null?null:{id,first:true,saved:true};
-          step(.6);
+          TreasureView.frame();
         };
       });
       if (mode==='auto') {
@@ -72,10 +101,8 @@ const root=path.resolve(__dirname,'..');
         await tap('#btnPause');await tap('#pauseSettings');await tap('#chestHaptics');await tap('#closeSettings');
         assert.deepEqual(await page.evaluate(()=>{
           resume();step(3.1);
-          for (const [tier,t] of [[0,.82],[1,1],[2,1.22]]) {
-            chest(tier);step(t-.01);
-            if (pulses.length!==tier) throw Error('early pulse');
-            step(t+.01);step(t+.05);
+          for (const tier of [0,1,2]) {
+            chest(tier);step(1.5);step(1.6);
           }
           openPause();TreasureView.frame();resume();step(2);
           return pulses;
@@ -93,21 +120,14 @@ const root=path.resolve(__dirname,'..');
           chest(2);step(1.3);
           Object.defineProperty(document,'hidden',{value:true,configurable:true});
           document.dispatchEvent(new Event('visibilitychange'));
-          chest(1);step(1.1);
+          $('chestLatch').click();
           delete document.hidden;
           step(2);
           return pulses;
         }),[[48,55,48,60,115],0]);
       } else {
-        const before=await page.evaluate(()=>{chest(0);return [S.bounty,S.gain,S.chest.loot.length];});
-        assert.equal(await page.isVisible('#chestLatch'),mode==='tap');
-        if (mode==='tap') {
-          await tap('#chestLatch');
-          await page.waitForFunction(()=>cues.length===1);
-          assert(await page.isHidden('#chestTap'));
-        }
-        assert.deepEqual(await page.evaluate(()=>{step(2);return [S.bounty,S.gain,S.chest.loot.length];}),before);
-        assert.deepEqual(await page.evaluate(()=>{chest(1);step(2);return [cues,pulses];}),[['treasure','treasure'],[]]);
+        assert.deepEqual(await page.evaluate(()=>{chest(0);step(2);chest(1);step(2);return [cues,pulses];}),
+          [['treasure','treasure'],[]]);
       }
       assert.deepEqual(errors,[]);
       console.log('Chest feedback OK:',mode,width,height);
