@@ -49,11 +49,19 @@ async function run(handle){
    };
    const make=async(give,want)=>{
      await tab('trade');
+     const mode=give>0?'buy':want>0?'sell':'swap';
+     await tap('[data-do="mode"][data-key="'+mode+'"]');
      for(const [sel,v] of [['tradeGive',give],['tradeWant',want]]){
-       await page.selectOption('#'+sel,v>0?'gold':String(v));
        if(v>0)await fill(sel+'G',String(v));
+       else await page.selectOption('#'+sel,String(v));
      }
-     await snap('compose'+width);await act('verify');await snap('review'+width);await act('confirm');
+     await snap('compose'+width);await act('verify');await snap('review'+width);
+     if(mode!=='swap'){
+       assert.match(await page.locator('.trade-total').innerText(),/成立後の所持金/);
+       await act('back');assert.equal(await page.inputValue(give>0?'#tradeGiveG':'#tradeWantG'),String(Math.max(give,want)));
+       await act('verify');
+     }
+     await act('confirm');
      assert((await info()).includes('申し込みました'),await info());
    };
    await page.goto(url);await page.waitForFunction(()=>!$('btnStart').disabled);
@@ -71,6 +79,41 @@ async function run(handle){
   await a.fill('friendID',id2);await a.act('request');assert((await a.info()).includes('送り'),await a.info());
   await d.act('reload');await d.snap('request');await d.act('approve');
   await a.act('reload');await a.snap('roster');
+  // Both players start private. Restore the square, save the design and visit from a second device.
+  await a.tap('#friendsClose');await a.tap('#openTown');await a.tap('#townDress');
+  assert.equal(await a.page.locator('#cityName').count(),0);
+  await a.tap('#townCancel');
+  await a.page.evaluate(()=>{
+    Object.assign(SAVE.town,{inn:1,stars:1,clock:1,smith:1,market:1});
+    SAVE.best.ranger={floor:123};
+    writeSave();Town.refresh();
+  });
+  await a.tap('#townDress');
+  assert(await a.page.isDisabled('[data-part="weather"][data-choice="1"]'));
+  await a.fill('cityName','<bad>');assert(await a.page.isDisabled('#townPay'));
+  await a.fill('cityName','蒼月の都');await a.tap('[data-part="mark"][data-choice="1"]');
+  await a.tap('[data-part="hue"][data-choice="3"]');await a.tap('#townPay');
+  assert.equal(await a.page.locator('#townDecor strong').textContent(),'蒼月の都');
+  await a.page.evaluate(()=>{
+    Object.assign(SAVE.town,{inn:5,stars:5,clock:5,smith:5,market:5,beacon:3});
+    writeSave();Town.refresh();
+  });
+  await a.tap('#townDress');await a.tap('[data-part="weather"][data-choice="1"]');await a.snap('editor');
+  await a.tap('#townPay');await a.snap('city');await a.tap('#closeTown');
+  await a.page.reload();await a.tap('#btnStart');await a.open();
+  assert.equal(await a.page.evaluate(()=>SAVE.cityStyle.weather),1);
+  assert.equal(await d.page.locator('.friend-entry [data-do="record"]').count(),0);
+  await a.act('share');await a.snap('consent');await a.act('confirm');
+  await d.act('reload');await d.snap('shared');
+  await d.tap('.friend-entry [data-do="record"]');await d.snap('visit');
+  assert.match(await d.page.locator('.friend-record').innerText(),/W123/);
+  assert.equal(await d.page.locator('.friend-record .city-ribbon').textContent(),'蒼月の都');
+  await d.act('visit');await d.snap('square');await d.act('roster');
+  await a.page.evaluate(()=>{SAVE.best.ranger.floor=155;writeSave();});
+  await a.act('reload');await d.act('reload');
+  assert.match(await d.page.locator('.friend-entry').innerText(),/W155/);
+  await a.act('share');await d.act('reload');
+  assert.equal(await d.page.locator('.friend-entry [data-do="record"]').count(),0);
   await a.make(-36,120);
   assert.equal((await a.data()).r[35].owned,1);
   await a.tab('trade');assert.equal(await a.page.locator('#tradeGive option[value="-36"]').count(),0);

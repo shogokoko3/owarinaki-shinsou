@@ -1,5 +1,5 @@
 'use strict';
-// 初回は所持数を登録し、以後は冒険中の増減だけを送る。進行状況と装備は端末に残す。
+// 交換には初回の所持数と以後の増減だけを送る。進捗カードは共有を選んだ場合のみ。
 const Friends = (() => {
   const api='https://abyss-exchange-shogokoko3.shogokoko3.chatgpt.site/exchange';
   const num=n=>n.toLocaleString('ja-JP');
@@ -13,6 +13,21 @@ const Friends = (() => {
   const validValues=q=>Array.isArray(q)&&q.length===37&&q.every(n=>Number.isSafeInteger(n)&&n>=0);
   const validAsset=n=>Number.isInteger(n)&&n!==0&&n>=-36&&n<=999999999;
   const config=()=>SAVE.social;
+  function myCard(){
+    const best=c=>SAVE.best[c.id]?.floor||0;
+    const job=CLASSES.reduce((a,c)=>best(c)>best(a)?c:a,CLS[SAVE.last]||CLASSES[0]);
+    const normal=Relics.count();
+    return {job:CLASSES.indexOf(job),lv:masteryLevel(job.id).lv,floor:best(job),normal,
+      mystic:Object.keys(SAVE.relics).length-normal,city:Town.city()};
+  }
+  function cardFor(id){
+    if(id===state.id)return myCard();
+    const c=state.links[id]?.status==='friend'&&state.directory?.[id]?.card;
+    if(!c||![c.job,c.lv,c.floor,c.normal,c.mystic].every(n=>Number.isSafeInteger(n)&&n>=0)||
+       !CLASSES[c.job]||!Array.isArray(c.city?.levels)||c.city.levels.length!==17||
+       !c.city.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=5))return null;
+    return {...c,city:Town.identity(c.city.levels,c.city)};
+  }
   let state=null,busy=false,tab='friends',screen='',action=null,timer;
   const fail=text=>{throw new Error(text);};
   // 先に一つの保存データに仮押さえと送信内容を記録。通信切断後は同じ操作番号で照会する。
@@ -54,8 +69,8 @@ const Friends = (() => {
       if(gain<0||!Number.isSafeInteger(n)||owned>n||owned<0||(old&&owned===0))fail('秘宝の照合に失敗しました。');
       if(n)next.relics[id]={wave:old?.wave||0,n,owned};
     }
-    next.social={id:p.id,name:p.name,token:s.token,seq:p.seq,base:p.wallet,total:p.total};
-    if(s.pending||JSON.stringify(s.base)!==JSON.stringify(p.wallet))persist(next);
+    next.social={id:p.id,name:p.name,token:s.token,seq:p.seq,base:p.wallet,total:p.total,share:!!p.card};
+    if(s.pending||s.share!==!!p.card||JSON.stringify(s.base)!==JSON.stringify(p.wallet))persist(next);
     state=p;
     return m.op==='state'?'':p.note;
   }
@@ -66,7 +81,8 @@ const Friends = (() => {
       reserve({token:random(32),seq:0},{...command,wallet:balance()});
     }else if(!s.pending){
       const delta=balance().map((v,i)=>v-s.base[i]);
-      if(command||delta.some(v=>v))reserve(s,{...(command||{op:'sync'}),seq:s.seq+1,nonce:random(16),delta});
+      const changed=s.share&&JSON.stringify(state?.card)!==JSON.stringify(myCard());
+      if(command||changed||delta.some(v=>v))reserve(s,{...(s.share?{card:myCard()}:{}),...(command||{op:'sync'}),seq:s.seq+1,nonce:random(16),delta});
     }else if(command)fail('先に通信中の取引を更新してください。');
     s=config();
     const {message,after}=s.pending||{message:{op:'state'},after:balance()};
@@ -74,7 +90,7 @@ const Friends = (() => {
     let data;
     try{
       const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token}),signal:controller.signal});
+        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:true}),signal:controller.signal});
       if(!res.ok)throw new Error();
       data=await res.json();
     }catch{fail(s.pending?'通信が途切れました。処理中の内容を保存しました。「更新」で再確認してください。':'通信できません。「更新」で再接続してください。');}
@@ -99,8 +115,8 @@ const Friends = (() => {
   }
   function intro(){
     return `<div class="friend-intro"><canvas width="200" height="200" id="friendHero" aria-hidden="true"></canvas>
-      <h3>仲間と秘宝を交換する</h3>
-      <p>冒険者IDでフレンドを登録して、余った秘宝を別の秘宝やゴールドと交換できます。</p></div>
+      <h3>冒険者とつながる</h3>
+      <p>フレンドと秘宝を売買・交換したり、仲間が復興した街を訪ねたりできます。</p></div>
       <label for="friendName">冒険者名</label>
       <input id="friendName" maxlength="12" autocomplete="off" placeholder="12文字以内・あとから変更不可">
       <p class="friend-hint">本名は避けてください。名前とIDは申請相手に表示されます。登録すると、所持金・秘宝の個数・フレンド・取引履歴がサーバーに保存されます。</p>
@@ -111,18 +127,46 @@ const Friends = (() => {
     return `<div class="friend-bar"><div>${person(state.id,state.name)}<strong>${gold(SAVE.gold)}</strong></div>
       ${button('copy','IDコピー','ghost')}${button('reload','更新','ghost')}</div>`;
   }
+  function record(id,index){
+    const c=cardFor(id), own=id===state.id;
+    if(!c)return show('friends');
+    screen='record';
+    const {names,pop,done}=Town.describe(c.city),job=CLASSES[c.job];
+    const district=index??names.length-1;
+    const places=names.map((n,i)=>button('visit',n,i===district?'chosen':'ghost',i)).join('');
+    const stats=[['最高到達',c.floor?'W'+num(c.floor):'記録なし'],['総人口',pop+' 人'],['通常の秘宝',c.normal+' / '+Relics.normalTotal],['神秘の秘宝',c.mystic+' / '+(Relics.total-Relics.normalTotal)]];
+    body().innerHTML='<section class="friend-record" data-owner="'+id+'"><div class="friend-line">'+
+      person(id,own?state.name:state.links[id].name)+button('roster','戻る','ghost')+'</div>'+
+      '<div class="friend-job"><canvas width="180" height="180" id="recordHero"></canvas><div><small>'+(c.floor?'最高到達の職業':'選択中の職業')+'</small><b>'+job.name+'　熟練 Lv.'+c.lv+'</b></div></div>'+
+      '<dl>'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+
+      heading(names[district],done+' / 5 地区完成')+Town.postcard(c.city,district)+
+      (names.length>1?'<nav aria-label="訪問する地区">'+places+'</nav>':'')+
+      (own?'<p class="friend-hint">'+(state.card?'フレンドに共有中です。':'自分だけに表示されています。')+'</p>':
+      button('pick','このフレンドと秘宝を取引','primary wide',id))+'</section>';
+    paintHero($('recordHero'),job.id);
+    if(index===undefined)body().scrollTop=0;
+  }
   function roster(){
-    const rows=kind=>contacts(kind).map(([id,v])=>`<div class="friend-line">${person(id,v.name)}
-      ${kind==='in'?button('approve','承認','primary',id):kind==='friend'?button('pick','交換','primary',id):''}
-      ${button('remove',kind==='in'?'辞退':kind==='out'?'取消':'解除','ghost',id)}</div>`).join('');
-    const list=contacts('friend'), inbox=pending().filter(t=>!t.out).length;
-    return `${inbox?button('inbox','交換の申し込み '+inbox+' 件を確認','wide primary'):''}${heading('フレンド申請')}<div class="friend-search">
-      <input id="friendID" aria-label="相手の冒険者ID" placeholder="相手のIDを入力" maxlength="22" autocomplete="off">
-      ${button('request','申請','primary')}</div>
-      <p class="friend-hint">上の「IDコピー」で自分のIDを相手に伝えられます。</p>
-      ${contacts('in').length?heading('届いた申請')+rows('in'):''}
-      ${heading('フレンド',list.length+' 人')}${rows('friend')||'<p class="friend-hint">お互いに承認すると、ここから交換できます。</p>'}
-      ${contacts('out').length?heading('申請中')+rows('out'):''}`;
+    const rows=kind=>contacts(kind).map(([id,v])=>{
+      if(kind!=='friend')return '<div class="friend-line">'+person(id,v.name)+
+        (kind==='in'?button('approve','承認','primary',id):'')+button('remove',kind==='in'?'辞退':'取消','ghost',id)+'</div>';
+      const c=cardFor(id), info=c&&Town.describe(c.city);
+      return '<section class="friend-entry"><div class="friend-line">'+
+        (c?Town.crest(c.city):'')+person(id,v.name)+button('remove','解除','ghost',id)+'</div>'+
+        (c?'<p><b>'+(c.floor?'W'+num(c.floor):'記録なし')+'</b>　'+(c.city.name||info.district)+' ・ '+info.pop+'人</p>':'<p>進捗は非公開です</p>')+
+        '<div class="friend-choices">'+(c?button('record','進捗・街を見る','',id):'')+button('pick','秘宝を取引','primary',id)+'</div></section>';
+    }).join('');
+    const friends=contacts('friend'),inbox=pending().filter(t=>!t.out).length;
+    return (inbox?button('inbox','届いた取引 '+inbox+' 件を確認','wide primary'):'')+
+      '<section class="friend-share"><div>'+button('record','自分の記録','ghost',state.id)+
+      '<button class="btn" role="switch" aria-checked="'+!!state.card+'" data-do="share">進捗の共有　'+(state.card?'オン':'オフ')+'</button></div>'+
+      '<p class="friend-hint">共有先は承認済みのフレンドだけです。</p></section>'+
+      (contacts('in').length?heading('届いた申請')+rows('in'):'')+
+      heading('フレンド',friends.length+' 人')+(rows('friend')||'<p class="friend-hint">承認後に秘宝を売買・交換できます。</p>')+
+      heading('フレンド申請')+'<div class="friend-search"><input id="friendID" aria-label="相手の冒険者ID" placeholder="相手のIDを入力" maxlength="22" autocomplete="off">'+
+      button('request','申請','primary')+'</div>'+
+      '<p class="friend-hint">「IDコピー」で自分のIDを相手に伝えられます。</p>'+
+      (contacts('out').length?heading('申請中')+rows('out'):'');
   }
   const relicLabel=i=>Relics.number(i)+(SAVE.relics[i]?' '+Relics.label(i):' 未入手')+(i>=Relics.normalTotal?'・神秘':'');
   function asset(a){
@@ -132,44 +176,50 @@ const Friends = (() => {
       <b>${Relics.label(i)}</b><small>${i>=30?'神秘':'通常'} ・ 所持 ${record?.owned||0}個</small></div>`;
   }
   const pair=(give,want)=>`<div class="friend-pair"><div><span>渡す</span>${asset(give)}</div><div><span>受け取る</span>${asset(want)}</div></div>`;
-  function compose(peer=''){
+  const modes={sell:'売る',buy:'買う',swap:'交換する'};
+  const kind=(give,want)=>give>0?'購入':want>0?'売却':'交換';
+  function compose(peer='',mode){
     const peers=contacts('friend'), extras=list().filter(i=>canGive(-i-1));
-    if(!peers.length)return heading('秘宝の交換')+'<p class="friend-hint">先にフレンド申請をして、承認を待ちましょう。</p>'+button('roster','フレンドを追加','wide');
-    const field=(side,label,ids,own)=>`<label for="${side}">${label}</label>
-      <select id="${side}"><option value="">選択してください</option>
-        <option value="gold">ゴールド</option>${ids.map(i=>`<option value="${-i-1}">${relicLabel(i)}${own?'（余り '+(SAVE.relics[i].owned-1)+'）':''}</option>`).join('')}</select>
-      <input type="text" inputmode="numeric" maxlength="9" autocomplete="off" hidden id="${side}G" aria-label="${label}金額" placeholder="金額を入力（G）">`;
-    return `${heading('交換の申し込み')}
-      <label for="tradePeer">交換相手</label><select id="tradePeer">${peers.map(([id,v])=>`<option ${peer===id?'selected':''} value="${id}">${v.name}　${idText(id)}</option>`).join('')}</select>
-      ${field('tradeGive','渡すもの',extras,true)}
-      <p class="friend-hint">${extras.length?'通常・神秘ともに最初の1個は保護されます。':'重複した秘宝がないため、ゴールドでの購入ができます。'}</p>
-      ${field('tradeWant','受け取るもの',list(),false)}
-      <p class="friend-hint">未入手の秘宝は図鑑の番号で選べます。交換は1回につき各1個です。</p>
-      ${button('verify','交換内容を確認','primary wide')}`;
+    if(!peers.length)return heading('秘宝取引')+'<p class="friend-hint">フレンド登録後に売買や交換を申し込めます。</p>'+button('roster','フレンドを追加','wide');
+    mode=mode||(extras.length?'sell':'buy');
+    const goldField=(side,label)=>'<input type="text" inputmode="numeric" maxlength="9" autocomplete="off" id="'+side+'G" aria-label="'+label+'" placeholder="金額を入力（G）">';
+    const field=(side,label,ids,isGold)=>'<label for="'+side+(isGold?'G':'')+'">'+label+'</label>'+
+      (isGold?'<input type="hidden" hidden id="'+side+'" value="gold">'+goldField(side,label):
+        '<select id="'+side+'"><option value="">秘宝を選択</option>'+ids.map(i=>'<option value="'+(-i-1)+'">'+relicLabel(i)+
+        (side==='tradeGive'?'（余り '+(SAVE.relics[i].owned-1)+'）':'')+'</option>').join('')+'</select>');
+    const empty=mode!=='buy'&&!extras.length;
+    return '<div class="trade-modes">'+Object.entries(modes).map(([k,n])=>button('mode',n,mode===k?'chosen':'ghost',k)).join('')+'</div>'+
+      '<label for="tradePeer">取引相手</label><select id="tradePeer">'+peers.map(([id,v])=>'<option '+(peer===id?'selected':'')+' value="'+id+'">'+v.name+'　'+idText(id)+'</option>').join('')+'</select>'+
+      (empty?'<p class="friend-hint">手持ちに重複した秘宝がありません。通常・神秘ともに最初の1個は保護されます。</p>'+button('mode','ゴールドで買う','primary wide','buy'):
+      (mode==='buy'?field('tradeWant','買いたい秘宝',list(),false)+field('tradeGive','支払う金額（G）',[],true):
+      field('tradeGive',mode==='sell'?'売りたい秘宝':'渡す秘宝',extras,false)+
+      field('tradeWant',mode==='sell'?'受け取る金額（G）':'受け取る秘宝',list(),mode==='sell'))+
+      '<p class="friend-hint">1回につき秘宝1個。最初の1個は保護されます。'+(mode==='sell'?'':'未入手の品は図鑑番号で指定できます。')+'相手が承認すると成立します。</p>'+
+      button('verify','取引内容を確認','primary wide'));
   }
   function history(){
     const closed=state.trades.filter(t=>t.status!=='open');
     const labels={accept:'成立',decline:'辞退',cancel:'取消'};
     const row=t=>`<section class="friend-tx"><div class="friend-line">${person(t.peer,t.name)}
-      <b>${t.status==='open'?t.out?'返事待ち':'届いた交換':labels[t.status]}</b></div>
+      <b>${kind(t.give,t.want)} ・ ${t.status==='open'?t.out?'返事待ち':'届いた取引':labels[t.status]}</b></div>
       ${pair(t.give,t.want)}
       ${t.status!=='open'?`<small>${new Date(t.time).toLocaleString('ja-JP')}</small>`:t.out?
         '<p class="friend-hint">渡す分は預かり中です。</p>'+button('cancel','申し込みを取り消す','wide',t.id):
         `<div class="friend-line">${button('decline','辞退','ghost',t.id)}${canGive(t.give)?button('accept','内容を確認','primary',t.id):'<small>所持数が足りません</small>'}</div>`}</section>`;
-    return heading('進行中',pending().length+' 件')+(pending().map(row).join('')||'<p class="friend-hint">進行中の交換はありません。</p>')+
+    return heading('進行中',pending().length+' 件')+(pending().map(row).join('')||'<p class="friend-hint">進行中の取引はありません。</p>')+
       heading('完了した取引','最新50件')+(closed.map(row).join('')||'<p class="friend-hint">まだ取引はありません。</p>');
   }
 
-  function show(view=tab,peer=''){
+  function show(view=tab,peer='',mode){
     tab=view;action=null;screen='';status('');
     const ready=state&&!config()?.pending;
     $('friendTabs').hidden=!ready;
     for(const b of $('friendTabs').children){
       b.setAttribute('aria-pressed',b.dataset.tab===tab);
       const n=b.dataset.tab==='friends'?contacts('in').length:b.dataset.tab==='history'?pending().length:0;
-      b.textContent=({friends:'フレンド',trade:'秘宝交換',history:'取引履歴'})[b.dataset.tab]+(n?' '+n:'');
+      b.textContent=({friends:'フレンド',trade:'秘宝取引',history:'取引履歴'})[b.dataset.tab]+(n?' '+n:'');
     }
-    body().innerHTML=ready?profile()+(tab==='friends'?roster():tab==='trade'?compose(peer):history()):
+    body().innerHTML=ready?profile()+(tab==='friends'?roster():tab==='trade'?compose(peer,mode):history()):
       config()?heading(config().pending?'処理結果の確認':'フレンド情報')+button('reload','更新','wide'):intro();
     body().scrollTop=0;
     if($('friendHero'))paintHero($('friendHero'),selCls);
@@ -177,11 +227,15 @@ const Friends = (() => {
   }
   function review(m){
     const {op,peer,give,want}=m;
-    const label={remove:'解除・取り消し',offer:'交換を申し込む',accept:'交換を成立させる',decline:'交換を辞退する',cancel:'申し込みを取り消す'}[op];
+    const title=kind(give,want);
+    const label={remove:'解除・取り消し',offer:title+'を申し込む',accept:title+'を成立させる',decline:'取引を辞退する',cancel:'申し込みを取り消す'}[op];
     const hint={remove:'この相手とのフレンド登録・申請を解除します。',offer:'渡す分を預かります。相手の承認で成立し、辞退・取消で返却されます。',
-      accept:'承認すると交換が成立します。成立後は取り消せません。',decline:'申し込みを断り、相手の預かり分を返します。',cancel:'申し込みを取り消し、預けた分を受け取ります。'}[op];
+      accept:'承認すると取引が成立します。成立後は取り消せません。',decline:'申し込みを断り、相手の預かり分を返します。',cancel:'申し込みを取り消し、預けた分を受け取ります。'}[op];
     action=m;screen='review';
+    const forecast=['offer','accept'].includes(op)&&(want>0||give>0)
+      ?'<p class="trade-total">成立後の所持金　'+gold(SAVE.gold)+' → <strong>'+gold(SAVE.gold+(want>0?want:-give))+'</strong></p>':'';
     body().innerHTML=heading(label)+person(peer,state.links[peer].name)+(give?pair(give,want):'')+
+      forecast+
       `<p class="friend-hint">${hint}</p>${button('confirm',label,'primary wide')}${button('back','戻る','ghost wide')}`;
     body().scrollTop=0;
   }
@@ -204,7 +258,8 @@ const Friends = (() => {
       const note=await sync(m);
       if(quiet&&previous===JSON.stringify(state)){if($('friendStatus').textContent.startsWith('通信'))status('');return;}
       const label={join:'登録しました。自分のIDをフレンドに伝えましょう。',request:'フレンド申請を送りました。',approve:'フレンドになりました。',remove:'登録・申請を解除しました。',
-        offer:'申し込みました。相手の承認をお待ちください。',accept:'交換が成立しました。',cancel:'取り消しました。預けた分を返却しました。',decline:'交換を辞退しました。'};
+        offer:'申し込みました。相手の承認をお待ちください。',accept:'取引が成立しました。',cancel:'取り消しました。預けた分を返却しました。',decline:'取引を辞退しました。',
+        share:state.card?'フレンドに進捗を共有しました。':'進捗を非公開にしました。'};
       const op=m?.op||resumed;
       show(['offer','accept','decline','cancel'].includes(op)&&!note?'history':tab);
       if(quiet)body().scrollTop=old;
@@ -240,9 +295,29 @@ const Friends = (() => {
       return update({op,peer});
     }
     if(op==='approve')return update({op,peer:key});
+    if(op==='share'){
+      if(state.card)return update({op:'share',card:null});
+      screen='review';action={op:'share',card:myCard()};
+      body().innerHTML=heading('進捗を共有しますか？')+Town.postcard(action.card.city)+
+        '<p class="friend-hint">最高ウェーブとその職業・熟練度、秘宝の種類数、街の名前・装飾・施設の発展度を保存し、承認済みのフレンドに共有します。所持金・装備・秘宝の内訳は相手に見えません。</p>'+
+        '<p class="friend-hint">ホームで自動更新されます。共有をオフにすると、サーバー上の進捗カードを削除します。</p>'+
+        button('confirm','フレンドに共有する','primary wide')+button('back','戻る','ghost wide');
+      body().scrollTop=0;return;
+    }
+    if(op==='record')return record(key);
+    if(op==='visit')return record(body().querySelector('[data-owner]').dataset.owner,Number(key));
+    if(op==='mode')return show('trade',$('tradePeer').value,key);
     if(op==='pick')return show('trade',key);
     if(op==='roster')return show('friends');
     if(op==='inbox')return show('history');
+    if(op==='back'&&action?.op==='offer'){
+      const {peer,give,want}=action;
+      show('trade',peer,give>0?'buy':want>0?'sell':'swap');
+      for(const [side,value] of [['tradeGive',give],['tradeWant',want]]){
+        $(side+(value>0?'G':'')).value=String(value);
+      }
+      return;
+    }
     if(op==='back')return show();
     if(op==='confirm'&&action)return update(action);
     if(op==='remove')return review({op,peer:key});
@@ -280,7 +355,7 @@ const Friends = (() => {
       if(s.pending){$('openFriends').classList.add('waiting');return;}
       try{
         const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-          body:JSON.stringify({op:'state',token:s.token}),signal:AbortSignal.timeout(10000)});
+          body:JSON.stringify(s.share?{op:'refresh',token:s.token,card:myCard(),version:s.seq}:{op:'state',token:s.token}),signal:AbortSignal.timeout(10000)});
         const {state:p}=await res.json();
         if(!p||config()!==s||busy||$('friends').open)return;
         const incoming=Object.values(p.links).some(v=>v.status==='in')||p.trades.some(t=>!t.out&&t.status==='open');
@@ -300,10 +375,6 @@ const Friends = (() => {
     $('friendsClose').onclick=()=>{if(!busy)$('friends').close();};
     $('friends').onclose=()=>clearInterval(timer);
     $('friends').onclick=e=>click(e.target.closest('button[data-do],button[data-tab]')).catch(e=>status(e.message));
-    $('friends').onchange=e=>{
-      const node=e.target;
-      if(['tradeGive','tradeWant'].includes(node.id))$(node.id+'G').hidden=node.value!=='gold';
-    };
     $('friends').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   }
   return {init};

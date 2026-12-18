@@ -1689,6 +1689,26 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 }
 
 /* 星灯りの街 */
+.friend-share { padding:12px 0 0; }
+.friend-share>div,.friend-choices,.trade-modes { display:flex; gap:6px; }
+#friends :is(.friend-choices,.friend-share,.trade-modes) button { flex:1; min-width:0; padding-inline:4px; }
+#friends .friend-share [role=switch] { flex:1.55; }
+#friends .friend-share [aria-checked=true] { color:#91f1d7; border-color:#679e94; background:#123736; }
+.friend-entry { border:1px solid #476472; background:linear-gradient(115deg,#19313d,#0a1926); border-radius:12px; margin:0 0 12px; padding:0 12px 12px; }
+.friend-entry p { font-size:14px; color:#becfdc; overflow-wrap:anywhere; margin:9px 0; }
+.friend-entry p b { color:#ffdc94; }
+.trade-modes { margin:14px 0; }
+#friends .chosen { border-color:#eabf69; background:#44372b; color:#ffde96; box-shadow:0 0 11px #ffd64714; }
+.trade-total { padding:10px; font-size:15px; border-block:1px solid var(--edge); color:#c6d9df; }
+.trade-total strong { color:#ffda92; }
+.friend-record .friend-job { display:flex; gap:10px; align-items:center; margin-top:8px; }
+.friend-job canvas { height:76px; width:76px; }
+.friend-job b { display:block; color:#ffdda3; }
+.friend-record dl { display:grid; grid-template-columns:1fr 1fr; padding:12px; gap:12px; background:#081827; border:1px solid #344c61; border-radius:10px; }
+.friend-record dt { color:#b3d0d4; font-size:14px; }
+.friend-record dd { font-size:19px; font-weight:bold; }
+.friend-record nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:10px; gap:6px; }
+#friends .friend-record nav .btn { padding:5px 2px; }
 #town,#townSheet {
   --rim:#967b52; --pale:#fff1c9;
   position:fixed; inset:var(--play-top,14px) 0 calc(var(--sb) + 8px); margin:auto;
@@ -1718,7 +1738,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   position:absolute; left:0; top:27%; width:100%; height:auto; aspect-ratio:1; transform:translateY(-27%);
   pointer-events:none;
 }
-#townLayers i,.town-route i em {
+#townLayers i,.town-route i em,.city-scene em {
   position:absolute; inset:0; background:center/cover no-repeat;
   -webkit-mask:var(--plot) center/100% 100% no-repeat;
   mask:var(--plot) center/100% 100% no-repeat;
@@ -1913,6 +1933,55 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 }
 
 /* 撃破の余韻を現行の休憩時間に重ねる。装備・停止・移動は操作可能。 */
+/* 復興した街と、フレンドが訪れる街の絵は同じ装いを使う */
+#townDress { position:absolute; left:50%; transform:translateX(-50%); top:8px; color:#ffe2a2; background:#091c32e8; border-color:#d9ac62; display:flex; align-items:center; gap:4px; }
+#townDress .city-crest { width:23px; height:27px; }
+#townDress.locked { border-color:#77919b; color:#c6d3df; }
+#townDecor,.city-sky { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.city-crest { width:34px; height:39px; flex:none; filter:drop-shadow(0 2px 2px #0009); }
+.city-ribbon {
+  position:absolute; bottom:8px; left:50%; transform:translateX(-50%); display:flex; gap:7px;
+  align-items:center; justify-content:center; padding:3px 22px 3px 14px; white-space:nowrap;
+  border-block:1px solid #f0c97b; background:linear-gradient(110deg,#0004,#fff1,#0006),var(--dye);
+  clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%); letter-spacing:.05em;
+  font:800 16px/1.35 var(--mincho); color:#ffedbd; text-shadow:0 2px 3px #061425;
+}
+#townDecor .city-ribbon { bottom:20%; font-size:clamp(13px,4vw,17px); }
+#townMap:not(.plain) .city-ribbon { display:none; }
+.city-card { position:relative; isolation:isolate; overflow:hidden; aspect-ratio:1.26; border:1px solid #a88956; border-radius:12px; background:#102536; }
+.city-scene { position:absolute; width:100%; aspect-ratio:1; top:44%; transform:translateY(-44%); background:center/cover; }
+.city-sky i { position:absolute; left:var(--x); top:var(--y); width:5px; height:5px; border-radius:50%; background:#fff6c8; box-shadow:0 0 7px 1px #ffca75; }
+.sky-1 { background:linear-gradient(#fb782942,transparent 55%); }
+.sky-1 i { width:8px; height:11px; border-block:2px solid #a64c27; background:#ffd685; box-shadow:inset 2px 0 #ff794b,0 0 9px 3px #ff863f99; }
+.sky-2 { background:linear-gradient(111deg,#06367245,#3bdcc65e 30%,#a285ff5e 42%,transparent 65%); }
+.sky-2 i { background:#a4fff3; box-shadow:0 0 8px 2px #00dad5; }
+.sky-3 { background:linear-gradient(#b4dcff45,transparent 70%); }
+.sky-3 i { background:white; box-shadow:0 0 4px 1px #d7f3ff; }
+.sky-4 { background:linear-gradient(#ff76a135,transparent 72%); }
+.sky-4 i { background:#ffb7d4; width:7px; height:9px; border-radius:90% 0 80% 45%; box-shadow:0 0 6px #ff84b6; }
+.sky-5 { background:linear-gradient(#5725b663,transparent 66%); }
+.sky-5 i { background:linear-gradient(90deg,#fff6b2,transparent); width:53px; height:2px; transform:rotate(-42deg); box-shadow:0 0 8px #e3bff7; }
+@media (prefers-reduced-motion:no-preference) {
+  .city-sky i { animation:city-breeze var(--speed) linear var(--wait) infinite; }
+  .sky-3 i,.sky-4 i { animation-name:city-snow; }
+  .sky-5 i { animation-name:city-stars; }
+}
+@keyframes city-breeze { 0%{translate:0 65px;opacity:0} 38%{opacity:1} 100%{translate:18px -95px;opacity:0} }
+@keyframes city-snow { from{translate:-24px -145px;rotate:0deg;opacity:0} 38%,72%{opacity:1} to{translate:34px 145px;rotate:260deg;opacity:0} }
+@keyframes city-stars { 0%,66%{translate:90px -80px;opacity:0} 72%{opacity:1} 88%,100%{translate:-155px 140px;opacity:0} }
+.city-editor { padding-bottom:12px; }
+#cityPreview { position:sticky; z-index:1; top:0; padding:8px 0; background:#142438; }
+#cityPreview .city-card { aspect-ratio:auto; height:clamp(94px,22dvh,180px); }
+.city-editor label,.city-editor legend { display:block; font:700 15px/1.5 var(--sans); color:#ffdda0; margin:5px 0; }
+#cityName { width:100%; padding:9px 12px; min-height:44px; border:1px solid #586f82; color:#eff4ff; background:#091929; border-radius:8px; font:16px var(--sans); user-select:text; -webkit-user-select:text; }
+#cityError { display:block; font-size:13px; color:#c7dbe2; margin:4px 0; }
+.city-editor fieldset { border:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-top:12px; min-width:0; }
+.city-editor button { border:1px solid #456077; color:#def0f4; background:#0b1927; border-radius:8px; min-height:44px; padding:5px 1px; display:grid; place-items:center; font:700 14px/1.45 var(--sans); touch-action:pan-y; }
+.city-editor button[aria-pressed=true] { background:#37302e; border-color:#ffd581; color:#ffe2a3; box-shadow:inset 0 0 0 1px #f6c77c; }
+.city-editor button:disabled { color:#9caabb; border-color:#344455; }
+.city-editor button:disabled svg { filter:grayscale(1); opacity:.55; }
+.city-editor button small { font-size:11px; }
+.city-editor button i { width:25px; height:13px; border-radius:3px; border:1px solid #fff5; }
 #treasure {
   position:absolute; inset:0; pointer-events:none; z-index:6; isolation:isolate;
   font:700 15px/1.45 var(--sans); text-align:center; color:#fff3d9;
