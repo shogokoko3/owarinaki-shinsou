@@ -44,6 +44,16 @@ const Treasure = (() => {
   const grade = r => r < jackpot/100 ? 2 : r < (jackpot+hit)/100 ? 1 : 0;
   const minimum = [[3,2],[4,3,2],[4,4,3,3,2]];
   const labels=['通常','当たり','大当たり'];
+  const fieldRate=elite=>elite ? .005 : .0005;
+  // 箱の中のゴールド。装備の換金額やウェーブ突破報酬とは独立して開封時に抽選。
+  function goldRange(floor,tier){
+    const coinLow=(15+floor)*[1,2,5][tier];
+    return {coinLow,coinHigh:coinLow*2};
+  }
+  function rollGold(floor,tier){
+    const {coinLow,coinHigh}=goldRange(floor,tier);
+    return coinLow+Math.floor(Math.random()*(coinHigh-coinLow+1));
+  }
   // 同じウェーブ・等級の未開封箱はまとめて保存する。中身は開封時まで未抽選。
   const validKey=k=>typeof k==='string'&&/^[1-9]\d{0,15}:[012]$/.test(k)&&
     Number.isSafeInteger(Number(k.split(':')[0]))&&Number(k.split(':')[0])%5===0;
@@ -62,8 +72,10 @@ const Treasure = (() => {
     const [floor,tier]=key.split(':').map(Number);
     const sale=rar=>Training.salePrice({fl:floor,rar});
     const count=minimum[tier].length;
-    return {key,floor,tier,count,label:labels[tier],low:minimum[tier].reduce((s,r)=>s+sale(r),0),
-      high:count*sale(4),rate:Number((Relics.chestChance(floor,tier)*100).toFixed(6))+'%'};
+    const {coinLow,coinHigh}=goldRange(floor,tier);
+    const saleLow=minimum[tier].reduce((s,r)=>s+sale(r),0),saleHigh=count*sale(4);
+    return {key,floor,tier,count,label:labels[tier],coinLow,coinHigh,saleLow,saleHigh,
+      low:saleLow+coinLow,high:saleHigh+coinHigh,rate:Number((Relics.chestChance(floor,tier)*100).toFixed(6))+'%'};
   }
   function pack(box){
     if(!canChoose(box))return false;
@@ -71,10 +83,9 @@ const Treasure = (() => {
     adjust(next,box.floor+':'+box.tier,1);
     if(!writeSave(next,true))return false;
     SAVE=next;
-    S.packed=(S.packed||0)+1;
+    S.packed++;
     S.lastChest={...box,packed:true};
-    S.chest=null;
-    S.breakT=1.25;
+    nextBox(true);
     return true;
   }
   function unpack(key){
@@ -82,19 +93,49 @@ const Treasure = (() => {
     const next={...SAVE,relics:{...SAVE.relics}};
     adjust(next,key,-1);
     const rarities=minimum[tier].map(min=>rollRarity(min,floor));
-    const gold=rarities.reduce((s,rar)=>s+Training.salePrice({fl:floor,rar}),0);
+    const sale=rarities.reduce((s,rar)=>s+Training.salePrice({fl:floor,rar}),0);
+    const chestGold=rollGold(floor,tier), gold=sale+chestGold;
     next.gold+=gold;
     const relic=Relics.draw(floor,true,tier);
     if(relic!==undefined&&next.relics[relic])next.relics[relic]={...next.relics[relic]};
     const first=relic!==undefined&&Relics.acquire(next,relic,floor);
     if(!writeSave(next,true))throw Error('保存できません。宝箱は消費していません。');
     SAVE=next;
-    return {rarities,gold,relic,first};
+    return {rarities,gold,sale,chestGold,relic,first};
   }
   // 撃破時は箱の種類だけ決める。中身の抽選・付与は本人が開けたときの一度だけ。
   function drop(boss) {
     S.chest={floor:S.floor,tier:grade(Math.random()),boss:boss.def.name,bossId:boss.id,
       x:boss.x,y:boss.y,opened:false,wait:0,loot:[]};
+  }
+  // その区域のボス箱と同じ規格で回収。戦闘中は開封画面を出さない。
+  function fieldDrop(e){
+    if(Math.random()>=fieldRate(e.elite))return false;
+    const tier=grade(Math.random()),floor=Math.ceil(S.floor/5)*5;
+    S.chestQueue.push({field:true,sourceFloor:S.floor,floor,tier,boss:e.def.name,
+      x:e.x,y:e.y,opened:false,wait:0,loot:[]});
+    S.fx.push({k:'boxDrop',x:e.x,y:e.y,tier,t:0,dur:1.1});
+    toast(labels[tier]+'の宝箱を回収　突破後に開封・保管','#ffe4a4');
+    sfx('rare',tier+2);
+    return true;
+  }
+  function offerDrops(coins,mastery){
+    // 門での帰還報酬を判定できるように、ボスの箱が必ず最後になる。
+    if(S.chest)S.chestQueue.push(S.chest);
+    Object.assign(S.chestQueue[S.chestQueue.length-1],{coins,mastery});
+    S.chest=S.chestQueue.shift();
+  }
+  function nextBox(packed){
+    if(S.chestQueue.length)S.chest=S.chestQueue.shift();
+    else if(packed){S.chest=null;S.breakT=1.25;}
+    else S.breakT=.14;
+  }
+  // 突破前に冒険を終えても回収済みの箱は未開封のまま保管する。
+  function retainDrops(){
+    if(S.chest&&!S.chest.opened){S.chestQueue.push(S.chest);S.chest=null;}
+    for(const b of S.chestQueue)adjust(SAVE,b.floor+':'+b.tier,1);
+    S.packed+=S.chestQueue.length;
+    S.chestQueue.length=0;
   }
   const canChoose=box=>box&&S.chest===box&&!box.opened&&S.mode==='play'&&S.breakT>0;
   function open(box) {
@@ -104,15 +145,15 @@ const Treasure = (() => {
     // 開封演出は戦闘・休憩から独立した時計で進める。
     box.openAt=[.82,1,1.22][tier];
     box.wait=box.openAt;
-    const sub=floor===5 && P.evo && pick(P.subs.filter(s=>s.lv<SUB_LV_MAX));
+    const sub=!box.field && floor===5 && P.evo && pick(P.subs.filter(s=>s.lv<SUB_LV_MAX));
     if (sub) addSub(sub.id);
     // 試練の最終戦はその場で冒険が終わるので、次の区域の力は得意武器に置き換える。
-    const carry=floor>=25 && !S.rank;
+    const carry=!box.field && floor>=25 && !S.rank;
     const favored=tier===2 || (!carry && !sub);
     const loot=minimum[tier].map((min,i)=>{
       const ty=i===0 && favored ? pick(P.cls.aff) : null;
       const slot=ty ? 'weapon' : pick(['weapon','weapon','armor','acc']);
-      const item=makeItem(slot,floor,rollRarity(min),P.cls,ty);
+      const item=makeItem(slot,floor,rollRarity(min,floor),P.cls,ty);
       return {item};
     });
     // 開封画面は品質順。かばんに残す品は通常の拾い物と同じ強化率で選ぶ。
@@ -120,11 +161,20 @@ const Treasure = (() => {
     box.loot=loot;
     for (const row of loot) row.salvage=gotItem(row.item,true);
     P.hp=Math.min(P.st.maxHp,P.hp+Math.round(P.st.maxHp*.5));
+    box.gold=rollGold(floor,tier);
+    SAVE.gold+=box.gold;
+    S.chestGold+=box.gold;
     const relic=Relics.roll(floor,true,tier);
-    S.gift=carry ? gift(box.bossId,floor) : null;
-    const returnGold=floor===Descent.end && !S.rank && !S.realm ? Training.salePrice({rar:3,fl:floor}) : 0;
+    // 秘宝が出たときは Relics.roll がゴールドも一緒に保存済み。
+    if(!(relic ? relic.saved : writeSave())){
+      S.saveWarning=true;
+      toast('端末に保存できません。進行はこの画面でのみ有効です。');
+    }
+    const power=carry ? gift(box.bossId,floor) : null;
+    if(!box.field)S.gift=power;
+    const returnGold=!box.field && floor===Descent.end && !S.rank && !S.realm ? Training.salePrice({rar:3,fl:floor}) : 0;
     const bonus=sub ? SUBS[sub.id].name+'  Lv.'+(sub.lv-1)+' → '+sub.lv :
-      S.gift ? S.gift.name+'　W'+(floor+1)+'〜'+S.gift.until : '得意属性の武器　'+loot.find(r=>r.item.dtype && isAff(r.item.dtype)).item.name;
+      power ? power.name+'　W'+(floor+1)+'〜'+power.until : '得意属性の武器　'+loot.find(r=>r.item.dtype && isAff(r.item.dtype)).item.name;
     S.lastChest=Object.assign(box,{relic,bonus,returnGold});
     return true;
   }
@@ -141,7 +191,7 @@ const Treasure = (() => {
       // 次のウェーブへ直行しても、ボス撃破時に引き寄せた品は取りこぼさない。
       for(const p of S.pickups)if(p.pull&&!p.dead)collect(p);
       S.pickups=S.pickups.filter(p=>!p.dead);
-      S.breakT=.14;
+      nextBox(false);
     }
     return true;
   }
@@ -203,5 +253,6 @@ const Treasure = (() => {
       }
     }
   }
-  return {drop,open,ready,advance,revealAt,tick,grade,appearance,pack,unpack,entries,adjust,info,validKey,labels};
+  return {drop,fieldDrop,fieldRate,offerDrops,retainDrops,goldRange,open,ready,advance,revealAt,tick,
+    grade,appearance,pack,unpack,entries,adjust,info,validKey,labels};
 })();

@@ -2427,8 +2427,8 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   filter:drop-shadow(0 2px #7b3622) drop-shadow(0 0 12px #ffe0aa4a);
 }
 #treasure[data-tier="2"] .chest-head strong { font-size:46px; line-height:1.24; }
-.chest-result { position:absolute; top:66px; width:100%; }
-.chest-loot { display:flex; justify-content:center; gap:7px; margin-bottom:15px; }
+.chest-result { position:absolute; top:60px; width:100%; }
+.chest-loot { display:flex; justify-content:center; gap:7px; margin-bottom:9px; }
 .chest-item {
   display:grid; place-items:center; width:62px; height:76px; padding:2px 0 3px; position:relative;
   background:linear-gradient(#121426a1,#0c0c1c 89%),var(--rar);
@@ -2442,14 +2442,15 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   border-radius:5px; font:700 11px/1 var(--sans); background:#0d1b2a; color:#d6e3ed;
 }
 .chest-bonus {
-  margin:0 auto; width:96%; padding:8px 2px 9px; background:
+  margin:0 auto; width:96%; padding:5px 2px; background:
     linear-gradient(90deg,transparent,#d5ab66,transparent) top/100% 1px no-repeat,
     linear-gradient(90deg,transparent,#d5ab66,transparent) bottom/100% 1px no-repeat,
     linear-gradient(90deg,transparent,#0d1829ee 16%,#191728ee 50%,#0d1829ee 84%,transparent);
 }
 .chest-bonus b { display:block; font:800 19px/1.5 var(--mincho); color:#ffe5a1; }
-.chest-bonus span { display:block; font-size:14px; color:#e0e4f2; }
-.chest-sum { margin-top:10px; color:#ffdf9a; text-shadow:0 2px 5px #000; }
+.chest-bonus span { display:block; font-size:14px; line-height:1.4; color:#e0e4f2; }
+.chest-sum { margin-top:5px; font:700 17px/1.35 var(--sans); color:#ffdf9a; text-shadow:0 2px 5px #000; }
+.chest-sum small { display:block; font-size:14px; color:#e0e4f2; }
 .chest-sum span { color:#99ebc5; }
 .chest-secret { position:absolute; width:100%; }
 .chest-secret .relic-art {

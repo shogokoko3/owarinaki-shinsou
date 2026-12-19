@@ -38,6 +38,7 @@ function freshState(mode) {
   return {
     mode, t: 0, floor: 1, floorT: 0, kills: 0, floorKills: 0, affKills: 0, quota: 0,
     isBoss: false, boss: null, bossSpawned: false, breakT: 0, breakMax: 1, flash: 0,
+    chestQueue: [], chestGold: 0, packed: 0,
     enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], allies: [], decor: [], hz: [], bossSeen: [],
     theme: THEMES[0], cam: { x: ROOM / 2, y: ROOM / 2 }, shake: 0, spawnT: 1, pending: 0,
     relicDrops: [], reward: null, gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
@@ -313,7 +314,7 @@ function clearWave(boss) {
   S.seal=null;
   const coins=Journey.reward(boss);
   S.breakT = S.breakMax = boss ? BOSS_BREAK : WAVE_BREAK;
-  if (boss && S.chest) Object.assign(S.chest, {coins, mastery:gain+BOSS_MASTERY});
+  if (S.chest || S.chestQueue.length) Treasure.offerDrops(coins,gain+(boss?BOSS_MASTERY:0));
   else if (boss) toast(`W${F} 突破　+${coins} G ・ 熟練度 +${gain}`, '#f3c34f');
   else banner(`ウェーブ ${F} 突破`, `+${coins} G ・ 熟練度 +${gain}`);
   sfx(boss ? 'defeatBoss' : 'clear');
@@ -812,6 +813,7 @@ function kill(e, dtype) {
   } else {
     if (Math.random() < (e.elite ? 1 : 0.022)) dropItem(e.x, e.y, rollRarity(e.elite ? 1 : 0));
     if (Math.random() < (e.elite ? 0.6 : 0.025)) S.pickups.push({ type: 'heal', x: e.x + rand(-10, 10), y: e.y + rand(-10, 10), t: 0 });
+    Treasure.fieldDrop(e);
   }
   for (const tr of P.trs) {
     if (tr.k === 'raise' && Math.random() < tr.p && S.minions.filter(m => m.temp && !m.dead).length < tr.max) {

@@ -91,26 +91,27 @@ const TreasureView = (() => {
     if (!b) return '';
     if(b.packed)return '<div class="evometer pausetr"><p class="evohead">W'+b.floor+' '+Treasure.labels[b.tier]+
       'の宝箱　保管済み</p><p class="small">ホームの市場で開封・出品できます。</p></div>';
-    const g=S.gift;
+    const g=b.field?null:S.gift;
     const lines=b.loot.map(({item,salvage})=>'<p class="small" style="color:'+RARITY[item.rar].c+'">'+
       RARITY[item.rar].name+'　'+item.name+(salvage?'（'+salvage+'）':'')+'</p>').join('');
     return '<div class="evometer pausetr"><p class="evohead">W'+b.floor+' 宝箱　'+titles[b.tier]+'</p>'+
-      '<p class="small">'+b.bonus+(g?' ・ '+g.desc:'')+'</p>'+lines+
+      '<p class="small">宝箱 +'+b.gold.toLocaleString('ja-JP')+' G ・ '+b.bonus+(g?' ・ '+g.desc:'')+'</p>'+lines+
       (b.relic?'<p class="small">'+Relics.rarity(b.relic.id)+'　'+Relics.label(b.relic.id)+'</p>':'')+'</div>';
   }
   function setup(b) {
     stage.hidden=false;
-    const g=S.gift, mystic=b.relic?.id>=Relics.normalTotal;
+    const g=b.field?null:S.gift, mystic=b.relic?.id>=Relics.normalTotal;
     const cards=b.loot.map(({item})=>{
       const art=typeof equipmentIcon==='function'?equipmentIcon(item):SLOT_NAME[item.slot];
       return '<div class="chest-item" style="--rar:'+RARITY[item.rar].c+'">'+art+
         '<b>'+RARITY[item.rar].name+'</b><small hidden>分解</small></div>';
     }).join('');
     const perk=g?g.desc:b.tier===2?'得意武器を含むレジェンド装備2点以上':b.tier?'レジェンド装備確定':'';
-    stage.innerHTML='<div class="chest-head"><span>W'+b.floor+'　'+b.boss+' 撃破</span><strong>'+titles[b.tier]+'</strong></div>'+
+    stage.innerHTML='<div class="chest-head"><span>W'+(b.sourceFloor||b.floor)+'　'+b.boss+' 撃破</span><strong>'+titles[b.tier]+'</strong></div>'+
       '<div class="chest-result"><div class="chest-loot">'+cards+'</div>'+
       '<div class="chest-bonus"><b>'+b.bonus+'</b>'+(perk?'<span>'+perk+'</span>':'')+'</div>'+
-      '<div class="chest-sum"><span>HP大回復</span>　+'+b.coins+' G　熟練度 +'+b.mastery+'</div></div>';
+      '<div class="chest-sum"><b>宝箱 +'+b.gold.toLocaleString('ja-JP')+' G</b>　<span>HP大回復</span>'+
+      (b.coins!=null?'<small>突破 +'+b.coins+' G　熟練度 +'+b.mastery+'</small>':'')+'</div></div>';
     if (b.relic) {
       const {id,first,saved,bonus}=b.relic;
       const info=!saved?'端末に保存できません':first?(bonus||'秘宝図鑑に登録'):'再入手　所持 '+SAVE.relics[id].owned+' 個';
@@ -253,6 +254,27 @@ const TreasureView = (() => {
     }
     ctx.restore();
   }
+  function drawDrop(c,f,p) {
+    const glide=still.matches?0:fade((p-.46)/.54)**2;
+    const lift=still.matches?0:Math.sin(Math.PI*fade(p*2.2))*22+Math.sin(Math.PI*glide)*30;
+    const scale=(1-glide*.6)/Math.min(1,SCALE);
+    c.save();
+    c.translate(f.x+(P.x-f.x)*glide,f.y+(P.y-f.y)*glide-16-lift);
+    c.scale(scale,scale);
+    c.globalAlpha=fade((1-p)*6);
+    const halo=c.createRadialGradient(0,0,0,0,0,44);
+    halo.addColorStop(0,colors[f.tier]);halo.addColorStop(1,colors[f.tier]+'00');
+    c.fillStyle=halo;c.fillRect(-44,-44,88,88);
+    if(sheet.naturalWidth){
+      const k=sheet.naturalWidth/1536;
+      c.drawImage(sheet,512*f.tier*k,0,512*k,480*k,-23,-22,46,43);
+    }
+    for(let i=0;i<5;i++){
+      const angle=i*TAU/5+(still.matches?0:p);
+      Art.spark(c,Math.cos(angle)*25,Math.sin(angle)*20,3,'#fff4b0');
+    }
+    c.restore();
+  }
   function frame() {
     const b=S.chest;
     if (!b || b.done || S.mode!=='play' || S.breakT<=.15) {
@@ -264,13 +286,18 @@ const TreasureView = (() => {
       current=b; cue=0;
       latch.checked=false;
       stage.hidden=true;
-      grade.textContent='W'+b.floor+'　'+Treasure.labels[b.tier]+'の宝箱';
-      if(S.lastFind?.wave===b.floor){
+      grade.textContent='W'+b.floor+(b.field&&b.sourceFloor!==b.floor?'相当':'')+'　'+Treasure.labels[b.tier]+'の宝箱';
+      if(b.field){
+        const note=document.createElement('small');
+        note.textContent='W'+b.sourceFloor+'　'+b.boss+'から入手'+(S.chestQueue.length?' ・ 残り'+S.chestQueue.length+'箱':'');
+        grade.append(note);
+      }else if(S.lastFind?.wave===b.floor){
         const note=document.createElement('small');
         note.textContent='「'+Abyss.key(S.lastFind.id)+'」を確保';
         grade.append(note);
       }
-      $('packHint').textContent='ホームの市場で開封・出品できます。\n回復と強化は今開けたときだけです。';
+      const {coinLow,coinHigh}=Treasure.goldRange(b.floor,b.tier);
+      $('packHint').textContent='開封時に必ず '+coinLow.toLocaleString('ja-JP')+'〜'+coinHigh.toLocaleString('ja-JP')+' G\n持ち帰ると市場で開封・出品できます。\n回復と強化は今開けたときだけです。';
       layer.dataset.tier=b.tier;
       layer.style.setProperty('--flare',colors[b.tier]);
     }
@@ -332,5 +359,5 @@ const TreasureView = (() => {
     pulse(rhythms[tier]);
     if(relic!==undefined)sfx('unseal',relic>=Relics.normalTotal?1:0);
   }
-  return {frame,history,initHaptics,stopHaptics,vaultFeedback};
+  return {frame,drawDrop,history,initHaptics,stopHaptics,vaultFeedback};
 })();

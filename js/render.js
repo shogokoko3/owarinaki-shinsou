@@ -601,6 +601,7 @@ function drawReward(reward) {
 
 function drawFx(f, t) {
   const p = f.t / f.dur, a = 1 - p;
+  if (f.k==='boxDrop') return TreasureView.drawDrop(g,f,p);
   if (f.k==='impact'||f.k==='vanish'||f.k==='seal'||f.k==='step') {
     impactFx(f,p);
   } else if (f.k==='arc') {

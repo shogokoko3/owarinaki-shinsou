@@ -680,9 +680,12 @@ function openPause() {
   Voices.stop();
   S.mode = 'paused'; KEYS.clear(); JOY.on = false;
   const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
+  const unopened=S.chestQueue.length+Number(S.chest?.opened===false);
   $('pauseStats').innerHTML = [
     ['職業', P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}・進化${EVO_ROMAN[P.evoS]}）` : P.cls.name], ['ウェーブ', `${S.floor}`], ['レベル', P.lv], ['撃破', S.kills + '体'],
     ['区域', Descent.subtitle()],['今回の突破報酬',S.bounty.toLocaleString('ja-JP')+' G'],
+    ['宝箱のゴールド',S.chestGold.toLocaleString('ja-JP')+' G'],
+    ...(unopened ? [['開封待ちの宝箱',unopened+'個']] : []),
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
     ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
@@ -715,6 +718,7 @@ function onDeath(gaveUp) {
   if (rec) SAVE.best[id] = { floor: S.floor, time: Math.round(S.t), lv: P.lv, kills: S.kills };
   // 戦闘不能が確定した時点で一度だけ換金。結果の再表示では加算しない。
   const sale=Training.settle(gaveUp);
+  Treasure.retainDrops();
   const saved=writeSave();
   burst(P.x, P.y, P.cls.look.body, 30);
   if(!S.victory)sfx('dead');

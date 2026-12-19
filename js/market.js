@@ -55,7 +55,9 @@ const Market=(()=>{
         (buying&&!n?'初入手の効果':'')+'</dt><dd>'+hint+'</dd></div></dl>';
     }
     const x=Treasure.info(key);
-    return '<dl class="box-benefits"><div><dt>装備 '+x.count+'点を換金</dt><dd>'+number(x.low)+'〜'+gold(x.high)+'</dd></div>'+
+    return '<dl class="box-benefits"><div><dt>宝箱のゴールド</dt><dd>'+number(x.coinLow)+'〜'+gold(x.coinHigh)+'</dd></div>'+
+      '<div><dt>装備 '+x.count+'点を換金</dt><dd>'+number(x.saleLow)+'〜'+gold(x.saleHigh)+'</dd></div>'+
+      '<div><dt>受取合計</dt><dd>'+number(x.low)+'〜'+gold(x.high)+'</dd></div>'+
       '<div><dt>秘宝の当選確率</dt><dd>'+x.rate+'</dd></div></dl>';
   }
   function vault(){
@@ -74,10 +76,10 @@ const Market=(()=>{
           button('browse','販売中の秘宝を見る','','wide primary')+'</div>'),true);
     }
     const rows=Treasure.entries().map(([key,n])=>({...Treasure.info(key),n})).sort((a,b)=>b.tier-a.tier||b.floor-a.floor);
-    render(retry+(rows.length?'<p class="friend-hint">未開封のまま出品できます。ここで開けると装備はゴールドに換金されます。</p>'+
+    render(retry+(rows.length?'<p class="friend-hint">未開封のまま出品できます。ここで開けると、宝箱のゴールドと装備の換金額を受け取れます。</p>'+
       rows.map(x=>'<section class="box-row">'+summary(x.key,'所持 '+number(x.n)+'個　秘宝 '+x.rate)+
         '<div class="friend-choices">'+button('sell','出品する',x.key)+button('open','開封する',x.key,'primary')+'</div></section>').join(''):
-      '<div class="box-empty">'+art(0)+'<h3>保管庫は空です</h3><p>ボス撃破後に「未開封で持ち帰る」を選ぶと、ここで開封・出品できます。</p>'+
+      '<div class="box-empty">'+art(0)+'<h3>保管庫は空です</h3><p>ウェーブ突破後に「未開封で持ち帰る」を選ぶと、ここで開封・出品できます。</p>'+
       button('browse','販売中の宝箱を見る','','wide primary')+'</div>'),true);
   }
   function caption(key,sales){
@@ -148,14 +150,14 @@ const Market=(()=>{
       (short?'':button('yes',label,'','primary'))+'</div></section>');
   }
   function openOne(key){
-    const {gold:gain,relic,first,rarities}=Treasure.unpack(key);
+    const {gold:gain,sale,chestGold,relic,first,rarities}=Treasure.unpack(key);
     Training.balance();
     action=null;
     TreasureView.vaultFeedback(Treasure.info(key).tier,relic);
     const prize=relic===undefined?'':'<div class="box-prize">'+Relics.icon(relic)+'<b>'+Relics.label(relic)+'</b><span>'+
       Relics.rarity(relic)+(first?' ・ 初入手':' ・ 所持 '+SAVE.relics[relic].owned+'個')+'</span></div>';
     render('<div class="box-reveal">'+summary(key,'開封しました',true)+'<strong>+'+gold(gain)+'</strong>'+
-      '<p>装備 '+rarities.length+'点を換金</p><p>'+[...new Set(rarities)].sort((a,b)=>b-a).map(r=>
+      '<p>宝箱 '+gold(chestGold)+' ・ 装備 '+rarities.length+'点を換金 '+gold(sale)+'</p><p>'+[...new Set(rarities)].sort((a,b)=>b-a).map(r=>
         '<span style="color:'+RARITY[r].c+'">'+RARITY[r].name+' ×'+rarities.filter(i=>r===i).length+'</span>').join('　')+
       '</p>'+prize+'</div>'+button('vault','保管庫に戻る','','wide primary'));
   }

@@ -486,6 +486,83 @@ function checkTreasure() {
 }
 checkTreasure();
 
+function checkFieldChests(){
+  const rng=Math.random;
+  const fresh=f=>{SAVE=empty();newRun('warrior');beginWave(f);P.need=1e9;};
+  const drop=(elite=false)=>at(0,()=>Treasure.fieldDrop({...S.enemies[0],elite}));
+  fresh(1);
+  for(const elite of [false,true]){
+    let hits=0;
+    const target={...S.enemies[0],elite};
+    for(let i=0;i<10000;i++)if(at(i/10000,()=>Treasure.fieldDrop(target)))hits++;
+    assert.equal(hits,elite?50:5);
+  }
+  assert.equal(S.chestQueue.length,55);
+  assert(!chestWaiting());assert(!S.chestGold);
+  Treasure.retainDrops();Treasure.retainDrops();
+  assert.equal(S.packed,55);assert.equal(SAVE.gold,0);
+  assert.equal(Treasure.entries().reduce((n,[,count])=>n+count,0),55);
+
+  fresh(6);
+  const enemy=S.enemies[0];
+  Math.random=()=>0;
+  try{kill(enemy,'slash');kill(enemy,'slash');}finally{Math.random=rng;}
+  assert.equal(S.chestQueue.length,1);
+  assert(S.fx.some(f=>f.k==='boxDrop'));
+  assert(!Treasure.open(S.chestQueue[0]));
+  drop(true);
+  clearWave();
+  const a=S.chest,b=S.chestQueue[0],gold=SAVE.gold;
+  assert(a.field&&a.sourceFloor===6&&a.floor===10&&a.tier===2);
+  assert.equal(S.chestQueue.length,1);
+  writable=false;assert(!Treasure.pack(a));writable=true;
+  assert(Treasure.pack(a));assert.equal(S.chest,b);assert(!Treasure.pack(a));
+  assert.equal(SAVE.gold,gold);assert.equal(SAVE.chests['10:2'],1);
+  checkFloor(10);assert.equal(S.floor,6);
+  assert(Treasure.open(b));assert(!Treasure.open(b));assert(!Treasure.pack(b));
+  assert.equal(SAVE.gold,gold+b.gold);assert.equal(S.chestGold,b.gold);
+  assert(b.loot.every(row=>row.item.fl===10));confirmLoot();
+  checkFloor(10);assert.equal(S.floor,7);
+  assert.equal(SAVE.gold,gold+b.gold);
+
+  fresh(100);
+  const previous=S.gift={name:'前の区域',until:100};
+  drop();spawnBoss();kill(S.boss,'slash');
+  assert(S.chest.field&&S.chestQueue.length===1);
+  assert(Treasure.open(S.chest));assert.equal(S.chest.returnGold,0);
+  assert.equal(S.gift,previous);confirmLoot();checkFloor(10);
+  assert(!S.chest.field&&S.chest.coins>0&&S.mode==='play');
+  assert(Treasure.open(S.chest));assert(S.gift!==previous);
+  const bonus=S.chest.returnGold,earned=SAVE.gold;
+  assert(bonus>0);confirmLoot();checkFloor(10);assert.equal(S.mode,'gate');
+  $('gateReturn').onclick();assert.equal(SAVE.gold,earned+bonus);
+
+  for(const f of [1,5,6,50,100,101,155])for(let tier=0;tier<3;tier++){
+    const floor=Math.ceil(f/5)*5, key=floor+':'+tier;
+    const min=(15+floor)*[1,2,5][tier];
+    for(const high of [false,true]){
+      fresh(f);drop();clearWave();
+      const box=S.chest;box.tier=tier;
+      const x=Treasure.info(key),coins=high?min*2:min,before=SAVE.gold;
+      assert.equal(x.coinLow,min);assert.equal(x.coinHigh,min*2);
+      assert.equal(x.low,x.saleLow+min);assert.equal(x.high,x.saleHigh+min*2);
+      Treasure.adjust(SAVE,key,1);
+      Math.random=()=>high ? .999999 : 0;
+      try{
+        assert(Treasure.open(box));assert.equal(box.gold,coins);
+        assert.equal(SAVE.gold,before+coins);
+        const home=Treasure.unpack(key);
+        assert.equal(home.chestGold,coins);
+        assert.equal(home.sale,high?x.saleHigh:x.saleLow);
+        assert.equal(home.gold,home.sale+coins);
+        assert.equal(SAVE.gold,before+coins+home.gold);
+      }finally{Math.random=rng;}
+    }
+  }
+  console.log('Field chests OK: normal 5/10000, elite 50/10000, queue, retention, W100 boss, 42 gold bounds in battle and storage');
+}
+checkFieldChests();
+
 function checkAbyss(){
   Abyss.init();
   const resumeClue=()=>{
@@ -536,7 +613,9 @@ function checkAbyss(){
   resumeClue();
   excluded(carrier());
   S.spawnT=1;updateSpawns(.4);assert.equal(S.spawnT,.5);
-  clearWave();checkFloor(5);
+  clearWave();
+  while(S.chest?.field)assert(Treasure.pack(S.chest));
+  checkFloor(5);
   assert.equal(S.floor,102);assert.equal(S.clue.target,105);
   assert.equal(SAVE.abyss.secured,0);
   SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
@@ -547,6 +626,7 @@ function checkAbyss(){
     defeat('darkmage',.5);assert(!S.clue);
     defeat('golem',0);resumeClue();excluded(carrier());
     assert.deepEqual(S.clue,{id:j%3,target});
+    Treasure.retainDrops(); // このテストでは中間のウェーブを飛ばす
     beginWave(target);spawnBoss();
     const boss=S.boss;
     assert.equal(boss.id,['tidewyrm','pyrebird','starregent'][j%3]);
@@ -567,9 +647,14 @@ function checkAbyss(){
     }
     Abyss.kill({...boss});
     assert.equal(SAVE.abyss.secured,j);
+    if(!j)at(0,()=>Treasure.fieldDrop(S.enemies.find(e=>e.def.escort!=null)));
     kill(boss,'slash');kill(boss,'slash');
     assert(!S.clue);assert.equal(SAVE.abyss.secured,j+1);
     checkFloor(5);assert.equal(S.mode,'play');
+    if(!j)assert(S.chest.field);
+    while(S.chest?.field){
+      assert(Treasure.pack(S.chest));checkFloor(5);assert.equal(S.mode,'play');
+    }
     assert(j%2?Treasure.open(S.chest):Treasure.pack(S.chest));
     if(j%2)confirmLoot();
     checkFloor(5);assert.equal(S.mode,'gate');
@@ -941,9 +1026,10 @@ checkBagPriority();
 if(!process.argv.includes('--battle'))return;
 const sample=process.argv.includes('--trials'),samples=[];
 // 出現した実際の敵のウェーブを使い、珍しい秘宝の短時間の偏りをならす。
-let expectedDrops=0;
+let expectedDrops=0,fieldBoxes=0;
 const realDrop=Relics.roll;
 Relics.roll=(f,chest,tier)=>{
+  if(chest&&S.chest?.field)fieldBoxes++;
   expectedDrops+=chest?Relics.chestChance(f,tier):Relics.chance(f);
   return realDrop(f,chest,tier);
 };
@@ -954,7 +1040,7 @@ for(const {id} of CLASSES){
   for(const key of ['all','forge',id])for(const u of Training.options(key))
     SAVE.training[key][u.key]=Math.round(Training.cap(key,u)*full);
   function play(f,n,k=0){
-  expectedDrops=0;
+  expectedDrops=fieldBoxes=0;
   const before=SAVE.gold;
   newRun(id,n?{floor:f,rank:n,kind:k}:null);
   const startLevel=P.lv;
@@ -996,7 +1082,7 @@ for(const {id} of CLASSES){
   const sale=Training.settle(false);
   const seconds=S.t+Math.max(0,Math.min(90,P.lv)-startLevel)*3+swaps*4+25;
   if(n) samples.push({id,f,n,k,seconds,expectedDrops,kills:S.kills,net:SAVE.gold-before,sale:sale.total,clear:S.mode==='gate'});
-  else console.log(id,S.mode,'W',S.floor,'Lv',P.lv,'sec',Math.round(S.t),'wave',S.bounty,'sale',sale.total,'swaps',swaps,'G/h',Math.round((SAVE.gold-before)*3600/seconds));
+  else console.log(id,S.mode,'W',S.floor,'Lv',P.lv,'sec',Math.round(S.t),'wave',S.bounty,'field boxes',fieldBoxes,'chest gold',S.chestGold,'sale',sale.total,'swaps',swaps,'G/h',Math.round((SAVE.gold-before)*3600/seconds));
   }
   play(1,0);
   if(sample)for(const f of [1,26,51,76,96]){

@@ -287,6 +287,7 @@ const Journey = (() => {
     $('gateGem').innerHTML=found?Abyss.icon(S.lastFind.id):'';
     if(S.saveWarning)$('gateText').textContent+=' 端末への保存に失敗しました。';
     $('gatePrize').textContent='突破報酬　+'+amount(S.bounty)+(trial?'　装備 '+Training.estimate():'');
+    if(S.chestGold)$('gatePrize').textContent+='　宝箱 +'+amount(S.chestGold);
     if (S.chest?.returnGold) $('gatePrize').textContent+='　帰還時はさらに +'+amount(S.chest.returnGold);
     $('gateNext').hidden=trial&&S.rank===ranks;
     $('gateNext').textContent=trial?'W1から難度 '+(S.rank+1)+' に挑む':found||waypoint?'探索を続ける ・ W'+(S.floor+1):'今の装備でW101へ進む';

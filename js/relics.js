@@ -167,7 +167,8 @@ const Relics = (() => {
     const head=waves.map(f=>`<th scope="col">W${f}</th>`).join('');
     const rows=tiers.map(([label,mult],i)=>`<tr><th scope="row">${label} <span>${mult}倍</span></th><td>${Treasure.appearance[i]}%</td>${
       waves.map(f=>`<td>${rate(chestChance(f,i),5)}</td>`).join('')}</tr>`).join('');
-    return `<table class="chest-rates" aria-label="宝箱の出現率と1箱あたりの秘宝当選率">
+    return `<p>宝箱のドロップ率は通常の敵が${rate(Treasure.fieldRate(false))}、精鋭が${rate(Treasure.fieldRate(true))}、ボスが100%です。箱のWは5ウェーブごとに共通です（W1〜5ならW5）。</p>
+      <table class="chest-rates" aria-label="宝箱の出現率と1箱あたりの秘宝当選率">
       <thead><tr><th scope="col" rowspan="2">宝箱</th><th scope="col" rowspan="2">出現率</th>
         <th scope="colgroup" colspan="2">秘宝の当選率</th></tr>
         <tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
