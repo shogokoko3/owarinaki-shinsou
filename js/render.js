@@ -281,9 +281,11 @@ function drawPiercingArrow(s) {
   const length = Math.min(205, Math.hypot(s.x - s.sx, s.y - s.sy));
   g.save();
   g.translate(s.x,s.y); g.rotate(Math.atan2(s.vy,s.vx));
+  if (s.r > 6) g.scale(1,1.55);
   if (!Art.reduced.matches && length > 12) {
     const tail = g.createLinearGradient(-length,0,0,0);
-    tail.addColorStop(0,'#20d68e00'); tail.addColorStop(.6,'#36eba8a8');
+    tail.addColorStop(0,s.storm ? '#ffa42a00' : '#20d68e00');
+    tail.addColorStop(.6,s.storm ? '#ffbc3caf' : '#36eba8a8');
     tail.addColorStop(1,hexA(color,.94));
     g.fillStyle = tail;
     g.beginPath(); g.moveTo(-length,0); g.lineTo(-9,-6); g.lineTo(5,0); g.lineTo(-9,6); g.fill();
@@ -293,6 +295,12 @@ function drawPiercingArrow(s) {
       g.quadraticCurveTo(-length*.29,side*15,-5,side*2);g.stroke();
     }
     g.strokeStyle='#e0ffdcdc';g.lineWidth=1.9;line(g,-length*.67,0,0,0);
+    if (s.storm) {
+      g.strokeStyle='#fff6ab';g.lineWidth=1.5;
+      g.beginPath();g.moveTo(-length*.85,0);
+      for(let i=1;i<7;i++)g.lineTo(-length*(7-i)/8,(i%2 ? 1 : -1)*(5+i%3*3));
+      g.lineTo(0,0);g.stroke();
+    }
     glow(g,0,0,24,color,.72);
   }
   g.strokeStyle='#fff9ce';g.lineWidth=2.4;line(g,-31,0,2,0);
@@ -306,19 +314,54 @@ function drawPiercingArrow(s) {
   }
   g.restore();
 }
+// 追尾矢の青白い光跡は、標的が動いたときも実際の軌道をたどる。
+function drawGuidedArrow(s) {
+  const points=s.trail, frost=s.chain && s.pierce===0;
+  g.save();
+  if (!Art.reduced.matches && points.length>1) {
+    const first=points[0], trail=g.createLinearGradient(first.x,first.y,s.x,s.y);
+    trail.addColorStop(0,'#3983ff00');trail.addColorStop(.6,'#63ccffbc');
+    trail.addColorStop(1,'#ebffff');
+    g.beginPath();g.moveTo(first.x,first.y);
+    for(let i=1;i<points.length;i++){
+      const p=points[i-1], q=points[i];
+      g.quadraticCurveTo(p.x,p.y,(p.x+q.x)/2,(p.y+q.y)/2);
+    }
+    const end=points[points.length-1];
+    g.quadraticCurveTo(end.x,end.y,s.x,s.y);
+    g.lineCap='round';g.lineJoin='round';g.strokeStyle=trail;
+    g.globalAlpha=.25;g.lineWidth=frost ? 10 : 7;g.stroke();
+    g.globalAlpha=1;g.lineWidth=frost ? 3.3 : 2.1;g.stroke();
+    if(frost)for(let i=1;i<points.length;i+=4){
+      const p=points[i];Art.spark(g,p.x,p.y,4,'#d7fbff',i/points.length);
+    }
+    glow(g,s.x,s.y,18,'#53c5ff',.85);
+  }
+  g.translate(s.x,s.y);g.rotate(Math.atan2(s.vy,s.vx));
+  g.strokeStyle='#cdfaff';g.lineWidth=1.7;line(g,-21,0,2,0);
+  for(const side of [-1,1]){
+    g.fillStyle=side===1 ? '#70caff' : '#f3ffff';
+    g.beginPath();g.moveTo(9,0);g.lineTo(-8,side*5);g.lineTo(-4,0);g.fill();
+    g.fillStyle='#87eaff';
+    g.beginPath();g.moveTo(-12,0);g.lineTo(-22,side*4);g.lineTo(-19,0);g.fill();
+  }
+  g.restore();
+}
 function drawShot(s, t) {
+  if (s.k === 'guided') return drawGuidedArrow(s);
   if (s.pierce === Infinity) return drawPiercingArrow(s);
   if (s.focus) {
-    // 狙撃矢は氷の矢雨や弓の属性と区別できるよう、金の矢じりと緑の尾をつける。
+    // ボスを狙う矢は金の矢じりと光跡で区別する。
     g.save();
     g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx));
     if (!Art.reduced.matches) {
-      const trail = g.createLinearGradient(-46, 0, 0, 0);
-      trail.addColorStop(0, '#64f9a200'); trail.addColorStop(1, '#a7ff94bb');
+      const trail = g.createLinearGradient(-68, 0, 0, 0);
+      trail.addColorStop(0, '#ffbf5000'); trail.addColorStop(1, '#ffdb79cc');
       g.fillStyle = trail;
-      g.beginPath(); g.moveTo(-46, 0); g.lineTo(-3, -4); g.lineTo(-3, 4); g.fill();
+      g.beginPath(); g.moveTo(-68, 0); g.lineTo(-3, -4); g.lineTo(-3, 4); g.fill();
+      glow(g,0,0,14,'#ffd373',.72);
     }
-    g.strokeStyle = '#eaffbd'; g.lineWidth = 1.8; line(g,-24,0,0,0);
+    g.strokeStyle = '#fff1c7'; g.lineWidth = 1.8; line(g,-24,0,0,0);
     g.strokeStyle = '#8a5422'; g.lineWidth = 1; g.fillStyle = '#ffdc7a';
     g.beginPath(); g.moveTo(7,0); g.lineTo(-7,-5); g.lineTo(-4,0); g.lineTo(-7,5);
     g.closePath(); g.fill(); g.stroke();
@@ -859,7 +902,7 @@ function draw() {
     for (const slot of S.allies) drawAlly(slot, t);
     drawFighter(t);
   }
-  for (const s of S.shots) if (s.pierce === Infinity || inV(s.x, s.y)) drawShot(s, t);
+  for (const s of S.shots) if (s.pierce === Infinity || s.k==='guided' || inV(s.x, s.y)) drawShot(s, t);
   for (const f of S.fx) {
     if (groundFx(f) || (f.k==='impact' && !inV(f.x,f.y))) continue;
     drawFx(f, t);

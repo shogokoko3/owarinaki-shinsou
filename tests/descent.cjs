@@ -693,6 +693,65 @@ function checkRangerPiercingArrow(){
   console.log('Ranger piercing arrow OK: all 14 in line once, off-line miss, range and 20-120 fps');
 }
 checkRangerPiercingArrow();
+function checkRangerVolley(){
+  const setup=(path=-1)=>{
+    SAVE=empty();newRun('ranger');beginWave(95);S.enemies=[];
+    if(path>=0){P.evo=EVOS.ranger[path];P.evoS=1;recalc();}
+  };
+  const mob=(x,y)=>spawnEnemy('slime',{elite:false,pos:{x:P.x+x,y:P.y+y}});
+  const fire=()=>{P.atkT=0;ATTACKS.arrow(1/60);return S.shots;};
+  for(const fps of [20,60,120]){
+    const dt=1/fps;
+    setup();
+    const first=mob(45,0), moving=mob(0,225);
+    const [,sub]=fire();
+    assert.equal(sub.k,'guided');assert.equal(sub.target,moving);
+    assert(sub.hit.has(first));assert.equal(sub.dmg,W().dmg*.7);
+    S.shots=[sub];
+    for(let i=0;i<fps && sub.target;i++){
+      moving.x+=160*dt;updateShots(dt);
+      if(i===0)assert(sub.vx<0);
+    }
+    assert(moving.hp<moving.maxHp);assert.equal(first.hp,first.maxHp);
+    assert.equal(sub.target,null);assert.equal(sub.pierce,0);
+    const {x,y,vx,vy}=sub;
+    const beyond=mob(x-P.x+vx*.14,y-P.y+vy*.14),third=mob(x-P.x+vx*.28,y-P.y+vy*.28);
+    for(let i=0;i<fps;i++)updateShots(dt);
+    assert.equal(sub.vx,vx);assert.equal(sub.vy,vy);
+    assert(beyond.hp<beyond.maxHp);assert.equal(third.hp,third.maxHp);
+    assert.equal(S.shots.length,0);
+    setup(1);
+    const primary=mob(45,0), lost=mob(0,130), one=mob(0,205), two=mob(160,220);
+    const [,ice]=fire();S.shots=[ice];assert.equal(ice.target,lost);
+    lost.dead=true;updateShots(dt);assert.equal(ice.target,one);
+    for(let i=0;i<fps && ice.target===one;i++)updateShots(dt);
+    assert(one.hp<one.maxHp);assert.equal(ice.target,two);
+    for(let i=0;i<fps;i++)updateShots(dt);
+    assert(two.hp<two.maxHp);assert.equal(primary.hp,primary.maxHp);
+    assert.equal(S.shots.length,0);
+  }
+  for(const path of [-1,0]){
+    setup(path);mob(60,0);
+    const flank=mob(180,22);
+    S.shots=[fire()[0]];
+    for(let i=0;i<40;i++)updateShots(1/60);
+    assert.equal(flank.hp<flank.maxHp,path===0);
+  }
+  setup(2);mob(120,0);mob(240,0);
+  for(let i=1;i<=3;i++){
+    S.shots=[];assert.equal(fire().length,2);
+    assert.equal(P.stormDelay>0,i===3);
+  }
+  ATTACKS.arrow(.04);assert.equal(S.shots.length,2);
+  ATTACKS.arrow(.05);assert.equal(S.shots.length,3);
+  const bolt=S.shots[2];
+  assert(bolt.storm);assert.equal(bolt.ty,'thunder');assert.equal(bolt.dmg,W().dmg*.5);
+  assert.equal(bolt.pierce,Infinity);assert.equal(P.stormShots,0);
+  ATTACKS.arrow(.05);assert.equal(S.shots.length,3);
+  setup();mob(90,0);assert.equal(fire().length,1);
+  console.log('Ranger volley OK: steering, lost target, 2-hit limit, wide shot, chain and lightning burst');
+}
+checkRangerVolley();
 function checkRangerFocus(){
   const volley=()=>{
     S.shots=[];P.atkT=0;ATTACKS.arrow(1/60);

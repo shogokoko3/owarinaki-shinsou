@@ -147,6 +147,7 @@ function newRun(clsId, trial=null) {
     upN: {}, subs: [], mastery: mlv, revive: mlv >= 7,
     aff: cls.aff.slice(), evo: null, evoI: -1, evoS: 0, evoLast: -1, trs: [],
     atkT: 0.4, skillT: 0, inv: 0, hurt: 0, dash: null, st: null, hp: null,
+    stormShots: 0, stormDelay: 0,
   };
   recalc();
   P.hp = P.st.maxHp;
@@ -723,13 +724,14 @@ function hitEnemy(e, base, dtype, o = {}) {
     P.lb -= h; P.hp = Math.min(st.maxHp, P.hp + h);
   }
   const col = tag < 0 ? '#8f8798' : DT[dtype].c;
-  // 縦に射抜くときはダメージ数字を軌跡の横に逃がす。
-  let labelX = e.x;
+  // 連射時は主矢と雷の追撃で数字の位置を分ける。
+  let labelX = e.x, labelY = e.y - e.r - 6;
   if (o.through) {
     const dx = e.x - o.from.x, dy = e.y - o.from.y;
-    if (Math.abs(dy) > Math.abs(dx)) labelX += dx * dy < 0 ? -24 : 24;
+    if (Math.abs(dy) > Math.abs(dx)) labelX += (dx * dy < 0 ? -24 : 24) * (o.storm ? -1 : 1);
+    else if (o.storm) labelY -= 24;
   }
-  addText(labelX, e.y - e.r - 6, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
+  addText(labelX, labelY, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
   if (!o.dot) sfx(crit ? 'critical' : 'hit', dtype, e);
   if (e.hp <= 0) kill(e, dtype);
   return d;
@@ -897,6 +899,33 @@ function updatePlayer(dt) {
 // ---------- 通常攻撃（職業ごと）----------
 function aimAt(t) { P.aim = Math.atan2(t.y - P.y, t.x - P.x); P.swing = 0.25; return P.aim; }
 function shoot(o) { S.shots.push(Object.assign({ life: 1.2, r: 5, pierce: 0, hit: new Set(), k: 'arrow' }, o)); }
+// 速射の主矢も雷の追撃も、発射後は向きを変えず射線上の敵を一度ずつ貫く。
+function shootThrough(a, storm = false) {
+  const speed = 1000;
+  shoot({ x:P.x, y:P.y, sx:P.x, sy:P.y, vx:Math.cos(a)*speed, vy:Math.sin(a)*speed,
+    dmg:W().dmg*(storm ? .5 : 1), ty:storm ? 'thunder' : W().dtype, storm,
+    pierce:Infinity, life:640/speed, r:P.evo?.id==='sogeki' ? 11 : 6 });
+}
+const GUIDED_SPEED = 640;
+function lockArrow(s, target) {
+  s.target = target;
+  if (target) s.leg = Math.max(80, Math.hypot(target.x-s.x, target.y-s.y)-28);
+}
+function steerArrow(s) {
+  // 発射後に標的が倒れたら、主目標と命中済みの敵を除いて狙い直す。
+  if (s.target?.dead) lockArrow(s, nearest(s.x,s.y,GUIDED_SPEED*s.life,s.hit));
+  if (s.target) {
+    const dx=s.target.x-s.x, dy=s.target.y-s.y;
+    // 初めは主矢から離れる方向に弧を描き、標的の直前でまっすぐにする。
+    const bend = s.turn*.64*clamp((Math.hypot(dx,dy)-28)/s.leg,0,1);
+    const a = Math.atan2(dy,dx)+bend;
+    s.vx = Math.cos(a)*GUIDED_SPEED; s.vy = Math.sin(a)*GUIDED_SPEED;
+  }
+  // 軌跡には実際に通った直近の座標だけを使う。
+  if (!s.trail.length || s.trail[s.trail.length-1].life-s.life >= 1/120)
+    s.trail.push({x:s.x,y:s.y,life:s.life});
+  while (s.trail[0].life-s.life > .2) s.trail.shift();
+}
 function knifeStrike(target, power, offset = 0) {
   hitEnemy(target, W().dmg * power, W().dtype, { kb: 30 });
   S.fx.push({ k: 'stab', x: P.x, y: P.y, x2: target.x + offset, y2: target.y + offset,
@@ -934,21 +963,32 @@ const ATTACKS = {
     for (let i = want; i < normal.length; i++) normal[i].dead = true;
   },
   arrow(dt) {
+    const range = 560;
+    // 雷の追撃は速射の回数に含めず、副矢・狙撃矢・連撃を重ねて発生させない。
+    if (P.stormDelay > 0 && (P.stormDelay -= dt) <= 0) {
+      const next = nearest(P.x, P.y, range);
+      if (next) shootThrough(aimAt(next), true);
+    }
     if ((P.atkT -= dt) > 0) return;
-    const range = 560, t = nearest(P.x, P.y, range);
+    const t = nearest(P.x, P.y, range);
     if (!t) { P.atkT = 0.08; return; }
-    // 主矢は発射時の方向に固定。飛距離を保ち、射線上の全員を一度ずつ貫く。
-    const a = aimAt(t), speed = 1000;
-    shoot({ x: P.x, y: P.y, sx: P.x, sy: P.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-      dmg: W().dmg, ty: W().dtype, pierce: Infinity, life: 640 / speed, r: 6 });
+    const a = aimAt(t);
+    shootThrough(a);
+    if (P.evo?.id === 'arashi' && ++P.stormShots === 3) {
+      P.stormShots = 0;
+      P.stormDelay = Math.min(.08,atkCd()*.5);
+    }
     // 副矢は別の敵を狙い、射線が重なっても主目標には当てない。
     const skip = new Set([t]), other = nearest(P.x, P.y, range, skip);
     if (other) {
       const b = Math.atan2(other.y - P.y, other.x - P.x);
-      shoot({ x: P.x, y: P.y - 4, vx: Math.cos(b) * 640, vy: Math.sin(b) * 640,
-        dmg: W().dmg * 0.7, ty: W().dtype, hit: skip, pierce: 1, life: 1 });
+      const sub = { k:'guided', x:P.x, y:P.y-4, vx:Math.cos(b)*GUIDED_SPEED, vy:Math.sin(b)*GUIDED_SPEED,
+        dmg:W().dmg*.7, ty:W().dtype, hit:skip, pierce:1, life:1, trail:[],
+        turn:Math.sin(b-a)<0 ? -1 : 1, chain:P.evo?.id==='hyouka' };
+      lockArrow(sub,other);
+      shoot(sub);
     }
-    // 速射の二本は従来の標的を維持。距離を取ると、前衛に遮られない刺突矢でボスを狙う。
+    // 距離を取ると、前衛に遮られない刺突矢でボスを狙う。
     const boss = S.boss;
     if (boss && !boss.dead) {
       const dx = boss.x - P.x, dy = boss.y - P.y, distance = Math.hypot(dx, dy);
@@ -1335,6 +1375,8 @@ function updateShots(dt) {
       }
       continue;
     }
+    const guided = s.k === 'guided';
+    if (guided) steerArrow(s);
     if (s.homing) {
       const t = nearest(s.x, s.y, 420);
       if (t) {
@@ -1346,22 +1388,26 @@ function updateShots(dt) {
         s.vx = Math.cos(na) * s.sp; s.vy = Math.sin(na) * s.sp;
       }
     }
-    // 高速の主矢は前フレームからの線分で判定し、射程の終端も取りこぼさない。
-    const through = s.pierce === Infinity;
-    const x = s.x, y = s.y, step = through ? Math.min(dt, s.life) : dt;
+    // 主矢・追尾矢は前フレームからの線分で判定し、射程の終端も取りこぼさない。
+    const through = s.pierce === Infinity, swept = through || guided;
+    const x = s.x, y = s.y, step = swept ? Math.min(dt, s.life) : dt;
     s.x += s.vx * step; s.y += s.vy * step; s.life -= dt;
     if (s.life <= 0 || s.x < -50 || s.y < -50 || s.x > ROOM + 50 || s.y > ROOM + 50) {
       s.dead = true;
-      if (!through) continue;
+      if (!swept) continue;
     }
     for (const e of S.enemies) {
       if (e.dead || (s.focus && s.focus !== e) || s.hit.has(e)) continue;
-      if (through ? segDist(x, y, s.x, s.y, e.x, e.y) > e.r + s.r
+      if (swept ? segDist(x, y, s.x, s.y, e.x, e.y) > e.r + s.r
                   : d2(s.x, s.y, e.x, e.y) > (e.r + s.r) ** 2) continue;
       s.hit.add(e);
       if (s.boom) { explodeAt(s.x, s.y, s.boom, s.dmg, s.ty); s.dead = true; break; }
-      hitEnemy(e, s.dmg, s.ty, { from: { x: s.x - s.vx, y: s.y - s.vy }, through });
+      hitEnemy(e, s.dmg, s.ty, { from: { x: s.x - s.vx, y: s.y - s.vy }, through, storm:s.storm });
       if (!through && --s.pierce < 0) { s.dead = true; break; }
+      if (guided) {
+        // 通常は1体目を貫いた向きに直進。氷華の系統だけ2体目へ向かう。
+        lockArrow(s,s.chain ? nearest(s.x,s.y,GUIDED_SPEED*s.life,s.hit) : null);
+      }
     }
   }
   S.shots = S.shots.filter(s => !s.dead);
