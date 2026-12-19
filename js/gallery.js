@@ -168,7 +168,7 @@ const Gallery = (() => {
       <div><p class="role">${boss?'ボス ・ '+d.title:d.escort!=null?'取り巻き':'通常敵'}　/　ウェーブ ${firstWave(id)} 〜</p>
       <h3 style="color:${d.c}">${d.name} <small>${count?'✓ '+count+'体撃破':'◆ 遭遇済み'}</small></h3>
       ${d.guardian!=null?'<p>「'+Abyss.key(d.guardian)+'」所持時に出現</p>':''}
-      ${d.escort!=null?'<p>'+Abyss.guardians[d.escort].name+'が固有技を使うたびに2体ずつ現れ、プレイヤーを追って攻撃する。</p>':''}
+      ${d.escort!=null?'<p>'+Abyss.guardians[d.escort].name+'の固有技ごとに2体出現。守護者が怒ると5体増え、取り巻きも移動と攻撃が速くなる。</p>':''}
       <p>${boss?[...new Set(d.pat)].map(k=>k==='hunt'?d.skill:patterns[k]).join(' ・ '):d.skill||(d.ranged?'遠距離攻撃':'接触攻撃')}　<span class="base-xp">基本経験値 ${d.xp}</span></p>
       <p>弱点　${d.weak.map(badgeName).join('')}</p><p>耐性　${d.resist.map(badgeName).join('')||'なし'}</p></div>`;
     for(const b of $('bookGrid').children)b.setAttribute('aria-pressed',b.dataset.monster===id);

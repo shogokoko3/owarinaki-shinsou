@@ -160,20 +160,24 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
           S.enemies=[];S.eshots=[];S.shots=[];S.fx=[];S.texts=[];
           beginWave(105);S.clue={id,target:105};spawnBoss();P.need=1e9;
           S.spawnT=20;P.inv=20;P.atkT=20;
-          S.boss.hp=S.boss.maxHp*.4;S.boss.patT=0;
+          S.boss.patT=0;
           return S.boss.id;
         },id);
         assert.equal(boss,name);
-        await page.waitForFunction(()=>S.boss?.rage&&S.hz.length>0&&$('clueHUD').textContent.includes(S.boss.def.hint));
+        await page.waitForFunction(()=>S.boss&&!S.boss.rage&&S.hz.length>0&&$('clueHUD').textContent.includes(S.boss.def.hint));
         const pair=await page.evaluate(()=>S.enemies.filter(e=>e.def.escort!=null&&!e.dead)
           .map(e=>[e.def.escort,e.st,e.minion]));
         assert.deepEqual(pair,[[id,'chase',true],[id,'chase',true]]);
-        await page.waitForTimeout(480);
-        await shot(name);
-        assert.equal(await page.evaluate(()=>{
-          startPat(S.boss,'hunt',0,1);
-          return S.enemies.filter(e=>e.def.escort!=null&&!e.dead).length;
-        }),4);
+        await page.evaluate(()=>{S.boss.hp=S.boss.maxHp*.4;});
+        await page.waitForFunction(()=>S.boss?.rage&&$('clueHUD').textContent.includes('＋5体'));
+        const count=()=>page.evaluate(()=>S.enemies.filter(e=>!e.dead&&e.minion&&e.rage&&e.def.escort===S.boss.def.guardian).length);
+        assert.equal(await count(),7);
+        assert(await page.evaluate(()=>$('clueHUD').getBoundingClientRect().right<=innerWidth));
+        await shot(name+'-rally');
+        await page.evaluate(()=>{S.boss.st='chase';S.boss.patT=0;});
+        await page.waitForFunction(()=>S.enemies.filter(e=>!e.dead&&e.rage&&e.minion).length===9);
+        assert.equal(await count(),9);
+        await shot(name+'-rage');
       }
       await page.evaluate(()=>$('openBook').click());
       for(const name of ['tidewyrm','pyrebird','starregent','reefdrake','emberwing','starsentry']){
@@ -185,7 +189,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         },name));
       }
       assert.deepEqual(errors,[]);
-      console.log(live?'Public':'Local',width,'OK: W100, loot and relic wait, clue pause, 3 guardians, 2 and 4 chasing escorts, rage, book, chest, return, unlock, reload, level-up, lost clue, retry');
+      console.log(live?'Public':'Local',width,'OK: W100, 3 guardians, 2 to 7 to 9 escorts, rage HUD, book, chest, return, unlock, reload, level-up, lost clue, retry');
       await ctx.close();
     }
   }finally{await browser.close();}

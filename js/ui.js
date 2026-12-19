@@ -413,10 +413,11 @@ function updateHUD() {
   }
   // 小さい画面でもボスと攻撃予告を隠さないよう、手がかり欄に回避のヒントを出す。
   const hint=S.boss?.hintUntil>S.t, rage=!!(S.clue&&S.boss?.rage);
-  if(hudCache.clue!==(S.clue||null)||hudCache.hint!==hint||hudCache.rage!==rage){
+  const rally=S.boss?.rallyUntil>S.t;
+  if(hudCache.clue!==(S.clue||null)||hudCache.hint!==hint||hudCache.rage!==rage||hudCache.rally!==rally){
     hudCache.clue=S.clue||null;
-    hudCache.hint=hint;hudCache.rage=rage;
-    Abyss.hud(hint,rage);
+    hudCache.hint=hint;hudCache.rage=rage;hudCache.rally=rally;
+    Abyss.hud(hint,rage,rally);
   }
   const hp = P.hp / P.st.maxHp;
   setW('hpFill', hp); setTxt('hpTxt', `${Math.max(0, Math.ceil(P.hp))} / ${P.st.maxHp}`);

@@ -69,7 +69,7 @@ function drawEnemy(e, t) {
   let left = P ? P.x < e.x : Math.cos(e.wa || 0) < 0;
   // 守護者と取り巻きの原画は左向き。
   if(d.escort!=null){
-    Art.sigil(g,0,e.r*.8,e.r*1.06,Art.reduced.matches?0:t,d.c,4,.86);
+    Art.sigil(g,0,e.r*.8,e.r*1.06,Art.reduced.matches?0:t,e.rage?'#ff5e49':d.c,4,.86);
     // 照準が定まったら、横切ったプレイヤーではなく予告した方向を向く。
     const dash=e.st==='charge'||e.st==='tele';
     if(dash||e.st==='aim'||e.attackUntil>t){

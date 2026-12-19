@@ -53,14 +53,35 @@ const Abyss=(()=>{
     if(d2(x,y,P.x,P.y)>=130*130)return {x,y};
     return {x,y:P.y+(P.y<ROOM/2?146:-146)};
   }
-  // 固有技1回につき必ず2体。前の取り巻きは残し、攻撃も中断しない。
-  function summonEscorts(boss){
+  // 固有技による増援も、召喚時点の守護者の怒り状態を引き継ぐ。
+  function summonEscorts(boss,positions){
     const def=escorts[boss.def.guardian];
-    for(const side of [-1,1]){
-      const m=spawnEnemy(def.id,{pos:escortSpawn(boss,side),elite:false});
-      m.minion=true;m.st='chase';m.shootT=side<0?.8:1.25;
-      S.fx.push({k:'seal',x:m.x,y:m.y+16,c:def.c,R:42,t:0,dur:.6});
+    for(const [i,pos] of positions.entries()){
+      const m=spawnEnemy(def.id,{pos,elite:false});
+      m.minion=true;m.st='chase';m.rage=boss.rage;m.shootT=.8+i*.45;
+      S.fx.push({k:'seal',x:m.x,y:m.y+16,c:m.rage?'#ff5940':def.c,R:42,t:0,dur:.6});
     }
+  }
+  const rageCount=5;
+  // 怒りに移行した瞬間だけ。生存中の取り巻きのHPや予告中の技はそのまま。
+  function enrage(boss){
+    for(const m of S.enemies){
+      if(!m.dead&&m.def.escort===boss.def.guardian)m.rage=true;
+    }
+    // 片側に弧を描いて呼び、背後に退路を残す。壁際では隊列を室内に寄せる。
+    const dir=P.y<340?1:P.y>ROOM-340?-1:boss.y>P.y?1:-1;
+    const center=clamp(P.x,198,ROOM-198);
+    const positions=Array.from({length:rageCount},(_,i)=>{
+      const slot=i-2,x=center+80*slot;
+      let y=P.y+dir*(226-17*slot*slot);
+      if(d2(x,y,boss.x,boss.y)<76**2)y=P.y+dir*(Math.abs(boss.y-P.y)<216?296:136);
+      return {x,y};
+    });
+    summonEscorts(boss,positions);
+    // 同じ瞬間に次の固有技の2体まで現れないよう、召喚の間を空ける。
+    boss.pi=0;
+    boss.patT=Math.max(boss.patT,1.6);
+    boss.rallyUntil=S.t+1.8;
   }
   // 接近するまでは通常の近接敵と同じ追跡。技を使い終えたら再び追う。
   function escortAI(e,dt,dx,dy,sp,dd){
@@ -79,7 +100,7 @@ const Abyss=(()=>{
         e.st='chase';e.attackUntil=S.t+.32;
       }
       return;
-    }else if((e.shootT-=dt)<=0&&dd>1&&dd<=135){
+    }else if((e.shootT-=dt*(e.rage?RAGE_RATE:1))<=0&&dd>1&&dd<=135){
       e.shootT=3.8;e.stT=.9;
       if(kind===0){
         e.st='tele';e.cvx=dx*480;e.cvy=dy*480;
@@ -100,7 +121,7 @@ const Abyss=(()=>{
   // 予告時点の位置に固定する。怒り状態でも予告は短くしない。
   function cast(e){
     const {c,guardian}=e.def, x=P.x,y=P.y,dmg=e.dmg*1.1;
-    summonEscorts(e);
+    summonEscorts(e,[escortSpawn(e,-1),escortSpawn(e,1)]);
     const circle=(dx,dy,r,delay)=>addHz({k:'circle',x:x+dx,y:y+dy,r,delay,dmg,c,guardian});
     e.st='still';e.stT=1.65;e.patT=2.4;
     e.hintUntil=S.t+2.4;
@@ -222,12 +243,13 @@ const Abyss=(()=>{
     $('clueGoal').textContent='W'+target+'　'+guardians[id].name+'を討て';
     dialog.showModal();
   }
-  function hud(hint,rage){
+  function hud(hint,rage,rally){
     const el=$('clueHUD');
     el.hidden=!S.clue;
     if(!S.clue)return;
     const b=guardians[S.clue.id];
-    const status=hint?'<b style="color:'+b.c+'">'+b.skill+'</b> '+b.hint:
+    const status=hint?'<b style="color:'+b.c+'">'+b.skill+'</b> '+b.hint+(rally?' <b>＋'+rageCount+'体</b>':''):
+      rally?'<b>守護者激昂</b> 取り巻き＋'+rageCount+'体':
       '<b>'+(rage?'守護者激昂':'魔物活発化')+'</b> W'+S.clue.target+'・'+b.name;
     el.innerHTML=icon(S.clue.id)+status;
   }
@@ -321,5 +343,5 @@ const Abyss=(()=>{
     };
   }
   return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,explain,prepare,
-    guardians,guardianFor,arrival,cast,escorts,escortAI,key:i=>gates[i].key};
+    guardians,guardianFor,arrival,cast,escorts,escortAI,enrage,rageCount,key:i=>gates[i].key};
 })();

@@ -344,8 +344,9 @@ function updateSpawns(dt) {
   if ((S.spawnT -= dt*(S.clue?1.25:1)) > 0) return;
   const F = S.floor;
   const heat = (1 + S.floorT/60)*(S.phase.k==='r'?1.5:1);
-  // 守護者と随伴2体の出現枠を雑魚の群れで埋めない。
-  const cap=ENEMY_CAP-(S.clue?.target===F ? (S.bossSpawned?2:3) : 0);
+  // 守護者、固有技の2体、怒り移行時の増援の枠を空けておく。
+  const reserved=S.clue?.target===F ? (S.bossSpawned?2:3)+(S.boss?.rage?0:Abyss.rageCount) : 0;
+  const cap=ENEMY_CAP-reserved;
   S.spawnT = Math.max(.23, (1.05 - Math.min(0.64,F*.035)) / heat) * (S.boss ? 1.8 : 1);
   const n = 1 + Math.floor(Math.random() * Math.min(5, 1 + F / 3 + S.floorT / 45));
   for (let i = 0; i < n && S.enemies.length < cap; i++) spawnEnemy();
@@ -389,19 +390,20 @@ function spawnBoss() {
   banner(b.name, b.title + 'が姿を現した', true);
   sfx('boss');
 }
+const RAGE_SPEED=1.2, RAGE_RATE=1.4;
 function bossAI(e, dt, dx, dy) {
   // HPが半分を切ると怒り、動きと攻撃の間隔が速くなる
   if (!e.rage && e.hp < e.maxHp * 0.5) {
     e.rage = true;
-    if(e.def.guardian!=null)e.pi=0;
+    if(e.def.guardian!=null)Abyss.enrage(e);
     else toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
     S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 160, c: '#ff3b3b', t: 0, dur: 0.6 });
     sfx('rage');
   }
-  const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? 1.2 : 1) * (S.clue?1.1:1);
+  const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? RAGE_SPEED : 1) * (S.clue?1.1:1);
   if (e.st === 'chase') {
     e.x += dx * sp * dt; e.y += dy * sp * dt;
-    if ((e.patT -= dt * (e.rage ? 1.4 : 1) * (S.clue?1.15:1)) <= 0) startPat(e, e.def.pat[e.pi++ % e.def.pat.length], dx, dy);
+    if ((e.patT -= dt * (e.rage ? RAGE_RATE : 1) * (S.clue?1.15:1)) <= 0) startPat(e, e.def.pat[e.pi++ % e.def.pat.length], dx, dy);
   } else if (e.st === 'tele' || e.st === 'still') {
     if ((e.stT -= dt) <= 0) {
       if (e.st === 'tele') { e.st = 'charge'; e.stT = 0.6; } else e.st = 'chase';
@@ -623,7 +625,7 @@ function updateEnemies(dt) {
       }
       bossAI(e, dt, dx, dy);
     }
-    else if (e.def.escort!=null) Abyss.escortAI(e,dt,dx,dy,sp,dd);
+    else if (e.def.escort!=null) Abyss.escortAI(e,dt,dx,dy,sp*(e.rage?RAGE_SPEED:1),dd);
     else if (e.def.ranged) {
       const R = e.def.ranged.range;
       let mx = dx, my = dy;
