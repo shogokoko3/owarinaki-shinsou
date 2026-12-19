@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=rank1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=paths1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -61,6 +61,7 @@
   <button id="btnSkill" class="skillbtn ready" type="button">
     <svg viewBox="0 0 36 32" aria-hidden="true"><path d="m18 1 4 11 12 4-12 4-4 11-4-11-12-4 12-4Z" fill="currentColor"/><path d="m6 4 5 5m14 0 5-5M6 28l5-5m14 0 5 5"/></svg>
     <span id="skillTime"></span><b id="skillName"></b><small>Space</small>
+    <span id="skillAuto" hidden>オート</span>
   </button>
 </div>
 <div id="treasure" hidden>
@@ -278,6 +279,8 @@
     </label>
   </div>
   <p id="chestHint"></p>
+  <button type="button" id="autoSkill" role="switch" aria-checked="false" aria-describedby="autoHint" disabled>スキル自動発動<span aria-hidden="true"></span></button>
+  <p id="autoHint">買い切り特典・販売準備中</p>
   <h3>操作方法</h3>
   <p>画面をなぞって移動。攻撃は自動です。右下でスキル、右上で装備や一時停止を使えます。</p>
   <p class="key-guide">WASD・矢印で移動、Space でスキル、E で装備、Esc で一時停止。</p>
@@ -611,15 +614,17 @@
   const start = document.getElementById('btnStart');
   const label = start.querySelector('span');
   const scripts = [
-    ['js/data.js?v=volley1', () => typeof CLS !== 'undefined'],
+    ['js/data.js?v=paths1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=duel1', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=rank1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=volley1', () => typeof update === 'function'],
+    ['js/core.js?v=paths1', () => typeof update === 'function'],
+    ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=hunter1', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=prize1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=escorts1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=volley1', () => typeof draw === 'function'],
-    ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
+    ['js/render.js?v=paths1', () => typeof draw === 'function'],
+    ['js/effects.js?v=paths1', () => typeof ElementFx !== 'undefined'],
+    ['js/pathart.js?v=paths1', () => typeof PathArt !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=hunter1', () => typeof SoundRoom !== 'undefined'],
     ['js/playback.js?v=opening1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
@@ -636,12 +641,16 @@
     ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=rank1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=rally1', () => typeof init === 'function']
+    ['js/autoskill.js?v=paths1', () => typeof AutoSkill !== 'undefined'],
+    ['js/ui.js?v=paths1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@e7d962586a2008636715614b4fefbf5b3353107c/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@164895ee1963163e7d829f2c4cf0bcd68a2e0777/';
   const integrity = {
+    'js/autoskill.js?v=paths1': 'sha256-lM9evLEJvFTI7YS9HGh9VzWoqK+WjyH3rHDS+IcPOak=',
+    'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
+    'js/pathart.js?v=paths1': 'sha256-qbUnRCXBaR59CConMeahckQqEyMgbAu60XCWX9NlN+A=',
     'js/ranking.js?v=rank1': 'sha256-w9U5CIDV5s+Lky5NKKrp+fyPMPXH+sZtDn5l6suVFpQ=',
     'js/market.js?v=commission1': 'sha256-UiU583nwYj7Zdumw+UmGBf5jAHSYtUyU0vm9aiKBMV0=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
@@ -651,24 +660,24 @@
     'js/abyss.js?v=duel1': 'sha256-VVjWqwYT0iZVJtpt+lINNTiZBB4u0cmPOjWNM/nsEpQ=',
     'js/descent.js?v=rank1': 'sha256-i+SzDcfnCjOJG9+CF0exQAhBev7eGjLdh2pQEoahhbw=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=rank1': 'sha256-ek4snZanXcq4DF/jnLTBD/4ywypZpb8di2zZh9BQbHw=',
+    'style.css?v=paths1': 'sha256-gMdbIgb2W2SGDNMYW83stC1n9GXgWD6uObNrWS6aYLY=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
-    'js/core.js?v=volley1': 'sha256-1TKKPmDiJBK3s2H7WvmdTKKNK548vOA5u6zCgYlj/u4=',
+    'js/core.js?v=paths1': 'sha256-UrOUgTyy7x8pWXZSrmaXQIPThl/KwKvit/ErdENEVYs=',
     'js/treasure.js?v=hunter1': 'sha256-Mod1AJ+gGyMqGODWfwP3X1gvpBd/xKf6diDGwVPGdrU=',
     'js/treasureview.js?v=prize1': 'sha256-rO4ZVST0pw8JL33pHkH4P+neUGarqnIIBJZDikvZuFE=',
-    'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
-    'js/data.js?v=volley1': 'sha256-mnIchuoCqYtXLKSB+hC1rw4MsmVuEhRj5eEVjzzj/gw=',
+    'js/effects.js?v=paths1': 'sha256-JEpKNLWv/RBy+rALgtk6YHo0368jn3dMg04JJquFiO8=',
+    'js/data.js?v=paths1': 'sha256-FaljpYFGkYu+gvV4CFORn5d1xxfOaRdd7f55XRmXLc8=',
     'js/gallery.js?v=rally1': 'sha256-sgJ3wmnwv/fmEQKPcJIIJJ5t3LSF86vrFRBbnaEmh9s=',
     'js/inventory.js?v=bagkeep1': 'sha256-jUcQj7BIF3Il7mbmaBEBeEC3FBWTy6iJs7IVmkiSLTM=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
-    'js/render.js?v=volley1': 'sha256-kHCJwenRBGps8gYvq6EDCbIwNA0NKoGuyeKrooTKao0=',
+    'js/render.js?v=paths1': 'sha256-qnKXaCugnkSjFt2LEN6S6B5HdHij7PVSinmjR9NHCSY=',
     'js/relics.js?v=relicmarket1': 'sha256-iRFAWWdWbWktepow/V7bwXGGCjBl7VwB1AvfSG1FbSo=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=rank1': 'sha256-oUeo7h7nnkhCrS1pqQ70JA60N0qOwHmLfWr2DilL3OM=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=rally1': 'sha256-WjURwLBst8vfw9K4RX7/dHROTCrvWL/VFmNCY34egBQ='
+    'js/ui.js?v=paths1': 'sha256-v9hvtVQkRFk3L/HPfVHh+HX2netQzK2fdBKFduvAsQA='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
