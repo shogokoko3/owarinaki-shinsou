@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=garden1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=boxmarket1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -65,10 +65,15 @@
 <div id="treasure" hidden>
   <canvas aria-hidden="true"></canvas>
   <div class="chest-stage" role="status"></div>
+  <div id="boxGrade" hidden></div>
   <label id="chestTap" hidden>
     <input id="chestLatch" type="button" autocomplete="off" aria-label="宝箱を開ける">
     <span>タップで開封</span>
   </label>
+  <div id="boxChoice" hidden>
+    <button id="packChest" type="button">未開封で持ち帰る</button>
+    <p id="packHint" role="status"></p>
+  </div>
 </div>
 <div id="toasts"></div>
 
@@ -120,6 +125,9 @@
       </button>
     </div>
     <div class="home-links">
+      <button id="openMarket" type="button" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12V9a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5v10H2ZM2 11h8m4 0h8M6 5v14M18 5v14"/><path d="m12 8 3 3-3 4-3-4Z"/></svg>宝箱市場
+      </button>
       <button id="openFriends" type="button" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7.5" r="3.6"/><path d="M2 20v-1a7 6 0 0 1 14 0v1ZM16 4a3.5 3.5 0 0 1 0 7m2 3q4 1 4 6h-3"/></svg>フレンド
       </button>
@@ -213,6 +221,11 @@
 
 <dialog id="friends" aria-labelledby="friendHeading">
   <header><h2 id="friendHeading">フレンド</h2><button id="friendsClose" type="button" class="btn ghost">閉じる</button></header>
+  <div class="switcher" id="marketTabs" hidden>
+    <button type="button" data-market="vault">保管庫</button>
+    <button type="button" data-market="browse">市場</button>
+    <button type="button" data-market="sales">出品・履歴</button>
+  </div>
   <div class="switcher" id="friendTabs">
     <button type="button" data-tab="friends">フレンド</button>
     <button type="button" data-tab="trade">秘宝取引</button>
@@ -554,9 +567,9 @@
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
     ['js/descent.js?v=chest1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=tapchest1', () => typeof update === 'function'],
-    ['js/treasure.js?v=tapchest1', () => typeof Treasure !== 'undefined'],
-    ['js/treasureview.js?v=tapchest1', () => typeof TreasureView !== 'undefined'],
+    ['js/core.js?v=boxmarket1', () => typeof update === 'function'],
+    ['js/treasure.js?v=boxmarket1', () => typeof Treasure !== 'undefined'],
+    ['js/treasureview.js?v=boxmarket1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=refuge1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=voyage1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
@@ -567,43 +580,45 @@
     ['js/gallery.js?v=icons1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=bagkeep1', () => typeof initInventory === 'function'],
-    ['js/relics.js?v=relicbonus3', () => typeof Relics !== 'undefined'],
-    ['js/friends.js?v=garden1', () => typeof Friends !== 'undefined', true],
+    ['js/relics.js?v=boxmarket1', () => typeof Relics !== 'undefined'],
+    ['js/market.js?v=boxmarket1', () => typeof Market !== 'undefined'],
+    ['js/friends.js?v=boxmarket1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
     ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=chest1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=tapchest1', () => typeof init === 'function']
+    ['js/ui.js?v=boxmarket1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f0b69955c35c65803cb3fe5379c698de95df7a04/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@a05247a4c4217927bf4c85ad57820a69be477faa/';
   const integrity = {
+    'js/market.js?v=boxmarket1': 'sha256-3mFrUfLtKhP7NioVU7tj6IsyXh7W8QDwuh1MedCUYe8=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
-    'js/friends.js?v=garden1': 'sha256-21EofxqUZ05rpddooim16e57UcAIrorHhjxEfZV4a7Q=',
+    'js/friends.js?v=boxmarket1': 'sha256-BYAVt0WR09PpBZb6jerCPWoDvU4m4jGNFs2bZVd4FHA=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/descent.js?v=chest1': 'sha256-clu4vctTPGWCG54lSPNOepEYj5JvwZf9IxelH/iGXqM=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=garden1': 'sha256-63Z0gpozF7b4G7kH9fcRwwfUXBpQLdMq4xICPM0tifU=',
+    'style.css?v=boxmarket1': 'sha256-SiX3GH4acC8XAddl+v8ecMQ7ItVi1dyAV1vt9tOBCaU=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
-    'js/core.js?v=tapchest1': 'sha256-8hDD3mj+6jx3iZoy4ZSPnLGjWYo5sXKFNDG9eMi/HOA=',
-    'js/treasure.js?v=tapchest1': 'sha256-8tJp5b/Zf3p4xzvZneAconiqvVGOZ53W82ANvLY63X0=',
-    'js/treasureview.js?v=tapchest1': 'sha256-11NljEihpEJJAqOZI7lzO0z6SkAE4ZOYA3alDFf54Mc=',
+    'js/core.js?v=boxmarket1': 'sha256-sP7PPdLzS2UL+rCeZmMCDoP1GQDW87IHjFzZ7tr1xTA=',
+    'js/treasure.js?v=boxmarket1': 'sha256-7lNq7etkI4MkO2S5RAxiNTfeCU9sX1rErnWYJmScFT8=',
+    'js/treasureview.js?v=boxmarket1': 'sha256-OauyukRZKsAwO7rCOtcKHKaz/obxBsvMoiVVrTH8/4Y=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
     'js/gallery.js?v=icons1': 'sha256-KVJkWOdpCPulUt6Vq9mhPpMtV+ZAE4/ePS6nqjKxnOU=',
     'js/inventory.js?v=bagkeep1': 'sha256-jUcQj7BIF3Il7mbmaBEBeEC3FBWTy6iJs7IVmkiSLTM=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=voyage1': 'sha256-4zXTP+ajMOY9HJ1Qqb7NZo2Waj3o05/A4BmMAF6z4sQ=',
-    'js/relics.js?v=relicbonus3': 'sha256-XIz0BJWxNgOyAcfKU5SmucQ7a3Jbk4X667+ImHmBp0k=',
+    'js/relics.js?v=boxmarket1': 'sha256-ilUCZcEtEwBB7tTTcP6VTRO4fAimIUicJKc4G77smKs=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=chest1': 'sha256-uUlgsaW+UZ96uJCUPaNPw/x5fDT3sC0D6IlhCSYNxbs=',
     'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
-    'js/ui.js?v=tapchest1': 'sha256-BgX6UE5Lf9P9WjdJt2FbkZ5ymEFH7TYCH4g2iKCnCSc='
+    'js/ui.js?v=boxmarket1': 'sha256-b5l4K0+PGyTffpgJTg4Y9PZOKQsEOS0D21ZxAziORMo='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
