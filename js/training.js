@@ -87,6 +87,7 @@ const Training = (() => {
     }
     Relics.apply(result);
     Town.apply(result);
+    if(typeof Ranking!=='undefined')Ranking.apply(result);
     return result;
   }
   function summary(clsId) {
@@ -96,7 +97,7 @@ const Training = (() => {
       if (lv) effects.push(u.name+' '+value(u,lv));
     }
     const training=effects.length ? '<h4>育成による追加効果</h4><p class="train-effects">'+effects.join(' ・ ')+'</p>' : '';
-    return training+Town.summary()+Relics.summary();
+    return training+Town.summary()+Relics.summary()+(typeof Ranking!=='undefined'?Ranking.summary():'');
   }
   const salePrice = it => {
     const base=Math.round([6,10,17,30,55][it.rar]*(1+.025*Math.min(70,(it.fl||1)-1)));

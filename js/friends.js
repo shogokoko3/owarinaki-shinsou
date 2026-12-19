@@ -20,6 +20,18 @@ const Friends = (() => {
     return {job:CLASSES.indexOf(job),lv:masteryLevel(job.id).lv,floor:best(job),normal,
       mystic:Object.keys(SAVE.relics).length-normal,city:Town.city()};
   }
+  function progress(){
+    const c=myCard();
+    return {job:c.job,lv:c.lv,wave:c.floor,town:c.city.levels.reduce((v,n)=>v+n,0)};
+  }
+  function honors(p,old){
+    const b=p?.board;
+    if(!b)return old;
+    const a=b.me?.titles;
+    if(!Number.isSafeInteger(b.until)||!Array.isArray(a)||a.length!==4||
+       !a.every(n=>Number.isInteger(n)&&n>=0&&n<=10))fail('称号を確認できません。');
+    return {until:b.until,ranks:a};
+  }
   function cardFor(id){
     if(id===state.id)return myCard();
     const c=state.links[id]?.status==='friend'&&state.directory?.[id]?.card;
@@ -90,13 +102,15 @@ const Friends = (() => {
       if(diff){Treasure.adjust(next,k,diff);changed=true;}
     }
     next.social={id:p.id,name:p.name,token:s.token,seq:p.seq,base:p.wallet,total:p.total,share:!!p.card,boxes,
+      enrolled:!!p.enrolled,closed:!!p.closed,honors:honors(p,s.honors),
       selling:p.listings?.length||0,latestSale:p.sales?.[0]?.ref};
-    if(s.pending||changed||s.share!==!!p.card||JSON.stringify(s.base)!==JSON.stringify(p.wallet))persist(next);
+    if(s.pending||changed||s.share!==!!p.card||JSON.stringify(s.base)!==JSON.stringify(p.wallet)||
+       !!s.enrolled!==!!p.enrolled||!!s.closed!==!!p.closed||JSON.stringify(s.honors)!==JSON.stringify(next.social.honors))persist(next);
     $('openMarket').classList.remove('waiting');
     state=p;
     return m.op==='state'?'':p.note;
   }
-  async function sync(command,marketPage,stockKey,marketKind){
+  async function sync(command,marketPage,stockKey,marketKind,board){
     let s=config();
     if(!s){
       if(command?.op!=='join')fail('最初に名前を登録してください。');
@@ -106,7 +120,8 @@ const Friends = (() => {
       const changed=s.share&&JSON.stringify(state?.card)!==JSON.stringify(myCard());
       // 未登録・保管庫だけの利用では送信しない。出品する種類だけを事前に同期する。
       const diff=stockKey?(SAVE.chests?.[stockKey]||0)-(s.boxes?.[stockKey]||0):0;
-      if(command||changed||diff||delta.some(v=>v))reserve(s,{...(s.share?{card:myCard()}:{}),...(command||{op:'sync'}),
+      if(command||changed||diff||delta.some(v=>v)||(board&&s.enrolled))reserve(s,{...(s.share?{card:myCard()}:{}),
+        ...((command?.enabled||s.enrolled)&&command?.enabled!==false?{progress:progress()}:{}),...(command||{op:'sync'}),
         ...(diff?{boxDelta:[[stockKey,diff]]}:{}),seq:s.seq+1,nonce:random(16),delta});
     }else if(command)fail('先に通信中の取引を更新してください。');
     s=config();
@@ -115,7 +130,7 @@ const Friends = (() => {
     let data;
     try{
       const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:marketPage===undefined,marketPage,marketKind}),signal:controller.signal});
+        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:!board&&marketPage===undefined,marketPage,marketKind,board}),signal:controller.signal});
       if(!res.ok)throw new Error();
       data=await res.json();
     }catch{fail(s.pending?'通信が途切れました。処理中の内容を保存しました。「更新」で再確認してください。':'通信できません。「更新」で再接続してください。');}
@@ -123,6 +138,16 @@ const Friends = (() => {
     if(data.error)fail(data.error);
     if(config()!==s)fail('データが更新されました。再読み込みしてください。');
     return reconcile(s,data.state,message,after);
+  }
+  async function ranking(command,board){
+    if(busy)fail('通信中です。');
+    if(command?.op==='join'&&!nameOK(command.name))fail('冒険者名はひらがな・カタカナ・漢字・英字などで始まる12文字以内で入力してください。');
+    busy=true;
+    try{
+      const note=await sync(command,undefined,undefined,undefined,board);
+      if(!state.board)fail('ランキングの更新をお待ちください。');
+      return {state,note};
+    }finally{busy=false;}
   }
   async function market(command,page,key,kind){
     if(busy)fail('通信中です。');
@@ -196,7 +221,8 @@ const Friends = (() => {
     return (inbox?button('inbox','届いた取引 '+inbox+' 件を確認','wide primary'):'')+
       '<section class="friend-share"><div>'+button('record','自分の記録','ghost',state.id)+
       '<button class="btn" role="switch" aria-checked="'+!!state.card+'" data-do="share">進捗の共有　'+(state.card?'オン':'オフ')+'</button></div>'+
-      '<p class="friend-hint">共有先は承認済みのフレンドだけです。</p></section>'+
+      '<p class="friend-hint">街とマイスペースの共有先は承認済みのフレンドだけです。</p>'+
+      '<button type="button" class="btn wide" role="switch" aria-checked="'+!state.closed+'" data-do="reception">新規フレンド申請　'+(state.closed?'受付停止中':'受付中')+'</button></section>'+
       (contacts('in').length?heading('届いた申請')+rows('in'):'')+
       heading('フレンド',friends.length+' 人')+(rows('friend')||'<p class="friend-hint">承認後に秘宝を売買・交換できます。</p>')+
       heading('フレンド申請')+'<div class="friend-search"><input id="friendID" aria-label="相手の冒険者ID" placeholder="相手のIDを入力" maxlength="22" autocomplete="off">'+
@@ -295,7 +321,8 @@ const Friends = (() => {
       if(quiet&&previous===JSON.stringify(state)){if($('friendStatus').textContent.startsWith('通信'))status('');return;}
       const label={join:'登録しました。自分のIDをフレンドに伝えましょう。',request:'フレンド申請を送りました。',approve:'フレンドになりました。',remove:'登録・申請を解除しました。',
         offer:'申し込みました。相手の承認をお待ちください。',accept:'取引が成立しました。',cancel:'取り消しました。預けた分を返却しました。',decline:'取引を辞退しました。',
-        share:state.card?'フレンドに進捗を共有しました。':'進捗を非公開にしました。'};
+        reception:state.closed?'新しい申請を停止しました。届いている申請は個別に辞退できます。':'申請の受付を再開しました。',
+        share:state.card?'フレンドに進捗を共有しました。':'フレンド向けの進捗を非公開にしました。'};
       const op=m?.op||resumed;
       show(['offer','accept','decline','cancel'].includes(op)&&!note?'history':tab);
       if(quiet)body().scrollTop=old;
@@ -315,6 +342,7 @@ const Friends = (() => {
     const {do:op,key,tab:view}=b.dataset;
     if(view)return show(view);
     if(op==='reload')return update();
+    if(op==='reception')return update({op,closed:!state.closed});
     if(op==='copy'){
       try{await navigator.clipboard.writeText(state.id);status('IDをコピーしました。');}
       catch{status('冒険者ID　'+state.id+'　長押しでコピーできます。');}
@@ -392,16 +420,23 @@ const Friends = (() => {
     // 未処理の申請や交換がある場合は、ホームでボタンに印を付ける。
     async function checkInbox(){
       const s=config();
-      if(!s||busy||document.hidden||($('title').hidden&&$('home').hidden)||$('friends').open)return;
+      if(!s||busy||document.hidden||($('title').hidden&&$('home').hidden)||$('friends').open||$('leaderboard')?.open)return;
       if(s.pending){
         const market=/(Box|Relic)$/.test(s.pending.message.op)||s.pending.message.boxDelta;
         $(market?'openMarket':'openFriends').classList.add('waiting');return;
       }
       try{
+        const msg={op:s.share||s.enrolled?'refresh':'state',token:s.token,version:s.seq};
+        if(s.share)msg.card=myCard();
+        if(s.enrolled){
+          msg.progress={...progress(),unposted:SAVE.gold-s.base[0],relic:Relics.count()};
+          if(!s.honors||s.honors.until<=Date.now())msg.board={};
+        }
         const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-          body:JSON.stringify(s.share?{op:'refresh',token:s.token,card:myCard(),version:s.seq}:{op:'state',token:s.token}),signal:AbortSignal.timeout(10000)});
+          body:JSON.stringify(msg),signal:AbortSignal.timeout(10000)});
         const {state:p}=await res.json();
-        if(!p||config()!==s||busy||$('friends').open)return;
+        if(!p||config()!==s||busy||$('friends').open||$('leaderboard')?.open)return;
+        if(p.board&&p.id===s.id&&p.seq===s.seq)persist({...SAVE,social:{...s,honors:honors(p,s.honors)}});
         const incoming=Object.values(p.links).some(v=>v.status==='in')||p.trades.some(t=>!t.out&&t.status==='open');
         const sold=p.sales?.[0]?.kind==='sell'&&p.sales[0].ref!==s.latestSale;
         $('openMarket').classList.toggle('waiting',sold);
@@ -409,6 +444,11 @@ const Friends = (() => {
       }catch{ /* オフラインの冒険には影響させない */ }
     }
     setTimeout(checkInbox,1200);
+    if(typeof Ranking!=='undefined')Ranking.init();
+    else $('openRanking').hidden=true;
+    new MutationObserver(()=>{if(!$('home').hidden&&config()?.enrolled)checkInbox();})
+      .observe($('home'),{attributes:true,attributeFilter:['hidden']});
+    for(const id of ['town','training'])$(id).addEventListener('close',()=>{if(config()?.enrolled)checkInbox();});
     $('courtyard').addEventListener('close',()=>{if(config()?.share)checkInbox();});
     setInterval(checkInbox,60000);
     $('openFriends').onclick=()=>{
@@ -426,5 +466,5 @@ const Friends = (() => {
     $('friends').onclick=e=>click(e.target.closest('button[data-do],button[data-tab]')).catch(e=>status(e.message));
     $('friends').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   }
-  return {init,market};
+  return {init,market,ranking};
 })();

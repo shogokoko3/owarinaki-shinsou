@@ -837,6 +837,11 @@ function hurtPlayer(d) {
 
 // ---------- プレイヤー ----------
 function updatePlayer(dt) {
+  if(P.up.honor && Date.now()>=P.up.honor.until){
+    const h=P.up.honor;
+    P.up.atk-=h.atk;P.up.xp-=h.xp;P.up.plate-=h.plate;delete P.up.honor;
+    recalc();
+  }
   P.inv = Math.max(0, P.inv - dt);
   P.hurt = Math.max(0, P.hurt - dt);
   P.skillT = Math.max(0, P.skillT - dt);
@@ -1069,6 +1074,10 @@ function dashSkill(dist, dmg, ty, dur, width = 34, grace = 0.3) {
   P.dash = { trail, vx: dx / m * dist / dur, vy: dy / m * dist / dur, t: dur, dmg, dtype: ty, w: width, hit: new Set() };
   P.face = { x: dx / m, y: dy / m };
   P.inv = Math.max(P.inv, dur + grace);
+  // 影渡り・雷光一閃の発動時に、生存中の仲間にも本人と同じ無敵時間を与える。
+  for (const {unit} of S.allies) {
+    if (unit) unit.inv = Math.max(unit.inv, dur + grace);
+  }
 }
 function skillCd() { return P.cls.skill.cd * (1 - P.st.cdr); }
 function useSkill() {

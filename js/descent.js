@@ -199,7 +199,8 @@ const Journey = (() => {
   function payout(f,n) {
     const base=30+Math.min(75,f)+(f%5===0?50:0);
     const coins=Math.round(base*(1+n*.035));
-    return Town.blessing.active?Math.round(coins*(100+Town.blessing.gold)/100):coins;
+    const bonus=(Town.blessing.active?Town.blessing.gold:0)+(P?.up?.honor?.gold||0);
+    return Math.round(coins*(100+bonus)/100);
   }
   function prize(f,n) { return n ? 80+10*n : 150+f*3; }
   function reward(boss) {

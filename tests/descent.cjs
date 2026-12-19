@@ -22,6 +22,21 @@ const onDeath=()=>{S.mode='dead';};
 const empty=()=>Training.load({mastery:{},autoSalv:-1,keepUp:true,bestiary:{},evos:{},best:{}});
 let SAVE=empty();
 const legacy=Training.load({gold:879,training:{warrior:{armor:5},all:{hp:8}}});
+for(const [cls,seconds] of [['assassin',.58],['samurai',.5]]){
+  SAVE=empty();newRun(cls);P.lv=30;Allies.levelUp();
+  const [one,two]=S.allies;
+  one.unit.inv=0;two.unit.inv=2;
+  const old=one.unit.hp, hp=P.hp;
+  useSkill();assert(P.dash);
+  assert(Math.abs(one.unit.inv-seconds)<1e-8);assert.equal(two.unit.inv,2);
+  hurtPlayer(500);Allies.hurt(one,500);
+  assert.equal(P.hp,hp);assert.equal(one.unit.hp,old);
+  for(let t=0;t<40;t++){updatePlayer(1/60);Allies.update(1/60);}
+  hurtPlayer(20);Allies.hurt(one,20);
+  assert(P.hp<hp&&one.unit.hp<old);
+  P.skillT=0;one.unit=null;useSkill();assert.equal(one.unit,null);
+}
+SAVE=empty();S=null;P=null;seed=87631;
 assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
 const pianoFiles=new Set();
 assert.equal(SoundRoom.albums.piano.map(row=>row[1]).join(''),'MQRSPNOKLGFHIJ');

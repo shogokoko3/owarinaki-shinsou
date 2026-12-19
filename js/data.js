@@ -100,7 +100,7 @@ const CLASSES = [
     desc: '素早い連撃と会心で急所を貫く。影渡りで包囲を一瞬で抜けられる。',
     base: { hp: 115, armor: 3, spd: 170, crit: 0.15, regen: 0.3 },
     attack: { id: 'stab', name: '連撃', desc: '近くの敵を最大3体まで連続で突く。3体目は威力60%。敵が1体なら2連撃' },
-    skill: { id: 'shadow', name: '影渡り', dtype: 'dark', cd: 4.5, desc: '移動方向に駆け抜け、通り道の敵を切り裂く。移動中と直後の0.4秒間は無敵' },
+    skill: { id: 'shadow', name: '影渡り', dtype: 'dark', cd: 4.5, desc: '移動方向に駆け抜け、通り道の敵を切り裂く。突進中とその後0.4秒間、自分と仲間が無敵になる' },
     start: {
       weapon: { name: '双短剣', dtype: 'pierce', dmg: 9, cd: 0.32 },
       armor: { name: '影の外套', hp: 8, arm: 1 },
@@ -113,7 +113,7 @@ const CLASSES = [
     desc: '一直線の居合で敵の列をまとめて断つ。雷光一閃は攻めと逃げを兼ねる切り札。',
     base: { hp: 140, armor: 3, spd: 155, crit: 0.10, regen: 0.4 },
     attack: { id: 'iai', name: '居合', desc: '前方へ長く鋭い一閃を放つ' },
-    skill: { id: 'raiko', name: '雷光一閃', dtype: 'thunder', cd: 6, desc: '雷をまとって敵の群れを突き抜け、通り道を斬る（その間は無敵）' },
+    skill: { id: 'raiko', name: '雷光一閃', dtype: 'thunder', cd: 6, desc: '雷をまとって敵の群れを突き抜け、通り道を斬る。突進中とその後0.3秒間、自分と仲間が無敵になる' },
     start: {
       weapon: { name: '無銘の打刀', dtype: 'slash', dmg: 26, cd: 1.0 },
       armor: { name: '胴丸', hp: 16, arm: 2 },

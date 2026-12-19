@@ -37,7 +37,7 @@ async function run(handle){
    const tab=async name=>{await tap('[data-tab="'+name+'"]');await wait()};
    const fill=(id,v)=>page.fill('#'+id,v);
    const snap=async name=>{
-     const over=await page.evaluate(()=>[...document.querySelectorAll('#friends[open] #friendBody,.home-menu button,#friends[open] .btn')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.id,el.textContent.trim().slice(0,20)]));
+     const over=await page.evaluate(()=>[...document.querySelectorAll('#friends[open] #friendBody,.home-menu button,#friends[open] .btn,#leaderboard[open] #rankBody,#leaderboard[open] button')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.id,el.textContent.trim().slice(0,20)]));
      assert.deepEqual(over,[]);
      if(shotDir)await page.screenshot({path:path.join(shotDir,'friends-'+name+'.png')});
    };
@@ -71,6 +71,50 @@ async function run(handle){
    await open();
    const market=async op=>{await tap('[data-market="'+op+'"]');await wait();};
    return {page,snap,act,tab,fill,tap,data,info,reg,open,make,market};
+  }
+  if(process.env.TEST_RANK){
+    const contestants=[];
+    for(const [width,height,name,gold] of [[390,844,'星降る城',400],[320,568,'星灯の旅人',800]]){
+      const u=await start(width,height,{gold,best:{warrior:{floor:105}},relics:{0:{wave:10,n:2,owned:2}}});
+      contestants.push(u);
+      u.rank=async (sel)=>{
+        await u.tap(sel.startsWith('#')||sel.startsWith('.')?sel:'[data-rank="'+sel+'"]');
+        await u.page.waitForFunction(()=>!$('leaderboard').hasAttribute('aria-busy'));
+      };
+      await u.tap('#friendsClose');await u.rank('#openRanking');
+      await u.fill('rankName',name);await u.rank('join');
+      await u.tap('.rank-opt summary');await u.rank('enter');
+      assert.equal(await u.page.evaluate(()=>SAVE.social.enrolled),true);
+      await u.snap('rank'+width);
+    }
+    const [x,y]=contestants;
+    await x.rank('reception');
+    await y.rank('#rankRefresh');
+    const peer='.rank-line:not(.rank-self)';
+    await y.rank(peer);await y.snap('rank-profile');
+    assert.match(await y.page.locator('#rankBody').innerText(),/受け付けていません/);
+    await x.rank('reception');await y.rank('#rankRefresh');
+    await y.rank('request');assert.match(await y.page.locator('#rankBody').innerText(),/申請中/);
+    await x.rank('#rankRefresh');await x.rank(peer);await x.rank('approve');
+    assert.match(await x.page.locator('#rankBody').innerText(),/登録済み/);
+    await y.rank('back');
+    for(let i=0;i<4;i++){
+      await y.rank('#rankBody nav button[data-value="'+i+'"]');
+      assert.equal(await y.page.locator('#rankBody nav [aria-pressed=true]').getAttribute('data-value'),String(i));
+    }
+    await y.tap('.rank-guide summary');await y.snap('rank-rules');
+    await y.rank('leave');assert.equal(await y.page.evaluate(()=>SAVE.social.enrolled),false);
+    assert(await y.page.evaluate(()=>{
+      const base=Training.bonuses('warrior');
+      SAVE.social.honors={until:Date.now()+90000,ranks:[1,2,3,10]};
+      newRun('warrior');
+      const ok=P.up.atk===base.atk+.03&&P.up.plate===base.plate+.01&&P.up.xp===base.xp+.04&&Journey.payout(100,0)===161;
+      P.up.honor.until=Date.now()-1;updatePlayer(1/60);
+      return ok&&!P.up.honor&&Journey.payout(100,0)===155&&Math.abs(P.up.atk-base.atk)<1e-6;
+    }));
+    assert.deepEqual(errors,[]);
+    console.log('Ranking opt-in, four boards, profiles, blocked requests, approval, withdrawal, four buffs, expiry OK');
+    return;
   }
   const s=await start(390,844,{gold:25}),d2=await start(320,568,{gold:500});
   await s.tap('#friendsClose');await s.tap('#btnDungeon');await s.tap('#btnGo');
