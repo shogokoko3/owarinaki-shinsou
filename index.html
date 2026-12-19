@@ -602,19 +602,19 @@
   const label = start.querySelector('span');
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
-    ['js/abyss.js?v=chase1', () => typeof Abyss !== 'undefined'],
+    ['js/abyss.js?v=rally1', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=escorts1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=chase1', () => typeof update === 'function'],
+    ['js/core.js?v=rally1', () => typeof update === 'function'],
     ['js/treasure.js?v=hunter1', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=prize1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=escorts1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=escorts1', () => typeof draw === 'function'],
+    ['js/render.js?v=rally1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=hunter1', () => typeof SoundRoom !== 'undefined'],
     ['js/playback.js?v=opening1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
     ['js/sfx.js?v=chest1', () => typeof SoundEffects !== 'undefined', true],
-    ['js/gallery.js?v=chase1', () => typeof Gallery !== 'undefined'],
+    ['js/gallery.js?v=rally1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=bagkeep1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicmarket1', () => typeof Relics !== 'undefined'],
@@ -625,38 +625,38 @@
     ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=chest1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=escorts1', () => typeof init === 'function']
+    ['js/ui.js?v=rally1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@bc0f81ef7fa83da1846f24f389c729cc2eb15711/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@875e52c6d6f57cdab135d81da4114c801df11faa/';
   const integrity = {
     'js/market.js?v=commission1': 'sha256-UiU583nwYj7Zdumw+UmGBf5jAHSYtUyU0vm9aiKBMV0=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=relicmarket1': 'sha256-uViYne4w5VyPZnNV8WXGvkURR8iWje0X8eQp/7/ocXY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
-    'js/abyss.js?v=chase1': 'sha256-2Og1mOs1YKRhwFkJbmIwEBJ44w5rx7uVpZiMtmIkTPY=',
+    'js/abyss.js?v=rally1': 'sha256-xgQeCeXkuwP2o3XoQcTK0JkLfN6MK8aIZ6WCytZtJBk=',
     'js/descent.js?v=escorts1': 'sha256-flzHu9Zz6pJxmpsL+rqCB61/7kNEut8Wm8vMhsXylF0=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
     'style.css?v=prize1': 'sha256-b5wTbdkTN9pzbyzw7pJBSijVO0A3c0Y7SG/1E88hthE=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
-    'js/core.js?v=chase1': 'sha256-FUcfN5Qj7Dqd3ukpWxrnnUX9f0ZbV8d3/CNu6xS1BdM=',
+    'js/core.js?v=rally1': 'sha256-WrqXNcFA6T7HoVQxHpEXTKageOJvef2VYMDKhx0ctE4=',
     'js/treasure.js?v=hunter1': 'sha256-Mod1AJ+gGyMqGODWfwP3X1gvpBd/xKf6diDGwVPGdrU=',
     'js/treasureview.js?v=prize1': 'sha256-rO4ZVST0pw8JL33pHkH4P+neUGarqnIIBJZDikvZuFE=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
-    'js/gallery.js?v=chase1': 'sha256-MrSSJy/OEJMk3jBlU4rYJ7o+fVeJ1haWA0Q17nTpQ28=',
+    'js/gallery.js?v=rally1': 'sha256-sgJ3wmnwv/fmEQKPcJIIJJ5t3LSF86vrFRBbnaEmh9s=',
     'js/inventory.js?v=bagkeep1': 'sha256-jUcQj7BIF3Il7mbmaBEBeEC3FBWTy6iJs7IVmkiSLTM=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
-    'js/render.js?v=escorts1': 'sha256-N6FhY4Dx0ihshes8bgag74gJO2C86OsOegky1Zvbr/w=',
+    'js/render.js?v=rally1': 'sha256-6S+VjuzKuUT2lSZk4Jtx7ajX1GCBVBxb7FMtXOM88oE=',
     'js/relics.js?v=relicmarket1': 'sha256-iRFAWWdWbWktepow/V7bwXGGCjBl7VwB1AvfSG1FbSo=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=chest1': 'sha256-uUlgsaW+UZ96uJCUPaNPw/x5fDT3sC0D6IlhCSYNxbs=',
     'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
-    'js/ui.js?v=escorts1': 'sha256-te58xES3dD+t6QV2eRNvUvnqDOum6n56jvbrwZ6yb8E='
+    'js/ui.js?v=rally1': 'sha256-WjURwLBst8vfw9K4RX7/dHROTCrvWL/VFmNCY34egBQ='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
