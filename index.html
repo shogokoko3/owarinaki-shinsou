@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=freeauto1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=endless101a" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -324,6 +324,15 @@
     <button type="button" class="btn primary" id="applyRoute"></button>
   </footer>
 </dialog>
+<dialog id="endlessDialog" class="voyage" aria-labelledby="endlessTitle">
+  <header><h2 id="endlessTitle">無限編</h2><button type="button" class="btn" id="closeEndless">閉じる</button></header>
+  <div id="endlessBody">
+    <p id="endlessRule"></p>
+    <div id="endlessForms" role="group" aria-label="最終進化を選択"></div>
+    <div id="endlessBuild" aria-live="polite"></div>
+  </div>
+  <footer><button type="button" class="btn primary" id="startEndless" disabled>W101から出発</button></footer>
+</dialog>
 <dialog id="abyssDoors" class="voyage" aria-labelledby="doorsTitle">
   <header><h2 id="doorsTitle">深淵の門</h2><button type="button" class="btn" id="closeDoors">閉じる</button></header>
   <div id="doorVista"></div>
@@ -442,6 +451,7 @@
   <footer class="gobar">
     <button id="openMap" class="btn" type="button">攻略地図<small id="mapCaption"></small></button>
     <button id="btnGo" class="btn primary big" type="button">挑む</button>
+    <button id="openEndless" class="btn endless-entry" type="button" hidden>無限編<small>W101から</small></button>
   </footer>
 </section>
 
@@ -569,6 +579,7 @@
     </div>
     <footer class="result-actions">
       <button class="btn primary big" id="btnRetry" type="button">もう一度挑む</button>
+      <button class="btn endless-entry" id="retryEndless" type="button" hidden>無限編<small>W101から</small></button>
       <button class="btn" id="btnToSelect" type="button">職業を変える</button>
     </footer>
   </div>
@@ -616,8 +627,8 @@
   const scripts = [
     ['js/data.js?v=paths1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=duel1', () => typeof Abyss !== 'undefined'],
-    ['js/descent.js?v=rank1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=paths1', () => typeof update === 'function'],
+    ['js/descent.js?v=endless101a', () => typeof Journey !== 'undefined'],
+    ['js/core.js?v=endless101a', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=hunter1', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=prize1', () => typeof TreasureView !== 'undefined'],
@@ -631,7 +642,7 @@
     ['js/sfx.js?v=chest1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=rally1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=bagkeep1', () => typeof initInventory === 'function'],
+    ['js/inventory.js?v=endless101a', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicmarket1', () => typeof Relics !== 'undefined'],
     ['js/market.js?v=commission1', () => typeof Market !== 'undefined'],
     ['js/ranking.js?v=rank1', () => typeof Ranking !== 'undefined', true],
@@ -639,14 +650,14 @@
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
     ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
-    ['js/training.js?v=rank1', () => typeof Training !== 'undefined'],
+    ['js/training.js?v=endless101a', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=freeauto1', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=paths1', () => typeof init === 'function']
+    ['js/ui.js?v=endless101a', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@a69b6aac3b30a8972a4f527c742255b9c593d47b/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@582fbed5360c1557860c2f84a70d12b17447e84c/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
@@ -658,26 +669,26 @@
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/abyss.js?v=duel1': 'sha256-VVjWqwYT0iZVJtpt+lINNTiZBB4u0cmPOjWNM/nsEpQ=',
-    'js/descent.js?v=rank1': 'sha256-i+SzDcfnCjOJG9+CF0exQAhBev7eGjLdh2pQEoahhbw=',
+    'js/descent.js?v=endless101a': 'sha256-vTaMf2nf1g85OLel266p+xR/EjSRVzphzxkziaOzAnY=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=freeauto1': 'sha256-dV1k6XdL5Y+i9Ybjnq5lpVgNYQ/Xg12qS1lGr2sP4vQ=',
+    'style.css?v=endless101a': 'sha256-IUrEvD/W7QVDZ7FYsOwbWGCa8nMDhn4GL9uNbzUUraA=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
-    'js/core.js?v=paths1': 'sha256-UrOUgTyy7x8pWXZSrmaXQIPThl/KwKvit/ErdENEVYs=',
+    'js/core.js?v=endless101a': 'sha256-LXdkwc0xbgxCL4cgnSJXsId4JzpGYqliYGJ729c8nKg=',
     'js/treasure.js?v=hunter1': 'sha256-Mod1AJ+gGyMqGODWfwP3X1gvpBd/xKf6diDGwVPGdrU=',
     'js/treasureview.js?v=prize1': 'sha256-rO4ZVST0pw8JL33pHkH4P+neUGarqnIIBJZDikvZuFE=',
     'js/effects.js?v=paths1': 'sha256-JEpKNLWv/RBy+rALgtk6YHo0368jn3dMg04JJquFiO8=',
     'js/data.js?v=paths1': 'sha256-FaljpYFGkYu+gvV4CFORn5d1xxfOaRdd7f55XRmXLc8=',
     'js/gallery.js?v=rally1': 'sha256-sgJ3wmnwv/fmEQKPcJIIJJ5t3LSF86vrFRBbnaEmh9s=',
-    'js/inventory.js?v=bagkeep1': 'sha256-jUcQj7BIF3Il7mbmaBEBeEC3FBWTy6iJs7IVmkiSLTM=',
+    'js/inventory.js?v=endless101a': 'sha256-cS1YQl/i3Q+Ku75hRw1H894WhBCW4nyBZxCGU8vnbSA=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=paths1': 'sha256-qnKXaCugnkSjFt2LEN6S6B5HdHij7PVSinmjR9NHCSY=',
     'js/relics.js?v=relicmarket1': 'sha256-iRFAWWdWbWktepow/V7bwXGGCjBl7VwB1AvfSG1FbSo=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
-    'js/training.js?v=rank1': 'sha256-oUeo7h7nnkhCrS1pqQ70JA60N0qOwHmLfWr2DilL3OM=',
+    'js/training.js?v=endless101a': 'sha256-pG1xDn7fbDYVj14FVlZilwKHe2H+arJ7byAbrrJlqO4=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=paths1': 'sha256-v9hvtVQkRFk3L/HPfVHh+HX2netQzK2fdBKFduvAsQA='
+    'js/ui.js?v=endless101a': 'sha256-J9SGxvboKGXbscCynXY5/BLEtnhFl26BvtjRKsDXem4='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
