@@ -60,7 +60,7 @@ const CLASSES = [
     id: 'ranger', name: 'レンジャー', role: '遠隔・機動', aff: ['pierce', 'ice'], wkind: '弓',
     desc: '距離を取って矢を射ち続ける。足が速く、逃げながら戦うのが得意。',
     base: { hp: 105, armor: 1, spd: 165, crit: 0.08, regen: 0.3 },
-    attack: { id: 'arrow', name: '速射', desc: '近い敵を狙い、主矢で最大3体、威力70%の副矢で別の敵を最大2体射抜く。ボスから離れると狙撃矢を追加。弓の威力の最大20%（深淵の守護者には最大120%）の刺突ダメージを与える' },
+    attack: { id: 'arrow', name: '速射', desc: '近い敵に向けて矢を放ち、射線上の敵を何体でも一直線に貫く。副矢は威力70%で別の敵を最大2体射抜く。ボスから離れると刺突の狙撃矢を追加。威力は弓の最大20%（深淵の守護者には最大120%）' },
     skill: { id: 'frostrain', name: '氷結の矢雨', dtype: 'ice', cd: 7, desc: '全方位に氷の矢を20本放ち、当たった敵を鈍らせる' },
     start: {
       weapon: { name: '狩人の弓', dtype: 'pierce', dmg: 13, cd: 0.55 },

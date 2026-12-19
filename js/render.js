@@ -275,7 +275,39 @@ function drawZone(z, t) {
     g.beginPath(); g.arc(z.x, z.y, z.r, 0, TAU); g.stroke(); g.setLineDash([]);
   }
 }
+// 速射の主矢。発射点より後ろに光跡を伸ばさず、矢じりには弓の属性色を残す。
+function drawPiercingArrow(s) {
+  const color = s.ty === 'pierce' ? '#65ffb0' : DT[s.ty].c;
+  const length = Math.min(205, Math.hypot(s.x - s.sx, s.y - s.sy));
+  g.save();
+  g.translate(s.x,s.y); g.rotate(Math.atan2(s.vy,s.vx));
+  if (!Art.reduced.matches && length > 12) {
+    const tail = g.createLinearGradient(-length,0,0,0);
+    tail.addColorStop(0,'#20d68e00'); tail.addColorStop(.6,'#36eba8a8');
+    tail.addColorStop(1,hexA(color,.94));
+    g.fillStyle = tail;
+    g.beginPath(); g.moveTo(-length,0); g.lineTo(-9,-6); g.lineTo(5,0); g.lineTo(-9,6); g.fill();
+    g.strokeStyle=tail; g.lineWidth=1.7;
+    for (const side of [-1,1]) {
+      g.beginPath();g.moveTo(-length*(side===1 ? .8 : 1),side*8);
+      g.quadraticCurveTo(-length*.29,side*15,-5,side*2);g.stroke();
+    }
+    g.strokeStyle='#e0ffdcdc';g.lineWidth=1.9;line(g,-length*.67,0,0,0);
+    glow(g,0,0,24,color,.72);
+  }
+  g.strokeStyle='#fff9ce';g.lineWidth=2.4;line(g,-31,0,2,0);
+  g.strokeStyle='#124543';g.lineWidth=2;g.lineJoin='round';
+  g.beginPath();g.moveTo(14,0);g.lineTo(-13,9);g.lineTo(-6,0);g.lineTo(-13,-9);g.closePath();g.stroke();
+  for (const side of [-1,1]) {
+    g.fillStyle=side===1?color:'#fffde5';
+    g.beginPath();g.moveTo(14,0);g.lineTo(-13,side*9);g.lineTo(-6,0);g.fill();
+    g.fillStyle=color;
+    g.beginPath();g.moveTo(-21,0);g.lineTo(-32,side*4);g.lineTo(-36,side*4);g.lineTo(-29,0);g.fill();
+  }
+  g.restore();
+}
 function drawShot(s, t) {
+  if (s.pierce === Infinity) return drawPiercingArrow(s);
   if (s.focus) {
     // 狙撃矢は氷の矢雨や弓の属性と区別できるよう、金の矢じりと緑の尾をつける。
     g.save();
@@ -322,6 +354,14 @@ function drawShot(s, t) {
 function impactFx(f,p) {
   const a=1-p;
   if(Art.reduced.matches) return;
+  // 射線に垂直な風の輪。連続命中でも画面を揺らさず、属性ごとの火花に重ねる。
+  if (f.through && p<.7 && S.fx.length<55) {
+    const r=6+Math.min(21,f.r+4)*Math.sqrt(p/.7);
+    g.save();g.translate(f.x,f.y);g.rotate(f.a);
+    g.globalAlpha=.86*(1-p/.7);g.lineWidth=2;g.strokeStyle='#b8ffdf';
+    g.beginPath();g.ellipse(5*p,0,r*.36,r,0,0,TAU);g.stroke();
+    g.restore();
+  }
   if (f.k==='impact' && ElementFx.has(f.ty)) {
     return ElementFx.hit(f,p,S.fx.length>42);
   }
@@ -819,7 +859,7 @@ function draw() {
     for (const slot of S.allies) drawAlly(slot, t);
     drawFighter(t);
   }
-  for (const s of S.shots) if (inV(s.x, s.y)) drawShot(s, t);
+  for (const s of S.shots) if (s.pierce === Infinity || inV(s.x, s.y)) drawShot(s, t);
   for (const f of S.fx) {
     if (groundFx(f) || (f.k==='impact' && !inV(f.x,f.y))) continue;
     drawFx(f, t);

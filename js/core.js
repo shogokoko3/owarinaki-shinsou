@@ -707,7 +707,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   }
   if (!o.dot && S.fx.length < 95) {
     const origin = o.from || P;
-    S.fx.push({ k:'impact', x:e.x, y:e.y, ty:dtype, c:DT[dtype].c, a:Math.atan2(e.y-origin.y,e.x-origin.x),
+    S.fx.push({ k:'impact', x:e.x, y:e.y, ty:dtype, c:DT[dtype].c, a:Math.atan2(e.y-origin.y,e.x-origin.x), through:o.through,
       t:0, dur:crit ? 0.31 : (dtype==='ice'||dtype==='dark') ? 0.26 : 0.18, crit, r:e.r });
   }
   if (!o.ninjutsu && dtype === 'ice') e.slow = Math.max(e.slow, 2);
@@ -723,7 +723,13 @@ function hitEnemy(e, base, dtype, o = {}) {
     P.lb -= h; P.hp = Math.min(st.maxHp, P.hp + h);
   }
   const col = tag < 0 ? '#8f8798' : DT[dtype].c;
-  addText(e.x, e.y - e.r - 6, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
+  // 縦に射抜くときはダメージ数字を軌跡の横に逃がす。
+  let labelX = e.x;
+  if (o.through) {
+    const dx = e.x - o.from.x, dy = e.y - o.from.y;
+    if (Math.abs(dy) > Math.abs(dx)) labelX += dx * dy < 0 ? -24 : 24;
+  }
+  addText(labelX, e.y - e.r - 6, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
   if (!o.dot) sfx(crit ? 'critical' : 'hit', dtype, e);
   if (e.hp <= 0) kill(e, dtype);
   return d;
@@ -931,9 +937,10 @@ const ATTACKS = {
     if ((P.atkT -= dt) > 0) return;
     const range = 560, t = nearest(P.x, P.y, range);
     if (!t) { P.atkT = 0.08; return; }
-    const a = aimAt(t);
-    shoot({ x: P.x, y: P.y - 4, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640,
-      dmg: W().dmg, ty: W().dtype, pierce: 2, life: 1, r: 6 });
+    // 主矢は発射時の方向に固定。飛距離を保ち、射線上の全員を一度ずつ貫く。
+    const a = aimAt(t), speed = 1000;
+    shoot({ x: P.x, y: P.y, sx: P.x, sy: P.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+      dmg: W().dmg, ty: W().dtype, pierce: Infinity, life: 640 / speed, r: 6 });
     // 副矢は別の敵を狙い、射線が重なっても主目標には当てない。
     const skip = new Set([t]), other = nearest(P.x, P.y, range, skip);
     if (other) {
@@ -1339,14 +1346,22 @@ function updateShots(dt) {
         s.vx = Math.cos(na) * s.sp; s.vy = Math.sin(na) * s.sp;
       }
     }
-    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    if (s.life <= 0 || s.x < -50 || s.y < -50 || s.x > ROOM + 50 || s.y > ROOM + 50) { s.dead = true; continue; }
+    // 高速の主矢は前フレームからの線分で判定し、射程の終端も取りこぼさない。
+    const through = s.pierce === Infinity;
+    const x = s.x, y = s.y, step = through ? Math.min(dt, s.life) : dt;
+    s.x += s.vx * step; s.y += s.vy * step; s.life -= dt;
+    if (s.life <= 0 || s.x < -50 || s.y < -50 || s.x > ROOM + 50 || s.y > ROOM + 50) {
+      s.dead = true;
+      if (!through) continue;
+    }
     for (const e of S.enemies) {
-      if (e.dead || (s.focus && s.focus !== e) || s.hit.has(e) || d2(s.x, s.y, e.x, e.y) > (e.r + s.r) ** 2) continue;
+      if (e.dead || (s.focus && s.focus !== e) || s.hit.has(e)) continue;
+      if (through ? segDist(x, y, s.x, s.y, e.x, e.y) > e.r + s.r
+                  : d2(s.x, s.y, e.x, e.y) > (e.r + s.r) ** 2) continue;
       s.hit.add(e);
       if (s.boom) { explodeAt(s.x, s.y, s.boom, s.dmg, s.ty); s.dead = true; break; }
-      hitEnemy(e, s.dmg, s.ty, { from: { x: s.x - s.vx, y: s.y - s.vy } });
-      if (--s.pierce < 0) { s.dead = true; break; }
+      hitEnemy(e, s.dmg, s.ty, { from: { x: s.x - s.vx, y: s.y - s.vy }, through });
+      if (!through && --s.pierce < 0) { s.dead = true; break; }
     }
   }
   S.shots = S.shots.filter(s => !s.dead);

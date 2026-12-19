@@ -669,6 +669,30 @@ function checkGuardianEndurance(){
   console.log('Guardian endurance OK: HP, party hit limit, invulnerability, rage, defeat, normal bosses and spawn cadence');
 }
 checkGuardianEndurance();
+// フレームの間に通過する小型の敵も含め、一直線に並ぶ全員に各1回命中する。
+function checkRangerPiercingArrow(){
+  for(const fps of [20,30,60,120]){
+    SAVE=empty();newRun('ranger');beginWave(95);S.enemies=[];S.fx=[];
+    const place=(d,side=0)=>spawnEnemy('slime',{elite:false,pos:{
+      x:P.x+.6*d-.8*side,y:P.y+.8*d+.6*side
+    }});
+    const row=Array.from({length:13},(_,i)=>place(25+i*50));
+    const last=place(639),outside=place(671),side=place(100,21);
+    P.atkT=0;ATTACKS.arrow(1/fps);
+    const [main,sub]=S.shots;
+    assert.equal(main.dmg,W().dmg);assert.equal(sub.pierce,1);
+    S.shots=[main];P.x+=80;P.y-=60;
+    for(let i=0;i<fps;i++)updateShots(1/fps);
+    assert.equal(S.shots.length,0);
+    assert(Math.abs(Math.hypot(main.x-main.sx,main.y-main.sy)-640)<1e-6);
+    assert.equal(main.hit.size,row.length+1);
+    for(const e of [...row,last])assert(main.hit.has(e)&&e.hp<e.maxHp);
+    assert.equal(S.fx.filter(f=>f.k==='impact'&&f.through).length,row.length+1);
+    assert.equal(side.hp,side.maxHp);assert.equal(outside.hp,outside.maxHp);
+  }
+  console.log('Ranger piercing arrow OK: all 14 in line once, off-line miss, range and 20-120 fps');
+}
+checkRangerPiercingArrow();
 function checkRangerFocus(){
   const volley=()=>{
     S.shots=[];P.atkT=0;ATTACKS.arrow(1/60);
@@ -688,7 +712,7 @@ function checkRangerFocus(){
   boss.x=P.x+200;
   const shot=volley();
   assert.equal(S.shots.length,3);
-  assert.equal(S.shots[0].ty,'ice');assert.equal(S.shots[0].pierce,2);
+  assert.equal(S.shots[0].ty,'ice');assert.equal(S.shots[0].pierce,Infinity);
   assert(S.shots[1].hit.has(mob));assert.equal(S.shots[1].dmg,W().dmg*.7);
   assert.equal(shot.focus,boss);assert.equal(shot.ty,'pierce');
   assert.equal(shot.dmg,W().dmg*1.2);
