@@ -66,9 +66,26 @@ function drawEnemy(e, t) {
     if (e.rage) glow(g, 0, 0, e.r * 2, '#ff2a2a', 0.3 + Math.sin(t * 10) * 0.12);
   }
   if (e.slow > 0 || e.burn > 0) ElementFx.status(e,t);
-  const left = P ? P.x < e.x : Math.cos(e.wa || 0) < 0;
-  // 守護者の原画だけ左向き。
-  g.scale(left !== (d.guardian!=null) ? -1 : 1,1);
+  let left = P ? P.x < e.x : Math.cos(e.wa || 0) < 0;
+  // 守護者と取り巻きの原画は左向き。
+  if(d.escort!=null){
+    Art.sigil(g,0,e.r*.8,e.r*1.06,Art.reduced.matches?0:t,d.c,4,.86);
+    // 照準が定まったら、横切ったプレイヤーではなく予告した方向を向く。
+    const dash=e.st==='charge'||e.st==='tele';
+    if(dash||e.st==='aim'||e.attackUntil>t){
+      const vx=dash?e.cvx:e.ax,vy=dash?e.cvy:e.ay;
+      left=vx<0;
+      if(!Art.reduced.matches&&(e.st==='charge'||e.attackUntil>t)){
+        g.rotate(clamp(Math.atan2(vy,Math.abs(vx)),-.95,.95)*(left?-1:1));
+      }
+    }
+    if(e.st==='aim'&&d.escort===1){
+      const r=5+9*(1-e.stT/.9);
+      glow(g,e.ax*21,e.ay*21,r*2,d.c,.9);
+      Art.spark(g,e.ax*21,e.ay*21,r,'#ffefa6');
+    }
+  }
+  g.scale(left !== (d.guardian!=null||d.escort!=null) ? -1 : 1,1);
   Art.monster(g,e,t,e.r*(e.boss ? 3.03 : 2.55));
   g.restore();
   if (!e.boss && e.hp < e.maxHp) {
@@ -328,12 +345,13 @@ function impactFx(f,p) {
   } else if(f.k==='vanish') {
     g.globalAlpha=a*.82;
     const d=f.r*(f.boss?3:2.55);
-    g.scale(f.left?-1:1,1);
+    const escort=ENEMIES[f.id]?.escort,guardian=BOSS_BY_ID[f.id]?.guardian;
+    g.scale(f.left!==(guardian!=null||escort!=null)?-1:1,1);
     g.translate(-p*6,-Math.sin(p*Math.PI)*4);
     g.save();
     g.beginPath();g.rect(-d/2,-d/2,d,d*a);g.clip();
-    const guardian=BOSS_BY_ID[f.id]?.guardian;
     if(guardian!=null)Art.cell(g,'guardians',3,guardian,d);
+    else if(escort!=null)Art.cell(g,'escorts',3,escort,d);
     else Art.cell(g,f.boss?'bosses':'foes',4,f.boss ? BOSSES.findIndex(b=>b.id===(BOSS_BY_ID[f.id]?.skin||f.id)) : Object.keys(ENEMIES).indexOf(f.id),d);
     g.restore();
     for(let i=0;i<(f.boss?30:8);i++){
@@ -661,7 +679,8 @@ function drawShade(m,t) {
   g.beginPath(); g.ellipse(0,size*.34,size*.42,size*.14,0,0,TAU); g.stroke();
   glow(g,0,0,size*.77,'#19ecbf',.32);
   g.translate(0,Math.sin(a)*2+(1-rise)*11);
-  g.scale((m.tgt||P).x<m.x?-1:1,1);
+  const left=(m.tgt||P).x<m.x;
+  g.scale(left!==(ENEMIES[form.id]?.escort!=null||BOSS_BY_ID[form.id]?.guardian!=null)?-1:1,1);
   form.st=m.st==='dash'?'dash':'chase';
   g.globalAlpha*=.97*rise;
   Art.monster(g,form,t,size);
@@ -789,6 +808,12 @@ function draw() {
   }
   for (const s of S.eshots) {
     if (!inV(s.x, s.y)) continue;
+    if(s.escort){
+      const x=s.x-s.vx*.14,y=s.y-s.vy*.14;
+      const tail=g.createLinearGradient(x,y,s.x,s.y);
+      tail.addColorStop(0,'#ee3e1200');tail.addColorStop(1,'#ffbb52');
+      g.strokeStyle=tail;g.lineWidth=s.r*1.45;line(g,x,y,s.x,s.y);
+    }
     glow(g, s.x, s.y, s.r * 2.4, s.c, 0.6);
     g.strokeStyle = '#ff596b'; g.lineWidth=1.5;
     g.beginPath(); g.arc(s.x,s.y,s.r,0,TAU); g.stroke();

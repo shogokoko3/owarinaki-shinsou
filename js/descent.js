@@ -41,6 +41,7 @@ const Descent = (() => {
     return {name,lead,wing,order,field,theme:THEMES[i],index:i};
   });
   for(const b of Abyss.guardians){BOSSES.push(b);BOSS_BY_ID[b.id]=b;}
+  for(const unit of Abyss.escorts)ENEMIES[unit.id]=unit;
   const area=F=>Math.floor((F-1)/5);
   function zone(F) {
     const i=area(F), j=i%zones.length;

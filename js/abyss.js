@@ -38,14 +38,81 @@ const Abyss=(()=>{
       pat:['hunt','blink','charge','hunt','lines'],skill:'星断ちの剣',hint:'斬撃の隙間へ'}
   ].map((b,guardian)=>({...b,guardian,title:gates[guardian].name+'の守護者',tier:20,r:46,dmg:9,xp:1150}));
   const guardianFor=f=>S.clue?.target===f?guardians[S.clue.id]:null;
+  const escorts=[
+    {id:'reefdrake',name:'潮牙の幼竜',skill:'予告線に沿って突進',hp:45,spd:102},
+    {id:'emberwing',name:'焔羽の雛',skill:'狙いを定めて火球を放つ',hp:36,spd:116},
+    {id:'starsentry',name:'星槍の近衛',skill:'直線上を星の槍で貫く',hp:58,spd:86}
+  ].map((d,escort)=>{
+    const {c,weak,resist}=guardians[escort];
+    return {...d,escort,c,weak,resist,from:105,r:20,dmg:5,xp:6,w:0};
+  });
+  // 壁際でも左右が重ならないように隊列ごと移動する。
+  function post(boss,side){
+    const x=clamp(boss.x,153,ROOM-153)+side*118;
+    const y=clamp(boss.y+(boss.y>P.y?-30:30),36,ROOM-36);
+    if(d2(x,y,P.x,P.y)>=130*130)return {x,y};
+    return {x,y:P.y+(P.y<ROOM/2?146:-146)};
+  }
+  // 登場時と怒りへの移行時の2回だけ。倒された側だけを補充する。
+  function summonEscorts(boss){
+    const def=escorts[boss.def.guardian];
+    if(boss.rage)recallAttacks();
+    for(const side of [-1,1]){
+      if(S.enemies.some(e=>!e.dead&&e.side===side&&e.def===def))continue;
+      const m=spawnEnemy(def.id,{pos:post(boss,side),elite:false});
+      m.minion=true;m.side=side;m.st='guard';m.shootT=side<0?.35:1.25;
+      S.fx.push({k:'seal',x:m.x,y:m.y+16,c:def.c,R:42,t:0,dur:.6});
+    }
+  }
+  // 固有技の予告中と発動中は隊列に戻り、接触でもダメージを与えない。
+  function escortAI(e,dt,dx,dy,sp){
+    const b=S.boss,kind=e.def.escort;
+    if(!b||b.def.guardian!==kind){e.dead=true;return;}
+    const hold=b.pi===0||b.hintUntil>S.t;
+    if(hold){
+      e.st='guard';e.shootT=e.side<0?.35:1.25;
+    }else if(e.st==='charge'){
+      e.x+=e.cvx*dt;e.y+=e.cvy*dt;
+      if((e.stT-=dt)<=0)e.st='guard';
+      return;
+    }else if(e.st==='tele'||e.st==='aim'){
+      if((e.stT-=dt)>0)return;
+      if(kind===0){e.st='charge';e.stT=.6;}
+      else{
+        if(kind===1){
+          eshoot(e.x,e.y,e.ax,e.ay,178,e.dmg,e.def.c,8).escort=true;
+        }
+        e.st='guard';e.attackUntil=S.t+.32;
+      }
+      return;
+    }else if((e.shootT-=dt)<=0&&d2(e.x,e.y,P.x,P.y)<350**2){
+      e.shootT=3.8;e.stT=.9;
+      if(kind===0){
+        e.st='tele';e.cvx=dx*480;e.cvy=dy*480;
+      }else{
+        e.st='aim';e.ax=dx;e.ay=dy;
+        if(kind===2)addHz({k:'line',x:e.x,y:e.y,x2:e.x+dx*390,y2:e.y+dy*390,
+          c:e.def.c,w:24,delay:.9,dmg:e.dmg,escort:e});
+      }
+      return;
+    }
+    const target=post(b,e.side),vx=target.x-e.x,vy=target.y-e.y;
+    const step=Math.min(1,sp*dt/Math.max(1,Math.hypot(vx,vy)));
+    e.x+=vx*step;e.y+=vy*step;
+  }
   // 通常のボスと違い最初から足元を狙うため、初撃の前に画面内に姿を見せる。
   function arrival(){
     const gap=clamp(S.viewH*.26,214,265);
     return {x:P.x+(P.x<ROOM/2?65:-65),y:P.y+(P.y+gap+55<ROOM?gap:-gap)};
   }
+  function recallAttacks(){
+    S.hz=S.hz.filter(h=>!h.escort);
+    S.eshots=S.eshots.filter(s=>!s.escort);
+  }
   // 予告時点の位置に固定する。怒り状態でも予告は短くしない。
   function cast(e){
     const {c,guardian}=e.def, x=P.x,y=P.y,dmg=e.dmg*1.1;
+    recallAttacks();
     const circle=(dx,dy,r,delay)=>addHz({k:'circle',x:x+dx,y:y+dy,r,delay,dmg,c,guardian});
     e.st='still';e.stT=1.65;e.patT=2.4;
     e.hintUntil=S.t+2.4;
@@ -95,6 +162,7 @@ const Abyss=(()=>{
   }
   const label=r=>gates[r.gate].name+'・第'+r.depth+'層';
   function kill(e){
+    if(e.def?.escort===2)S.hz=S.hz.filter(h=>h.escort!==e);
     if(S.mode!=='play'||S.floor<=Descent.end||S.breakT>0)return;
     if(e.boss){
       if(!S.clue||e!==S.boss||e.def!==guardianFor(S.floor))return;
@@ -162,6 +230,7 @@ const Abyss=(()=>{
     $('clueName').textContent=gate.key;
     $('clueUse').innerHTML='持ち帰ると<span>「'+gate.name+'」</span>の'+(SAVE.abyss.opened[id]?'さらに深い層':'門')+'を開けます。';
     Art.sheet('guardians');
+    Art.sheet('escorts');
     $('clueGoal').textContent='W'+target+'　'+guardians[id].name+'を討て';
     dialog.showModal();
   }
@@ -264,5 +333,5 @@ const Abyss=(()=>{
     };
   }
   return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,explain,prepare,
-    guardians,guardianFor,arrival,cast,key:i=>gates[i].key};
+    guardians,guardianFor,arrival,cast,escorts,summonEscorts,escortAI,key:i=>gates[i].key};
 })();

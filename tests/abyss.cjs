@@ -102,7 +102,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       });
       await page.waitForTimeout(690);
       await shot('field');
-      await page.waitForFunction(()=>!!Art.sheet('guardians'));
+      await page.waitForFunction(()=>!!Art.sheet('guardians')&&!!Art.sheet('escorts'));
       await page.evaluate(()=>{beginWave(105);spawnBoss();});
       assert.equal(await page.evaluate(()=>S.boss.id),'tidewyrm');
       await page.waitForTimeout(420);
@@ -154,7 +154,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         await tap('#doorEnter');await tap('#btnGo');
         assert.deepEqual(await page.evaluate(()=>[S.floor,S.realm,S.theme.name]),[1,{gate:2,depth:1},'星屑の回廊']);
       }
-      await page.waitForFunction(()=>!!Art.sheet('guardians'));
+      await page.waitForFunction(()=>!!Art.sheet('guardians')&&!!Art.sheet('escorts'));
       for(const [id,name] of ['tidewyrm','pyrebird','starregent'].entries()){
         const boss=await page.evaluate(id=>{
           S.enemies=[];S.eshots=[];S.shots=[];S.fx=[];S.texts=[];
@@ -165,19 +165,22 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         },id);
         assert.equal(boss,name);
         await page.waitForFunction(()=>S.boss?.rage&&S.hz.length>0&&$('clueHUD').textContent.includes(S.boss.def.hint));
+        assert.deepEqual(await page.evaluate(()=>S.enemies.filter(e=>e.def.escort!=null&&!e.dead)
+          .map(e=>[e.def.escort,e.side,e.st,e.minion])),[[id,-1,'guard',true],[id,1,'guard',true]]);
         await page.waitForTimeout(480);
         await shot(name);
       }
       await page.evaluate(()=>$('openBook').click());
-      for(const name of ['tidewyrm','pyrebird','starregent']){
+      for(const name of ['tidewyrm','pyrebird','starregent','reefdrake','emberwing','starsentry']){
         assert(await page.evaluate(name=>{
           $('bookGrid').querySelector('[data-monster="'+name+'"]').click();
-          const d=BOSS_BY_ID[name],text=$('bookPage').textContent;
-          return text.includes(d.skill)&&text.includes(Abyss.key(d.guardian))&&!!$('largeBeast');
+          const d=BOSS_BY_ID[name]||ENEMIES[name],text=$('bookPage').textContent;
+          const origin=d.escort!=null?Abyss.guardians[d.escort].name:Abyss.key(d.guardian);
+          return text.includes(d.skill)&&text.includes(origin)&&!!$('largeBeast');
         },name));
       }
       assert.deepEqual(errors,[]);
-      console.log(live?'Public':'Local',width,'OK: W100, loot and relic wait, clue pause, 3 guardians, rage, book, chest, return, unlock, reload, level-up, lost clue, retry');
+      console.log(live?'Public':'Local',width,'OK: W100, loot and relic wait, clue pause, 3 guardians + escort pairs, rage, book, chest, return, unlock, reload, level-up, lost clue, retry');
       await ctx.close();
     }
   }finally{await browser.close();}

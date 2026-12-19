@@ -522,6 +522,53 @@ function checkAbyss(){
   console.log('Abyss OK: 100/10000 per eligible elite, W101–120, 3 guardians and rage attacks, loss, repeat loot, persistence, 3 gates, 9 rooms');
 }
 checkAbyss();
+function checkEscorts(){
+  const live=()=>S.enemies.filter(e=>e.def.escort!=null&&!e.dead);
+  for(const [id,name] of ['reefdrake','emberwing','starsentry'].entries()){
+    newRun('warrior');beginWave(105);S.enemies=[];
+    for(let n=0;n<500;n++)assert.equal(ENEMIES[pickType()].escort,undefined);
+    P.atkT=P.inv=S.spawnT=99;P.need=1e9;
+    if(id===1){P.x=ROOM-20;P.y=20;}
+    S.clue={id,target:105};spawnBoss();
+    const b=S.boss,stock=SAVE.abyss.secured;
+    const [a,other]=live();
+    assert.equal(live().length,2);
+    assert(a.x<other.x);
+    for(const m of live()){
+      assert(m.id===name&&m.minion&&!m.elite&&m.x>m.r&&m.x<ROOM-m.r&&m.y>m.r&&m.y<ROOM-m.r);
+      assert(d2(m.x,m.y,P.x,P.y)>=130**2);
+    }
+    b.patT=0;b.spd=0;
+    for(let n=0;n<140;n++){
+      update(1/60);
+      assert(live().every(m=>m.st==='guard'));
+      assert(!S.hz.some(h=>h.escort)&&!S.eshots.some(s=>s.escort));
+    }
+    let attack=false;
+    for(let n=0;n<100;n++){
+      update(1/60);
+      if(id===0?live().some(m=>m.st==='charge'):id===1?S.eshots.some(s=>s.escort):S.hz.some(h=>h.escort===a))attack=true;
+    }
+    assert(attack,name);
+    kill(a,'pierce');assert.equal(live().length,1);
+    assert(!S.hz.some(h=>h.escort===a));
+    assert(P.xp>0&&S.kills===1&&S.floorKills===0&&!S.chest&&S.clue);
+    assert.equal(SAVE.abyss.secured,stock);
+    b.hp=b.maxHp*.4;b.patT=0;
+    update(1/60);
+    assert(b.rage&&live().includes(other)&&live().length===2);
+    assert(!S.hz.some(h=>h.escort)&&!S.eshots.some(s=>s.escort));
+    if(id===2){
+      for(const m of live())kill(m,'slash');
+      update(1/60);assert.equal(live().length,0);
+    }
+    kill(b,'slash');
+    assert.equal(live().length,0);assert(S.chest&&!S.clue);
+    assert.equal(SAVE.abyss.secured,stock+1);
+  }
+  console.log('Guardian escorts OK: formation, safe casts, 3 attacks, XP, rage refill, retreat, clue and chest');
+}
+checkEscorts();
 // 満杯時に残す品と分解経験値。比較の基準は常に現在装備中の同じ部位。
 function checkBagPriority(){
   for(const market of [0,5]){

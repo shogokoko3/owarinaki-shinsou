@@ -158,7 +158,7 @@ const dtLabel = k => (DT[k].name.length === 1 ? DT[k].name + '属性' : DT[k].na
 const badgeName = k => `<span class="dtn" style="--c:${DT[k].c}"><i>${DT[k].k}</i>${dtLabel(k)}</span>`;
 // 属性ごとの「得意な職業」と「弱点・耐性の敵」
 function renderTypeChart() {
-  const foes = (k, key) => Object.values(ENEMIES).filter(e => e[key].includes(k)).map(e => e.name)
+  const foes = (k, key) => Object.values(ENEMIES).filter(e => (e.escort==null||SAVE.bestiary[e.id]!=null)&&e[key].includes(k)).map(e => e.name)
     .concat(BOSSES.filter(b => (b.guardian==null||SAVE.bestiary[b.id]!=null)&&b[key].includes(k)).map(b => b.name));
   $('typeChart').innerHTML = `<h3>属性と相性</h3>
     <p class="small">得意属性で攻撃するとダメージが増え、得意属性でとどめを刺すと経験値が増える。敵の弱点を突くと1.5倍、耐性があると半分。</p>

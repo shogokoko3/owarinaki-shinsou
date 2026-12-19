@@ -283,7 +283,7 @@ function pickType() {
   }
   for (const id in ENEMIES) {
     const d = ENEMIES[id];
-    if (d.from > F) continue;
+    if (d.escort!=null || d.from > F) continue;
     const {z,k} = S.phase;
     let w = d.w;
     if (id===z.lead) w*=k==='r'?5:2.5;
@@ -344,12 +344,14 @@ function updateSpawns(dt) {
   if ((S.spawnT -= dt*(S.clue?1.25:1)) > 0) return;
   const F = S.floor;
   const heat = (1 + S.floorT/60)*(S.phase.k==='r'?1.5:1);
+  // 守護者と随伴2体の出現枠を雑魚の群れで埋めない。
+  const cap=ENEMY_CAP-(S.clue?.target===F ? (S.bossSpawned?2:3) : 0);
   S.spawnT = Math.max(.23, (1.05 - Math.min(0.64,F*.035)) / heat) * (S.boss ? 1.8 : 1);
   const n = 1 + Math.floor(Math.random() * Math.min(5, 1 + F / 3 + S.floorT / 45));
-  for (let i = 0; i < n && S.enemies.length < ENEMY_CAP; i++) spawnEnemy();
+  for (let i = 0; i < n && S.enemies.length < cap; i++) spawnEnemy();
   if (Math.random() < Math.min(.13,0.05 + F * 0.004)) {
     const pos = spawnPos(), id = pickType();
-    for (let i = 0; i < Math.min(15,5+F/2) && S.enemies.length < ENEMY_CAP; i++) {
+    for (let i = 0; i < Math.min(15,5+F/2) && S.enemies.length < cap; i++) {
       spawnEnemy(id, { pos: { x: clamp(pos.x + rand(-60, 60), 20, ROOM - 20), y: clamp(pos.y + rand(-60, 60), 20, ROOM - 20) }, elite: false });
     }
   }
@@ -384,6 +386,7 @@ function spawnBoss() {
   S.enemies.push(e);
   recordMonster(e.id);
   S.boss = e; S.bossSpawned = true;
+  if(b.guardian!=null)Abyss.summonEscorts(e);
   banner(b.name, b.title + 'が姿を現した', true);
   sfx('boss');
 }
@@ -391,7 +394,7 @@ function bossAI(e, dt, dx, dy) {
   // HPが半分を切ると怒り、動きと攻撃の間隔が速くなる
   if (!e.rage && e.hp < e.maxHp * 0.5) {
     e.rage = true;
-    if(e.def.guardian!=null)e.pi=0;
+    if(e.def.guardian!=null){e.pi=0;Abyss.summonEscorts(e);}
     else toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
     S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 160, c: '#ff3b3b', t: 0, dur: 0.6 });
     sfx('rage');
@@ -586,7 +589,9 @@ function separate() {
   }
 }
 function eshoot(x, y, dx, dy, sp, dmg, c, r = 7) {
-  S.eshots.push({ x, y, vx: dx * sp, vy: dy * sp, dmg, c, r, life: 4.5 });
+  const shot={ x, y, vx: dx * sp, vy: dy * sp, dmg, c, r, life: 4.5 };
+  S.eshots.push(shot);
+  return shot;
 }
 function updateEnemies(dt) {
   buildGrid();
@@ -619,6 +624,7 @@ function updateEnemies(dt) {
       }
       bossAI(e, dt, dx, dy);
     }
+    else if (e.def.escort!=null) Abyss.escortAI(e,dt,dx,dy,sp);
     else if (e.def.ranged) {
       const R = e.def.ranged.range;
       let mx = dx, my = dy;
@@ -642,7 +648,8 @@ function updateEnemies(dt) {
     }
     e.x = clamp(e.x, e.r, ROOM - e.r); e.y = clamp(e.y, e.r, ROOM - e.r);
     // 跳んでいる・消えているボスには触れない
-    if (e.st !== 'leap' && !(e.st === 'blink' && !e.blinked)) {
+    if (e.st !== 'leap' && !(e.st === 'blink' && !e.blinked) &&
+        (e.def.escort==null||e.st==='charge')) {
       if (dd < e.r + P.r - 3) hurtPlayer(e.dmg);
       if (S.allies.length) Allies.collide(e);
     }

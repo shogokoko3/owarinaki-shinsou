@@ -4,7 +4,7 @@
 const Art = (() => {
   const cache = new Map();
   const jobs = CLASSES.map(c => c.id);
-  const foes = [...Object.keys(ENEMIES), 'spirit', 'archon'];
+  const foes = [...Object.keys(ENEMIES).filter(id=>ENEMIES[id].escort==null), 'spirit', 'archon'];
   const bosses = BOSSES.map(b => b.id);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const tints = ['#ff8562','#bf92ff','#94e995','#76baff','#ffda80','#ff5165','#ff9a59','#54e6dd'];
@@ -28,7 +28,7 @@ const Art = (() => {
     return img;
   }
   function sheet(id) {
-    if (!cache.has(id)) cache.set(id, image(id,id==='guardians'?'png':'webp'));
+    if (!cache.has(id)) cache.set(id, image(id,id==='guardians'||id==='escorts'?'png':'webp'));
     const img = cache.get(id);
     return img.complete && img.naturalWidth ? img : null;
   }
@@ -44,6 +44,16 @@ const Art = (() => {
     const im = sheet(atlas);
     if (!im) return false;
     const d = im.naturalWidth / columns;
+    if(atlas==='escorts' && index>=4){
+      // 下段だけ近衛の槍先が隣のマスに入る。雛の翼と槍先の間で描画範囲を分ける。
+      const knight=index===5,scale=size/(knight?570:512);
+      const cx=knight?1251:768;
+      for(const [y,h,cut] of [[512,268,1024],[780,244,966]]){
+        const x=knight?cut:512,w=knight?1536-cut:cut-512;
+        c.drawImage(im,x,y,w,h,(x-cx)*scale,(y-768)*scale,w*scale,h*scale);
+      }
+      return true;
+    }
     c.drawImage(im, index % columns * d, Math.floor(index / columns) * d, d, d, -size/2, -size/2, size, size);
     return true;
   }
@@ -160,12 +170,12 @@ const Art = (() => {
     return true;
   }
   function monster(c, e, t, size, portrait=false) {
-    const d=e.def||BOSS_BY_ID[e.id],id=d?.skin||e.id;
+    const d=e.def||BOSS_BY_ID[e.id]||ENEMIES[e.id],id=d?.skin||e.id;
     const boss=!!e.boss, i=(boss?bosses:foes).indexOf(id);
     const quiet=reduced.matches;
     const time=quiet?0:t+(e.ph||0);
     const beat=time*(e.rage?1.35:1);
-    const flying=d?.guardian!=null||['bat','ghost','wisp','darkmage','thunderbird','fallen','abysseye','frostwyrm'].includes(id);
+    const flying=d?.escort!=null||d?.guardian!=null||['bat','ghost','wisp','darkmage','thunderbird','fallen','abysseye','frostwyrm'].includes(id);
     const jelly=id==='slime'||id==='slimequeen';
     const heavy=id==='golem'||id==='colossus'||id==='orc';
     const gait= Math.sin(beat*(jelly?6:heavy?5:flying?4:9));
@@ -223,11 +233,17 @@ const Art = (() => {
       id==='darkmage'?tell:id==='ghost'||id==='wisp'?gait>.52:gait>.2);
     let drawn=false;
     const frame=e.shade ? shadeCell : cell;
-    if (boss && d?.guardian!=null) {
+    if(d?.escort!=null){
+      const lunge=portrait?time%3>2.35:e.st==='charge'||e.st==='dash'||e.attackUntil>t;
+      const index=d.escort+(lunge?3:0);
+      if(e.st==='aim'||e.st==='tele')glow(c,0,0,25,d.c,.76);
+      drawn=frame(c,'escorts',3,index,lunge?48:44);
+      if(!drawn)drawn=frame(c,'foes',4,foes.indexOf(['ghost','wisp','skeleton'][d.escort]),40);
+    }else if (boss && d?.guardian!=null) {
       drawn=frame(c,'guardians',3,d.guardian+(attack?3:0),attack?43:40);
       if(!drawn)drawn=frame(c,'bosses',4,bosses.indexOf(['frostwyrm','thunderbird','deathknight'][d.guardian]),40);
     } else if (boss && attack) drawn=frame(c,'bosses-strike',4,i,42);
-    if (!boss && i<8 && second) drawn=frame(c,'motionF',4,i,jelly?35:40);
+    if (!boss && i>=0 && i<8 && second) drawn=frame(c,'motionF',4,i,jelly?35:40);
     if (!drawn) frame(c,boss?'bosses':'foes',4,i,40);
     if (e.flash>0) {
       glow(c,0,-2,19,'#fff1c0',.56);
