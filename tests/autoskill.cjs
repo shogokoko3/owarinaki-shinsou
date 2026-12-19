@@ -3,28 +3,45 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const code=fs.readFileSync(path.join(__dirname,'../js/autoskill.js'),'utf8');
 const owned={productId:'owarinaki.auto_skill',verified:true,active:true,revoked:false,type:'non_consumable'};
-function game(sale){
+function game(sale,save={autoSkill:true}){
   const nodes={},listeners={};
   const context={
     window:{addEventListener(name,cb){listeners[name]=cb;},AbyssStore:{getVerifiedPurchase:async()=>owned}},
     document:{hidden:false,addEventListener(){}},
     $(id){return nodes[id]??={setAttribute(k,v){this[k]=v;}};},
-    S:{mode:'play'}, P:{x:1,y:1,skill:{},cls:{skill:{id:'quake'}}},SAVE:{autoSkill:true},
+    S:{mode:'play'}, P:{x:1,y:1,skill:{},cls:{skill:{id:'quake'}}},SAVE:save,
     INPUT:{x:0,y:1},Voices:{play(){}}, calls:[],areaM:()=>1,writeSave:()=>true,
     nearest:()=>({x:80,y:1}),chestWaiting:()=>false,setTimeout,clearTimeout
   };
   context.useSkill=()=>{context.calls.push({...context.INPUT});context.P.skillT=5;return true;};
   const env=vm.createContext(context);
   const api=vm.runInContext((sale?code.replace('const onSale = false;','const onSale = true;'):code)+'\nAutoSkill',env);
+  if(!sale)delete env.window.AbyssStore;
   api.init();
   return {api,nodes,listeners,env};
 }
 (async()=>{
-  const locked=game(false);
-  await locked.api.refresh();
-  assert(locked.nodes.autoSkill.disabled);locked.api.tick();assert.equal(locked.env.calls.length,0);
-  const {api,nodes,env,listeners}=game(true);
+  const free=game(false,{});
+  await free.api.refresh();
+  assert(!free.nodes.autoSkill.disabled);assert.match(free.nodes.autoHint.textContent,/無料開放中/);
+  assert.equal(free.nodes.autoSkill['aria-checked'],'false');assert(free.nodes.skillAuto.hidden);
+  free.api.tick();assert.equal(free.env.calls.length,0);
+  free.env.writeSave=()=>false;free.nodes.autoSkill.onclick();
+  assert.equal(free.nodes.autoSkill['aria-checked'],'false');
+  free.env.writeSave=()=>true;free.nodes.autoSkill.onclick();
+  assert.deepEqual(free.env.SAVE,{autoSkill:true});
+  await free.api.refresh();free.api.tick();assert.equal(free.env.calls.length,1);
+  const saved={...free.env.SAVE};
+  const restored=game(false,{...saved});
+  assert(!restored.nodes.skillAuto.hidden);restored.nodes.autoSkill.onclick();
+  restored.api.tick();assert.equal(restored.env.calls.length,0);assert(restored.nodes.skillAuto.hidden);
+  // 販売開始時、無料期間のオン設定だけでは発動させない。
+  const {api,nodes,env,listeners}=game(true,saved);
+  assert(nodes.autoSkill.disabled);api.tick();assert.equal(env.calls.length,0);
   const provide=async value=>{env.window.AbyssStore.getVerifiedPurchase=async()=>value;await api.refresh();};
+  await provide(null);assert(nodes.autoSkill.disabled);assert(nodes.skillAuto.hidden);
+  assert.doesNotMatch(nodes.autoHint.textContent,/無料開放中/);
+  nodes.autoSkill.onclick();api.tick();assert.equal(env.calls.length,0);
   for(const patch of [{verified:false},{active:false},{revoked:true},{type:'subscription'},{productId:'other'}]){
     await provide({...owned,...patch});assert(nodes.autoSkill.disabled);api.tick();
   }
@@ -50,5 +67,5 @@ function game(sale){
   await listeners['abyss-purchase-changed']();assert(nodes.autoSkill.disabled);
   env.window.AbyssStore.getVerifiedPurchase=async()=>{throw new Error('offline');};
   await api.refresh();assert(nodes.autoSkill.disabled);
-  console.log('Auto skill OK: sale lock, purchase, refund, stale replies, all 8 jobs, cooldown, input and pause');
+  console.log('Auto skill OK: free access, preference, sale transition, purchase, refund, stale replies, all 8 jobs, cooldown, input and pause');
 })().catch(e=>{console.error(e);process.exitCode=1;});

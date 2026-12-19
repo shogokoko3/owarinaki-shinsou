@@ -1,19 +1,21 @@
 'use strict';
-// アプリ側の購入検証が完了してからだけ使える、買い切り特典。
-// 販売開始時にストア側の商品IDを合わせて有効化する。購入情報はセーブに入れない。
+// 販売開始時に onSale を true にすると無料開放を終了し、購入確認が必須になる。
+// セーブに残すのはオン・オフの希望だけ。無料期間の利用を購入実績にしない。
 const AutoSkill = (() => {
   const onSale = false;
   const productId = 'owarinaki.auto_skill';
   let owned=false, revision=0;
+  const available=()=>!onSale || owned;
+  const active=()=>available() && SAVE.autoSkill===true;
   function sync(status) {
-    const active=owned && SAVE.autoSkill===true;
     const toggle=$('autoSkill');
-    toggle.disabled=!owned;
-    toggle.setAttribute('aria-checked',String(active));
-    $('autoHint').textContent=status || (owned
-      ? '敵が射程に入ると、再使用できるスキルを自動で発動します。設定は全職業共通です。'
-      : onSale ? '専用の買い切り商品を購入すると使えます。' : '買い切り特典・販売準備中');
-    $('skillAuto').hidden=!active;
+    toggle.disabled=!available();
+    toggle.setAttribute('aria-checked',String(active()));
+    const description='敵が射程に入ると、使用可能なスキルを自動で発動します。';
+    $('autoHint').textContent=status || (available()
+      ? description+(onSale ? '全職業共通の設定です。' : '現在は無料開放中です。販売開始後は購入が必要です。')
+      : '専用の買い切り商品を購入すると使えます。');
+    $('skillAuto').hidden=!active();
   }
   // 購入・復元・返金の通知は再照会の合図。通知自体の値は信用しない。
   async function refresh() {
@@ -37,8 +39,8 @@ const AutoSkill = (() => {
   }
   function init() {
     $('autoSkill').onclick=()=>{
-      if(!owned)return;
-      const next={...SAVE,autoSkill:!SAVE.autoSkill};
+      if(!available())return;
+      const next={...SAVE,autoSkill:!active()};
       if(!writeSave(next,true)){sync('設定を保存できませんでした。');return;}
       SAVE.autoSkill=next.autoSkill;sync();
     };
@@ -49,7 +51,7 @@ const AutoSkill = (() => {
     refresh();
   }
   function tick() {
-    if(!owned || !SAVE.autoSkill || document.hidden || !P || S.mode!=='play' ||
+    if(!active() || document.hidden || !P || S.mode!=='play' ||
        P.skillT>0 || P.dash || S.pending || S.breakT>0 || chestWaiting())return;
     const id=P.cls.skill.id;
     const range={quake:175*areaM(),archon:360,frostrain:480,chain:480,
