@@ -531,6 +531,9 @@ function checkEscorts(){
     if(id===1){P.x=ROOM-20;P.y=20;}
     S.clue={id,target:105};spawnBoss();
     const b=S.boss,stock=SAVE.abyss.secured;
+    assert.equal(live().length,0);
+    b.spd=0;b.patT=0;
+    bossAI(b,1/60,0,1);
     const [a,other]=live();
     assert.equal(live().length,2);
     assert(a.x<other.x);
@@ -538,35 +541,43 @@ function checkEscorts(){
       assert(m.id===name&&m.minion&&!m.elite&&m.x>m.r&&m.x<ROOM-m.r&&m.y>m.r&&m.y<ROOM-m.r);
       assert(d2(m.x,m.y,P.x,P.y)>=130**2);
     }
-    b.patT=0;b.spd=0;
-    for(let n=0;n<140;n++){
-      update(1/60);
-      assert(live().every(m=>m.st==='guard'));
-      assert(!S.hz.some(h=>h.escort)&&!S.eshots.some(s=>s.escort));
-    }
+    // 予告中から、左右ともボスを離れてプレイヤーを追う。
+    const dist=m=>d2(m.x,m.y,P.x,P.y);
+    const initial=live().map(dist);
+    for(let n=0;n<30;n++)update(1/60);
+    assert(b.hintUntil>S.t&&live().every((m,i)=>m.st==='chase'&&dist(m)<initial[i]));
+    b.patT=99;
     let attack=false;
-    for(let n=0;n<100;n++){
+    for(let n=0;n<200;n++){
       update(1/60);
       if(id===0?live().some(m=>m.st==='charge'):id===1?S.eshots.some(s=>s.escort):S.hz.some(h=>h.escort===a))attack=true;
     }
     assert(attack,name);
-    kill(a,'pierce');assert.equal(live().length,1);
+    // 通常技・怒り移行だけでは召喚しない。2回目で4体、1体倒して3回目で5体。
+    startPat(b,'ring',0,1);
+    assert.equal(live().length,2);
+    b.hp=b.maxHp*.4;b.st='chase';b.patT=1;
+    bossAI(b,1/60,0,1);
+    assert(b.rage&&live().length===2);
+    b.patT=0;
+    bossAI(b,1/60,0,1);
+    assert(live().length===4&&live().includes(a)&&live().includes(other));
+    kill(a,'pierce');assert.equal(live().length,3);
     assert(!S.hz.some(h=>h.escort===a));
     assert(P.xp>0&&S.kills===1&&S.floorKills===0&&!S.chest&&S.clue);
     assert.equal(SAVE.abyss.secured,stock);
-    b.hp=b.maxHp*.4;b.patT=0;
-    update(1/60);
-    assert(b.rage&&live().includes(other)&&live().length===2);
-    assert(!S.hz.some(h=>h.escort)&&!S.eshots.some(s=>s.escort));
-    if(id===2){
-      for(const m of live())kill(m,'slash');
-      update(1/60);assert.equal(live().length,0);
-    }
+    startPat(b,'hunt',0,1);
+    assert(live().length===5&&live().includes(other));
+    // 固有技の最中も通常敵と同じ接触ダメージが入る。
+    P.inv=0;P.hp=1e6;
+    other.x=P.x;other.y=P.y;other.st='chase';
+    updateEnemies(1/60);
+    assert(P.hp<1e6&&P.inv>0);
     kill(b,'slash');
     assert.equal(live().length,0);assert(S.chest&&!S.clue);
     assert.equal(SAVE.abyss.secured,stock+1);
   }
-  console.log('Guardian escorts OK: formation, safe casts, 3 attacks, XP, rage refill, retreat, clue and chest');
+  console.log('Guardian escorts OK: 0/2/4/3/5, immediate pursuit, contact, 3 attacks, XP, retreat, clue and chest');
 }
 checkEscorts();
 // 満杯時に残す品と分解経験値。比較の基準は常に現在装備中の同じ部位。

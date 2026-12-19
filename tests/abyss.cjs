@@ -159,16 +159,21 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         const boss=await page.evaluate(id=>{
           S.enemies=[];S.eshots=[];S.shots=[];S.fx=[];S.texts=[];
           beginWave(105);S.clue={id,target:105};spawnBoss();P.need=1e9;
-          S.spawnT=20;
+          S.spawnT=20;P.inv=20;P.atkT=20;
           S.boss.hp=S.boss.maxHp*.4;S.boss.patT=0;
           return S.boss.id;
         },id);
         assert.equal(boss,name);
         await page.waitForFunction(()=>S.boss?.rage&&S.hz.length>0&&$('clueHUD').textContent.includes(S.boss.def.hint));
-        assert.deepEqual(await page.evaluate(()=>S.enemies.filter(e=>e.def.escort!=null&&!e.dead)
-          .map(e=>[e.def.escort,e.side,e.st,e.minion])),[[id,-1,'guard',true],[id,1,'guard',true]]);
+        const pair=await page.evaluate(()=>S.enemies.filter(e=>e.def.escort!=null&&!e.dead)
+          .map(e=>[e.def.escort,e.st,e.minion]));
+        assert.deepEqual(pair,[[id,'chase',true],[id,'chase',true]]);
         await page.waitForTimeout(480);
         await shot(name);
+        assert.equal(await page.evaluate(()=>{
+          startPat(S.boss,'hunt',0,1);
+          return S.enemies.filter(e=>e.def.escort!=null&&!e.dead).length;
+        }),4);
       }
       await page.evaluate(()=>$('openBook').click());
       for(const name of ['tidewyrm','pyrebird','starregent','reefdrake','emberwing','starsentry']){
@@ -180,7 +185,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         },name));
       }
       assert.deepEqual(errors,[]);
-      console.log(live?'Public':'Local',width,'OK: W100, loot and relic wait, clue pause, 3 guardians + escort pairs, rage, book, chest, return, unlock, reload, level-up, lost clue, retry');
+      console.log(live?'Public':'Local',width,'OK: W100, loot and relic wait, clue pause, 3 guardians, 2 and 4 chasing escorts, rage, book, chest, return, unlock, reload, level-up, lost clue, retry');
       await ctx.close();
     }
   }finally{await browser.close();}

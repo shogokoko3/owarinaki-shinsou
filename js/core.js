@@ -386,7 +386,6 @@ function spawnBoss() {
   S.enemies.push(e);
   recordMonster(e.id);
   S.boss = e; S.bossSpawned = true;
-  if(b.guardian!=null)Abyss.summonEscorts(e);
   banner(b.name, b.title + 'が姿を現した', true);
   sfx('boss');
 }
@@ -394,7 +393,7 @@ function bossAI(e, dt, dx, dy) {
   // HPが半分を切ると怒り、動きと攻撃の間隔が速くなる
   if (!e.rage && e.hp < e.maxHp * 0.5) {
     e.rage = true;
-    if(e.def.guardian!=null){e.pi=0;Abyss.summonEscorts(e);}
+    if(e.def.guardian!=null)e.pi=0;
     else toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
     S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 160, c: '#ff3b3b', t: 0, dur: 0.6 });
     sfx('rage');
@@ -624,7 +623,7 @@ function updateEnemies(dt) {
       }
       bossAI(e, dt, dx, dy);
     }
-    else if (e.def.escort!=null) Abyss.escortAI(e,dt,dx,dy,sp);
+    else if (e.def.escort!=null) Abyss.escortAI(e,dt,dx,dy,sp,dd);
     else if (e.def.ranged) {
       const R = e.def.ranged.range;
       let mx = dx, my = dy;
@@ -648,8 +647,7 @@ function updateEnemies(dt) {
     }
     e.x = clamp(e.x, e.r, ROOM - e.r); e.y = clamp(e.y, e.r, ROOM - e.r);
     // 跳んでいる・消えているボスには触れない
-    if (e.st !== 'leap' && !(e.st === 'blink' && !e.blinked) &&
-        (e.def.escort==null||e.st==='charge')) {
+    if (e.st !== 'leap' && !(e.st === 'blink' && !e.blinked)) {
       if (dd < e.r + P.r - 3) hurtPlayer(e.dmg);
       if (S.allies.length) Allies.collide(e);
     }
