@@ -1735,6 +1735,12 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 .box-log { border-top:1px solid var(--edge); }
 .box-log .box-art { width:50px; }
 .box-log small { flex-shrink:0; }
+.market-payout { margin:9px 0; padding:9px 12px; border-radius:8px; background:#071822; font-size:14px; color:#c6d5df; }
+.market-payout>* { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:3px 10px; }
+.market-payout strong { color:#ffdf9c; margin-top:4px; font-size:16px; }
+.market-payout b,.market-fees span { white-space:nowrap; }
+.market-fees { display:flex; flex-wrap:wrap; justify-content:space-between; margin:-4px 0 12px; color:#bfced4; font-size:14px; gap:4px 10px; }
+.market-history .box-summary { min-width:0; }
 .box-benefits { background:#071622a6; padding:9px 12px; border-radius:9px; margin-bottom:16px; }
 .box-benefits>div { min-height:32px; font-size:14px; flex-wrap:wrap; }
 .box-benefits dd { margin:0; font-weight:700; }
@@ -1752,7 +1758,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 }
 @keyframes box-reward { from { opacity:0; transform:translateY(12px) scale(.84); filter:brightness(2.4); } }
 .packed-count.btn { margin:6px 0; width:100%; padding:10px 4px; font-size:14px; min-height:46px; }
-#friends .box-review .primary { flex:1.9; }
+#friends :is(.box-review,.market-actions) .primary { flex:1.9; }
 .box-reveal p span { white-space:nowrap; }
 @media(max-height:680px){
   .box-bar { padding:6px 0; }

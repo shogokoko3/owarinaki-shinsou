@@ -94,11 +94,18 @@ async function run(handle){
   const initial=(await s.data()).gold;
   const sell=async()=>{
     await s.fill('boxPrice','0');await s.market('quote');assert.match(await s.info(),/整数/);
-    await s.fill('boxPrice','370');await s.market('quote');await s.snap('sell');await s.market('yes');
+    await s.fill('boxPrice','1009');
+    assert.match(await s.page.locator('#marketQuote').innerText(),/100 G[\s\S]*909 G/);
+    await s.fill('boxPrice','370');
+    await s.snap('fee-input');await s.market('quote');
+    assert.match(await s.page.locator('.market-payout').innerText(),/10%[\s\S]*37 G[\s\S]*333 G/);
+    await s.snap('sell');await s.market('yes');
+    assert.equal((await s.data()).gold,initial);
     assert.match(await s.info(),/出品しました/);
     assert.deepEqual(await held(s),[]);
   };
   await sell();await s.market('take');await s.market('yes');
+  assert.equal((await s.data()).gold,initial);
   assert.deepEqual(await held(s),[['5:2',1]]);
   await s.market('sell');await sell();
   await d2.tap('#friendsClose');await d2.tap('#openMarket');await d2.market('browse');
@@ -108,7 +115,8 @@ async function run(handle){
   assert.deepEqual(await held(d2),[]);
   await d2.page.reload();await d2.tap('#btnStart:enabled');await d2.tap('#openMarket');await d2.market('sales');
   assert.equal((await d2.data()).gold,130);assert.deepEqual(await held(d2),[['5:2',1]]);
-  await s.market('refresh');assert.equal((await s.data()).gold,initial+370);
+  await s.market('refresh');assert.equal((await s.data()).gold,initial+333);
+  assert.match(await s.page.locator('.market-history').innerText(),/333 G[\s\S]*370 G[\s\S]*37 G/);
   await s.snap('sold');
   await d2.market('open');await d2.market('yes');await d2.page.waitForTimeout(720);await d2.snap('opened');
   assert((await d2.data()).gold>130);assert.deepEqual(await held(d2),[]);
@@ -133,6 +141,7 @@ async function run(handle){
     }
     await seller.fill('boxPrice',String(price));await seller.market('quote');
     await seller.market('back');assert.equal(await seller.page.inputValue('#boxPrice'),String(price));
+    assert.equal(await seller.page.locator('#marketQuote strong b').innerText(),price-Math.floor(price/10)+' G');
     await seller.market('quote');await seller.market('yes');
     assert.match(await seller.info(),/出品しました/);
     assert.equal((await seller.data()).r[id].owned,1);
@@ -158,7 +167,10 @@ async function run(handle){
   assert.deepEqual((await buyer.data()).r[0],mystic);
   assert.equal((await buyer.data()).gold,180);
   await buyer.market('vault');assert.equal(await buyer.page.locator('[data-market="sell"]').count(),0);
-  await seller.market('refresh');assert.equal((await seller.data()).gold,670);
+  await seller.market('refresh');assert.equal((await seller.data()).gold,608);
+  await seller.snap('relic-sales');
+  assert.match(await seller.page.locator('.market-history').first().innerText(),/117 G[\s\S]*130 G[\s\S]*13 G/);
+  assert.match(await seller.page.locator('.market-history').last().innerText(),/441 G[\s\S]*490 G[\s\S]*49 G/);
   assert.deepEqual((await seller.data()).r[35],{wave:90,n:2,owned:1});
   await buyer.page.reload();await buyer.tap('#btnStart:enabled');await buyer.open();await buyer.act('reload');
   assert.deepEqual((await buyer.data()).r[35],mystic);

@@ -3,11 +3,19 @@
 const Market=(()=>{
   const number=n=>n.toLocaleString('ja-JP');
   const gold=n=>number(n)+' G';
+  const priceOK=value=>/^[1-9]\d{0,8}$/.test(value);
+  // 出品前は見積もり。出品後はサーバーが確定した手数料を使い、旧出品・旧履歴は無料のまま。
+  function payout(price,fee=Math.floor(price/10)){
+    const amount=price?gold(price-fee):'—';
+    return '<div class="market-payout"><span>販売手数料（10%）<b>'+(price?gold(fee):'—')+'</b></span>'+
+      '<strong>受取額<b>'+amount+'</b></strong></div>';
+  }
   const button=(op,text,key='',cls='')=>'<button type="button" class="btn '+cls+'" data-market="'+op+'" data-key="'+key+'">'+text+'</button>';
   const art=(tier,open=false)=>'<svg class="box-art" aria-hidden="true" viewBox="'+tier*512+' '+(open?490:0)+' 512 480">'+
     '<image href="art/chests.webp" width="1536" height="1024" preserveAspectRatio="none"/></svg>';
   const isRelic=key=>Relics.marketId(key)!==null;
   const valid=item=>item&&(Treasure.validKey(item.key)||isRelic(item.key))&&Number.isInteger(item.price)&&item.price>0&&item.price<=999999999&&
+    (item.fee===undefined||Number.isInteger(item.fee)&&item.fee>=0&&item.fee<=item.price)&&
     typeof item.ref==='string'&&/^[a-f0-9-]{36}$/.test(item.ref);
   const body=()=>$('friendBody');
   let tab,page,remote,action,busy=false,sellKey,kind;
@@ -81,14 +89,20 @@ const Market=(()=>{
   function online(){
     const sales=tab==='sales',list=sales?remote.listings||[]:remote.market.items;
     const rows=list.filter(valid).map(i=>'<section class="box-row">'+summary(i.key,caption(i.key,sales))+
+      (sales?(i.fee===undefined?'<p class="friend-hint">手数料改定前の出品です。売上を全額受け取れます。</p>':payout(i.price,i.fee)):'')+
       '<div class="box-price"><strong>'+gold(i.price)+'</strong>'+button(sales?'take':'buy',sales?'出品取消':'購入へ',i.ref,sales?'ghost':'primary')+'</div></section>');
     let html='<div class="box-price"><b>'+(sales?'出品中 '+rows.length+' / 20':'販売中の'+(kind==='relic'?'秘宝':'宝箱'))+'</b>'+button('refresh','更新','','ghost')+'</div>'+
       (rows.join('')||'<p class="friend-hint">'+(sales?'保管庫から宝箱や重複した秘宝を出品できます。':'このページに出品はありません。')+'</p>');
     if(!sales){
       html+='<div class="friend-choices">'+(page?button('prev','前の20件'):'')+(remote.market.more?button('next','次の20件'):'')+'</div>';
     }else{
-      const log=(remote.sales||[]).filter(valid).map(i=>'<div class="box-log">'+summary(i.key,
-        (i.kind==='sell'?'売却　+':'購入　−')+gold(i.price))+'<small>'+new Date(i.time).toLocaleDateString('ja-JP')+'</small></div>').join('');
+      const log=(remote.sales||[]).filter(valid).map(i=>{
+        const amount=i.kind==='sell'?'売却　+'+gold(i.price-(i.fee??0)):'購入　−'+gold(i.price);
+        const detail=i.kind==='sell'&&i.fee!==undefined?
+          '<div class="market-fees"><span>販売価格 '+gold(i.price)+'</span><span>手数料 '+gold(i.fee)+'</span></div>':'';
+        return '<section class="market-history"><div class="box-log">'+summary(i.key,amount)+
+          '<small>'+new Date(i.time).toLocaleDateString('ja-JP')+'</small></div>'+detail+'</section>';
+      }).join('');
       html+='<h3>売買履歴 <span>最新50件</span></h3>'+(log||'<p class="friend-hint">まだ取引はありません。</p>');
     }
     render(html,!sales);
@@ -100,11 +114,21 @@ const Market=(()=>{
       '<p class="friend-hint">名前とIDはフレンド申請時に表示されます。本名は避けてください。所持金・秘宝の個数・取引する宝箱の在庫・フレンド・取引履歴をサーバーに保存します。このブラウザのセーブを削除すると登録を復元できません。</p>'+
       button('join','登録して始める','','wide primary')+button('vault','保管庫に戻る','','wide ghost'));
   }
-  function priceForm(){
+  function priceForm(initial=''){
     render(summary(sellKey,isRelic(sellKey)?'出品数 1個':'未開封 ・ 1個')+benefits(sellKey)+'<label for="boxPrice">販売価格（G）</label>'+
       '<input id="boxPrice" type="text" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="1〜999,999,999">'+
-      '<p class="friend-hint">全プレイヤーに匿名で公開されます。出品は宝箱・秘宝を合わせて20件まで。売れる前なら取り消せます。</p>'+
-      button('quote','出品内容を確認','','wide primary')+button('vault','戻る','','wide ghost'));
+      '<div id="marketQuote" role="status"></div>'+
+      '<p class="friend-hint">販売手数料は1 G未満切り捨てです。出品・取消は無料です。</p>'+
+      '<p class="friend-hint">匿名で全プレイヤーに公開されます。出品は宝箱・秘宝を合わせて20件までです。</p>'+
+      '<div class="friend-choices market-actions">'+button('vault','戻る','','ghost')+button('quote','出品内容を確認','','primary')+'</div>');
+    const input=$('boxPrice');
+    input.value=initial;
+    const preview=()=>{
+      const value=input.value.trim();
+      $('marketQuote').innerHTML=payout(priceOK(value)?Number(value):0);
+    };
+    input.oninput=()=>{status();preview();};
+    preview();
   }
   function review(m){
     action=m;
@@ -112,12 +136,13 @@ const Market=(()=>{
     const buying=op.startsWith('buy');
     const [title,info,label]=({
       open:['保管庫で開封','開封後は出品できません。','1個開封する'],
-      list:['出品の確認','1個を市場に預けます。手数料はかかりません。','この価格で出品'],
+      list:['出品の確認','売れた時に売上から手数料を差し引きます。','この価格で出品'],
       take:['出品の取り消し','出品中の1個を手元に戻します。','取り消して受け取る'],
       buy:['購入の確認',(isRelic(key)?'秘宝を1個受け取ります。':'未開封のまま保管庫に入ります。')+'購入後の取り消しはできません。','購入を確定']
     })[op.replace(/(Box|Relic)$/,'')];
     const short=buying&&SAVE.gold<price;
-    render('<section class="box-review"><h3>'+title+'</h3>'+summary(key,price?gold(price):'未開封 ・ 1個')+benefits(key,buying)+
+    render('<section class="box-review"><h3>'+title+'</h3>'+summary(key,price?gold(price):'未開封 ・ 1個')+
+      (op.startsWith('list')?payout(price):benefits(key,buying))+
       (buying?'<p class="trade-total">'+(short?'あと '+gold(price-SAVE.gold)+' 必要です':'購入後の所持金　'+gold(SAVE.gold-price))+'</p>':'')+
       '<p class="friend-hint">'+info+'</p><div class="friend-choices">'+button('back','戻る','','ghost')+
       (short?'':button('yes',label,'','primary'))+'</div></section>');
@@ -198,7 +223,7 @@ const Market=(()=>{
     if(op==='open')return review({op,key});
     if(op==='quote'){
       const price=$('boxPrice').value.trim();
-      if(!/^[1-9]\d{0,8}$/.test(price))return status('販売価格は1〜999,999,999 Gの整数で入力してください。');
+      if(!priceOK(price))return status('販売価格は1〜999,999,999 Gの整数で入力してください。');
       return review({op:isRelic(sellKey)?'listRelic':'listBox',key:sellKey,price:Number(price)});
     }
     if(op==='buy'||op==='take'){
@@ -206,7 +231,7 @@ const Market=(()=>{
       return review({op:op+(isRelic(i.key)?'Relic':'Box'),ref:i.ref,price:i.price,key:i.key});
     }
     if(op==='back'){
-      if(action?.op.startsWith('list')){priceForm();$('boxPrice').value=action.price;action=null;return;}
+      if(action?.op.startsWith('list')){priceForm(action.price);action=null;return;}
       action=null;return tab==='vault'?vault():online();
     }
     if(op==='yes'&&action)return action.op==='open'?openOne(action.key):connect(action);
