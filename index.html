@@ -589,8 +589,8 @@
   const label = start.querySelector('span');
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
-    ['js/abyss.js?v=abyss1', () => typeof Abyss !== 'undefined'],
-    ['js/descent.js?v=abyss1', () => typeof Journey !== 'undefined'],
+    ['js/abyss.js?v=clue1', () => typeof Abyss !== 'undefined'],
+    ['js/descent.js?v=clue1', () => typeof Journey !== 'undefined'],
     ['js/core.js?v=abyss1', () => typeof update === 'function'],
     ['js/treasure.js?v=abyss1', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=abyss1', () => typeof TreasureView !== 'undefined'],
@@ -616,15 +616,15 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@6bf993cb3c71a9d18aa9fc15628cc4f418f47788/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@d742cad008b1f2ec477deeb8f9613418ad039906/';
   const integrity = {
     'js/market.js?v=commission1': 'sha256-UiU583nwYj7Zdumw+UmGBf5jAHSYtUyU0vm9aiKBMV0=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=relicmarket1': 'sha256-uViYne4w5VyPZnNV8WXGvkURR8iWje0X8eQp/7/ocXY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
-    'js/abyss.js?v=abyss1': 'sha256-5BGjJRhrm259fm3L4v8WYZ2bAjvAHZr2fZIyqRndS8U=',
-    'js/descent.js?v=abyss1': 'sha256-X/bX6jAqh+FJLA4DmWYfO1/V8/nD1yrQQPzkh1H5Akk=',
+    'js/abyss.js?v=clue1': 'sha256-Sp3H8NA/W4sQlLG7RUdMK0rD3kqIIFSDOahRARtZgPk=',
+    'js/descent.js?v=clue1': 'sha256-iUkbpTwvQPOciWVbY20819xTZ6Pcf33dbJECUFjYEkU=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
     'style.css?v=abyss1': 'sha256-jUIWkh88g+PPp8//+uTVq9jozCNzF0MsAwbjjYcMp5w=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
