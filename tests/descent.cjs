@@ -159,6 +159,19 @@ console.log('28 bosses, distinct normal and rage themes OK');
 assert.equal(BOSSES.length,28);assert.equal(THEMES.length,20);
 const sum=Object.values(Training.budget()).reduce((a,b)=>a+b,0);
 console.log('budget',Training.budget(),sum);
+function confirmLoot(){
+  const b=S.chest;
+  assert(!Treasure.advance(b));
+  const before=[S.floor,S.t,S.floorT,P.hp,P.skillT,P.bag.length,SAVE.gold,S.gain];
+  for(let page=0;page<(b.relic?2:1);page++){
+    update(600);checkFloor(600);useSkill();
+    assert.deepEqual([S.floor,S.t,S.floorT,P.hp,P.skillT,P.bag.length,SAVE.gold,S.gain],before);
+    assert.equal(!!b.revealing,page===1);
+    S.mode='paused';assert(!Treasure.advance(b));S.mode='play';
+    assert(!Treasure.advance({...b}));assert(Treasure.advance(b));assert(!Treasure.advance(b));
+  }
+  assert(b.done);
+}
 function step(){
   if(S.isBoss){
     S.floorKills=S.quota;checkFloor(.01);
@@ -168,6 +181,7 @@ function step(){
     checkFloor(120);
     assert.equal(S.mode,'play');assert.equal(S.chest.opened,false);
     assert(Treasure.open(S.chest));
+    confirmLoot();
   }else{
     S.seals=S.hunted=S.floorKills=S.quota;S.floorT=S.quota;checkFloor(.01);
   }
@@ -314,6 +328,7 @@ function checkTreasure() {
     assert(S.gift && S.gift.until===110 && S.lastChest===first);
     const after=stats();
     assert(!Treasure.open(first));assert.deepEqual(stats(),after);
+    confirmLoot();
     checkFloor(5);
     assert(!S.chest && S.gift && S.floor===106);
     S.viewW=500;S.viewH=950;
@@ -348,10 +363,11 @@ function checkTreasure() {
   Relics.roll=real;
   assert(!at(.002981,()=>Relics.roll(100,true)));
   assert(at(.003,()=>Relics.roll(105,true)));
+  confirmLoot();
   checkFloor(5);assert.equal(S.mode,'gate');
   const before=SAVE.gold, extra=Training.salePrice({fl:100,rar:3});
   $('gateReturn').onclick();$('gateReturn').onclick();assert.equal(SAVE.gold,before+extra);
-  ready(100);kill(S.boss,'slash');Treasure.open(S.chest);checkFloor(5);
+  ready(100);kill(S.boss,'slash');Treasure.open(S.chest);confirmLoot();checkFloor(5);
   const proceed=SAVE.gold;$('gateNext').onclick();assert.equal(SAVE.gold,proceed);
   assert.equal(S.gift.until,105);
   newRun('warrior');assert(!S.chest && !S.gift && !S.lastChest);
@@ -451,6 +467,7 @@ function checkAbyss(){
     assert(!S.clue);assert.equal(SAVE.abyss.secured,j+1);
     checkFloor(5);assert.equal(S.mode,'play');
     assert(j%2?Treasure.open(S.chest):Treasure.pack(S.chest));
+    if(j%2)confirmLoot();
     checkFloor(5);assert.equal(S.mode,'gate');
     assert.equal($('gateTitle').textContent,'手がかりを確保');
     $('gateNext').onclick();assert.equal(S.floor,target+1);
@@ -475,7 +492,7 @@ function checkAbyss(){
       Descent.tick(5.1);assert.equal(S.hz.length,[3,5,7][gate]);
       if(f%5===0){
         spawnBoss();assert.equal(S.boss.id,S.phase.z.boss);
-        kill(S.boss,'pierce');Treasure.open(S.chest);
+        kill(S.boss,'pierce');Treasure.open(S.chest);confirmLoot();
       } else clearWave();
       checkFloor(5);
     }
@@ -566,6 +583,7 @@ for(const {id} of CLASSES){
     if(i%6===0)useSkill();
     update(1/30);
     if(S.chest?.opened===false)Treasure.open(S.chest);
+    if(Treasure.ready(S.chest))Treasure.advance(S.chest);
     if(S.mode!=='play')break;
     while(S.pending>0){
       S.pending--;const lv=P.lv-S.pending;

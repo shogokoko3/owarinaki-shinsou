@@ -2159,7 +2159,11 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #mapAbyss { margin-top:6px;color:#ffe0a0; }
 #clueHUD { display:flex;align-items:center;gap:6px;width:max-content;margin-top:5px;border-radius:7px;border:1px solid #e38459a1;padding:2px 8px;background:#24111aec;color:#ffe8c5;font:700 12px var(--sans); }
 #clueHUD b { color:#ff9677; }
-.clue-gem { width:38px;height:38px;filter:drop-shadow(0 0 6px currentColor); }
+.clue-gem {
+  display:inline-block;width:44px;height:44px;aspect-ratio:1;
+  background:var(--clue-atlas,none) no-repeat 0 center/300% 100%;
+  filter:drop-shadow(0 2px 2px #090412) drop-shadow(0 0 4px color-mix(in srgb,currentColor 45%,transparent));
+}
 #clueHUD .clue-gem { width:22px;height:22px; }
 #clueDialog {
   width:min(388px,calc(var(--game-width) - 32px));padding:clamp(14px,2.6dvh,24px) 16px 16px;
@@ -2196,7 +2200,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
     50% 87%,53% 93%,50% 100%,47% 93%,50% 87%,50% 50%,
     13% 50%,7% 53%,0 50%,7% 47%,13% 50%);
 }
-#clueJewel .clue-gem { width:65%;height:auto; }
+#clueJewel .clue-gem { width:82%;height:auto; }
 #clueDialog h2 { font-size:clamp(23px,3.8dvh,30px);letter-spacing:.08em; }
 #clueUse { margin:6px auto 12px;color:#f1ddd6;line-height:1.65;font-size:clamp(13px,4vw,14px);text-wrap:balance; }
 #clueUse span { white-space:nowrap; }
@@ -2223,7 +2227,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #abyssDoors.sealed #doorVista::before { filter:hue-rotate(var(--tint)) saturate(.72) brightness(.58); }
 #doorVista::after { background:linear-gradient(0deg,#081321 0%,#0a1929ad 27%,#05152211 80%); }
 #doorVista h3 { color:#ffe6b6;font:800 26px var(--mincho);letter-spacing:.12em; }
-#doorVista .clue-gem { width:clamp(58px,10dvh,85px);height:auto;position:absolute;top:36%;transform:translateY(-50%);filter:drop-shadow(0 2px 3px #000) drop-shadow(0 0 9px currentColor); }
+#doorVista .clue-gem { width:clamp(58px,11dvh,98px);height:auto;position:absolute;top:35%;transform:translateY(-50%);filter:drop-shadow(0 3px 4px #000) drop-shadow(0 0 8px #ffe4b14a); }
 @media(prefers-reduced-motion:no-preference){
   #doorVista .clue-gem { animation:clue-rise .65s ease-out,clue-float 3.5s ease-in-out infinite; }
   @keyframes clue-rise { from {scale:.48;opacity:.15} }
@@ -2278,6 +2282,17 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   background:#0b1929ee; color:#ffe7ac; box-shadow:0 0 16px #0009; letter-spacing:.08em;
 }
 #chestLatch:focus-visible + span { outline:2px solid white; outline-offset:3px; }
+#chestContinue {
+  position:absolute;inset:max(86px,calc(var(--play-top,12px) + 66px)) 0 0;width:100%;
+  padding:0;background:transparent;border:0;pointer-events:auto;touch-action:manipulation;
+  display:flex;justify-content:center;align-items:flex-end;
+}
+#chestContinue span {
+  margin-bottom:max(calc(var(--sb) + 8px),calc(50dvh - 311px * var(--zoom)));
+  padding:9px 24px;border:1px solid #e5bc79;border-radius:24px;
+  color:#ffe6ad;background:#0c1a2af5;font:700 15px/1.4 var(--sans);letter-spacing:.06em;
+  box-shadow:0 3px 10px #030610a6;
+}
 #boxGrade,#boxChoice {
   position:absolute; left:50%; top:50%; width:320px; margin-left:-160px;
   transform:scale(var(--zoom)); transform-origin:50% 0; text-shadow:0 2px 5px #000;

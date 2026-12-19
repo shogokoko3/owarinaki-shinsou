@@ -408,6 +408,9 @@ function updateAllyHUD() {
 }
 function updateHUD() {
   updateAllyHUD();
+  if(S.floor>=Descent.end&&!hudCache.clueAtlas){
+    Abyss.prepare();hudCache.clueAtlas=true;
+  }
   if(hudCache.clue!==(S.clue||null)){
     hudCache.clue=S.clue||null;
     Abyss.hud();
@@ -429,8 +432,8 @@ function updateHUD() {
   }
   if (b) {
     setTxt('bossName', b.def.name); setW('bossFill', b.hp / b.maxHp);
-  } else if (S.chest?.opened===false) {
-    setTxt('progTxt', '宝箱を選択'); setW('progFill', 1);
+  } else if (chestWaiting()) {
+    setTxt('progTxt', S.chest.opened?'報酬を確認':'宝箱を選択'); setW('progFill', 1);
   } else if (S.breakT > 0) {
     setTxt('progTxt', `次まで ${Math.ceil(S.breakT)}秒`); setW('progFill', 1 - S.breakT / S.breakMax);
   } else {
@@ -749,7 +752,7 @@ addEventListener('keydown', e => {
   }
   if (S.mode === 'levelup') { if (!e.repeat && /^[1-4]$/.test(k)) choose(+k - 1); return; }
   if (S.mode === 'evolve') { if (k === 'Enter' || k === ' ') { e.preventDefault(); closeEvolve(); } return; }
-  if (S.mode==='play' && S.chest?.opened===false && (k==='Tab' || (k===' ' && e.target.closest?.('#treasure')))) return;
+  if (S.mode==='play' && chestWaiting() && (k==='Tab' || (k===' ' && e.target.closest?.('#treasure')))) return;
   if (S.mode === 'play' && (k === ' ' || e.code === 'KeyK' || e.code === 'KeyJ')) { e.preventDefault(); activateSkill(); return; }
   if (k === 'Escape' || e.code === 'KeyP') {
     if (S.mode === 'play') openPause(); else if (S.mode === 'paused') resume(); else if (S.mode === 'bag') closeBag();
@@ -765,7 +768,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => KEYS.delete(e.code));
 addEventListener('blur', () => { KEYS.clear(); JOY.on = false; if (S && S.mode === 'play') openPause(); });
 cv.addEventListener('pointerdown', e => {
-  if ($('turnPhone').open || !S || S.mode !== 'play' || S.chest?.opened===false || JOY.on) return;
+  if ($('turnPhone').open || !S || S.mode !== 'play' || chestWaiting() || JOY.on) return;
   JOY.on = true; JOY.id = e.pointerId; JOY.ox = JOY.x = e.clientX - canvasLeft; JOY.oy = JOY.y = e.clientY;
   try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 無視 */ }
 });

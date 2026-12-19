@@ -61,6 +61,7 @@ const root=path.resolve(__dirname,'..');
         window.sfx=name=>{if (name==='treasure'||name==='unseal') cues.push(name);};
         beginWave(5);spawnBoss();kill(S.boss,'slash');S.pending=0;
         S.chest.tier=0;
+        Relics.roll=()=>undefined;
         window.timeAtKill=S.t;
         update(600);
       });
@@ -80,11 +81,17 @@ const root=path.resolve(__dirname,'..');
         $('chestLatch').click();TreasureView.frame();
         return [S.chest.opened,S.chest.loot.length,cues,pulses];
       }),[true,2,['treasure'],[]]);
+      await page.waitForSelector('#chestContinue:visible');
+      assert.deepEqual(await page.evaluate(()=>{
+        update(600);TreasureView.frame();
+        return [S.floor,S.t===timeAtKill,S.chest.loot.length,cues];
+      }),[5,true,2,['treasure']]);
+      await tap('#btnPause');await tap('#btnResume');await tap('#chestContinue');
       await page.waitForFunction(()=>S.floor===6);
       await page.evaluate(()=>{
         window.update=()=>{};
         cues.length=0;
-        window.step=t=>{S.breakT=S.breakMax-t;TreasureView.frame();};
+        window.step=t=>{S.chest.wait=t;TreasureView.frame();};
         window.chest=(tier,id)=>{
           beginWave(5);spawnBoss();kill(S.boss,'slash');S.pending=0;
           S.chest.tier=tier;
@@ -97,7 +104,7 @@ const root=path.resolve(__dirname,'..');
         };
       });
       if (mode==='auto') {
-        assert.deepEqual(await page.evaluate(()=>{chest(2,0);step(3);return pulses;}),[]);
+        assert.deepEqual(await page.evaluate(()=>{chest(2,0);step(3);$('chestContinue').click();step(3);return pulses;}),[]);
         await tap('#btnPause');await tap('#pauseSettings');await tap('#chestHaptics');await tap('#closeSettings');
         assert.deepEqual(await page.evaluate(()=>{
           resume();step(3.1);
@@ -110,7 +117,7 @@ const root=path.resolve(__dirname,'..');
         assert.deepEqual(await page.evaluate(()=>{
           pulses.length=0;
           for (const id of [0,Relics.normalTotal]) {
-            chest(0,id);step(1);step(2.75);step(2.77);step(3);
+            chest(0,id);step(1);step(60);$('chestContinue').click();step(2.75);step(2.77);step(3);
           }
           window.blocked=true;chest(1);step(1.5);
           return pulses;

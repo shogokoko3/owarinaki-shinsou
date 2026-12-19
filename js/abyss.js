@@ -101,13 +101,15 @@ const Abyss=(()=>{
     }
     S.fieldT=(S.boss?13:10)-Math.min(3,(depth-1)*.35);
   }
+  // W100に到達するか、門を手動で開いたときにだけ3種をまとめて読み込む。
+  let atlas;
+  function prepare(){
+    if(atlas)return;
+    atlas=Art.image('abyss-clues','png');
+    atlas.onload=()=>document.documentElement.style.setProperty('--clue-atlas','url("'+atlas.src+'")');
+  }
   function icon(i){
-    const shape=[
-      '<path d="M32 5C27 19 12 29 12 40a20 20 0 0 0 40 0C52 29 37 19 32 5Z"/><path d="M32 17 19 39l13 15 13-15Z M19 39h26L32 27v27"/>',
-      '<path d="M11 53Q14 13 56 5L51 24l-10 4 8 1-9 11-11 2 5 3Z"/><path d="M6 60 48 15M23 42l3-18M34 30l2-14"/>',
-      '<path d="m6 19 16 11 10-22 10 22 6-4-3 11 9-3-4 16Q32 57 14 50Z"/><path d="M12 43Q31 49 51 43M32 23l8 12-8 11-8-11Z"/><path d="m53 11 5 5-6 5-3-4Z"/>'
-    ];
-    return '<svg class="clue-gem" viewBox="0 0 64 64" aria-hidden="true" style="color:'+gates[i].color+'"><g fill="currentColor" fill-opacity=".42" stroke="#ffdf9d" stroke-linejoin="round" stroke-width="2">'+shape[i]+'</g><path fill="white" d="m21 29 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg>';
+    return '<span class="clue-gem" aria-hidden="true" style="background-position:'+i*50+'% center;color:'+gates[i].color+'"></span>';
   }
   function explain(){
     const dialog=$('clueDialog');
@@ -173,6 +175,7 @@ const Abyss=(()=>{
   }
   const boost=d=>Math.min(100,(d-1)*5);
   function open(){
+    prepare();
     const i=gates.findIndex((_,j)=>stock(j)>0);
     draw(i>=0?i:S.realm?.gate??0);
     $('abyssDoors').showModal();
@@ -214,6 +217,6 @@ const Abyss=(()=>{
       initDemo();renderSelect();showScreen('select');Journey.chooseRealm(r);
     };
   }
-  return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,explain,
+  return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,explain,prepare,
     key:i=>gates[i].key};
 })();

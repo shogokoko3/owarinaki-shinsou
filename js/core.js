@@ -244,8 +244,9 @@ function makeDecor() {
   for (let i = 0; i < 5; i++) d.push({ k: 'rune', x: rand(250, ROOM - 250), y: rand(250, ROOM - 250), a: Math.random() * TAU });
   return d;
 }
+const chestWaiting=()=>S.chest&&!S.chest.done;
 function checkFloor(dt) {
-  if (S.chest?.opened===false) return;
+  if (chestWaiting()) return;
   if (S.breakT > 0) {
     if ((S.breakT -= dt) <= 0) {
       if (S.isBoss && Journey.finishArea()) return;
@@ -1057,7 +1058,7 @@ function dashSkill(dist, dmg, ty, dur, width = 34, grace = 0.3) {
 }
 function skillCd() { return P.cls.skill.cd * (1 - P.st.cdr); }
 function useSkill() {
-  if (!S || S.mode !== 'play' || S.chest?.opened===false || P.skillT > 0 || P.dash) return;
+  if (!S || S.mode !== 'play' || chestWaiting() || P.skillT > 0 || P.dash) return;
   const sx = P.x, sy = P.y;
   if (SKILLS[P.cls.skill.id]() === false) return;
   P.skillT = skillCd();
@@ -1428,8 +1429,8 @@ function updateFx(dt) {
 
 // ---------- 1フレームの更新 ----------
 function update(dt) {
-  if (S.chest?.opened===false) {
-    // 未開封の間は演出だけを進め、生存時間・自然回復・スキルの再使用時間を止める。
+  if (chestWaiting()) {
+    // 開封待ち・結果の確認中は演出だけを進める。
     S.chest.wait+=dt;
     updateFx(dt);
     return;

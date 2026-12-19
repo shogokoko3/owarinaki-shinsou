@@ -1,5 +1,5 @@
 'use strict';
-// 休憩時間を時計にして、途中で装備・停止画面を開いても同じ瞬間から再開する。
+// 開封演出の時間だけを進め、装備・停止画面を開いたら同じ瞬間から再開する。
 const TreasureView = (() => {
   const layer=document.getElementById('treasure'), canvas=layer.querySelector('canvas');
   const ctx=canvas.getContext('2d'), stage=layer.querySelector('.chest-stage');
@@ -11,7 +11,7 @@ const TreasureView = (() => {
   const colors=['#5af4e1','#6dbeff','#cd81ff'];
   const ease=x=>1-(1-clamp(x,0,1))**3;
   const fade=x=>clamp(x,0,1);
-  const reveal=2.76;
+  const reveal=Treasure.revealAt, next=layer.querySelector('#chestContinue');
   let current, heading, details, tiles, seal, cue;
   const tap=layer.querySelector('#chestTap'), latch=layer.querySelector('#chestLatch');
   const choice=layer.querySelector('#boxChoice'), grade=layer.querySelector('#boxGrade');
@@ -65,6 +65,11 @@ const TreasureView = (() => {
     latch.onclick=()=>{
       if (tap.hidden || layer.hidden || document.hidden) return;
       if (Treasure.open(current)) tap.hidden=choice.hidden=grade.hidden=true;
+    };
+    next.onclick=()=>{
+      if(next.hidden||layer.hidden||document.hidden||!Treasure.advance(current))return;
+      next.hidden=true;
+      if(current.done)layer.hidden=true;
     };
     $('packChest').onclick=()=>{
       if(choice.hidden||layer.hidden||document.hidden||S.mode!=='play')return;
@@ -221,7 +226,7 @@ const TreasureView = (() => {
   }
   function jewel(b,t,dt,secret) {
     const idle=still.matches, opened=dt>=0, arrival=idle?1:ease((t-.04)/.57);
-    const closing=!!b.relic && t>2.43;
+    const closing=b.revealing && t>reveal-.33;
     const jitter=idle?0:closing?3:!opened && dt>-.36?1.35+b.tier:0;
     const width=(143+17*b.tier)*(.26+.74*arrival)*(idle?1:1+.15*Math.sin(dt*17)*Math.exp(-Math.abs(dt)*6));
     const left=clamp((b.x-S.cam.x)/S.viewW,-.39,.39), top=clamp((b.y-S.cam.y)/S.viewH,-.39,.39);
@@ -250,7 +255,7 @@ const TreasureView = (() => {
   }
   function frame() {
     const b=S.chest;
-    if (!b || S.mode!=='play' || S.breakT<=.15) {
+    if (!b || b.done || S.mode!=='play' || S.breakT<=.15) {
       if (!layer.hidden) { layer.hidden=true; stopHaptics(); }
       if (!b) current=null;
       return;
@@ -271,11 +276,12 @@ const TreasureView = (() => {
     }
     if (b.opened && stage.hidden) setup(b);
     layer.hidden=false;
-    const t=b.opened?S.breakMax-S.breakT:b.wait;
+    const t=b.wait;
     const dt=b.opened?Math.max(0,t-b.openAt):-.4;
-    const secret=b.opened && b.relic && t>=reveal, mystic=secret && b.relic.id>=Relics.normalTotal;
+    const secret=b.revealing && t>=reveal, mystic=secret && b.relic.id>=Relics.normalTotal;
     const age=secret?t-reveal:dt, tier=mystic?2:secret?1:b.tier;
     tap.hidden=choice.hidden=grade.hidden=b.opened || t<.34;
+    next.hidden=!Treasure.ready(b);
     if (cue===0 && t>=.34) {sfx('lock',b.tier);cue=1;}
     if (cue===1 && b.opened) {
       sfx('treasure',b.tier);
@@ -287,7 +293,7 @@ const TreasureView = (() => {
       pulse(mystic?[65,65,125]:[85]);
       cue=3;
     }
-    const w=layer.clientWidth, h=layer.clientHeight, zoom=Math.min(w/380,h/612,1.36);
+    const w=layer.clientWidth, h=layer.clientHeight, zoom=Math.min(w/380,h/670,1.36);
     const ratio=Math.min(2,window.devicePixelRatio||1);
     if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
       canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
@@ -302,7 +308,7 @@ const TreasureView = (() => {
     jewel(b,t,age,secret);
     motes(tier,t,age,colors[tier],secret);
     if (!b.opened) return;
-    const show=ease((dt+.04)*3.7), hide=b.relic?fade((2.65-t)*5):1;
+    const show=ease((dt+.04)*3.7), hide=b.revealing?fade((reveal-.11-t)*5):1;
     heading.style.opacity=show*hide;
     heading.style.transform='scale('+(idle?1:1.36-.36*show)+')';
     details.style.opacity=show*hide;

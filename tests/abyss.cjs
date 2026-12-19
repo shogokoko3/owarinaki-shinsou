@@ -61,12 +61,30 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       await tap('#btnDungeon');await tap('#openMap');await tap('#mapAbyss');
       assert(await page.isHidden('#doorEntry'));assert(await page.isHidden('#doorUnlock'));
       assert.match(await page.textContent('#doorRule'),/闇の術師・ゴーレム・悪魔.*精鋭.*1%/);
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('#doorVista .clue-gem')).backgroundImage.includes('abyss-clues.png'));
+      assert.equal(await page.locator('#doorList .clue-gem').count(),3);
       await tap('#closeDoors');await tap('#closeMap');await tap('#btnGo');
       await page.evaluate(()=>{
         P.need=1e9;P.inv=1e5;
-        beginWave(100);spawnBoss();kill(S.boss,'slash');S.pending=0;
+        beginWave(100);spawnBoss();kill(S.boss,'slash');S.chest.tier=2;S.pending=0;
       });
-      await tap('#packChest');
+      // テスト用の確定ドロップで装備・秘宝の2ページが、それぞれ確認を待つことを検証。
+      await page.evaluate(()=>{
+        const roll=Relics.roll;
+        Relics.roll=()=>{Relics.roll=roll;return {id:Relics.normalTotal,first:true,saved:true};};
+      });
+      await tap('#chestLatch');
+      for(const [pageName,selector] of [['equipment','.chest-result'],['relic','.chest-secret']]){
+        await page.waitForSelector('#chestContinue:visible');
+        assert(await page.evaluate(()=>{
+          const before=S.t;
+          update(600);TreasureView.frame();
+          return S.floor===100&&S.t===before&&S.mode==='play'&&!S.chest.done;
+        }));
+        assert(await page.locator(selector).evaluate(el=>!el.hidden&&Number(getComputedStyle(el).opacity)===1));
+        await shot(pageName);
+        await tap('#chestContinue');
+      }
       await page.waitForSelector('#gateDialog[open]');
       assert.doesNotMatch(await page.textContent('#gateDialog'),/手がかり|精鋭|1%/);
       assert.match(await page.textContent('#gateText'),/無限モード/);
@@ -129,11 +147,12 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         await tap('#doorNext');assert.equal(await page.textContent('#doorDepth'),'第2層');
         await shot('deeper');
         await tap('[data-door="1"]');await tap('#doorUnlock');await tap('[data-door="2"]');await tap('#doorUnlock');
+        await page.waitForTimeout(900);await shot('crown');
         await tap('#doorEnter');await tap('#btnGo');
         assert.deepEqual(await page.evaluate(()=>[S.floor,S.realm,S.theme.name]),[1,{gate:2,depth:1},'星屑の回廊']);
       }
       assert.deepEqual(errors,[]);
-      console.log(live?'Public':'Local',width,'OK: W100, W101 clue pause, resume, W105 boss, chest, return, unlock, reload, pending level-up, lost clue, retry');
+      console.log(live?'Public':'Local',width,'OK: W100, loot and relic wait, clue art and pause, W105 boss, chest, return, unlock, reload, level-up, lost clue, retry');
       await ctx.close();
     }
   }finally{await browser.close();}

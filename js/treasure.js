@@ -98,9 +98,9 @@ const Treasure = (() => {
     if (!canChoose(box)) return false;
     box.opened=true;
     const {floor,tier}=box;
-    // 開封後の演出時間は従来と同じ。待ち時間は休憩の残り秒数に影響させない。
+    // 開封演出は戦闘・休憩から独立した時計で進める。
     box.openAt=[.82,1,1.22][tier];
-    S.breakT=S.breakMax-box.openAt;
+    box.wait=box.openAt;
     const sub=floor===5 && P.evo && pick(P.subs.filter(s=>s.lv<SUB_LV_MAX));
     if (sub) addSub(sub.id);
     // 試練の最終戦はその場で冒険が終わるので、次の区域の力は得意武器に置き換える。
@@ -123,6 +123,23 @@ const Treasure = (() => {
     const bonus=sub ? SUBS[sub.id].name+'  Lv.'+(sub.lv-1)+' → '+sub.lv :
       S.gift ? S.gift.name+'　W'+(floor+1)+'〜'+S.gift.until : '得意属性の武器　'+loot.find(r=>r.item.dtype && isAff(r.item.dtype)).item.name;
     S.lastChest=Object.assign(box,{relic,bonus,returnGold});
+    return true;
+  }
+  // 装備と秘宝は別々に確認する。各ページの演出が終わるまでは連打を無視する。
+  const revealAt=2.76;
+  const ready=box=>box&&box.opened&&!box.done&&
+    box.wait>=(box.revealing?revealAt+.4:box.openAt+.42+.075*(box.loot.length-1));
+  function advance(box){
+    if(S.mode!=='play'||S.chest!==box||!ready(box))return false;
+    if(box.relic&&!box.revealing){
+      box.revealing=true;box.wait=revealAt-.36;
+    }else{
+      box.done=true;
+      // 次のウェーブへ直行しても、ボス撃破時に引き寄せた品は取りこぼさない。
+      for(const p of S.pickups)if(p.pull&&!p.dead)collect(p);
+      S.pickups=S.pickups.filter(p=>!p.dead);
+      S.breakT=.14;
+    }
     return true;
   }
   function beam(a,ty,dmg) {
@@ -183,5 +200,5 @@ const Treasure = (() => {
       }
     }
   }
-  return {drop,open,tick,grade,appearance,pack,unpack,entries,adjust,info,validKey,labels};
+  return {drop,open,ready,advance,revealAt,tick,grade,appearance,pack,unpack,entries,adjust,info,validKey,labels};
 })();
