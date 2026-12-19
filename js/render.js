@@ -259,6 +259,7 @@ function drawHazard(h, t) {
   }
 }
 function drawZone(z, t) {
+  if (z.visual && z.visual!==z.ty) return ElementFx.zone({...z,ty:z.visual},t);
   if (ElementFx.has(z.ty)) return ElementFx.zone(z,t);
   const c = DT[z.ty].c;
   if (z.k === 'ring') {
@@ -348,6 +349,7 @@ function drawGuidedArrow(s) {
   g.restore();
 }
 function drawShot(s, t) {
+  if ((s.path || s.k==='feather' || s.k==='splinter') && PathArt.shot(s,t)) return;
   if (s.k === 'guided') return drawGuidedArrow(s);
   if (s.pierce === Infinity) return drawPiercingArrow(s);
   if (s.focus) {
@@ -370,7 +372,7 @@ function drawShot(s, t) {
     return;
   }
   if (s.k !== 'lob' && ElementFx.has(s.ty)) return ElementFx.projectile(s,t);
-  const c = DT[s.ty].c;
+  const c = DT[s.visual || s.ty].c;
   if (s.k === 'arrow') {
     g.strokeStyle = c; g.lineWidth = 2.6; g.lineCap = 'round';
     Art.spark(g,s.x,s.y,4,'#fff5c2');
@@ -869,6 +871,7 @@ function draw() {
   if(S.clue)drawPursuit(t);
   if (P && S.mode !== 'title') drawAuras(t);
   for (const z of S.zones) if (inV(z.x, z.y)) drawZone(z, t);
+  PathArt.ground(t);
   // 味方の範囲演出は危険予告、魔物、プレイヤーを覆わない。
   for (const f of S.fx) {
     if (!groundFx(f)) continue;
@@ -895,6 +898,7 @@ function draw() {
   // 敵（奥から手前へ）
   const vis = S.enemies.filter(e => !e.dead && inV(e.x, e.y)).sort((a, b) => a.y - b.y);
   for (const e of vis) drawEnemy(e, t);
+  if (P) PathArt.marks(t);
 
   if (P && S.mode !== 'title') {
     drawPlayerExtras(t);

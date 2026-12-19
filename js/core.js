@@ -222,6 +222,7 @@ function startFloor() { // 冒険の最初だけ：部屋を作り、真ん中�
   beginWave(1);
 }
 function beginWave(F) {
+  S.path = null;
   S.chest = null;
   if (S.gift && F > S.gift.until) S.gift = null;
   S.floor = F; S.floorT = 0; S.floorKills = 0; S.breakT = 0;
@@ -636,7 +637,7 @@ function updateEnemies(dt) {
       e.x += mx * sp * dt; e.y += my * sp * dt;
       if ((e.shootT -= dt*(S.clue?1.15:1)) <= 0 && dd < R + 80) {
         e.shootT = e.def.ranged.cd * rand(0.8, 1.2);
-        eshoot(e.x, e.y, dx, dy, e.def.ranged.spd, e.dmg * 0.8, '#c08bff');
+        eshoot(e.x, e.y, dx, dy, e.def.ranged.spd, e.dmg * 0.8, '#c08bff').ordinary = true;
       }
     } else if (e.id === 'bat') {
       const w = Math.sin(S.t * 6 + e.ph) * 0.8;
@@ -690,6 +691,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   let d = base * (1 + st.atk + (o.ninjutsu ? 0 : st.dt[dtype]));
   d *= (1+P.up.edge) * (1+Math.max(0,P.lv-90)*.005);
   if (e.boss||e.elite) d *= 1+P.up.hunt;
+  if (e.boss && P.evo) d *= PathAttacks.bossFactor(P.evo.id, P.evoS, e.def.guardian!=null);
   if (aff) d *= st.affMult;
   for (const tr of P.trs) {
     if (tr.k === 'execute' && e.hp < e.maxHp * tr.th) d *= tr.mult;
@@ -903,8 +905,9 @@ function shoot(o) { S.shots.push(Object.assign({ life: 1.2, r: 5, pierce: 0, hit
 function shootThrough(a, storm = false) {
   const speed = 1000;
   shoot({ x:P.x, y:P.y, sx:P.x, sy:P.y, vx:Math.cos(a)*speed, vy:Math.sin(a)*speed,
-    dmg:W().dmg*(storm ? .5 : 1), ty:storm ? 'thunder' : W().dtype, storm,
-    pierce:Infinity, life:640/speed, r:P.evo?.id==='sogeki' ? 11 : 6 });
+    dmg:PathAttacks.power()*(storm ? .5 : 1), ty:storm ? 'thunder' : W().dtype, storm,
+    pierce:Infinity, life:(P.evo?.id==='sogeki' && P.evoS>=3 ? 760 : 640)/speed,
+    r:(P.evo?.id==='sogeki' ? 11 : 6)*PathAttacks.reach() });
 }
 const GUIDED_SPEED = 640;
 function lockArrow(s, target) {
@@ -927,7 +930,7 @@ function steerArrow(s) {
   while (s.trail[0].life-s.life > .2) s.trail.shift();
 }
 function knifeStrike(target, power, offset = 0) {
-  hitEnemy(target, W().dmg * power, W().dtype, { kb: 30 });
+  hitEnemy(target, PathAttacks.power() * power, W().dtype, { kb: 30 });
   S.fx.push({ k: 'stab', x: P.x, y: P.y, x2: target.x + offset, y2: target.y + offset,
     c: DT[W().dtype].c, t: 0, dur: 0.14 });
 }
@@ -936,14 +939,16 @@ function explodeAt(x, y, R, dmg, ty, o = {}) {
   for (const e of S.enemies) {
     if (!e.dead && d2(x, y, e.x, e.y) < (R + e.r) ** 2) hitEnemy(e, dmg, ty, { kb: o.kb, from: { x, y }, dot: o.dot });
   }
+  // 進化弾の見た目を統一し、直撃の計算には装備属性をそのまま使う。
+  const visual=o.visual||ty;
   const dur = o.fx === 'quake' ? .55 : o.fx === 'pillar' ? .64 :
-    BURST_DURATION[ty] || .3;
-  S.fx.push({ k: o.fx || 'boom', x, y, R, ty, c: DT[ty].c, t: 0, dur });
+    BURST_DURATION[visual] || .3;
+  S.fx.push({ k: o.fx || 'boom', x, y, R, ty:visual, c: DT[visual].c, t: 0, dur });
 }
 const ATTACKS = {
   cleave(dt) {
     if ((P.atkT -= dt) > 0) return;
-    const R = 105 * areaM(), t = nearest(P.x, P.y, R + 30);
+    const R = 105 * areaM()*PathAttacks.reach(), t = nearest(P.x, P.y, R + 30);
     if (!t) { P.atkT = 0.08; return; }
     const a = aimAt(t), half = 1.1;
     for (const e of S.enemies) {
@@ -951,9 +956,10 @@ const ATTACKS = {
       const dd = Math.sqrt(d2(P.x, P.y, e.x, e.y));
       if (dd > R + e.r) continue;
       if (dd > 18 && angDiff(Math.atan2(e.y - P.y, e.x - P.x), a) > half + e.r / dd) continue;
-      hitEnemy(e, W().dmg, W().dtype, { kb: 90 });
+      hitEnemy(e, PathAttacks.power(), W().dtype, { kb: 90 });
     }
     S.fx.push({ k: 'arc', x: P.x, y: P.y, a, half, R, c: DT[W().dtype].c, t: 0, dur: 0.22 });
+    if (P.evo) PathAttacks.cleave(a,R,half);
     P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   spirits() {
@@ -963,7 +969,7 @@ const ATTACKS = {
     for (let i = want; i < normal.length; i++) normal[i].dead = true;
   },
   arrow(dt) {
-    const range = 560;
+    const range = 560*PathAttacks.reach();
     // 雷の追撃は速射の回数に含めず、副矢・狙撃矢・連撃を重ねて発生させない。
     if (P.stormDelay > 0 && (P.stormDelay -= dt) <= 0) {
       const next = nearest(P.x, P.y, range);
@@ -983,7 +989,7 @@ const ATTACKS = {
     if (other) {
       const b = Math.atan2(other.y - P.y, other.x - P.x);
       const sub = { k:'guided', x:P.x, y:P.y-4, vx:Math.cos(b)*GUIDED_SPEED, vy:Math.sin(b)*GUIDED_SPEED,
-        dmg:W().dmg*.7, ty:W().dtype, hit:skip, pierce:1, life:1, trail:[],
+        dmg:PathAttacks.power()*.7, ty:W().dtype, hit:skip, pierce:1, life:1, trail:[],
         turn:Math.sin(b-a)<0 ? -1 : 1, chain:P.evo?.id==='hyouka' };
       lockArrow(sub,other);
       shoot(sub);
@@ -1009,21 +1015,24 @@ const ATTACKS = {
     const t = nearest(P.x, P.y, 520);
     if (!t) { P.atkT = 0.08; return; }
     const a = aimAt(t);
-    shoot({ k: 'ball', x: P.x, y: P.y - 6, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, dmg: W().dmg, ty: W().dtype, life: 1.4, r: 8, boom: 58 * areaM() });
+    shoot({ k: 'ball', x: P.x, y: P.y - 6, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430,
+      dmg:PathAttacks.power(), ty:W().dtype, life:1.4, r:8, boom:58*areaM()*PathAttacks.reach(), path:P.evo?.id });
     P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   smash(dt) {
     if ((P.atkT -= dt) > 0) return;
-    const t = nearest(P.x, P.y, 125 * areaM());
+    const t = nearest(P.x, P.y, 125 * areaM()*PathAttacks.reach());
     if (!t) { P.atkT = 0.08; return; }
     const a = aimAt(t);
-    explodeAt(P.x + Math.cos(a) * 42, P.y + Math.sin(a) * 42, 72 * areaM(), W().dmg, W().dtype, { kb: 220, fx: 'slam' });
+    if (P.evo) PathAttacks.hammer(a);
+    else explodeAt(P.x + Math.cos(a) * 42, P.y + Math.sin(a) * 42, 72 * areaM(), W().dmg, W().dtype, { kb: 220, fx: 'slam' });
     S.shake = Math.min(10, S.shake + 2);
     P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   stab(dt) {
     if ((P.atkT -= dt) > 0) return;
-    const R = 92 * areaM(), t = nearest(P.x, P.y, R);
+    const R = 92 * areaM()*PathAttacks.reach();
+    const t = P.evo?.id==='shokei' ? PathAttacks.weakest(R) : nearest(P.x, P.y, R);
     if (!t) { P.atkT = 0.06; return; }
     aimAt(t);
     knifeStrike(t, 1);
@@ -1032,20 +1041,26 @@ const ATTACKS = {
       knifeStrike(second, 1);
       hit.add(second);
       const third = nearest(P.x, P.y, R, hit);
-      if (third) knifeStrike(third, 0.6);
+      if (third) { hit.add(third); knifeStrike(third, 0.6); }
     } else if (!t.dead) {
       knifeStrike(t, 0.6, 4);
     }
+    if (P.evo) PathAttacks.stab(t,hit,R);
     P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   iai(dt) {
     if ((P.atkT -= dt) > 0) return;
-    const L = 240 * areaM(), t = nearest(P.x, P.y, L);
+    const L = 240 * areaM()*PathAttacks.reach(), t = nearest(P.x, P.y, L);
     if (!t) { P.atkT = 0.08; return; }
     const a = aimAt(t), ex = P.x + Math.cos(a) * L, ey = P.y + Math.sin(a) * L, wd = 22 * areaM();
+    const struck=[];
     for (const e of S.enemies) {
-      if (!e.dead && segDist(P.x, P.y, ex, ey, e.x, e.y) < wd + e.r) hitEnemy(e, W().dmg, W().dtype, { kb: 90 });
+      if (!e.dead && segDist(P.x, P.y, ex, ey, e.x, e.y) < wd + e.r) {
+        struck.push(e);
+        hitEnemy(e, PathAttacks.power(), W().dtype, { kb: 90 });
+      }
     }
+    if (P.evo) PathAttacks.iai(a,L,wd,struck);
     S.fx.push({ k: 'iai', x: P.x, y: P.y, x2: ex, y2: ey, w: 9, c: DT[W().dtype].c, t: 0, dur: 0.3 });
     P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
@@ -1054,7 +1069,9 @@ const ATTACKS = {
     const t = nearest(P.x, P.y, 420);
     if (!t) { P.atkT = 0.08; return; }
     aimAt(t);
-    shoot({ k: 'lob', sx: P.x, sy: P.y - 8, gx: t.x, gy: t.y, x: P.x, y: P.y, t: 0, dur: 0.42, h: 0, dmg: W().dmg, ty: W().dtype, boom: 66 * areaM(), pool: true, life: 9 });
+    shoot({ k: 'lob', sx: P.x, sy: P.y - 8, gx: t.x, gy: t.y, x: P.x, y: P.y, t: 0, dur: 0.42, h: 0,
+      dmg:PathAttacks.power(), ty:W().dtype, boom:66*areaM()*PathAttacks.reach(), pool:true, life:9,
+      path:P.evo?.id, visual:P.evo?.dt });
     P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
 };
@@ -1071,7 +1088,7 @@ function updateMinions(dt) {
     const oy = P.y + Math.sin(m.ang + i * TAU / n) * (m.big ? 62 : 42) - 10;
     if (m.st === 'idle' || m.st === 'back') {
       if (m.cd <= 0) {
-        const t = nearest(m.x, m.y, m.st === 'idle' ? (m.big ? 360 : 300) : 220);
+        const t = PathAttacks.spiritTarget(m,m.st === 'idle' ? (m.big ? 360 : 300) : 220);
         if (t) { m.tgt = t; m.st = 'dash';
           if (P.cls.id === 'summoner') {
             if (P.swing <= 0) aimAt(t);
@@ -1088,7 +1105,10 @@ function updateMinions(dt) {
       const dx = t.x - m.x, dy = t.y - m.y, dd = Math.hypot(dx, dy) || 1, sp = (m.big ? 470 : 430) * dt;
       if (dd < t.r + 8 || dd < sp) {
         if (m.big) explodeAt(t.x, t.y, 72 * areaM(), W().dmg * 2.6 * sk(), 'holy', { kb: 140 });
-        else hitEnemy(t, W().dmg, W().dtype, { kb: 70, from: m });
+        else {
+          hitEnemy(t, m.temp ? W().dmg : PathAttacks.power(), W().dtype, { kb:70, from:m });
+          if (!m.temp && P.cls.id==='summoner' && P.evo) PathAttacks.spirit(m,t);
+        }
         m.cd = m.big ? 0.55 : atkCd(); m.st = 'back';
       } else { m.x += dx / dd * sp; m.y += dy / dd * sp; }
     }
@@ -1370,8 +1390,10 @@ function updateShots(dt) {
       s.x = s.sx + (s.gx - s.sx) * f; s.y = s.sy + (s.gy - s.sy) * f; s.h = Math.sin(f * Math.PI) * 60;
       if (f >= 1) {
         s.dead = true;
-        explodeAt(s.gx, s.gy, s.boom, s.dmg, s.ty);
-        if (s.pool) S.zones.push({ k: 'area', x: s.gx, y: s.gy, r: s.boom * 0.8, life: 2.2, tick: 0.45, tt: 0.3, dmg: s.dmg * 0.25, ty: s.ty });
+        explodeAt(s.gx, s.gy, s.boom, s.dmg, s.ty, {visual:s.visual});
+        if (s.path) PathAttacks.flask(s);
+        if (s.pool) S.zones.push({ k:'area', x:s.gx, y:s.gy, r:s.boom*.8, life:2.2, tick:.45, tt:.3,
+          dmg:s.dmg*.25, ty:s.path==='touki' ? 'ice' : s.ty, visual:s.visual, icePool:s.path==='touki' });
       }
       continue;
     }
@@ -1401,8 +1423,14 @@ function updateShots(dt) {
       if (swept ? segDist(x, y, s.x, s.y, e.x, e.y) > e.r + s.r
                   : d2(s.x, s.y, e.x, e.y) > (e.r + s.r) ** 2) continue;
       s.hit.add(e);
-      if (s.boom) { explodeAt(s.x, s.y, s.boom, s.dmg, s.ty); s.dead = true; break; }
+      if (s.boom) {
+        if (s.path) PathAttacks.spell(s,e);
+        else explodeAt(s.x, s.y, s.boom, s.dmg, s.ty);
+        s.dead = true; break;
+      }
       hitEnemy(e, s.dmg, s.ty, { from: { x: s.x - s.vx, y: s.y - s.vy }, through, storm:s.storm });
+      if (s.k==='splinter') PathAttacks.iceBloom(s,e);
+      if (P.evoS>=3 && (s.storm || (s.chain && !s.pierce))) PathAttacks.arrow(s,e);
       if (!through && --s.pierce < 0) { s.dead = true; break; }
       if (guided) {
         // 通常は1体目を貫いた向きに直進。氷華の系統だけ2体目へ向かう。
@@ -1559,6 +1587,7 @@ function update(dt) {
   updateEvo(dt);
   if (S.gift && !S.breakT) Treasure.tick(dt);
   updateMinions(dt);
+  if (P.evo) PathAttacks.tick(dt);
   if (S.allies.length) Allies.update(dt);
   Descent.tick(dt);
   updateSpawns(dt);

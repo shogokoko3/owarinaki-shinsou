@@ -534,6 +534,12 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #testHaptics:disabled,#testTouch:has(:disabled) { opacity:.45; cursor:default; }
 #testTouch:focus-within { outline:2px solid white; }
 #settings #chestHint { margin-top:6px; font-size:13px; line-height:1.6; }
+#autoSkill:disabled { color:#9caeb5; cursor:default; border-color:#374d56; }
+#settings #autoHint { margin:5px 0 0; font-size:13px; line-height:1.6; }
+#skillAuto:not([hidden]) {
+  position:absolute; top:-15px; padding:2px 9px; border:1px solid #a9e8d8;
+  border-radius:12px; background:#133733; color:#bcfff2; font-size:11px; line-height:1.3;
+}
 .home-choice { display:grid; gap:7px; border-top:1px solid #42606a; padding-top:14px; margin-top:9px; color:#ffdfa2; font-weight:700; }
 .home-choice select { min-width:0; width:100%; padding:9px; min-height:44px; background:#0b1824; color:#e5f4ef; border:1px solid #60747c; border-radius:7px; font:16px var(--sans); }
 @media(max-width:350px) {

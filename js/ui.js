@@ -138,7 +138,7 @@ function audioChanged() {
 }
 function syncSoundSettings() {
   $('muteAll').setAttribute('aria-checked',String(AudioMix.muted()));
-  $('pauseSettings').textContent=AudioMix.muted()?'すべて消音中　設定を開く':'音量・振動・ホームBGMの設定';
+  $('pauseSettings').textContent=AudioMix.muted()?'すべて消音中　設定を開く':'音量・振動・スキルの設定';
   for(const key of ['music','sound','voice']){
     $(key+'Volume').value=SAVE.levels[key];
     $(key+'Value').textContent=SAVE.levels[key]+'%';
@@ -329,6 +329,7 @@ function evoCardHtml(c, ev, i) {
       <p class="evname"><b>${evoPathName(ev)}</b>${badge(ev.dt)}${got ? `<em class="evgot">${EVO_ROMAN[got]}まで到達</em>` : ''}</p>
       ${chainHtml(ev, got, 0)}
       <p class="evdesc">${ev.desc}</p>
+      <p class="evdesc"><b>通常攻撃　${PATH_MOVES[ev.id][0]}</b><br>Ⅰ　${PATH_MOVES[ev.id][1]}<br>Ⅲ　${PATH_MOVES[ev.id][2]}</p>
       <p class="evkeys"><span class="tagl">この道につながる</span>${ev.subs.map(subChip).join('')}<span class="evgrp">${g.name}（${g.ups.map(u => UP_NAME[u]).join('・')}）</span></p>
       <ul class="evfx">${ev.gain ? `<li class="gainaff">Ⅰで${dtLabel(ev.dt)}が新たな得意属性に加わる</li>` : ''}
         <li>Ⅰで${evoStText(ev.st)}（Ⅱからは1段階ごとにこの半分ずつ上乗せ）</li>
@@ -796,6 +797,7 @@ function frame(now) {
   if (S && !$('turnPhone').open) {
     if (S.mode === 'play') {
       readInput();
+      AutoSkill.tick();
       update(dt);
       if (S.mode === 'play' && S.pending > 0 && (!S.chest || S.breakT < .15)) openLevelUp();
     } else if (S.mode === 'dead') updateFx(dt);
@@ -823,6 +825,7 @@ function init() {
   initDemo();
   Relics.init();
   TreasureView.initHaptics();
+  AutoSkill.init();
   Market.init();
   if(typeof Friends!=='undefined')Friends.init();
   else $('openFriends').hidden=true;
@@ -839,6 +842,7 @@ function init() {
   $('homeBack').onclick = () => { showScreen('title'); $('btnStart').focus({preventScroll:true}); };
   $('btnDungeon').onclick = () => { renderSelect(); showScreen('select'); };
   $('openSettings').onclick = $('pauseSettings').onclick = () => {
+    AutoSkill.refresh();
     $('settings').showModal();
     $('settings').scrollTop=0;
   };

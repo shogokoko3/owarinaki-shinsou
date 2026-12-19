@@ -3,7 +3,7 @@
 const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
 const assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(__dirname,'../js',f+'.js'),'utf8');
-const source=['data','abyss','descent','core','relics','town','training','allies'].map(read).join('\n');
+const source=['data','abyss','descent','core','pathattacks','relics','town','training','allies'].map(read).join('\n');
 const ui=read('ui');
 const write=ui.slice(ui.indexOf('function writeSave('),ui.indexOf('// ---------- BGM'));
 const test=fs.readFileSync(__filename,'utf8').split('// BODY').pop();

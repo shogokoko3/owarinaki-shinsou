@@ -1,7 +1,7 @@
 'use strict';
 // node tests/descent.cjs [--battle]  ブラウザのセーブを使わず、ゲーム本体と同じ戦闘関数を検証する。
 const fs=require('node:fs'),path=require('node:path');
-const source=['data','abyss','descent','relics','core','treasure','town','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
+const source=['data','abyss','descent','relics','core','pathattacks','treasure','town','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
 const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
 const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function choiceHtml'));
 const test=fs.readFileSync(__filename,'utf8').replaceAll('\r','').split('// BODY\n').pop();
@@ -789,6 +789,42 @@ function checkRangerFocus(){
   console.log('Ranger focus OK: range, power, target, pierce, cleanup and frost rain');
 }
 checkRangerFocus();
+
+function checkPathAttacks(){
+  const oldSeed=seed, dt=1/60;
+  const mob=x=>spawnEnemy('slime',{elite:false,pos:{x:P.x+x,y:P.y}});
+  const setup=(id,i,stage)=>{
+    SAVE=empty();newRun(id);beginWave(95);S.enemies=[];
+    P.evoI=i;P.evo=EVOS[id][i];P.evoS=stage;buildTraits();recalc();
+  };
+  const paths=Object.values(EVOS).flat().map(ev=>ev.id);
+  assert.equal(paths.length,24);
+  assert.deepEqual(Object.keys(PATH_MOVES).sort(),paths.sort());
+  for(const id of Object.keys(EVOS))for(let i=0;i<3;i++)for(let n=1;n<=EVO_MAX;n++){
+    setup(id,i,n);
+    assert.equal(evoStageLines(P.evo,n)[0][0],PATH_MOVES[P.evo.id][0]);
+    const target=mob(58);P.atkT=0;
+    for(let frame=0;frame<110;frame++){
+      S.t+=dt;ATTACKS[P.cls.attack.id](dt);updateMinions(dt);
+      PathAttacks.tick(dt);updateShots(dt);updateZones(dt);
+    }
+    assert(Number.isFinite(target.hp)&&target.hp<target.maxHp,P.evo.id+' '+n);
+    beginWave(96);assert.equal(S.path,null);
+  }
+  setup('paladin',1,5);
+  const shot=(dx,ordinary)=>({x:P.x+dx,y:P.y,ordinary});
+  const back=shot(-30,true),special=shot(30,false);
+  S.eshots=[shot(30,true),back,special];
+  PathAttacks.hammer(0);
+  assert.deepEqual(S.eshots,[back,special]);
+  setup('alchemist',2,5);
+  const close=mob(36),far=mob(440);
+  for(let n=0;n<3;n++)PathAttacks.flask({gx:close.x,gy:close.y,dmg:100,path:'ougon'});
+  assert(close.hp<close.maxHp);assert.equal(far.hp,far.maxHp);
+  seed=oldSeed;
+  console.log('Path attacks OK: 24 paths at all five stages, wave reset, shield and overlapping seals');
+}
+checkPathAttacks();
 // 満杯時に残す品と分解経験値。比較の基準は常に現在装備中の同じ部位。
 function checkBagPriority(){
   for(const market of [0,5]){

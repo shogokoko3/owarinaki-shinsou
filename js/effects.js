@@ -479,7 +479,7 @@ function createElementFx(g) {
     }
     g.restore();
   }
-  return { has, burst, bolt, field, zone, hit, projectile, dash, status };
+  return { has, burst, bolt, field, zone, hit, projectile, dash, status, plume };
 }
 
 const ElementFx = createElementFx(g);
