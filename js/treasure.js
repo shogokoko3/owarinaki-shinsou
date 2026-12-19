@@ -2,6 +2,9 @@
 // ボスの力は1枠。無限で再登場する最初の12体にも力を持たせる。
 const Treasure = (() => {
   const powers = {
+    tidewyrm:  ['海竜の息吹','敵を貫く冷気で減速させる','beam','ice',2.5],
+    pyrebird:  ['不死鳥の羽雨','三方向に炎の羽根を放つ','fan','fire',2.9],
+    starregent:['砕星の剣','周囲を斬撃の輪で薙ぎ払う','ring','slash',2.6],
     warden5:  ['千瞳の光線','最寄りの敵を貫く聖光','beam','holy',3.2],
     warden6:  ['翠毒の牙','命中した敵を2秒間、毒で蝕む','venom','dark'],
     warden7:  ['砂塵の震脚','足元から衝撃波で押し返す','quake','blunt',3.8],

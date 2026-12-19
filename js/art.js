@@ -28,7 +28,7 @@ const Art = (() => {
     return img;
   }
   function sheet(id) {
-    if (!cache.has(id)) cache.set(id, image(id));
+    if (!cache.has(id)) cache.set(id, image(id,id==='guardians'?'png':'webp'));
     const img = cache.get(id);
     return img.complete && img.naturalWidth ? img : null;
   }
@@ -165,7 +165,7 @@ const Art = (() => {
     const quiet=reduced.matches;
     const time=quiet?0:t+(e.ph||0);
     const beat=time*(e.rage?1.35:1);
-    const flying=['bat','ghost','wisp','darkmage','thunderbird','fallen','abysseye','frostwyrm'].includes(id);
+    const flying=d?.guardian!=null||['bat','ghost','wisp','darkmage','thunderbird','fallen','abysseye','frostwyrm'].includes(id);
     const jelly=id==='slime'||id==='slimequeen';
     const heavy=id==='golem'||id==='colossus'||id==='orc';
     const gait= Math.sin(beat*(jelly?6:heavy?5:flying?4:9));
@@ -223,7 +223,10 @@ const Art = (() => {
       id==='darkmage'?tell:id==='ghost'||id==='wisp'?gait>.52:gait>.2);
     let drawn=false;
     const frame=e.shade ? shadeCell : cell;
-    if (boss && attack) drawn=frame(c,'bosses-strike',4,i,42);
+    if (boss && d?.guardian!=null) {
+      drawn=frame(c,'guardians',3,d.guardian+(attack?3:0),attack?43:40);
+      if(!drawn)drawn=frame(c,'bosses',4,bosses.indexOf(['frostwyrm','thunderbird','deathknight'][d.guardian]),40);
+    } else if (boss && attack) drawn=frame(c,'bosses-strike',4,i,42);
     if (!boss && i<8 && second) drawn=frame(c,'motionF',4,i,jelly?35:40);
     if (!drawn) frame(c,boss?'bosses':'foes',4,i,40);
     if (e.flash>0) {

@@ -159,7 +159,7 @@ const badgeName = k => `<span class="dtn" style="--c:${DT[k].c}"><i>${DT[k].k}</
 // 属性ごとの「得意な職業」と「弱点・耐性の敵」
 function renderTypeChart() {
   const foes = (k, key) => Object.values(ENEMIES).filter(e => e[key].includes(k)).map(e => e.name)
-    .concat(BOSSES.filter(b => b[key].includes(k)).map(b => b.name));
+    .concat(BOSSES.filter(b => (b.guardian==null||SAVE.bestiary[b.id]!=null)&&b[key].includes(k)).map(b => b.name));
   $('typeChart').innerHTML = `<h3>属性と相性</h3>
     <p class="small">得意属性で攻撃するとダメージが増え、得意属性でとどめを刺すと経験値が増える。敵の弱点を突くと1.5倍、耐性があると半分。</p>
     <div class="tc">${DT_KEYS.map(k => `<div class="tcr">${badgeName(k)}
@@ -411,9 +411,12 @@ function updateHUD() {
   if(S.floor>=Descent.end&&!hudCache.clueAtlas){
     Abyss.prepare();hudCache.clueAtlas=true;
   }
-  if(hudCache.clue!==(S.clue||null)){
+  // 小さい画面でもボスと攻撃予告を隠さないよう、手がかり欄に回避のヒントを出す。
+  const hint=S.boss?.hintUntil>S.t, rage=!!(S.clue&&S.boss?.rage);
+  if(hudCache.clue!==(S.clue||null)||hudCache.hint!==hint||hudCache.rage!==rage){
     hudCache.clue=S.clue||null;
-    Abyss.hud();
+    hudCache.hint=hint;hudCache.rage=rage;
+    Abyss.hud(hint,rage);
   }
   const hp = P.hp / P.st.maxHp;
   setW('hpFill', hp); setTxt('hpTxt', `${Math.max(0, Math.ceil(P.hp))} / ${P.st.maxHp}`);

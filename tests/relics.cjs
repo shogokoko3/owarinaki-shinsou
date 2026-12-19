@@ -191,7 +191,7 @@ function verify(){
     bgmPlay(id);
     assert.equal(BGM.sg,SONGS[id]);
   }
-  console.log('20 exploration and 28 boss BGM changes without song notifications OK');
+  console.log('20 exploration and 31 boss BGM changes without song notifications OK');
 }
 const body=verify.toString();
 new Function('assert','Math',src+'\n'+body.slice(body.indexOf('{')+1,-1))(assert,Object.create(Math));

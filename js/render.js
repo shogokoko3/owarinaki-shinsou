@@ -67,7 +67,8 @@ function drawEnemy(e, t) {
   }
   if (e.slow > 0 || e.burn > 0) ElementFx.status(e,t);
   const left = P ? P.x < e.x : Math.cos(e.wa || 0) < 0;
-  g.scale(left ? -1 : 1,1);
+  // 守護者の原画だけ左向き。
+  g.scale(left !== (d.guardian!=null) ? -1 : 1,1);
   Art.monster(g,e,t,e.r*(e.boss ? 3.03 : 2.55));
   g.restore();
   if (!e.boss && e.hp < e.maxHp) {
@@ -236,7 +237,8 @@ function drawHazard(h, t) {
   } else {
     g.lineCap = 'butt';
     g.strokeStyle = hexA(h.c, 0.12 + 0.1 * p); g.lineWidth = h.w; line(g, h.x, h.y, h.x2, h.y2);
-    g.strokeStyle = blink ? 'rgba(255,255,255,.85)' : S.clue?'#ffba62cf':hexA('#ff4040', 0.6); g.lineWidth = Math.max(2, h.w * p * 0.7); line(g, h.x, h.y, h.x2, h.y2);
+    g.strokeStyle = blink ? 'rgba(255,255,255,.85)' : h.guardian!=null?h.c:S.clue?'#ffba62cf':hexA('#ff4040', 0.6); g.lineWidth = Math.max(2, h.w * p * 0.7); line(g, h.x, h.y, h.x2, h.y2);
+    if(h.guardian!=null)Art.spark(g,(h.x+h.x2)/2,(h.y+h.y2)/2,6+p*11,'#fff5fc');
   }
 }
 function drawZone(z, t) {
@@ -330,7 +332,9 @@ function impactFx(f,p) {
     g.translate(-p*6,-Math.sin(p*Math.PI)*4);
     g.save();
     g.beginPath();g.rect(-d/2,-d/2,d,d*a);g.clip();
-    Art.cell(g,f.boss?'bosses':'foes',4,f.boss ? BOSSES.findIndex(b=>b.id===(BOSS_BY_ID[f.id]?.skin||f.id)) : Object.keys(ENEMIES).indexOf(f.id),d);
+    const guardian=BOSS_BY_ID[f.id]?.guardian;
+    if(guardian!=null)Art.cell(g,'guardians',3,guardian,d);
+    else Art.cell(g,f.boss?'bosses':'foes',4,f.boss ? BOSSES.findIndex(b=>b.id===(BOSS_BY_ID[f.id]?.skin||f.id)) : Object.keys(ENEMIES).indexOf(f.id),d);
     g.restore();
     for(let i=0;i<(f.boss?30:8);i++){
       const x=Math.sin(i*36.3)*d*(.28+p*.42);
@@ -427,10 +431,10 @@ function spellBurst(f,p) {
 function dangerCircle(h,p){
   g.save();g.translate(h.x,h.y);
   g.fillStyle=hexA('#ff3846',.09+.12*p);circ(g,0,0,h.r);
-  g.fillStyle=hexA('#ff5838',.14+.12*p);circ(g,0,0,h.r*p);
+  g.fillStyle=hexA(h.guardian!=null?h.c:'#ff5838',.14+.12*p);circ(g,0,0,h.r*p);
   g.strokeStyle=S.clue?'#ffad57':'#ff6358';g.lineWidth=2.2;
   g.beginPath();g.arc(0,0,h.r,0,TAU);g.stroke();
-  g.strokeStyle='#ffdfab';g.lineWidth=3;
+  g.strokeStyle=h.guardian!=null?h.c:'#ffdfab';g.lineWidth=3;
   g.beginPath();g.arc(0,0,h.r,-TAU/4,TAU*(p-.25));g.stroke();
   const x=h.r*(.94-.3*p);
   for(let i=0;i<8;i++){
@@ -492,8 +496,15 @@ function drawFx(f, t) {
     g.strokeStyle = hexA('#ffffff', 0.85 * a); g.lineWidth = w * a * 0.35 + 0.5; line(g, f.x, f.y, f.x2, f.y2);
   } else if (f.k==='hostileBlast') {
     const radius=f.R*(.75+.25*Math.sqrt(p));
-    glow(g,f.x,f.y,radius,'#ff5034',.68*a);
-    g.strokeStyle=hexA('#ff6e4a',a);g.lineWidth=7*a+1;
+    const tint=f.guardian!=null?f.c:null;
+    glow(g,f.x,f.y,radius,tint||'#ff5034',.68*a);
+    if(tint&&!Art.reduced.matches){
+      for(let i=-2;i<=2;i++){
+        const dy=radius*(1-i*i*.16)*p;
+        Art.spark(g,f.x+i*radius*.35,f.y-dy,(6+dy*.12)*a,'#fffbe9');
+      }
+    }
+    g.strokeStyle=hexA(tint||'#ff6e4a',a);g.lineWidth=7*a+1;
     g.beginPath();g.arc(f.x,f.y,radius,0,TAU);g.stroke();
   } else if (f.k === 'boom' || f.k === 'slam') {
     spellBurst(f,p);

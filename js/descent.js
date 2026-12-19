@@ -40,6 +40,7 @@ const Descent = (() => {
     }
     return {name,lead,wing,order,field,theme:THEMES[i],index:i};
   });
+  for(const b of Abyss.guardians){BOSSES.push(b);BOSS_BY_ID[b.id]=b;}
   const area=F=>Math.floor((F-1)/5);
   function zone(F) {
     const i=area(F), j=i%zones.length;
@@ -133,6 +134,7 @@ const Descent = (() => {
       S.ambushT=12;
       for(let i=0;i<(S.rank>=15?4:2);i++)spawnEnemy(i%2?z.lead:z.wing,{elite:i===0});
     }
+    if(S.boss?.def.guardian!=null)return;
     if(S.realm)return Abyss.field(dt);
     if((k==='p'||k==='s'||k==='seal'||S.rank>=3||S.floor>end) && (S.fieldT-=dt)<=0) {
       const typ=S.rank>=5 && S.fieldStep%2===1 ? zones[(z.index+S.rank)%20].field:z.field;

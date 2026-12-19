@@ -64,10 +64,10 @@ for(const b of BOSSES){
   }
 }
 for(const theme of THEMES)assert.equal(SceneMusic.select({mode:'play',theme}).id,theme.music);
-console.log(SoundRoom.albums.piano.length+SoundRoom.albums.home.length,'home choices, asset versions, 20 dungeons, 28 bosses and rage scenes OK');
+console.log(SoundRoom.albums.piano.length+SoundRoom.albums.home.length,'home choices, asset versions, 20 dungeons, 31 bosses and rage scenes OK');
 assert.equal(SoundRoom.albums.home.length,5);
 assert.equal(SoundRoom.albums.area.length,20);
-assert.equal(SoundRoom.albums.boss.length,28);
+assert.equal(SoundRoom.albums.boss.length,31);
 const scores=new Set();
 function checkSong(id,song){
   assert(song && song.title,id);
@@ -83,7 +83,7 @@ function checkSong(id,song){
 for(const [id] of Object.values(SoundRoom.albums).flat()){
   if(!PIANO_TRACKS[id])checkSong(id,SONGS[id]);
 }
-assert.equal(scores.size,53);
+assert.equal(scores.size,56);
 // 主旋律、伴奏、怒りの譜面をそれぞれ確認。テンポだけを変えた重複は許さない。
 const themes=new Set(),pianoRiffs=new Set();
 for (const [file,seconds] of [['battle',23*1.2],['explore',14*2]]) {
@@ -124,7 +124,7 @@ function attacks(song){
   return events.flat().length*song.bpm/(15*events.length);
 }
 for(const {id,tier} of BOSSES){
-  const area=SONGS[THEMES[tier].music],boss=SONGS[id];
+  const area=SONGS[Descent.zone((tier+1)*5).theme.music],boss=SONGS[id];
   checkSong(id+'-rage',boss.fury);
   assert(!boss.piano.soft && !boss.fury.piano.soft && pianoRate(boss)>pianoRate(area)*2,id);
   assert(boss.bpm>area.bpm && boss.fury.bpm>boss.bpm,id);
@@ -152,11 +152,11 @@ for(const {id,tier} of BOSSES){
     }
   }
 }
-assert.equal(pianoRiffs.size,56);
-assert.equal(themes.size,56);
-assert.equal(scores.size,81);
-console.log('28 bosses, distinct normal and rage themes OK');
-assert.equal(BOSSES.length,28);assert.equal(THEMES.length,20);
+assert.equal(pianoRiffs.size,62);
+assert.equal(themes.size,62);
+assert.equal(scores.size,87);
+console.log('31 bosses, distinct normal and rage themes OK');
+assert.equal(BOSSES.length,31);assert.equal(THEMES.length,20);
 const sum=Object.values(Training.budget()).reduce((a,b)=>a+b,0);
 console.log('budget',Training.budget(),sum);
 function confirmLoot(){
@@ -397,7 +397,7 @@ function checkTreasure() {
     assert.throws(()=>Treasure.unpack(key));
   }
   console.log('Sealed boxes OK: save failure, W5/W100/infinite, all tiers, home gold and relics, no double rewards');
-  console.log('Boss chests OK: 3 grades, 8 jobs, 28 powers, salvage, independent relic rolls and W100 return');
+  console.log('Boss chests OK: 3 grades, 8 jobs, 31 powers, salvage, independent relic rolls and W100 return');
 }
 checkTreasure();
 
@@ -423,7 +423,10 @@ function checkAbyss(){
     try{Abyss.kill(enemy);}finally{Math.random=rng;}
   }
   beginWave(100);excluded(carrier());
+  assert.equal(normalBossIds.length,28);
+  assert(normalBossIds.every(id=>BOSS_BY_ID[id].guardian==null));
   beginWave(105);spawnBoss();excluded(carrier());excluded(S.boss);
+  assert.equal(S.boss.def.guardian,undefined);
   kill(S.boss,'slash');assert(Treasure.pack(S.chest));checkFloor(5);
   assert.equal(S.floor,106);assert(!S.clue);assert.equal(SAVE.abyss.secured,0);
   newRun('warrior');
@@ -461,6 +464,17 @@ function checkAbyss(){
     assert.deepEqual(S.clue,{id:j%3,target});
     beginWave(target);spawnBoss();
     const boss=S.boss;
+    assert.equal(boss.id,['tidewyrm','pyrebird','starregent'][j%3]);
+    assert.equal(boss.def.pat[boss.pi],'hunt');
+    for(const rage of [false,true]){
+      boss.hp=boss.maxHp*(rage ? .45 : 1);boss.st='chase';boss.patT=0;
+      bossAI(boss,.01,0,1);
+      assert.equal(boss.rage,rage);
+      assert.equal(S.hz.length,(rage?[18,8,4]:[12,7,2])[j%3]);
+      assert(S.hz.some(h=>inHazard(h,P)));
+      assert(S.hz.every(h=>h.delay>=1.3&&h.dmg>0&&Number.isFinite(h.x+h.y+(h.r??h.x2+h.y2+h.w))));
+      S.hz=[];
+    }
     Abyss.kill({...boss});
     assert.equal(SAVE.abyss.secured,j);
     kill(boss,'slash');kill(boss,'slash');
@@ -504,7 +518,8 @@ function checkAbyss(){
   newRun('ranger',{gate:0,depth:2});assert.equal(S.enchant.hp,1.05);
   beginWave(109);defeat('darkmage',.009);assert.deepEqual(S.clue,{id:1,target:110});
   resumeClue();
-  console.log('Abyss OK: 100/10000 per eligible elite, no other rolls, W101–120, next boss, loss, repeat loot, persistence, 3 gates, 9 rooms');
+  beginWave(110);spawnBoss();assert.equal(S.boss.id,'pyrebird');
+  console.log('Abyss OK: 100/10000 per eligible elite, W101–120, 3 guardians and rage attacks, loss, repeat loot, persistence, 3 gates, 9 rooms');
 }
 checkAbyss();
 // 満杯時に残す品と分解経験値。比較の基準は常に現在装備中の同じ部位。

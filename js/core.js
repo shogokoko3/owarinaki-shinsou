@@ -356,18 +356,19 @@ function updateSpawns(dt) {
 }
 
 // ---------- ボス ----------
-// 5ウェーブごとのボスは、その段の候補からまだ会っていないものを選ぶ（無限では全員が候補）
+// 専用の守護者は無限ウェーブの抽選にも混ぜない。
+const normalBossIds=BOSSES.filter(b=>b.guardian==null).map(b=>b.id);
 function pickBoss(k) {
-  const ids = k < BOSS_TIERS.length ? BOSS_TIERS[k] : Object.keys(BOSS_BY_ID);
+  const ids = k < BOSS_TIERS.length ? BOSS_TIERS[k] : normalBossIds;
   const fresh = ids.filter(id => !S.bossSeen.includes(id));
   const id = pick(fresh.length ? fresh : ids);
-  if (S.bossSeen.length>=BOSSES.length) S.bossSeen=[];
+  if (S.bossSeen.length>=normalBossIds.length) S.bossSeen=[];
   S.bossSeen.push(id);
   return BOSS_BY_ID[id];
 }
 function spawnBoss() {
-  const F = S.floor, b = S.realm?BOSS_BY_ID[S.phase.z.boss]:pickBoss(Math.floor(F / 5) - 1);
-  const pos = spawnPos();
+  const F = S.floor, b = Abyss.guardianFor(F) || (S.realm?BOSS_BY_ID[S.phase.z.boss]:pickBoss(Math.floor(F / 5) - 1));
+  const pos = b.guardian!=null?Abyss.arrival():spawnPos();
   const e = {
     def: b, id: b.id, boss: true, x: pos.x, y: pos.y, r: b.r, spd: b.spd*S.enchant.speed,
     dmg: b.dmg * dmgScale(F), xp: b.xp * (1 + 0.1 * (F - 1)), elite: false,
@@ -375,6 +376,10 @@ function spawnBoss() {
     ph: 0, dead: false, minion: false, st: 'chase', stT: 0, patT: 2.5, pi: Math.floor(Math.random() * b.pat.length),
     h: 0, alpha: 1, rage: false,
   };
+  if(b.guardian!=null){
+    e.pi=0;e.patT=1.6;S.hz.length=0;
+    S.fx.push({k:'seal',x:e.x,y:e.y+38,R:75,c:b.c,t:0,dur:.85});
+  }
   e.maxHp = e.hp = Math.round(b.hp * hpScale(F));
   S.enemies.push(e);
   recordMonster(e.id);
@@ -386,8 +391,9 @@ function bossAI(e, dt, dx, dy) {
   // HPが半分を切ると怒り、動きと攻撃の間隔が速くなる
   if (!e.rage && e.hp < e.maxHp * 0.5) {
     e.rage = true;
+    if(e.def.guardian!=null)e.pi=0;
+    else toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
     S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 160, c: '#ff3b3b', t: 0, dur: 0.6 });
-    toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
     sfx('rage');
   }
   const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? 1.2 : 1) * (S.clue?1.1:1);
@@ -450,6 +456,7 @@ function bossAI(e, dt, dx, dy) {
 function startPat(e, p, dx, dy) {
   sfx('warning');
   e.attackUntil = S.t + .36;
+  if(p==='hunt')return Abyss.cast(e);
   const c = e.def.c;
   if (Object.prototype.hasOwnProperty.call(Descent.fields,p)) {
     e.st='still';e.stT=1.15;e.patT=2.3;
@@ -537,7 +544,7 @@ function updateHazards(dt) {
     }
     h.dead = true;
     if (h.k === 'circle') {
-      S.fx.push({ k: 'hostileBlast', x: h.x, y: h.y, R: h.r, c: h.c, t: 0, dur: 0.35 });
+      S.fx.push({ k: 'hostileBlast', x: h.x, y: h.y, R: h.r, c: h.c, guardian:h.guardian, t: 0, dur: 0.35 });
     } else {
       S.fx.push({ k: 'line', x: h.x, y: h.y, x2: h.x2, y2: h.y2, w: h.w, c: h.c, t: 0, dur: 0.3 });
     }

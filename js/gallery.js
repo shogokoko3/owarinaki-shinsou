@@ -167,7 +167,8 @@ const Gallery = (() => {
       <h3>未遭遇</h3><p>初めて遭遇すると、姿と能力が図鑑に記録されます。</p></div>`:`<canvas id="largeBeast" width="300" height="300"></canvas>
       <div><p class="role">${boss?'ボス ・ '+d.title:'通常敵'}　/　ウェーブ ${firstWave(id)} 〜</p>
       <h3 style="color:${d.c}">${d.name} <small>${count?'✓ '+count+'体撃破':'◆ 遭遇済み'}</small></h3>
-      <p>${boss?d.pat.map(k=>patterns[k]).join(' ・ '):d.ranged?'遠距離攻撃':'接触攻撃'}　<span class="base-xp">基本経験値 ${d.xp}</span></p>
+      ${d.guardian!=null?'<p>「'+Abyss.key(d.guardian)+'」所持時に出現</p>':''}
+      <p>${boss?[...new Set(d.pat)].map(k=>k==='hunt'?d.skill:patterns[k]).join(' ・ '):d.ranged?'遠距離攻撃':'接触攻撃'}　<span class="base-xp">基本経験値 ${d.xp}</span></p>
       <p>弱点　${d.weak.map(badgeName).join('')}</p><p>耐性　${d.resist.map(badgeName).join('')||'なし'}</p></div>`;
     for(const b of $('bookGrid').children)b.setAttribute('aria-pressed',b.dataset.monster===id);
   }
@@ -180,7 +181,8 @@ const Gallery = (() => {
       if ($('largeBeast')) Art.beast($('largeBeast'),monster,t);
       if (!iconsReady) {
         bookIcons.forEach(cv=>Art.beast(cv,cv.parentElement.dataset.monster,0));
-        iconsReady=!!(Art.sheet('foes') && Art.sheet('bosses') && Art.sheet('motionF'));
+        iconsReady=!!(Art.sheet('foes') && Art.sheet('bosses') && Art.sheet('motionF') &&
+          (!Abyss.guardians.some(b=>SAVE.bestiary[b.id]!=null)||Art.sheet('guardians')));
       }
     } else if(!$('home').hidden){
       Art.portrait($('homeHero'),selCls,t);
