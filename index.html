@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=abyss1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=pursuit1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -329,6 +329,18 @@
     <p id="doorRule"></p>
   </footer>
 </dialog>
+<dialog id="clueDialog" class="voyage" aria-labelledby="clueName" aria-describedby="clueUse clueWarning">
+  <p class="clue-kicker">深淵の手がかりを入手</p>
+  <div id="clueJewel" aria-hidden="true"></div>
+  <h2 id="clueName"></h2>
+  <p id="clueUse"></p>
+  <div id="clueWarning">
+    <p>魔物が活発化した</p>
+    <strong id="clueGoal"></strong>
+    <p>撃破前に倒れるか、冒険をあきらめると<br>この手がかりを失います。</p>
+  </div>
+  <button type="button" class="btn primary" id="clueContinue">戦闘に戻る</button>
+</dialog>
 <dialog id="gateDialog" class="voyage" aria-labelledby="gateTitle">
   <div id="gateGem"></div>
   <p id="gateKicker"></p><h2 id="gateTitle"></h2><p id="gateText"></p><strong id="gatePrize"></strong>
@@ -589,13 +601,13 @@
   const label = start.querySelector('span');
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
-    ['js/abyss.js?v=clue1', () => typeof Abyss !== 'undefined'],
-    ['js/descent.js?v=clue1', () => typeof Journey !== 'undefined'],
+    ['js/abyss.js?v=pursuit1', () => typeof Abyss !== 'undefined'],
+    ['js/descent.js?v=pursuit1', () => typeof Journey !== 'undefined'],
     ['js/core.js?v=abyss1', () => typeof update === 'function'],
     ['js/treasure.js?v=abyss1', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=abyss1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=refuge1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=abyss1', () => typeof draw === 'function'],
+    ['js/render.js?v=pursuit1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=autobgm1', () => typeof SoundRoom !== 'undefined'],
@@ -612,21 +624,21 @@
     ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=chest1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=abyss1', () => typeof init === 'function']
+    ['js/ui.js?v=pursuit1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@d742cad008b1f2ec477deeb8f9613418ad039906/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@b386988b54c2161bc4fc6047a11d12fa8858bfbc/';
   const integrity = {
     'js/market.js?v=commission1': 'sha256-UiU583nwYj7Zdumw+UmGBf5jAHSYtUyU0vm9aiKBMV0=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=relicmarket1': 'sha256-uViYne4w5VyPZnNV8WXGvkURR8iWje0X8eQp/7/ocXY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
-    'js/abyss.js?v=clue1': 'sha256-Sp3H8NA/W4sQlLG7RUdMK0rD3kqIIFSDOahRARtZgPk=',
-    'js/descent.js?v=clue1': 'sha256-iUkbpTwvQPOciWVbY20819xTZ6Pcf33dbJECUFjYEkU=',
+    'js/abyss.js?v=pursuit1': 'sha256-DsIFQRWysY4YHXKM5RfYGtxo6p2MvuB6DLrR7VJiDLU=',
+    'js/descent.js?v=pursuit1': 'sha256-o734CwSaQfuvYH0n74kdTI4vDR2Qez8/DOteUx+htHU=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=abyss1': 'sha256-jUIWkh88g+PPp8//+uTVq9jozCNzF0MsAwbjjYcMp5w=',
+    'style.css?v=pursuit1': 'sha256-6oTAViyMbpSv/b9Ibw6KOBkTNxPYcJar6FXwE/TTgG4=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
     'js/core.js?v=abyss1': 'sha256-xDK/sEOqRM+UvsBdcq4niJ8VrH5rs43HH3P4d0VVKg4=',
@@ -637,13 +649,13 @@
     'js/gallery.js?v=icons1': 'sha256-KVJkWOdpCPulUt6Vq9mhPpMtV+ZAE4/ePS6nqjKxnOU=',
     'js/inventory.js?v=bagkeep1': 'sha256-jUcQj7BIF3Il7mbmaBEBeEC3FBWTy6iJs7IVmkiSLTM=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
-    'js/render.js?v=abyss1': 'sha256-mrd19a8aqULE+HTzbh9zb2YmamqokbjsjeIgqFDEH8k=',
+    'js/render.js?v=pursuit1': 'sha256-U67qkhMDgi2HCXARSSzrJoTW4g9WvvInavo30aecXbw=',
     'js/relics.js?v=relicmarket1': 'sha256-iRFAWWdWbWktepow/V7bwXGGCjBl7VwB1AvfSG1FbSo=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=chest1': 'sha256-uUlgsaW+UZ96uJCUPaNPw/x5fDT3sC0D6IlhCSYNxbs=',
     'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
-    'js/ui.js?v=abyss1': 'sha256-ZWeJ4JR5DdJaQIu9/DM3RGddJgV8l4WKeR/8dZIPLuw='
+    'js/ui.js?v=pursuit1': 'sha256-Sg15yPOhmbOmOVSETjmaWCAekCKvjfWjVPoRW28x1WM='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
