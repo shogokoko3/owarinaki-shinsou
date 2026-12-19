@@ -669,6 +669,43 @@ function checkGuardianEndurance(){
   console.log('Guardian endurance OK: HP, party hit limit, invulnerability, rage, defeat, normal bosses and spawn cadence');
 }
 checkGuardianEndurance();
+function checkRangerFocus(){
+  const volley=()=>{
+    S.shots=[];P.atkT=0;ATTACKS.arrow(1/60);
+    return S.shots.find(s=>s.focus);
+  };
+  SAVE=empty();newRun('ranger');beginWave(105);S.enemies=[];
+  const mob=spawnEnemy('slime',{elite:false,pos:{x:P.x+80,y:P.y}});
+  assert.equal(volley(),undefined);assert.equal(S.shots.length,1);
+  S.clue={id:0,target:105};spawnBoss();
+  const boss=S.boss;
+  boss.y=P.y;
+  P.weapon={...W(),dtype:'ice'};
+  for(const distance of [60,560]){
+    boss.x=P.x+distance;assert.equal(volley(),undefined);
+  }
+  boss.x=P.x+110;assert.equal(volley().dmg,W().dmg*.6);
+  boss.x=P.x+200;
+  const shot=volley();
+  assert.equal(S.shots.length,3);
+  assert.equal(S.shots[0].ty,'ice');assert.equal(S.shots[0].pierce,2);
+  assert(S.shots[1].hit.has(mob));assert.equal(S.shots[1].dmg,W().dmg*.7);
+  assert.equal(shot.focus,boss);assert.equal(shot.ty,'pierce');
+  assert.equal(shot.dmg,W().dmg*1.2);
+  S.shots=[shot];
+  for(let i=0;i<18;i++)updateShots(1/60);
+  assert.equal(mob.hp,mob.maxHp);assert(boss.hp<boss.maxHp);
+  assert.equal(S.shots.length,0);
+  S.shots=[volley()];boss.dead=true;updateShots(1/60);
+  assert.equal(S.shots.length,0);assert.equal(volley(),undefined);
+  newRun('ranger');beginWave(5);S.enemies=[];spawnBoss();
+  S.boss.x=P.x+160;S.boss.y=P.y;
+  assert.equal(volley().dmg,W().dmg*.2);assert.equal(S.shots.length,2);
+  S.shots=[];SKILLS.frostrain();
+  assert.equal(S.shots.length,20);assert(S.shots.every(s=>s.ty==='ice'&&!s.focus));
+  console.log('Ranger focus OK: range, power, target, pierce, cleanup and frost rain');
+}
+checkRangerFocus();
 // 満杯時に残す品と分解経験値。比較の基準は常に現在装備中の同じ部位。
 function checkBagPriority(){
   for(const market of [0,5]){

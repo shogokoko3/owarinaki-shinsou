@@ -941,6 +941,20 @@ const ATTACKS = {
       shoot({ x: P.x, y: P.y - 4, vx: Math.cos(b) * 640, vy: Math.sin(b) * 640,
         dmg: W().dmg * 0.7, ty: W().dtype, hit: skip, pierce: 1, life: 1 });
     }
+    // 速射の二本は従来の標的を維持。距離を取ると、前衛に遮られない刺突矢でボスを狙う。
+    const boss = S.boss;
+    if (boss && !boss.dead) {
+      const dx = boss.x - P.x, dy = boss.y - P.y, distance = Math.hypot(dx, dy);
+      if (distance > 60 && distance < range) {
+        // 通常ボスは小幅な補助に留め、手がかりの守護者戦では増援に散る分を補う。
+        const maxPower = boss.def.guardian != null ? 1.2 : 0.2;
+        const power = Math.min(1, (distance - 60) / 100) * maxPower;
+        const x = P.x - dy / distance * 10, y = P.y + dx / distance * 10;
+        const angle = Math.atan2(boss.y - y, boss.x - x);
+        shoot({ x, y, vx: Math.cos(angle) * 850, vy: Math.sin(angle) * 850,
+          dmg: W().dmg * power, ty: 'pierce', focus: boss, life: .8, r: 6 });
+      }
+    }
     P.atkT = atkCd(); sfx('attack', P.cls.attack.id);
   },
   fireball(dt) {
@@ -1302,6 +1316,7 @@ function updateEvo(dt) {
 // ---------- 弾・範囲 ----------
 function updateShots(dt) {
   for (const s of S.shots) {
+    if (s.focus && s.focus.dead) { s.dead = true; continue; }
     if (s.k === 'lob') {
       s.t += dt;
       const f = Math.min(1, s.t / s.dur);
@@ -1327,7 +1342,7 @@ function updateShots(dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (s.life <= 0 || s.x < -50 || s.y < -50 || s.x > ROOM + 50 || s.y > ROOM + 50) { s.dead = true; continue; }
     for (const e of S.enemies) {
-      if (e.dead || s.hit.has(e) || d2(s.x, s.y, e.x, e.y) > (e.r + s.r) ** 2) continue;
+      if (e.dead || (s.focus && s.focus !== e) || s.hit.has(e) || d2(s.x, s.y, e.x, e.y) > (e.r + s.r) ** 2) continue;
       s.hit.add(e);
       if (s.boom) { explodeAt(s.x, s.y, s.boom, s.dmg, s.ty); s.dead = true; break; }
       hitEnemy(e, s.dmg, s.ty, { from: { x: s.x - s.vx, y: s.y - s.vy } });

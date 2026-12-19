@@ -276,6 +276,24 @@ function drawZone(z, t) {
   }
 }
 function drawShot(s, t) {
+  if (s.focus) {
+    // 狙撃矢は氷の矢雨や弓の属性と区別できるよう、金の矢じりと緑の尾をつける。
+    g.save();
+    g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx));
+    if (!Art.reduced.matches) {
+      const trail = g.createLinearGradient(-46, 0, 0, 0);
+      trail.addColorStop(0, '#64f9a200'); trail.addColorStop(1, '#a7ff94bb');
+      g.fillStyle = trail;
+      g.beginPath(); g.moveTo(-46, 0); g.lineTo(-3, -4); g.lineTo(-3, 4); g.fill();
+    }
+    g.strokeStyle = '#eaffbd'; g.lineWidth = 1.8; line(g,-24,0,0,0);
+    g.strokeStyle = '#8a5422'; g.lineWidth = 1; g.fillStyle = '#ffdc7a';
+    g.beginPath(); g.moveTo(7,0); g.lineTo(-7,-5); g.lineTo(-4,0); g.lineTo(-7,5);
+    g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#fffbd6'; line(g,-3,0,5,0);
+    g.restore();
+    return;
+  }
   if (s.k !== 'lob' && ElementFx.has(s.ty)) return ElementFx.projectile(s,t);
   const c = DT[s.ty].c;
   if (s.k === 'arrow') {
