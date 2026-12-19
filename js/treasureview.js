@@ -260,6 +260,11 @@ const TreasureView = (() => {
       latch.checked=false;
       stage.hidden=true;
       grade.textContent='W'+b.floor+'　'+Treasure.labels[b.tier]+'の宝箱';
+      if(S.lastFind?.wave===b.floor){
+        const note=document.createElement('small');
+        note.textContent='「'+Abyss.key(S.lastFind.id)+'」を確保';
+        grade.append(note);
+      }
       $('packHint').textContent='ホームの市場で開封・出品できます。\n回復と強化は今開けたときだけです。';
       layer.dataset.tier=b.tier;
       layer.style.setProperty('--flare',colors[b.tier]);

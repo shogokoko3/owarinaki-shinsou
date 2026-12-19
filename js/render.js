@@ -93,7 +93,7 @@ function floorPattern(th) {
   ctx.globalCompositeOperation='source-over';
   ctx.fillStyle=hexA(th.line,.27);
   ctx.fillRect(0,0,512,512);
-  const area=THEMES.indexOf(th);
+  const area=th.mark==null?THEMES.indexOf(th):[8,6,7][th.mark];
   if(area>=5){
     // 区域の床には守護者の星環と同じ意匠を焼き込む。毎フレームの再描画は不要。
     ctx.translate(256,256);ctx.rotate(area*Math.PI/9);ctx.strokeStyle=hexA(th.light,.135);ctx.lineWidth=1.8;

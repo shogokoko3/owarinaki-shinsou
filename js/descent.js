@@ -49,8 +49,8 @@ const Descent = (() => {
     return {...a,lead:b.lead,wing:b.wing,order:b.order,field:zones[(j+Math.floor(i/20))%20].field};
   }
   const labels={n:'討伐',r:'大群',h:'精鋭狩り',s:'生存',p:'包囲',b:'ボス'};
-  function phase(F) {
-    const z=zone(F), k=F%5===0?'b':z.order[(F-1)%5];
+  function phase(F,z=zone(F)) {
+    const k=F%5===0?'b':z.order[(F-1)%5];
     const scale=Math.min(1,Math.max(0,(F-5)/35));
     const quota=k==='s'?Math.min(48,28+Math.floor(F/5)):
       k==='h'?Math.min(12,4+Math.floor(F/10)):
@@ -63,7 +63,7 @@ const Descent = (() => {
     const active=S.trial && F>=S.trial.floor && F<S.trial.floor+5;
     S.rank=active?S.trial.rank:0;
     S.kind=active?S.trial.kind:0;
-    const p=S.phase=phase(F);
+    const p=S.phase=phase(F,S.realm?Abyss.zone(F):undefined);
     S.seal=null;S.seals=0;
     if(S.rank && p.k!=='b') {
       if(S.kind===1)Object.assign(p,{k:'h',label:'精鋭狩り',quota:Math.min(15,9+Math.floor(F/14))});
@@ -75,6 +75,7 @@ const Descent = (() => {
     S.quota=p.quota; S.hunted=0; S.fieldT=5; S.fieldStep=0; S.eliteT=1;
     S.isBoss=p.k==='b';
     S.enchant=trial(S.rank);
+    if(S.realm)S.enchant.hp+=Abyss.boost(S.realm.depth)/100;
     S.ambushT=8; S.sealT=1;
   }
   function progress() {
@@ -132,6 +133,7 @@ const Descent = (() => {
       S.ambushT=12;
       for(let i=0;i<(S.rank>=15?4:2);i++)spawnEnemy(i%2?z.lead:z.wing,{elite:i===0});
     }
+    if(S.realm)return Abyss.field(dt);
     if((k==='p'||k==='s'||k==='seal'||S.rank>=3||S.floor>end) && (S.fieldT-=dt)<=0) {
       const typ=S.rank>=5 && S.fieldStep%2===1 ? zones[(z.index+S.rank)%20].field:z.field;
       cast(typ,P.x,P.y,6*dmgScale(S.floor),z.theme.light,S.fieldStep++);
@@ -176,6 +178,7 @@ const Journey = (() => {
       paths[c.id]={clearedThrough,stars,record:Number.isSafeInteger(old?.record)?Math.max(0,old.record):0};
     }
     save.journeys=paths;
+    Abyss.load(save);
   }
   const path=id=>SAVE.journeys[id];
   const highest=id=>path(id).clearedThrough+1;
@@ -201,7 +204,10 @@ const Journey = (() => {
     if(S.cleared>=f)return 0;
     S.cleared=f;
     let first=0;
-    if(boss && f<=end) {
+    if(S.realm){
+      const i=S.realm.gate;
+      SAVE.abyss.best[i]=Math.max(SAVE.abyss.best[i],f);
+    }else if(boss && f<=end) {
       if(S.rank) {
         if(S.rank>stage(id,f,S.kind)) {
           p.stars[Descent.area(f)+S.kind*zones.length]=S.rank;
@@ -212,7 +218,7 @@ const Journey = (() => {
         p.clearedThrough=f;
       }
     }
-    if(f>end)p.record=Math.max(p.record,f);
+    if(!S.realm&&f>end)p.record=Math.max(p.record,f);
     const gain=payout(f,S.rank)+first;
     S.bounty+=gain;S.firstPrize+=first;SAVE.gold+=gain;
     if(!writeSave() && !S.saveWarning){
@@ -221,24 +227,33 @@ const Journey = (() => {
     return gain;
   }
   function finishArea() {
-    if(!S.rank && S.floor<end)return false;
+    const found=S.lastFind?.wave===S.floor, waypoint=S.realm&&S.floor%15===0;
+    if(!found&&!waypoint&&(S.realm||(!S.rank&&S.floor!==end)))return false;
     S.mode='gate';KEYS.clear();JOY.on=false;
     const trial=!!S.rank;
     $('gateKicker').textContent=trial?S.theme.name+'　'+kinds[S.kind]+' '+S.rank:'WAVE 100　・　'+P.cls.name;
     $('gateTitle').textContent=trial?'試練達成':'深淵を踏破した';
     $('gateText').textContent=trial?'5ウェーブを生き抜いた。'+(S.rank===ranks?'この試練の全難度を制覇！':'次の難度に挑戦できます。'):
-      '深淵の主を倒し、星環の先へ続く道が開いた。W101からは終わりのない戦いが始まります。';
+      'W101で魔物を倒すと深淵の手がかりが現れます。魔物が活発化し、次のボスを倒すまで持ち帰れません。';
+    if(found||waypoint){
+      $('gateKicker').textContent='WAVE '+S.floor+'　・　'+(S.realm?Abyss.label(S.realm):'終わりなき深淵');
+      $('gateTitle').textContent=found?'手がかりを確保':'守護者を撃破';
+      $('gateText').textContent=found?'「'+Abyss.key(S.lastFind.id)+'」を確保しました。探索を続けても失いません。帰還後、深淵の門で使えます。':
+        'この先も探索を続けられます。W101以降は再び深淵の手がかりが現れます。';
+    }
+    $('gateGem').innerHTML=found?Abyss.icon(S.lastFind.id):'';
+    if(S.saveWarning)$('gateText').textContent+=' 端末への保存に失敗しました。';
     $('gatePrize').textContent='突破報酬　+'+amount(S.bounty)+(trial?'　装備 '+Training.estimate():'');
     if (S.chest?.returnGold) $('gatePrize').textContent+='　帰還時はさらに +'+amount(S.chest.returnGold);
     $('gateNext').hidden=trial&&S.rank===ranks;
-    $('gateNext').textContent=trial?'W1から難度 '+(S.rank+1)+' に挑む':'無限モードへ ・ W101';
+    $('gateNext').textContent=trial?'W1から難度 '+(S.rank+1)+' に挑む':found||waypoint?'探索を続ける ・ W'+(S.floor+1):'無限モードへ ・ W101';
     $('gateDialog').showModal();
     return true;
   }
   function sync(id,reset=false) {
-    if(job!==id||reset)planned=null;
+    if(reset||(job!==id&&!Abyss.destination(planned)))planned=null;
     job=id;
-    $('mapCaption').textContent=!planned?'W1から開始':planned.floor===1?'W1から試練':'W1→W'+planned.floor+'試練';
+    $('mapCaption').textContent=!planned?'W1から開始':Abyss.destination(planned)?Abyss.label(planned):planned.floor===1?'W1から試練':'W1→W'+planned.floor+'試練';
   }
   function selectPoint(f) {
     pendingPoint=f;
@@ -271,7 +286,7 @@ const Journey = (() => {
       $('trialHint').textContent+='　5戦で '+amount(pay)+(bonus?' ＋ 初回 '+amount(prize(f+4,n)):'');
     }
     if(Town.blessing.active)$('trialHint').textContent+='　'+Town.blessing.name+'で突破G +'+Town.blessing.gold+'%'+(f<=end?'（反映済み）':'');
-    $('applyRoute').textContent=n?'W'+f+'〜'+(f+4)+'の試練を設定':planned?'試練を解除して通常攻略へ':'地図を閉じる';
+    $('applyRoute').textContent=n?'W'+f+'〜'+(f+4)+'の試練を設定':planned?'通常攻略に戻す':'地図を閉じる';
   }
   function openMap(){
     const last=highest(job), count=path(job).stars.reduce((a,b)=>a+b,0);
@@ -309,7 +324,7 @@ const Journey = (() => {
     };
     $('gateDialog').addEventListener('cancel',e=>e.preventDefault());
     $('gateNext').onclick=()=>{
-      if(S.mode!=='gate' || S.cleared!==S.floor || (S.rank?S.rank>=ranks:S.floor!==end))return;
+      if(S.mode!=='gate' || S.cleared!==S.floor || S.rank>=ranks)return;
       $('gateDialog').close();
       if(S.rank) {
         const id=P.cls.id;
@@ -317,7 +332,7 @@ const Journey = (() => {
         const sale=Training.settle(false);
         writeSave();startGame(id,{...S.trial,rank:S.rank+1});
         if(sale.total)toast('前の試練の装備　+'+amount(sale.total),'#f5ce78');
-      } else {S.mode='play';beginWave(end+1);}
+      } else {S.mode='play';beginWave(S.floor+1);}
     };
     $('gateReturn').onclick=()=>{
       if(S.mode!=='gate')return;
@@ -330,5 +345,6 @@ const Journey = (() => {
     };
   }
   return {load,init,plan,reward,finishArea,payout,prize,sync,highest,
+    chooseRealm:target=>{planned=Abyss.destination(target);sync(selCls);},
     launch:()=>startGame(selCls,planned)};
 })();

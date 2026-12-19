@@ -1,7 +1,7 @@
 'use strict';
 // node tests/descent.cjs [--battle]  ブラウザのセーブを使わず、ゲーム本体と同じ戦闘関数を検証する。
 const fs=require('node:fs'),path=require('node:path');
-const source=['data','descent','relics','core','treasure','town','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
+const source=['data','abyss','descent','relics','core','treasure','town','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
 const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
 const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function choiceHtml'));
 const test=fs.readFileSync(__filename,'utf8').replaceAll('\r','').split('// BODY\n').pop();
@@ -382,6 +382,75 @@ function checkTreasure() {
   console.log('Boss chests OK: 3 grades, 8 jobs, 28 powers, salvage, independent relic rolls and W100 return');
 }
 checkTreasure();
+
+function checkAbyss(){
+  SAVE=empty();
+  assert.equal(Abyss.destination({gate:0,depth:1}),null);
+  newRun('warrior',{gate:0,depth:1});
+  assert(!S.realm);
+  beginWave(100);kill(S.enemies.at(-1),'slash');
+  assert(!S.clue);
+  beginWave(101);
+  const enemy=S.enemies.at(-1);
+  enemy.minion=true;kill(enemy,'slash');assert(!S.clue);
+  kill(S.enemies.at(-2),'slash');assert.deepEqual(S.clue,{id:0,target:105});
+  S.spawnT=1;updateSpawns(.4);assert.equal(S.spawnT,.5);
+  clearWave();checkFloor(5);
+  assert.equal(S.floor,102);assert.equal(S.clue.target,105);
+  assert.equal(SAVE.abyss.secured,0);
+  SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+  newRun('mage');assert(!S.clue);assert.equal(Abyss.stock(0),0);
+  beginWave(101);
+  for(let j=0;j<4;j++){
+    const target=105+j*5;
+    kill(S.enemies.at(-1),'slash');kill(S.enemies.at(-2),'slash');
+    assert.deepEqual(S.clue,{id:j%3,target});
+    beginWave(target);spawnBoss();
+    const boss=S.boss;
+    Abyss.kill({...boss});
+    assert.equal(SAVE.abyss.secured,j);
+    kill(boss,'slash');kill(boss,'slash');
+    assert(!S.clue);assert.equal(SAVE.abyss.secured,j+1);
+    checkFloor(5);assert.equal(S.mode,'play');
+    assert(j%2?Treasure.open(S.chest):Treasure.pack(S.chest));
+    checkFloor(5);assert.equal(S.mode,'gate');
+    assert.equal($('gateTitle').textContent,'手がかりを確保');
+    $('gateNext').onclick();assert.equal(S.floor,target+1);
+  }
+  SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+  assert.deepEqual([0,1,2].map(Abyss.stock),[2,1,1]);
+  writable=false;assert(!Abyss.unlock(0));assert.equal(Abyss.stock(0),2);writable=true;
+  for(const id of [0,1,2,0])assert(Abyss.unlock(id));
+  assert(!Abyss.unlock(0));assert(!Abyss.unlock(3));
+  SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+  assert.deepEqual(SAVE.abyss.opened,[2,1,1]);
+  assert(!Abyss.destination({gate:1,depth:2}));
+  assert(!Abyss.destination({gate:1,depth:0}));
+  const normal=JSON.stringify(SAVE.journeys);
+  const rooms=new Set();
+  for(let gate=0;gate<3;gate++){
+    newRun('ranger',{gate,depth:1});
+    assert.equal(P.lv,1);assert.equal(S.floor,1);assert(!S.trial);
+    for(let f=1;f<=15;f++){
+      assert.equal(S.floor,f);assert.equal(S.theme.mark,gate);
+      rooms.add(S.theme.name);
+      Descent.tick(5.1);assert.equal(S.hz.length,[3,5,7][gate]);
+      if(f%5===0){
+        spawnBoss();assert.equal(S.boss.id,S.phase.z.boss);
+        kill(S.boss,'pierce');Treasure.open(S.chest);
+      } else clearWave();
+      checkFloor(5);
+    }
+    assert.equal(S.mode,'gate');$('gateNext').onclick();assert.equal(S.floor,16);
+    assert.equal(SAVE.abyss.best[gate],15);
+    assert.equal(JSON.stringify(SAVE.journeys),normal);
+  }
+  assert.equal(rooms.size,9);
+  newRun('ranger',{gate:0,depth:2});assert.equal(S.enchant.hp,1.05);
+  beginWave(101);kill(S.enemies.at(-1),'pierce');assert.equal(S.clue.id,1);
+  console.log('Abyss OK: W101–120, next boss, loss, repeat loot, persistence, 3 gates, 9 rooms and independent progress');
+}
+checkAbyss();
 // 満杯時に残す品と分解経験値。比較の基準は常に現在装備中の同じ部位。
 function checkBagPriority(){
   for(const market of [0,5]){

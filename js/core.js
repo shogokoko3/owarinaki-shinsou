@@ -136,7 +136,8 @@ function newRun(clsId, trial=null) {
   const cls = CLS[clsId];
   const mlv = masteryLevel(clsId).lv;
   S = freshState('play');
-  S.trial=Journey.plan(clsId,trial);
+  S.realm=Abyss.destination(trial);
+  S.trial=S.realm?null:Journey.plan(clsId,trial);
   S.bounty=0; S.firstPrize=0; S.cleared=0;
   const [w, a, c] = startItems(cls, mlv);
   P = {
@@ -226,11 +227,11 @@ function beginWave(F) {
   S.boss = null; S.bossSpawned = false;
   Descent.setup(F);
   const th = S.phase.z.theme;
-  if (th !== S.theme) { S.theme = th; S.decor = makeDecor(); S.flash = 1; } // 新しい区域へ
+  if (th.name !== S.theme.name) { S.theme = th; S.decor = makeDecor(); S.flash = 1; } // 新しい区域へ
   if (F % 5 === 1) S.ambientT = 0;
   S.spawnT = 1.2;
   for (let i = 0; i < 6; i++) spawnEnemy();
-  banner((F>Descent.end?'無限 ':S.rank?'試練 '+S.rank+' ・ W':'ウェーブ ')+F, Descent.subtitle());
+  banner((S.realm?Abyss.label(S.realm)+' W':F>Descent.end?'無限 ':S.rank?'試練 '+S.rank+' ・ W':'ウェーブ ')+F, Descent.subtitle());
   if (F > 1) sfx('wave');
 }
 function makeDecor() {
@@ -247,7 +248,7 @@ function checkFloor(dt) {
   if (S.chest?.opened===false) return;
   if (S.breakT > 0) {
     if ((S.breakT -= dt) <= 0) {
-      if (S.isBoss && S.floor<=Descent.end && Journey.finishArea()) return;
+      if (S.isBoss && Journey.finishArea()) return;
       beginWave(S.floor+1);
     }
     return;
@@ -275,6 +276,10 @@ function clearWave(boss) {
 // ---------- 敵の出現 ----------
 function pickType() {
   const F = S.floor, list = [];
+  if(S.realm&&Math.random()<.35){
+    const z=S.phase.z;
+    return Math.random()<.75?z.lead:z.wing;
+  }
   for (const id in ENEMIES) {
     const d = ENEMIES[id];
     if (d.from > F) continue;
@@ -335,7 +340,7 @@ const hpScale = F => difficulty(F,1)*(S?.enchant?.hp||1);
 const dmgScale = F => difficulty(F,2)*(S?.enchant?.dmg||1);
 function updateSpawns(dt) {
   if (S.breakT > 0) return; // ウェーブの合間は湧かない
-  if ((S.spawnT -= dt) > 0) return;
+  if ((S.spawnT -= dt*(S.clue?1.25:1)) > 0) return;
   const F = S.floor;
   const heat = (1 + S.floorT/60)*(S.phase.k==='r'?1.5:1);
   S.spawnT = Math.max(.23, (1.05 - Math.min(0.64,F*.035)) / heat) * (S.boss ? 1.8 : 1);
@@ -360,7 +365,7 @@ function pickBoss(k) {
   return BOSS_BY_ID[id];
 }
 function spawnBoss() {
-  const F = S.floor, b = pickBoss(Math.floor(F / 5) - 1);
+  const F = S.floor, b = S.realm?BOSS_BY_ID[S.phase.z.boss]:pickBoss(Math.floor(F / 5) - 1);
   const pos = spawnPos();
   const e = {
     def: b, id: b.id, boss: true, x: pos.x, y: pos.y, r: b.r, spd: b.spd*S.enchant.speed,
@@ -384,10 +389,10 @@ function bossAI(e, dt, dx, dy) {
     toast(`${e.def.name}が怒り狂った`, '#ff5a4a');
     sfx('rage');
   }
-  const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? 1.2 : 1);
+  const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? 1.2 : 1) * (S.clue?1.1:1);
   if (e.st === 'chase') {
     e.x += dx * sp * dt; e.y += dy * sp * dt;
-    if ((e.patT -= dt * (e.rage ? 1.4 : 1)) <= 0) startPat(e, e.def.pat[e.pi++ % e.def.pat.length], dx, dy);
+    if ((e.patT -= dt * (e.rage ? 1.4 : 1) * (S.clue?1.15:1)) <= 0) startPat(e, e.def.pat[e.pi++ % e.def.pat.length], dx, dy);
   } else if (e.st === 'tele' || e.st === 'still') {
     if ((e.stT -= dt) <= 0) {
       if (e.st === 'tele') { e.st = 'charge'; e.stT = 0.6; } else e.st = 'chase';
@@ -597,7 +602,7 @@ function updateEnemies(dt) {
     let dx = P.x - e.x, dy = P.y - e.y;
     const dd = Math.hypot(dx, dy) || 1;
     dx /= dd; dy /= dd;
-    const sp = e.spd * (e.slow > 0 ? 0.5 : 1);
+    const sp = e.spd * (e.slow > 0 ? 0.5 : 1) * (S.clue?1.15:1);
     if (e.boss) {
       if (e.id==='warden20' && !e.lastPhase && e.hp<=.33*e.maxHp) {
         e.lastPhase=true; e.spd*=1.16;
@@ -611,7 +616,7 @@ function updateEnemies(dt) {
       let mx = dx, my = dy;
       if (dd < R * 0.6) { mx = -dx; my = -dy; } else if (dd < R) { mx = -dy * 0.6; my = dx * 0.6; }
       e.x += mx * sp * dt; e.y += my * sp * dt;
-      if ((e.shootT -= dt) <= 0 && dd < R + 80) {
+      if ((e.shootT -= dt*(S.clue?1.15:1)) <= 0 && dd < R + 80) {
         e.shootT = e.def.ranged.cd * rand(0.8, 1.2);
         eshoot(e.x, e.y, dx, dy, e.def.ranged.spd, e.dmg * 0.8, '#c08bff');
       }
@@ -709,6 +714,7 @@ function hitEnemy(e, base, dtype, o = {}) {
 function kill(e, dtype) {
   if (e.dead) return;
   e.dead = true;
+  Abyss.kill(e);
   recordMonster(e.id, true);
   Relics.roll(S.floor);
   if (S.fx.length < 115 || e.boss) {

@@ -45,7 +45,7 @@ function writeSave(next=SAVE, checkCurrent=false) {
     const current=localStorage.getItem(SAVE_KEY);
     if(current!==savedCopy){
       const other=JSON.parse(current||'null');
-      if(checkCurrent || SAVE.social || other?.social || SAVE.chests || other?.chests)return false;
+      if(checkCurrent || SAVE.social || other?.social || SAVE.chests || other?.chests || SAVE.abyss?.secured || other?.abyss?.secured)return false;
     }
     const json=JSON.stringify(next);
     localStorage.setItem(SAVE_KEY,json);
@@ -178,6 +178,7 @@ function showScreen(name) {
   $('title').hidden = name !== 'title';
   $('home').hidden = name !== 'home';
   if (name === 'home') {
+    Abyss.home();
     $('homeJob').textContent = CLS[selCls].name;
     $('homeMastery').textContent = '熟練 Lv.' + masteryLevel(selCls).lv;
     Training.balance();
@@ -407,6 +408,10 @@ function updateAllyHUD() {
 }
 function updateHUD() {
   updateAllyHUD();
+  if(hudCache.clue!==(S.clue||null)){
+    hudCache.clue=S.clue||null;
+    Abyss.hud();
+  }
   const hp = P.hp / P.st.maxHp;
   setW('hpFill', hp); setTxt('hpTxt', `${Math.max(0, Math.ceil(P.hp))} / ${P.st.maxHp}`);
   if (hudCache.low !== (hp < .3)) {
@@ -618,7 +623,8 @@ function openPause() {
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
     ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
-  $('pauseEvo').innerHTML = TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
+  $('pauseEvo').innerHTML = (S.clue?'<p>「'+Abyss.key(S.clue.id)+'」は未確保です。W'+S.clue.target+'のボスを倒す前に冒険を終えると失います。</p>':'') +
+    TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
   giveUpArm = false; $('btnGiveUp').textContent = '冒険をあきらめる';
   Relics.link($('pauseRelics'));
@@ -632,6 +638,7 @@ function onDeath(gaveUp) {
   if (!S || S.mode === 'dead') return;
   Voices.stop();
   S.mode = 'dead'; S.gaveUp=gaveUp;
+  S.lostClue=S.clue; S.clue=null;
   for (const m of ['levelup', 'bag', 'pause', 'evolve']) $(m).hidden = true;
   JOY.on = false;
   const frac = S.cleared===S.floor?0:S.isBoss && S.bossSpawned ? 0.6 : .5*Descent.progress()/S.quota;
@@ -641,7 +648,7 @@ function onDeath(gaveUp) {
   SAVE.mastery[id] = (SAVE.mastery[id] || 0) + S.gain;
   const after = masteryLevel(id);
   const b = SAVE.best[id];
-  const rec = !b || S.floor > b.floor || (S.floor === b.floor && S.t > b.time);
+  const rec = !S.realm && (!b || S.floor > b.floor || (S.floor === b.floor && S.t > b.time));
   if (rec) SAVE.best[id] = { floor: S.floor, time: Math.round(S.t), lv: P.lv, kills: S.kills };
   // 戦闘不能が確定した時点で一度だけ換金。結果の再表示では加算しない。
   const sale=Training.settle(gaveUp);
@@ -656,7 +663,7 @@ function showOver(o) {
   const perks=MASTERY_PERKS.filter(p=>p.lv>o.before.lv && p.lv<=m.lv);
   const name=P.evo?evoName(P.evo,P.evoS):c.name;
   $('recordMark').hidden=!o.rec;
-  $('overTitle').textContent=S.victory?(S.rank?'試練達成':'深淵踏破'):o.gaveUp?'冒険を終了':'冒険の結果';
+  $('overTitle').textContent=S.victory?(S.rank?'試練達成':S.realm||S.finds?'深淵から帰還':'深淵踏破'):o.gaveUp?'冒険を終了':'冒険の結果';
   $('overSub').innerHTML=`<small>${S.theme.name} ・ ${o.gaveUp||S.victory?'帰還':'力尽きた'}</small>
     <h3>${name} <span>Lv.${P.lv}</span></h3>
     <p>${P.evo?c.name+' ・ 進化 '+EVO_ROMAN[P.evoS]:'Lv.'+EVO_LVS[0]+'で初進化'}</p>`;
@@ -667,6 +674,7 @@ function showOver(o) {
     </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
     ${S.packed?'<button type="button" class="packed-count btn">宝箱を未開封で保管 '+S.packed+'個　市場を開く</button>':''}`;
   if(S.packed)$('overStats').querySelector('.packed-count').onclick=()=>$('openMarket').click();
+  Abyss.result();
   $('overMastery').innerHTML=`<div class="reward-title"><h3>${c.name}の熟練度</h3><b>+${S.gain}</b></div>
     ${masteryBar(m)}
     ${up?`<p class="rank-up">レベルアップ　Lv.${o.before.lv} → Lv.${m.lv}</p>
@@ -677,7 +685,7 @@ function showOver(o) {
   Relics.link($('overRelics'));
   Training.result(o.sale,o.gaveUp);
   if (!o.saved) $('saleTotal').insertAdjacentHTML('beforeend','<p>この端末に保存できません。</p>');
-  $('btnRetry').textContent=S.trial?'W1から試練に再挑戦':'W1から再挑戦';
+  $('btnRetry').textContent=S.realm?Abyss.label(S.realm)+'に再挑戦':S.trial?'W1から試練に再挑戦':'W1から再挑戦';
   showScreen('over');
   $('resultBody').scrollTop=0;
   paintHero($('resultHero'),c.id,0,P.evo,P.evoS);
@@ -724,6 +732,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
+  if ($('abyssDoors').open) return;
   if (!S || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
@@ -884,10 +893,11 @@ function init() {
   Town.init();
   Training.init();
   Journey.init();
+  Abyss.init();
   SoundRoom.init();
   // 試聴用URLで起動したときはホーム曲を自動再生しない。
   AudioMix.arm();
-  $('btnRetry').onclick = () => startGame(P.cls.id,S.trial);
+  $('btnRetry').onclick = () => startGame(P.cls.id,S.realm||S.trial);
   $('btnToSelect').onclick = () => { initDemo(); renderSelect(); showScreen('select'); unlockAudio(); };
   requestAnimationFrame(frame);
 }

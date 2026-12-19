@@ -119,7 +119,7 @@ const Treasure = (() => {
     P.hp=Math.min(P.st.maxHp,P.hp+Math.round(P.st.maxHp*.5));
     const relic=Relics.roll(floor,true,tier);
     S.gift=carry ? gift(box.bossId,floor) : null;
-    const returnGold=floor===Descent.end && !S.rank ? Training.salePrice({rar:3,fl:floor}) : 0;
+    const returnGold=floor===Descent.end && !S.rank && !S.realm ? Training.salePrice({rar:3,fl:floor}) : 0;
     const bonus=sub ? SUBS[sub.id].name+'  Lv.'+(sub.lv-1)+' → '+sub.lv :
       S.gift ? S.gift.name+'　W'+(floor+1)+'〜'+S.gift.until : '得意属性の武器　'+loot.find(r=>r.item.dtype && isAff(r.item.dtype)).item.name;
     S.lastChest=Object.assign(box,{relic,bonus,returnGold});

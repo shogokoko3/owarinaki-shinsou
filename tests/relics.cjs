@@ -2,7 +2,7 @@
 // ゲーム本体と同じ関数で抽選の境界、取得・セーブ、育成の失敗と成功を再現する。
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
 const read=name=>fs.readFileSync(path.join(__dirname,'../js',name+'.js'),'utf8');
-const src=['data','descent','relics','core','allies','town','training','music','soundtrack'].map(read).join('\n');
+const src=['data','abyss','descent','relics','core','allies','town','training','music','soundtrack'].map(read).join('\n');
 function verify(){
   const nothing=()=>{}, recordMonster=nothing, banner=nothing, sfx=nothing, markBag=nothing;
   const SND={ctx:null}, JOY={},KEYS=new Set(),INPUT={x:0,y:0},document={getElementById:()=>null};

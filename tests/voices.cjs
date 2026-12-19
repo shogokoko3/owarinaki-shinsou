@@ -35,7 +35,7 @@ const env = vm.createContext({
 });
 const run = code=>vm.runInContext(code,env);
 run("const HOME_TRACK='homeM'");
-for(const file of ['data','descent','relics','core','allies','town','training','playback'])run(read('js/'+file+'.js'));
+for(const file of ['data','abyss','descent','relics','core','allies','town','training','playback'])run(read('js/'+file+'.js'));
 run(ui.slice(0,ui.indexOf('// ---------- 共通の小物')));
 run(ui.slice(ui.indexOf("  $('classGrid').onclick"),ui.indexOf("  $('btnGiveUp').onclick")));
 const wait=()=>new Promise(resolve=>setImmediate(resolve));

@@ -1,0 +1,195 @@
+// 終わりなき深淵。手がかりは次のボスを討つまで冒険中の一時データにのみ置く。
+const Abyss=(()=>{
+  const gates=[
+    {name:'水没聖堂',key:'潮騒の雫',color:'#83f6ee',wall:'#185265',hue:0,
+      note:'水路を横切る三連の潮波。波の進む向きと逆に抜けよう。',
+      rooms:[
+        ['沈んだ礼拝堂',8,'slime','ghost','nrhs','slimequeen'],
+        ['氷鏡の水路',15,'ghost','wisp','shrp','frostwyrm'],
+        ['静寂の鐘楼',13,'golem','darkmage','phrs','warden9']
+      ]},
+    {name:'灰燼の炉心',key:'不死鳥の羽根',color:'#ffb46a',wall:'#672b23',hue:224,
+      note:'足元から火柱が連鎖する。最初の炎を避けたら左右の余波に注意。',
+      rooms:[
+        ['灰かぶりの坑道',2,'goblin','wisp','rnph','goblinking'],
+        ['熔鉄の大橋',7,'wisp','orc','prhs','flamebeast'],
+        ['不死鳥の火床',14,'fiend','golem','srph','warden8']
+      ]},
+    {name:'星葬の天球',key:'欠けた星冠',color:'#d1acff',wall:'#432e66',hue:104,
+      note:'星が輪を描いて降り注ぐ。星の欠けた方角を見つけて外へ逃れよう。',
+      rooms:[
+        ['星屑の回廊',12,'bat','skeleton','nphr','skelking'],
+        ['月蝕の観測所',16,'darkmage','ghost','hsrp','abysseye'],
+        ['天の墓標',18,'fiend','darkmage','rpsh','warden17']
+      ]}
+  ];
+  const natural=n=>Number.isSafeInteger(n)&&n>0?n:0;
+  // 入手順は3種の巡回。総確保数から各種の累計を復元し、門の深度だけ消費済みとする。
+  const total=(n,i)=>Math.floor(n/gates.length)+Number(i<n%gates.length);
+  function load(save){
+    const raw=save.abyss, secured=natural(raw?.secured);
+    const opened=gates.map((_,i)=>Math.min(total(secured,i),natural(raw?.opened?.[i])));
+    save.abyss={secured,opened,best:opened.map((d,i)=>d?natural(raw?.best?.[i]):0)};
+  }
+  const stock=i=>total(SAVE.abyss.secured,i)-SAVE.abyss.opened[i];
+  const valid=i=>Number.isInteger(i)&&i>=0&&i<gates.length;
+  function unlock(i){
+    if(!valid(i)||stock(i)<1)return false;
+    const opened=SAVE.abyss.opened.slice();
+    opened[i]++;
+    const next={...SAVE,abyss:{...SAVE.abyss,opened}};
+    if(!writeSave(next,true))return false;
+    SAVE=next;
+    return true;
+  }
+  function destination(target){
+    if(!valid(target?.gate)||!natural(target.depth)||target.depth>SAVE.abyss.opened[target.gate])return null;
+    return {gate:target.gate,depth:target.depth};
+  }
+  const label=r=>gates[r.gate].name+'・第'+r.depth+'層';
+  function kill(e){
+    if(S.mode!=='play'||S.floor<=Descent.end||S.breakT>0)return;
+    if(e.boss){
+      if(!S.clue||e!==S.boss||S.clue.target!==S.floor)return;
+      // 直後の clearWave → Journey.reward で突破報酬と一緒に保存。
+      SAVE.abyss.secured++;
+      S.finds=(S.finds||0)+1;
+      S.lastFind={id:S.clue.id,wave:S.floor};
+      S.clue=null;
+    }else if(!e.minion&&!S.bossSpawned&&!S.clue){
+      const id=SAVE.abyss.secured%gates.length, g=gates[id], target=Math.ceil(S.floor/5)*5;
+      S.clue={id,target};
+      S.spawnT=Math.min(S.spawnT,.3);
+      burst(e.x,e.y,g.color,24);
+      S.fx.push({k:'ring',x:P.x,y:P.y,R:184,c:g.color,dur:.8,t:0});
+      sfx('seal');
+      banner('深淵の手がかり「'+g.key+'」','魔物が活発化！ W'+target+'のボスを倒せ',true);
+    }
+  }
+  function zone(f){
+    const {gate,depth}=S.realm, g=gates[gate];
+    const [name,index,lead,wing,order,boss]=g.rooms[Descent.area(f)%g.rooms.length];
+    const base=Descent.zones[index];
+    const theme={...base.theme,name,wall:g.wall,wallTop:g.wall,light:g.color,mark:gate};
+    const shift=(depth-1)%4;
+    return {...base,name,lead,wing,boss,theme,order:order.slice(shift)+order.slice(0,shift)};
+  }
+  // 深度が上がっても攻撃の予告時間は短縮しない。
+  function field(dt){
+    if((S.fieldT-=dt)>0)return;
+    const {gate,depth}=S.realm, c=gates[gate].color, x=P.x,y=P.y;
+    const dmg=5*dmgScale(S.floor), a=S.fieldStep++*2.399;
+    const point=(dir,dist,r,delay)=>addHz({k:'circle',x:x+Math.cos(dir)*dist,y:y+Math.sin(dir)*dist,r,delay,dmg,c});
+    if(gate===0){
+      const u=Math.cos(a),v=Math.sin(a);
+      for(let i=-1;i<=1;i++){
+        const ox=x-i*114*v,oy=y+i*114*u;
+        addHz({k:'line',x:ox-440*u,y:oy-440*v,x2:ox+440*u,y2:oy+440*v,w:46,delay:1.7+.36*i,dmg,c});
+      }
+    }else if(gate===1){
+      point(a,0,66,1.4);
+      for(const side of [-1,1])for(let n=1;n<=2;n++)point(a,side*n*88,54,1.4+.32*n);
+    }else{
+      point(a,0,56,1.4);
+      for(let i=1;i<7;i++)point(a+i*TAU/7,130,49,2.05);
+    }
+    S.fieldT=(S.boss?13:10)-Math.min(3,(depth-1)*.35);
+  }
+  function icon(i){
+    const shape=[
+      '<path d="M32 5C27 19 12 29 12 40a20 20 0 0 0 40 0C52 29 37 19 32 5Z"/><path d="M32 17 19 39l13 15 13-15Z M19 39h26L32 27v27"/>',
+      '<path d="M11 53Q14 13 56 5L51 24l-10 4 8 1-9 11-11 2 5 3Z"/><path d="M6 60 48 15M23 42l3-18M34 30l2-14"/>',
+      '<path d="m6 19 16 11 10-22 10 22 6-4-3 11 9-3-4 16Q32 57 14 50Z"/><path d="M12 43Q31 49 51 43M32 23l8 12-8 11-8-11Z"/><path d="m53 11 5 5-6 5-3-4Z"/>'
+    ];
+    return '<svg class="clue-gem" viewBox="0 0 64 64" aria-hidden="true" style="color:'+gates[i].color+'"><g fill="currentColor" fill-opacity=".42" stroke="#ffdf9d" stroke-linejoin="round" stroke-width="2">'+shape[i]+'</g><path fill="white" d="m21 29 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg>';
+  }
+  function hud(){
+    const el=$('clueHUD');
+    el.hidden=!S.clue;
+    if(!S.clue)return;
+    el.innerHTML=icon(S.clue.id)+'<b>魔物活発化</b> W'+S.clue.target+'のボス撃破で確保';
+  }
+  function home(){
+    const btn=$('openAbyss'), a=SAVE.abyss;
+    btn.hidden=!a.secured&&!Object.values(SAVE.journeys).some(p=>p.clearedThrough>=Descent.end);
+    const count=a.secured-a.opened.reduce((s,n)=>s+n,0);
+    btn.textContent='深淵の門'+(count?'　'+count:'');
+  }
+  function result(){
+    const el=$('overAbyss'), lost=S.lostClue;
+    el.hidden=!S.finds&&!S.realm&&!lost;
+    if(el.hidden)return;
+    el.innerHTML=(S.realm?'<span>'+label(S.realm)+' ・ 最高突破 W'+SAVE.abyss.best[S.realm.gate]+'</span>':'')+
+      (S.finds?'<span>手がかりを持ち帰った　×'+S.finds+'</span>':'')+
+      (lost?'<span>W'+lost.target+'未討伐で「'+gates[lost.id].key+'」を失った</span>':'')+'深淵の門へ　›';
+  }
+  let selected=0;
+  function draw(i){
+    selected=i;
+    const g=gates[i],a=SAVE.abyss,d=a.opened[i],n=stock(i);
+    const panel=$('abyssDoors');
+    panel.style.setProperty('--tone',g.color);
+    panel.style.setProperty('--tint',g.hue+'deg');
+    panel.classList.toggle('sealed',!d);
+    $('doorList').innerHTML=gates.map((item,j)=>'<button type="button" data-door="'+j+'" aria-pressed="'+(j===i)+'">'+icon(j)+item.name+
+      '<small>'+(stock(j)?'手がかり ×'+stock(j):a.opened[j]?'第'+a.opened[j]+'層まで':'封印中')+'</small></button>').join('');
+    $('doorVista').innerHTML=icon(i)+'<h3>'+g.name+'</h3><span>'+g.key+'　× '+n+'</span>';
+    $('doorNote').textContent=g.note;
+    $('doorRule').textContent='W101以降、魔物を倒すと手がかりを発見。魔物が活発化し、次のボスを倒すと確保できます。次は「'+gates[a.secured%gates.length].key+'」。'+
+      (d?' 同じ手がかりを使うと、さらに深い層を開けます。':'');
+    $('doorUnlock').hidden=!n;
+    $('doorUnlock').textContent=g.key+'を使い'+(d?'第'+(d+1)+'層':'門')+'を開く';
+    $('doorEntry').hidden=!d;
+    $('doorStatus').textContent=d?(a.best[i]?'最高突破 W'+a.best[i]+' ・ ':'')+'全職業で何度でもW1から挑戦可能':n?'一度開くと全職業で探索できます':'封印中 ・ '+g.key+'が必要です';
+    depthInfo(d);
+  }
+  let depth=0;
+  function depthInfo(d){
+    const max=SAVE.abyss.opened[selected];
+    depth=d;
+    $('doorDepth').textContent='第'+d+'層';
+    $('doorStepper').hidden=max<2;
+    $('doorPrev').disabled=d<=1;
+    $('doorNext').disabled=d>=max;
+    $('doorScale').textContent=d<=1?'基本の強さ':'敵HP ＋'+boost(d)+'%';
+    $('doorEnter').textContent='第'+d+'層へ ・ 職業を選ぶ';
+  }
+  const boost=d=>Math.min(100,(d-1)*5);
+  function open(){
+    const i=gates.findIndex((_,j)=>stock(j)>0);
+    draw(i>=0?i:S.realm?.gate??0);
+    $('abyssDoors').showModal();
+  }
+  function init(){
+    $('openAbyss').onclick=$('mapAbyss').onclick=$('overAbyss').onclick=open;
+    $('closeDoors').onclick=()=>$('abyssDoors').close();
+    $('doorList').onclick=e=>{
+      const btn=e.target.closest('[data-door]');
+      if(btn)draw(Number(btn.dataset.door));
+    };
+    $('doorUnlock').onclick=()=>{
+      if(!unlock(selected)){
+        $('doorStatus').textContent='保存できません。手がかりは消費していません。';
+        return;
+      }
+      draw(selected);home();
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        $('doorVista').animate([{filter:'brightness(2.6)'},{filter:'brightness(1)'}],{duration:850,easing:'ease-out'});
+      }
+      $('doorStatus').textContent='第'+SAVE.abyss.opened[selected]+'層が開きました。何度でも探索できます。';
+      $('doorEnter').scrollIntoView({block:'nearest'});
+      sfx('unseal',2);
+    };
+    $('doorPrev').onclick=()=>depthInfo(depth-1);
+    $('doorNext').onclick=()=>depthInfo(depth+1);
+    $('doorEnter').onclick=()=>{
+      const r=destination({gate:selected,depth});
+      if(!r)return;
+      $('abyssDoors').close();
+      if($('routeMap').open)$('routeMap').close();
+      initDemo();renderSelect();showScreen('select');Journey.chooseRealm(r);
+    };
+  }
+  return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,
+    key:i=>gates[i].key};
+})();
