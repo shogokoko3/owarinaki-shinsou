@@ -30,13 +30,13 @@ const Abyss=(()=>{
   ];
   // gates と同じ順序。通常のウェーブ抽選には参加しない。
   const guardians=[
-    {id:'tidewyrm',name:'潮喰らいの海竜',c:'#4feade',hp:610,spd:66,weak:['thunder','pierce'],resist:['ice'],
+    {id:'tidewyrm',name:'潮喰らいの海竜',c:'#4feade',hp:3400,spd:66,weak:['thunder','pierce'],resist:['ice'],
       pat:['hunt','wall','fan','hunt','leap'],skill:'逆巻く海嘯',hint:'波の切れ目へ'},
-    {id:'pyrebird',name:'紅蓮の不死鳥',c:'#ff8946',hp:570,spd:79,weak:['ice','pierce'],resist:['fire'],
+    {id:'pyrebird',name:'紅蓮の不死鳥',c:'#ff8946',hp:3500,spd:79,weak:['ice','pierce'],resist:['fire'],
       pat:['hunt','trail','meteor','hunt','ring'],skill:'焔翼の羽雨',hint:'翼の外へ'},
-    {id:'starregent',name:'砕星の王',c:'#c39aff',hp:650,spd:64,weak:['holy','blunt'],resist:['dark'],
+    {id:'starregent',name:'砕星の王',c:'#c39aff',hp:3650,spd:64,weak:['holy','blunt'],resist:['dark'],
       pat:['hunt','blink','charge','hunt','lines'],skill:'星断ちの剣',hint:'斬撃の隙間へ'}
-  ].map((b,guardian)=>({...b,guardian,title:gates[guardian].name+'の守護者',tier:20,r:46,dmg:9,xp:1150}));
+  ].map((b,guardian)=>({...b,guardian,title:gates[guardian].name+'の守護者',tier:20,r:46,dmg:16,xp:1150}));
   const guardianFor=f=>S.clue?.target===f?guardians[S.clue.id]:null;
   const escorts=[
     {id:'reefdrake',name:'潮牙の幼竜',skill:'予告線に沿って突進',hp:45,spd:102},

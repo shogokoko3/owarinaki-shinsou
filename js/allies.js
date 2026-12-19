@@ -147,7 +147,7 @@ const Allies = (() => {
   function hurt(slot, raw) {
     const u = slot.unit;
     if (!u || u.inv > 0 || S.mode !== 'play') return;
-    const damage = Math.max(1, Math.round(raw * 0.75 * (1-P.up.ward)));
+    const damage = incomingDamage(raw * 0.75 * (1-P.up.ward), u.maxHp);
     u.hp = Math.max(0, u.hp - damage);
     u.inv = 0.7;
     if (u.hp > 0) {

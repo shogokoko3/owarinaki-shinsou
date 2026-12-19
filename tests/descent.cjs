@@ -629,6 +629,46 @@ function checkEscorts(){
   console.log('Guardian escorts OK: 2+5+2, early rage, speed, cooldown, pursuit, contact, 3 attacks, XP, retreat, clue and chest');
 }
 checkEscorts();
+// 手がかりの守護者だけが長期戦の対象。攻撃が重なっても既存の無敵時間を守る。
+function checkGuardianEndurance(){
+  const fullHP=[3949029,4065177,4239399];
+  for(const wave of [105,150,305])for(const id of [0,1,2]){
+    SAVE=empty();newRun('warrior');beginWave(wave);S.enemies=[];
+    P.lv=30;Allies.levelUp();
+    S.clue={id,target:wave};
+    assert.equal(incomingDamage(300,500),300);
+    spawnBoss();
+    const b=S.boss,slot=S.allies[0],u=slot.unit;
+    assert.equal(b.def.guardian,id);
+    if(wave===105)assert.equal(b.maxHp,fullHP[id]);
+    else assert(b.maxHp>fullHP[id]);
+    assert.equal(incomingDamage(14.6,503),15);
+    assert.equal(incomingDamage(300,503),100);
+    S.spawnT=0;updateSpawns(.01);
+    assert(Math.abs(S.spawnT-.41*4.5)<1e-6);
+    for(const rage of [false,true]){
+      if(rage){b.hp=b.maxHp*.49;bossAI(b,.01,1,0);}
+      assert.equal(b.rage,rage);
+      P.hp=P.st.maxHp;P.inv=0;u.hp=u.maxHp;u.inv=0;
+      hurtPlayer(1e8);Allies.hurt(slot,1e8);
+      hurtPlayer(1e8);Allies.hurt(slot,1e8);
+      assert.equal(P.hp,P.st.maxHp-Math.floor(P.st.maxHp/5));
+      assert.equal(u.hp,u.maxHp-Math.floor(u.maxHp/5));
+      P.inv=0;P.hp=1;P.revive=false;hurtPlayer(b.dmg);
+      assert.equal(S.mode,'dead');
+      S.mode='play';
+    }
+    kill(b,'slash');
+    assert.equal(incomingDamage(300,500),300);
+  }
+  SAVE=empty();newRun('warrior');beginWave(105);spawnBoss();
+  assert.equal(S.boss.def.guardian,undefined);
+  assert.equal(incomingDamage(300,500),300);
+  S.spawnT=0;updateSpawns(.01);
+  assert(Math.abs(S.spawnT-.41*1.8)<1e-6);
+  console.log('Guardian endurance OK: HP, party hit limit, invulnerability, rage, defeat, normal bosses and spawn cadence');
+}
+checkGuardianEndurance();
 // 満杯時に残す品と分解経験値。比較の基準は常に現在装備中の同じ部位。
 function checkBagPriority(){
   for(const market of [0,5]){

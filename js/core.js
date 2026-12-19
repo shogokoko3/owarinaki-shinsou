@@ -347,7 +347,9 @@ function updateSpawns(dt) {
   // 守護者、固有技の2体、怒り移行時の増援の枠を空けておく。
   const reserved=S.clue?.target===F ? (S.bossSpawned?2:3)+(S.boss?.rage?0:Abyss.rageCount) : 0;
   const cap=ENEMY_CAP-reserved;
-  S.spawnT = Math.max(.23, (1.05 - Math.min(0.64,F*.035)) / heat) * (S.boss ? 1.8 : 1);
+  // 守護者の増援が主役になるよう、戦闘中の通常湧きだけを間引く。
+  const interval = S.boss?.def.guardian != null ? 4.5 : S.boss ? 1.8 : 1;
+  S.spawnT = Math.max(.23, (1.05 - Math.min(0.64,F*.035)) / heat) * interval;
   const n = 1 + Math.floor(Math.random() * Math.min(5, 1 + F / 3 + S.floorT / 45));
   for (let i = 0; i < n && S.enemies.length < cap; i++) spawnEnemy();
   if (Math.random() < Math.min(.13,0.05 + F * 0.004)) {
@@ -795,6 +797,12 @@ function gainXp(x) {
     sfx('lvl');
   }
 }
+// 手がかりの守護者戦では本人と仲間に共通の上限を適用。増援や床攻撃も対象。
+function incomingDamage(afterDefense, maxHp) {
+  const hit = Math.max(1, Math.round(afterDefense));
+  if (S.boss?.def.guardian == null) return hit;
+  return Math.min(hit, Math.max(1, Math.floor(maxHp / 5)));
+}
 function hurtPlayer(d) {
   if (P.inv > 0 || P.dash || S.mode !== 'play') return;
   if (S.gift?.kind === 'mirror' && !S.breakT && Math.random() < .2) {
@@ -805,7 +813,7 @@ function hurtPlayer(d) {
     return;
   }
   const red = P.st.armor / (P.st.armor + 25);
-  d = Math.max(1, Math.round(d * (1 - red) * (1-P.up.ward)));
+  d = incomingDamage(d * (1 - red) * (1-P.up.ward), P.st.maxHp);
   P.hp -= d; P.inv = 0.55; P.hurt = 0.3;
   S.shake = Math.min(12, S.shake + 6);
   addText(P.x, P.y - 28, '-' + d, '#ff5a4a', 17);
