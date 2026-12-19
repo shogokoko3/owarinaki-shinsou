@@ -612,9 +612,9 @@
   const label = start.querySelector('span');
   const scripts = [
     ['js/data.js?v=rank1', () => typeof CLS !== 'undefined'],
-    ['js/abyss.js?v=rally1', () => typeof Abyss !== 'undefined'],
+    ['js/abyss.js?v=duel1', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=rank1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=rank1', () => typeof update === 'function'],
+    ['js/core.js?v=duel1', () => typeof update === 'function'],
     ['js/treasure.js?v=hunter1', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=prize1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=escorts1', () => typeof Art !== 'undefined'],
@@ -635,12 +635,12 @@
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
     ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=rank1', () => typeof Training !== 'undefined'],
-    ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
+    ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/ui.js?v=rally1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@cd98848797450c4bfc53d9c62f05901ed2ed6ea8/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@08c60d71fcaa1883b151746466e0ba90ce23dbd0/';
   const integrity = {
     'js/ranking.js?v=rank1': 'sha256-w9U5CIDV5s+Lky5NKKrp+fyPMPXH+sZtDn5l6suVFpQ=',
     'js/market.js?v=commission1': 'sha256-UiU583nwYj7Zdumw+UmGBf5jAHSYtUyU0vm9aiKBMV0=',
@@ -648,13 +648,13 @@
     'js/friends.js?v=rank1': 'sha256-makBlKUuQKuMZc9Kk+yE9U4zsBBVOBpwrBmF1/+8eQw=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
-    'js/abyss.js?v=rally1': 'sha256-xgQeCeXkuwP2o3XoQcTK0JkLfN6MK8aIZ6WCytZtJBk=',
+    'js/abyss.js?v=duel1': 'sha256-VVjWqwYT0iZVJtpt+lINNTiZBB4u0cmPOjWNM/nsEpQ=',
     'js/descent.js?v=rank1': 'sha256-i+SzDcfnCjOJG9+CF0exQAhBev7eGjLdh2pQEoahhbw=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
     'style.css?v=rank1': 'sha256-ek4snZanXcq4DF/jnLTBD/4ywypZpb8di2zZh9BQbHw=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
-    'js/core.js?v=rank1': 'sha256-Imu3MpYUb5Z++8vpZtZ5hnFyA9HHsJn2FSNK3hozD9I=',
+    'js/core.js?v=duel1': 'sha256-TLV35pKYXdU7V0EEuivbkiNzhurG7RFKVchf4mlUiP0=',
     'js/treasure.js?v=hunter1': 'sha256-Mod1AJ+gGyMqGODWfwP3X1gvpBd/xKf6diDGwVPGdrU=',
     'js/treasureview.js?v=prize1': 'sha256-rO4ZVST0pw8JL33pHkH4P+neUGarqnIIBJZDikvZuFE=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
@@ -667,7 +667,7 @@
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=rank1': 'sha256-oUeo7h7nnkhCrS1pqQ70JA60N0qOwHmLfWr2DilL3OM=',
-    'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
+    'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
     'js/ui.js?v=rally1': 'sha256-WjURwLBst8vfw9K4RX7/dHROTCrvWL/VFmNCY34egBQ='
   };
   for (const [href] of scripts) {
