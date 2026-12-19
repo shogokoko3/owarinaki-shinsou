@@ -234,12 +234,12 @@ const Journey = (() => {
     $('gateKicker').textContent=trial?S.theme.name+'　'+kinds[S.kind]+' '+S.rank:'WAVE 100　・　'+P.cls.name;
     $('gateTitle').textContent=trial?'試練達成':'深淵を踏破した';
     $('gateText').textContent=trial?'5ウェーブを生き抜いた。'+(S.rank===ranks?'この試練の全難度を制覇！':'次の難度に挑戦できます。'):
-      Abyss.dropRule+'入手すると魔物が活発化し、次のボスを倒すまで持ち帰れません。';
+      '深淵の主を倒した。ここから先は無限モードです。今のレベルと装備を引き継いで、さらに奥へ進みますか？';
     if(found||waypoint){
       $('gateKicker').textContent='WAVE '+S.floor+'　・　'+(S.realm?Abyss.label(S.realm):'終わりなき深淵');
       $('gateTitle').textContent=found?'手がかりを確保':'守護者を撃破';
       $('gateText').textContent=found?'「'+Abyss.key(S.lastFind.id)+'」を確保しました。探索を続けても失いません。帰還後、深淵の門で使えます。':
-        'この先も探索を続けられます。'+Abyss.dropRule;
+        'この先も探索を続けられます。さらに奥へ進みますか？';
     }
     $('gateGem').innerHTML=found?Abyss.icon(S.lastFind.id):'';
     if(S.saveWarning)$('gateText').textContent+=' 端末への保存に失敗しました。';

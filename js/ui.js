@@ -732,7 +732,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if ($('abyssDoors').open) return;
+  if ($('abyssDoors').open || S?.mode==='clue') return;
   if (!S || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
@@ -792,6 +792,7 @@ function frame(now) {
       update(dt);
       if (S.mode === 'play' && S.pending > 0 && (!S.chest || S.breakT < .15)) openLevelUp();
     } else if (S.mode === 'dead') updateFx(dt);
+    if (S.mode === 'clue') Abyss.explain();
     if (S.mode !== 'title') draw();
     if (P && S.mode !== 'title' && !$('hud').hidden) updateHUD();
     TreasureView.frame();

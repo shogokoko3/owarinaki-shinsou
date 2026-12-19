@@ -386,6 +386,11 @@ function checkTreasure() {
 checkTreasure();
 
 function checkAbyss(){
+  Abyss.init();
+  const resumeClue=()=>{
+    assert.equal(S.mode,'clue');
+    S.pending=0;$('clueContinue').onclick();assert.equal(S.mode,'play');
+  };
   SAVE=empty();
   assert.equal(Abyss.destination({gate:0,depth:1}),null);
   newRun('warrior',{gate:0,depth:1});
@@ -417,13 +422,14 @@ function checkAbyss(){
     let wins=0;
     for(let n=0;n<10000;n++){
       at(n/10000,()=>Abyss.kill(carrier(id)));
-      if(S.clue){wins++;S.clue=null;}
+      if(S.clue){wins++;resumeClue();S.clue=null;}
     }
     assert.equal(wins,100,id);
   }
   defeat('darkmage',.01);assert(!S.clue);
   defeat('golem',.999);assert(!S.clue);
   defeat('fiend',.009999);assert.deepEqual(S.clue,{id:0,target:105});
+  resumeClue();
   excluded(carrier());
   S.spawnT=1;updateSpawns(.4);assert.equal(S.spawnT,.5);
   clearWave();checkFloor(5);
@@ -435,7 +441,7 @@ function checkAbyss(){
   for(let j=0;j<4;j++){
     const target=105+j*5;
     defeat('darkmage',.5);assert(!S.clue);
-    defeat('golem',0);excluded(carrier());
+    defeat('golem',0);resumeClue();excluded(carrier());
     assert.deepEqual(S.clue,{id:j%3,target});
     beginWave(target);spawnBoss();
     const boss=S.boss;
@@ -480,6 +486,7 @@ function checkAbyss(){
   assert.equal(rooms.size,9);
   newRun('ranger',{gate:0,depth:2});assert.equal(S.enchant.hp,1.05);
   beginWave(109);defeat('darkmage',.009);assert.deepEqual(S.clue,{id:1,target:110});
+  resumeClue();
   console.log('Abyss OK: 100/10000 per eligible elite, no other rolls, W101–120, next boss, loss, repeat loot, persistence, 3 gates, 9 rooms');
 }
 checkAbyss();

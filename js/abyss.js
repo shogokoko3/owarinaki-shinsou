@@ -64,11 +64,12 @@ const Abyss=(()=>{
     }else if(!e.minion&&!S.bossSpawned&&!S.clue&&isClueCarrier(e)&&Math.random()<clueChance){
       const id=SAVE.abyss.secured%gates.length, g=gates[id], target=Math.ceil(S.floor/5)*5;
       S.clue={id,target};
+      // 取得したフレームから被弾を止め、同時に発生したレベルアップは説明の後に表示する。
+      S.mode='clue';KEYS.clear();JOY.on=false;S.flash=0;
       S.spawnT=Math.min(S.spawnT,.3);
       burst(e.x,e.y,g.color,24);
       S.fx.push({k:'ring',x:P.x,y:P.y,R:184,c:g.color,dur:.8,t:0});
       sfx('seal');
-      banner('深淵の手がかり「'+g.key+'」','魔物が活発化！ W'+target+'のボスを倒せ',true);
     }
   }
   function zone(f){
@@ -107,6 +108,17 @@ const Abyss=(()=>{
       '<path d="m6 19 16 11 10-22 10 22 6-4-3 11 9-3-4 16Q32 57 14 50Z"/><path d="M12 43Q31 49 51 43M32 23l8 12-8 11-8-11Z"/><path d="m53 11 5 5-6 5-3-4Z"/>'
     ];
     return '<svg class="clue-gem" viewBox="0 0 64 64" aria-hidden="true" style="color:'+gates[i].color+'"><g fill="currentColor" fill-opacity=".42" stroke="#ffdf9d" stroke-linejoin="round" stroke-width="2">'+shape[i]+'</g><path fill="white" d="m21 29 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg>';
+  }
+  function explain(){
+    const dialog=$('clueDialog');
+    if(dialog.open)return;
+    const {id,target}=S.clue, gate=gates[id];
+    $('banner').classList.remove('show');
+    $('clueJewel').innerHTML=icon(id);
+    $('clueName').textContent=gate.key;
+    $('clueUse').innerHTML='持ち帰ると<span>「'+gate.name+'」</span>の'+(SAVE.abyss.opened[id]?'さらに深い層':'門')+'を開けます。';
+    $('clueGoal').textContent='W'+target+'のボスを倒して確保';
+    dialog.showModal();
   }
   function hud(){
     const el=$('clueHUD');
@@ -166,6 +178,13 @@ const Abyss=(()=>{
     $('abyssDoors').showModal();
   }
   function init(){
+    $('clueDialog').addEventListener('cancel',e=>e.preventDefault());
+    $('clueContinue').onclick=()=>{
+      if(S.mode!=='clue')return;
+      $('clueDialog').close();
+      if(S.pending>0)openLevelUp();
+      else S.mode='play';
+    };
     $('openAbyss').onclick=$('mapAbyss').onclick=$('overAbyss').onclick=open;
     $('closeDoors').onclick=()=>$('abyssDoors').close();
     $('doorList').onclick=e=>{
@@ -195,6 +214,6 @@ const Abyss=(()=>{
       initDemo();renderSelect();showScreen('select');Journey.chooseRealm(r);
     };
   }
-  return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,dropRule,
+  return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,explain,
     key:i=>gates[i].key};
 })();

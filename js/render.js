@@ -80,6 +80,31 @@ function drawEnemy(e, t) {
 // ---------- 床と壁 ----------
 const patCache = {};
 const floorArt = Art.image('floor', 'png');
+// 手がかりを運ぶ間の色だけを差し替える。音楽や地形攻撃に使う S.theme は変えない。
+const crimson={name:'深淵の追跡',wall:'#640414',wallTop:'#a02c2c',light:'#ff5028',line:'#09030c',f1:'#250811'};
+function etchCracks(ctx){
+  // 床の亀裂はタイルに一度だけ焼き込む。ゲームの抽選用乱数は使わない。
+  function fissure(x,y,a,len,branch){
+    ctx.beginPath();ctx.moveTo(x,y);
+    let bx,by;
+    for(let j=0;j<12;j++){
+      const v=a+Math.sin(x*8+y*2)*.89;
+      x+=Math.cos(v)*len/12;y+=Math.sin(v)*len/12;
+      ctx.lineTo(x,y);
+      if(j===5){bx=x;by=y;}
+    }
+    ctx.shadowColor='#f2121e';ctx.shadowBlur=9;
+    ctx.strokeStyle='#660913';ctx.lineWidth=branch?2.6:1.5;ctx.stroke();
+    ctx.shadowBlur=0;ctx.strokeStyle=branch?'#f24422':'#b72b24';ctx.lineWidth=branch?1.2:.8;ctx.stroke();
+    if(branch)fissure(bx,by,a+1.3,len*.52,false);
+  }
+  ctx.save();ctx.lineJoin='round';
+  for(const [x,y,a,len] of [[121,88,.54,117],[379,383,2.64,142],[396,117,1.81,94],[56,370,-1.39,107]]){
+    glow(ctx,x,y,88,'#dd1120',.19);
+    fissure(x,y,a,len,true);fissure(x,y,a+2.92,len*.63,false);
+  }
+  ctx.restore();
+}
 function floorPattern(th) {
   if (!floorArt.naturalWidth) return th.f1;
   if (patCache[th.name]) return patCache[th.name];
@@ -91,9 +116,10 @@ function floorPattern(th) {
   ctx.fillStyle=th===THEMES[0]?'#324d56':th.wall;
   ctx.fillRect(0,0,512,512);
   ctx.globalCompositeOperation='source-over';
-  ctx.fillStyle=hexA(th.line,.27);
+  ctx.fillStyle=hexA(th.line,th===crimson?.46:.27);
   ctx.fillRect(0,0,512,512);
-  const area=th.mark==null?THEMES.indexOf(th):[8,6,7][th.mark];
+  if(th===crimson)etchCracks(ctx);
+  const area=th===crimson?19:th.mark==null?THEMES.indexOf(th):[8,6,7][th.mark];
   if(area>=5){
     // 区域の床には守護者の星環と同じ意匠を焼き込む。毎フレームの再描画は不要。
     ctx.translate(256,256);ctx.rotate(area*Math.PI/9);ctx.strokeStyle=hexA(th.light,.135);ctx.lineWidth=1.8;
@@ -105,6 +131,47 @@ function floorPattern(th) {
     }
   }
   return patCache[th.name]=g.createPattern(tile,'repeat');
+}
+// 画面端を這う赤い霧と火の粉。攻撃予告や敵、味方よりも奥のレイヤーに描く。
+let crimsonMist;
+function drawPursuit(t){
+  if(!crimsonMist){
+    const mist=crimsonMist=document.createElement('canvas');
+    mist.width=256;mist.height=512;
+    const ctx=mist.getContext('2d');
+    const shade=ctx.createLinearGradient(0,0,256,0);
+    shade.addColorStop(0,'#090007f5');shade.addColorStop(.45,'#15000881');shade.addColorStop(1,'#17000b00');
+    ctx.fillStyle=shade;ctx.fillRect(0,0,256,512);
+    for(let j=0;j<32;j++){
+      const y=16*j,x=45+44*Math.sin(j*1.28);
+      for(const dy of [-512,0,512])glow(ctx,x,y+dy,62+29*Math.cos(j*2.6),'#ca0916',.15+.08*Math.sin(j));
+    }
+    const rim=ctx.createLinearGradient(0,0,86,0);
+    rim.addColorStop(0,'#060008eb');rim.addColorStop(1,'#06000800');
+    ctx.fillStyle=rim;ctx.fillRect(0,0,86,512);
+  }
+  const quiet=Art.reduced.matches;
+  const time=quiet?0:t, beat=quiet?0:Math.pow(.5+.5*Math.sin(time*3.7),5);
+  g.save();g.setTransform(DPR,0,0,DPR,0,0);
+  for(const side of [0,1]){
+    g.save();
+    if(side){g.translate(VW,0);g.scale(-1,1);}
+    const y=(time*(side?23:18)+side*VH*.47)%VH;
+    g.globalAlpha=.78+.19*beat;
+    g.drawImage(crimsonMist,0,-y,VW*.42,VH+1);
+    g.drawImage(crimsonMist,0,VH-y,VW*.42,VH+1);
+    g.restore();
+  }
+  if(!quiet){
+    for(let i=0;i<36;i++){
+      const p=(i*.623+time*(.09+.022*(i%6)))%1;
+      const x=VW*((i*.371)%1)+Math.sin(time*1.9+i)*8,y=VH*(1-p);
+      g.globalAlpha=Math.sin(p*Math.PI)*(.70+.24*Math.sin(time*4+i));
+      g.strokeStyle=i%3?'#ff5835':'#ffad5c';g.lineWidth=i%3?1:1.5;
+      line(g,x,y,x+Math.sin(i)*2,y+2+i%5);
+    }
+  }
+  g.restore();
 }
 function drawWalls(th) {
   const T = 44;
@@ -169,7 +236,7 @@ function drawHazard(h, t) {
   } else {
     g.lineCap = 'butt';
     g.strokeStyle = hexA(h.c, 0.12 + 0.1 * p); g.lineWidth = h.w; line(g, h.x, h.y, h.x2, h.y2);
-    g.strokeStyle = blink ? 'rgba(255,255,255,.85)' : hexA('#ff4040', 0.6); g.lineWidth = Math.max(2, h.w * p * 0.7); line(g, h.x, h.y, h.x2, h.y2);
+    g.strokeStyle = blink ? 'rgba(255,255,255,.85)' : S.clue?'#ffba62cf':hexA('#ff4040', 0.6); g.lineWidth = Math.max(2, h.w * p * 0.7); line(g, h.x, h.y, h.x2, h.y2);
   }
 }
 function drawZone(z, t) {
@@ -361,7 +428,7 @@ function dangerCircle(h,p){
   g.save();g.translate(h.x,h.y);
   g.fillStyle=hexA('#ff3846',.09+.12*p);circ(g,0,0,h.r);
   g.fillStyle=hexA('#ff5838',.14+.12*p);circ(g,0,0,h.r*p);
-  g.strokeStyle='#ff6358';g.lineWidth=2.2;
+  g.strokeStyle=S.clue?'#ffad57':'#ff6358';g.lineWidth=2.2;
   g.beginPath();g.arc(0,0,h.r,0,TAU);g.stroke();
   g.strokeStyle='#ffdfab';g.lineWidth=3;
   g.beginPath();g.arc(0,0,h.r,-TAU/4,TAU*(p-.25));g.stroke();
@@ -654,7 +721,7 @@ function draw() {
   g.fillStyle = '#08060b'; g.fillRect(0, 0, VW, VH);
   if (!S) return;
   S.viewW = VW / SCALE; S.viewH = VH / SCALE;
-  const t = S.t, th = S.theme;
+  const t = S.t, th = S.clue?crimson:S.theme;
   const shake = Art.reduced.matches ? 0 : Math.min(11,S.shake);
   const sx = shake ? rand(-shake, shake) * 0.6 : 0, sy = shake ? rand(-shake, shake) * 0.6 : 0;
   const cx = S.cam.x + sx, cy = S.cam.y + sy;
@@ -668,6 +735,7 @@ function draw() {
   g.fillRect(fx0, fy0, Math.min(ROOM, x1) - fx0, Math.min(ROOM, y1) - fy0);
   drawWalls(th);
   for (const d of S.decor) if (inV(d.x, d.y)) drawDecor(d, t, th);
+  if(S.clue)drawPursuit(t);
   if (P && S.mode !== 'title') drawAuras(t);
   for (const z of S.zones) if (inV(z.x, z.y)) drawZone(z, t);
   // 味方の範囲演出は危険予告、魔物、プレイヤーを覆わない。
@@ -750,7 +818,7 @@ function draw() {
   g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
   if (P && S.mode !== 'title') {
     if (P.hurt > 0) { g.fillStyle = `rgba(200,30,30,${P.hurt * 0.5})`; g.fillRect(0, 0, VW, VH); }
-    if (S.flash > 0) { g.fillStyle = `rgba(255,246,225,${S.flash * 0.7})`; g.fillRect(0, 0, VW, VH); } // 新しい区域に変わった瞬間
+    if (S.flash > 0 && !S.clue) { g.fillStyle = `rgba(255,246,225,${S.flash * 0.7})`; g.fillRect(0, 0, VW, VH); } // 新しい区域に変わった瞬間
     if (S.mode === 'play' && P.hp / P.st.maxHp < 0.3) {
       const al = 0.28 + Math.sin(t * 6) * 0.12;
       const lg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, R1);

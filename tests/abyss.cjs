@@ -29,11 +29,28 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
           };
           const rolls=[defeat('golem',false,.005),defeat('slime',true,.005),
             defeat('darkmage',true,.01),defeat(endRun?'fiend':'golem',true,.00999)];
-          S.pending=0;
-          if(endRun)onDeath(false);
+          if(endRun){P.lv=2;S.pending=1;}
           return rolls;
         },endRun);
         assert.deepEqual(results,[false,false,false,true]);
+        await page.waitForSelector('#clueDialog[open]');
+        assert.equal(await page.textContent('#clueName'),endRun?'不死鳥の羽根':'潮騒の雫');
+        assert.match(await page.textContent('#clueUse'),endRun?/灰燼の炉心/:/水没聖堂/);
+        assert.match(await page.textContent('#clueWarning'),/活発化.*W105.*失い/s);
+        const snapshot=()=>page.evaluate(()=>[S.mode,S.t,S.floorT,P.hp,S.spawnT,S.enemies.length]);
+        const paused=await snapshot();
+        assert.equal(paused[0],'clue');
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(720);
+        assert.deepEqual(await snapshot(),paused);
+        assert(await page.locator('#clueDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
+        await shot(endRun?'feather':'found');
+        await tap('#clueContinue');
+        await page.waitForSelector('#clueDialog',{state:'hidden'});
+        if(endRun){
+          await page.waitForFunction(()=>S.mode==='levelup');
+          await page.evaluate(()=>onDeath(false));
+        }else await page.waitForFunction(()=>S.mode==='play'&&S.t>0);
       }
       async function shot(name){
         if(process.env.FRIEND_SHOTS)await page.screenshot({path:path.join(process.env.FRIEND_SHOTS,'abyss-'+width+'-'+name+'.png')});
@@ -51,15 +68,29 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       });
       await tap('#packChest');
       await page.waitForSelector('#gateDialog[open]');
-      assert.match(await page.textContent('#gateText'),/闇の術師・ゴーレム・悪魔.*精鋭.*1%/);
+      assert.doesNotMatch(await page.textContent('#gateDialog'),/手がかり|精鋭|1%/);
+      assert.match(await page.textContent('#gateText'),/無限モード/);
       await shot('rule');
       await tap('#gateNext');
       await checkDrop(false);
       await page.waitForSelector('#clueHUD:not([hidden])');
       assert.match(await page.textContent('#clueHUD'),/W105/);
+      await page.evaluate(()=>{
+        for(const [id,dx,dy] of [['golem',-156,-154],['darkmage',139,-231],['fiend',165,83],['ghost',-110,224]]){
+          spawnEnemy(id,{pos:{x:P.x+dx,y:P.y+dy},elite:false});
+        }
+        addHz({k:'circle',x:P.x+78,y:P.y+166,r:50,c:'#9eedff',dmg:1,delay:1.9});
+      });
+      await page.waitForTimeout(690);
       await shot('field');
-      await page.evaluate(()=>{beginWave(105);spawnBoss();kill(S.boss,'slash');S.pending=0;});
+      await page.evaluate(()=>{beginWave(105);spawnBoss();S.boss.x=P.x;S.boss.y=P.y-177;});
+      await page.waitForTimeout(420);
+      assert(await page.isVisible('#clueHUD'));
+      await shot('hunt');
+      await page.evaluate(()=>{kill(S.boss,'slash');S.pending=0;});
       await page.waitForSelector('#boxGrade:not([hidden])');
+      assert(await page.isHidden('#clueHUD'));
+      assert(await page.evaluate(()=>!S.clue&&SAVE.abyss.secured===1));
       await shot('chest');
       await tap('#packChest');
       await page.waitForSelector('#gateDialog[open]');
@@ -102,7 +133,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         assert.deepEqual(await page.evaluate(()=>[S.floor,S.realm,S.theme.name]),[1,{gate:2,depth:1},'星屑の回廊']);
       }
       assert.deepEqual(errors,[]);
-      console.log(live?'Public':'Local',width,'OK: W100 rules, W101 elite-only 1% roll, W105 boss, chest, return, unlock, class, reload, lost clue, retry');
+      console.log(live?'Public':'Local',width,'OK: W100, W101 clue pause, resume, W105 boss, chest, return, unlock, reload, pending level-up, lost clue, retry');
       await ctx.close();
     }
   }finally{await browser.close();}

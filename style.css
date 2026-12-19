@@ -1431,6 +1431,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #trialHint { color:#c3d5d9; margin:4px 0 9px; font-size:12px; }
 #gateDialog { text-align:center; padding:28px 20px 20px; background:radial-gradient(ellipse at 50% -40%,#1a8178,#142833 58%,#0c1520); overflow:auto; }
 #gateDialog h2 { font-size:30px; margin:14px auto; color:#ffe09d; }
+#gateText { text-wrap:balance; }
 #gateKicker,#gatePrize { display:block; color:#93efd8; letter-spacing:.08em; }
 #gatePrize { margin:19px 0; font-size:17px; }
 #gateReturn { width:100%; margin-top:10px; }
@@ -2160,6 +2161,56 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #clueHUD b { color:#ff9677; }
 .clue-gem { width:38px;height:38px;filter:drop-shadow(0 0 6px currentColor); }
 #clueHUD .clue-gem { width:22px;height:22px; }
+#clueDialog {
+  width:min(388px,calc(var(--game-width) - 32px));padding:clamp(14px,2.6dvh,24px) 16px 16px;
+  text-align:center;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  background:radial-gradient(ellipse at 50% 22%,#70202a88,transparent 55%),
+    linear-gradient(165deg,#26111c,#120c15 62%,#210f16);border-color:#d29c70;
+  box-shadow:inset 0 0 0 4px #100a10,inset 0 0 0 5px #bd75404d,0 14px 56px #040209db;
+}
+#clueDialog::backdrop { background:#10020b80;backdrop-filter:blur(2px); }
+.clue-kicker {
+  display:flex;align-items:center;justify-content:center;gap:9px;letter-spacing:.09em;white-space:nowrap;
+  color:#ffdaa6;font:700 15px/1.4 var(--mincho);
+}
+.clue-kicker::before,.clue-kicker::after {
+  content:"";width:15%;height:7px;clip-path:polygon(0 42%,85% 42%,91% 0,100% 50%,91% 100%,85% 58%,0 58%);
+  background:linear-gradient(90deg,transparent,#efbb84);
+}
+.clue-kicker::after { transform:rotate(180deg); }
+#clueJewel {
+  display:grid;place-items:center;position:relative;width:clamp(84px,15dvh,134px);aspect-ratio:1;
+  margin:14px auto;border-radius:50%;border:1px solid #da855c88;
+  background:radial-gradient(circle,#0e0912 30%,#410c18 61%,#f7a36d 62%,#300914 63%);
+  box-shadow:0 0 38px #ec301d45,inset 0 0 14px #ff3b243b;
+}
+#clueJewel::before,#clueJewel::after { content:"";position:absolute;inset:-5%;border-radius:50%; }
+#clueJewel::before {
+  background:repeating-conic-gradient(#f6c397 0deg 1deg,transparent 1deg 10deg);
+  mask-image:radial-gradient(circle,transparent 60%,black 61% 67%,transparent 68%);
+}
+#clueJewel::after {
+  inset:-9%;background:#ffdb90;
+  clip-path:polygon(50% 50%,50% 13%,47% 7%,50% 0,53% 7%,50% 13%,50% 50%,
+    87% 50%,93% 47%,100% 50%,93% 53%,87% 50%,50% 50%,
+    50% 87%,53% 93%,50% 100%,47% 93%,50% 87%,50% 50%,
+    13% 50%,7% 53%,0 50%,7% 47%,13% 50%);
+}
+#clueJewel .clue-gem { width:65%;height:auto; }
+#clueDialog h2 { font-size:clamp(23px,3.8dvh,30px);letter-spacing:.08em; }
+#clueUse { margin:6px auto 12px;color:#f1ddd6;line-height:1.65;font-size:clamp(13px,4vw,14px);text-wrap:balance; }
+#clueUse span { white-space:nowrap; }
+#clueWarning {
+  padding:12px 0;margin-bottom:14px;line-height:1.6;color:#e3c9c9;font-size:13px;
+  border-block:1px solid #ad545462;background:linear-gradient(90deg,transparent,#85202c4a,transparent);
+}
+#clueWarning p:first-child { font:700 15px var(--mincho);letter-spacing:.13em;color:#ff907f; }
+#clueGoal { display:block;margin:4px auto;color:#ffe5af;font:800 clamp(17px,5vw,21px)/1.5 var(--sans); }
+@media(prefers-reduced-motion:no-preference){
+  #clueDialog[open] #clueJewel::before { animation:seal-turn 30s linear infinite; }
+  #clueDialog[open] .clue-gem { animation:clue-rise .6s ease-out,clue-float 3.5s ease-in-out infinite; }
+  @keyframes seal-turn { to { transform:rotate(360deg); } }
+}
 #gateGem .clue-gem { width:74px;height:74px; }
 #abyssDoors,#gateDialog { overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y; }
 #abyssDoors header { position:sticky;top:0;z-index:1;background:#112630; }
