@@ -155,7 +155,7 @@ const Descent = (() => {
   return {end,ranks,fields,zones,zone,area,phase,setup,progress,goal,subtitle,tick,cast,trial,trialText};
 })();
 
-// 攻略地図には職業別の踏破記録と試練の達成度だけを残す。
+// 踏破と試練は職業別。無限編の出発権はW100を倒した最終進化ごとに記録する。
 const Journey = (() => {
   const {zones,end,ranks}=Descent;
   const amount=n=>n.toLocaleString('ja-JP')+' G';
@@ -178,13 +178,42 @@ const Journey = (() => {
           if(Number.isInteger(n))stars[key]=clamp(n,0,ranks);
         }
       }
-      paths[c.id]={clearedThrough,stars,record:Number.isSafeInteger(old?.record)?Math.max(0,old.record):0};
+      const p=paths[c.id]={clearedThrough,stars,endless:[],legacy:[],
+        record:Number.isSafeInteger(old?.record)?Math.max(0,old.record):0};
+      if(clearedThrough!==end)continue;
+      const keys=EVOS[c.id].map(ev=>ev.id);
+      if(Array.isArray(old.endless)){
+        p.endless=keys.filter(k=>old.endless.includes(k));
+        if(Array.isArray(old.legacy))p.legacy=keys.filter(k=>old.legacy.includes(k)&&!p.endless.includes(k));
+        continue;
+      }
+      // 旧版の踏破職のみ移行。候補は移行時点で最終段階まで到達済みの系統に固定する。
+      const gate=old.gates?.[end+1];
+      const previous=gate?.evoS===EVO_MAX && Number.isInteger(gate.evoI) && keys[gate.evoI];
+      const reached=keys.filter(k=>save.evos?.[c.id]?.[k]===EVO_MAX);
+      if(previous)p.endless=[previous];
+      else if(reached.length===1)p.endless=reached;
+      else p.legacy=reached;
     }
     save.journeys=paths;
     Abyss.load(save);
   }
   const path=id=>SAVE.journeys[id];
   const highest=id=>path(id).clearedThrough+1;
+  function endlessForm(id,key) {
+    const p=path(id);
+    return p?.clearedThrough===end && p.endless.includes(key)
+      ? EVOS[id].find(ev=>ev.id===key) : null;
+  }
+  function claimLegacy(id,key) {
+    const p=path(id);
+    if(p?.clearedThrough!==end || !p.legacy.includes(key))return false;
+    const updated={...p,legacy:[],endless:[...p.endless,key]};
+    const next={...SAVE,journeys:{...SAVE.journeys,[id]:updated}};
+    if(!writeSave(next,true))return false;
+    SAVE=next;
+    return true;
+  }
   const cleared=(id,f)=>f+4<=path(id).clearedThrough;
   const stage=(id,f,k=0)=>path(id).stars[Descent.area(f)+k*zones.length]||0;
   const score=(id,f)=>kinds.reduce((sum,_,k)=>sum+stage(id,f,k),0);
@@ -221,6 +250,13 @@ const Journey = (() => {
         first=prize(f,0);
         p.clearedThrough=f;
       }
+      // 別の系統での再踏破も記録する。初回報酬の判定とは分ける。
+      if(f===end && p.clearedThrough===end && P.evoS===EVO_MAX &&
+         EVOS[id].includes(P.evo) && !p.endless.includes(P.evo.id)){
+        p.endless.push(P.evo.id);
+        p.legacy=p.legacy.filter(k=>k!==P.evo.id);
+        S.newEndless=P.evo.id;
+      }
     }
     if(!S.realm&&f>end)p.record=Math.max(p.record,f);
     const gain=payout(f,S.rank)+first;
@@ -245,19 +281,25 @@ const Journey = (() => {
       $('gateText').textContent=found?'「'+Abyss.key(S.lastFind.id)+'」を確保しました。探索を続けても失いません。帰還後、深淵の門で使えます。':
         'この先も探索を続けられます。さらに奥へ進みますか？';
     }
+    if(S.floor===end && !S.realm && S.newEndless){
+      $('gateText').textContent+=' 「'+evoName(P.evo,EVO_MAX)+'」の無限編を解放！ 次回から標準装備でW101から出発できます。';
+    }
     $('gateGem').innerHTML=found?Abyss.icon(S.lastFind.id):'';
     if(S.saveWarning)$('gateText').textContent+=' 端末への保存に失敗しました。';
     $('gatePrize').textContent='突破報酬　+'+amount(S.bounty)+(trial?'　装備 '+Training.estimate():'');
     if (S.chest?.returnGold) $('gatePrize').textContent+='　帰還時はさらに +'+amount(S.chest.returnGold);
     $('gateNext').hidden=trial&&S.rank===ranks;
-    $('gateNext').textContent=trial?'W1から難度 '+(S.rank+1)+' に挑む':found||waypoint?'探索を続ける ・ W'+(S.floor+1):'無限モードへ ・ W101';
+    $('gateNext').textContent=trial?'W1から難度 '+(S.rank+1)+' に挑む':found||waypoint?'探索を続ける ・ W'+(S.floor+1):'今の装備でW101へ進む';
     $('gateDialog').showModal();
     return true;
   }
   function sync(id,reset=false) {
     if(reset||(job!==id&&!Abyss.destination(planned)))planned=null;
     job=id;
-    $('mapCaption').textContent=!planned?'W1から開始':Abyss.destination(planned)?Abyss.label(planned):planned.floor===1?'W1から試練':'W1→W'+planned.floor+'試練';
+    const split=!planned && highest(job)>end;
+    $('openEndless').hidden=!split;
+    $('btnGo').innerHTML=split?'通常編<small>W1から</small>':CLS[job].name+'で挑む';
+    $('mapCaption').textContent=split?'記録・試練':!planned?'W1から開始':Abyss.destination(planned)?Abyss.label(planned):planned.floor===1?'W1から試練':'W1→W'+planned.floor+'試練';
   }
   function selectPoint(f) {
     pendingPoint=f;
@@ -281,16 +323,16 @@ const Journey = (() => {
   }
   function describe() {
     const n=Number($('trialLevel').value), f=pendingPoint, k=Number($('trialKind').value);
-    $('trialHint').textContent=f>end?'W100突破後、そのまま無限モードへ進めます。再挑戦はW1から。最高突破 '+(path(job).record?'W'+path(job).record:'—'):
+    $('trialHint').textContent=f>end?'W100を踏破した最終進化で、標準装備を使ってW101から開始。最高突破 '+(path(job).record?'W'+path(job).record:'—'):
       n?'W1から進み、W'+f+'〜'+(f+4)+'で試練に挑戦。'+['5戦を突破','精鋭を狙う','光る陣に入る'][k]+' ・ '+Descent.trialText(n)+' ・ 突破G +'+Number((n*3.5).toFixed(1))+'%':
-      '毎回W1・Lv.1から初期装備で出発します。';
+      '通常編はW1・Lv.1から初期装備で出発します。';
     if(f<=end) {
       const bonus=n?n>stage(job,f,k):!cleared(job,f);
       const pay=Array.from({length:5},(_,i)=>payout(f+i,n)).reduce((a,b)=>a+b,0);
       $('trialHint').textContent+='　5戦で '+amount(pay)+(bonus?' ＋ 初回 '+amount(prize(f+4,n)):'');
     }
     if(Town.blessing.active)$('trialHint').textContent+='　'+Town.blessing.name+'で突破G +'+Town.blessing.gold+'%'+(f<=end?'（反映済み）':'');
-    $('applyRoute').textContent=n?'W'+f+'〜'+(f+4)+'の試練を設定':planned?'通常攻略に戻す':'地図を閉じる';
+    $('applyRoute').textContent=f>end?'無限編の進化先を選ぶ':n?'W'+f+'〜'+(f+4)+'の試練を設定':planned?'通常攻略に戻す':'地図を閉じる';
   }
   function openMap(){
     const last=highest(job), count=path(job).stars.reduce((a,b)=>a+b,0);
@@ -301,12 +343,12 @@ const Journey = (() => {
     $('routeProgress').innerHTML=`<div>踏破 ${last-1} / 100　・　試練 ${count} / ${limit}</div><small>${title}　・　全職業の試練 ${all.toLocaleString('ja-JP')} / ${(CLASSES.length*limit).toLocaleString('ja-JP')}</small>`;
     $('routeList').innerHTML=[...zones,null].map((z,i)=>{
       const f=1+i*5, locked=f>last, done=f<last;
-      const name=z?z.name:'無限モード';
+      const name=z?z.name:'無限編';
       const boss=z?BOSS_TIERS[i].map(k=>BOSS_BY_ID[k].name):[];
-      const note=z?(boss.length>1?'守護者3種':boss[0])+' ・ '+(i<2?ENEMIES[z.lead].name:Descent.fields[z.field]):'記録に挑戦';
+      const note=z?(boss.length>1?'守護者3種':boss[0])+' ・ '+(i<2?ENEMIES[z.lead].name:Descent.fields[z.field]):locked?'最終進化ごとにW100踏破で解放':'W101から出発';
       return `<button data-floor="${f}" type="button" style="--mark:${z?.theme.light||'#f8cc77'}" ${locked?'disabled':''}>
         <span>${z?'W'+f+'–'+(f+4):'W101〜'}</span><span><b>${name}</b><small>${note}</small></span>
-        <em>${locked?'未開放':done?'✓ '+score(job,f)+'/'+(ranks*kinds.length):z?'未踏破':'W100後'}</em></button>`;
+        <em>${locked?'未開放':done?'✓ '+score(job,f)+'/'+(ranks*kinds.length):z?'未踏破':path(job).endless.length+'/3'}</em></button>`;
     }).join('');
     selectPoint(planned?.floor||1);
     $('routeMap').showModal();
@@ -322,6 +364,11 @@ const Journey = (() => {
     $('trialKind').onchange=()=>levels();
     $('trialLevel').onchange=describe;
     $('applyRoute').onclick=()=>{
+      if(pendingPoint===end+1){
+        $('routeMap').close();
+        openEndless(job);
+        return;
+      }
       planned=plan(job,{floor:pendingPoint,kind:Number($('trialKind').value),rank:Number($('trialLevel').value)});
       sync(job);
       $('routeMap').close();
@@ -348,7 +395,7 @@ const Journey = (() => {
       $('gateDialog').close();S.victory=true;onDeath(false);
     };
   }
-  return {load,init,plan,reward,finishArea,payout,prize,sync,highest,
+  return {load,init,plan,reward,finishArea,payout,prize,sync,highest,endlessForm,claimLegacy,
     chooseRealm:target=>{planned=Abyss.destination(target);sync(selCls);},
     launch:()=>startGame(selCls,planned)};
 })();

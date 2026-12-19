@@ -313,7 +313,6 @@ function renderDetail(reset) {
     $('allyPreview').innerHTML = allyBio(Allies.form(Allies.roles[c.id][selected], level));
   };
   Gallery.select(reset);
-  $('btnGo').textContent=c.name+'で挑む';
 }
 const UP_NAME = Object.fromEntries(UPGRADES.map(u => [u.id, u.name]));
 const subChip = id => { const k = SUBS[id].dtype; return `<span class="dtn" style="--c:${DT[k].c}"><i>${DT[k].k}</i>${SUBS[id].name}</span>`; };
@@ -354,6 +353,62 @@ function evoMeterHtml() {
 }
 
 // ---------- 冒険の開始 ----------
+function openEndless(id,preferred) {
+  if(Journey.highest(id)<=Descent.end)return;
+  const cls=CLS[id],forms=EVOS[id],list=$('endlessForms'),go=$('startEndless');
+  const allowed=ev=>Journey.endlessForm(id,ev.id);
+  const legacy=SAVE.journeys[id].legacy;
+  const choices=forms.filter(allowed);
+  $('endlessTitle').textContent=cls.name+' ・ 無限編';
+  $('endlessRule').textContent=legacy.length?'旧記録から、当時W100を踏破した進化先を1つだけ登録できます。確定後は変更できません。':
+    choices.length?'W100を踏破した進化先を選んでください。':'この職業のW100踏破記録には進化先が残っていません。';
+  Art.prepare(id);
+  list.innerHTML=forms.map(ev=>{
+    const unlocked=allowed(ev),candidate=legacy.includes(ev.id);
+    const image=unlocked || evoGot(id,ev.id)>=EVO_MAX
+      ? '<canvas width="192" height="192" aria-hidden="true"></canvas>'
+      : '<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#sealedMark"/></svg>';
+    return `<button type="button" data-ev="${ev.id}" aria-pressed="false" ${unlocked||candidate?'':'disabled'}>
+      ${image}<b>${evoName(ev,EVO_MAX)}</b><small>${unlocked?'踏破済み':candidate?'登録候補':'未踏破'}</small></button>`;
+  }).join('');
+  function select(ev){
+    for(const b of list.children)b.setAttribute('aria-pressed',String(b.dataset.ev===ev?.id));
+    go.disabled=!ev;
+    if(!ev){
+      $('endlessBuild').textContent=legacy.length?'当時の進化先を選ぶと、出発時の装備を確認できます。':'通常編で最終進化を遂げ、W100のボスを倒すと、その進化先で無限編に挑めます。';
+      go.textContent=legacy.length?'登録する進化先を選択':'進化先が未解放です';
+      return;
+    }
+    const {gear,subs}=endlessKit(cls,ev);
+    $('endlessBuild').innerHTML=`<h3>Lv.${ENDLESS_LEVEL}　${evoName(ev,EVO_MAX)} <span>進化 Ⅴ</span></h3>
+      <p>通常攻撃　<b>${PATH_MOVES[ev.id][0]}</b> ・ 仲間2体</p>
+      <div class="issued-gear">${gear.map(it=>`<div>${bagIcon(it)}<span>${it.name}</span></div>`).join('')}</div>
+      <p>サブ武器 Lv.${SUB_LV_MAX}　${subs.map(k=>SUBS[k].name).join('・')}</p>
+      <small>毎回、標準装備と全回復の状態で出発します。支給品の換金・分解報酬はありません。</small>`;
+    const register=legacy.includes(ev.id);
+    go.textContent=evoName(ev,EVO_MAX)+(register?'を登録して出発':'でW101から出発');
+    go.onclick=()=>{
+      if(!$('endlessDialog').open)return;
+      if(register && !Journey.claimLegacy(id,ev.id)){
+        $('endlessRule').textContent='登録を保存できませんでした。再読み込みしてお試しください。';
+        return;
+      }
+      if(!allowed(ev))return;
+      $('endlessDialog').close();
+      startGame(id,{endless:ev.id});
+    };
+  }
+  for(let i=0;i<forms.length;i++)list.children[i].onclick=()=>select(forms[i]);
+  select(choices.find(ev=>ev.id===preferred)||choices[0]);
+  $('endlessDialog').showModal();
+  $('endlessBody').scrollTop=0;
+}
+function drawEndless(time){
+  for(const canvas of $('endlessForms').querySelectorAll('canvas')){
+    const ev=EVOS[selCls].find(e=>e.id===canvas.parentNode.dataset.ev);
+    if(ev)paintHero(canvas,selCls,time,ev,EVO_MAX);
+  }
+}
 function startGame(id,trial=null) {
   Art.prepare(id);
   Art.sheet('companions');
@@ -694,6 +749,8 @@ function showOver(o) {
   Training.result(o.sale,o.gaveUp);
   if (!o.saved) $('saleTotal').insertAdjacentHTML('beforeend','<p>この端末に保存できません。</p>');
   $('btnRetry').textContent=S.realm?Abyss.label(S.realm)+'に再挑戦':S.trial?'W1から試練に再挑戦':'W1から再挑戦';
+  $('retryEndless').hidden=!!(S.realm || S.trial || S.cleared<Descent.end || !Journey.endlessForm(c.id,P.evo?.id));
+  if(!$('retryEndless').hidden)$('btnRetry').textContent='W1から';
   showScreen('over');
   $('resultBody').scrollTop=0;
   paintHero($('resultHero'),c.id,0,P.evo,P.evoS);
@@ -740,7 +797,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if ($('abyssDoors').open || S?.mode==='clue') return;
+  if ($('abyssDoors').open || $('endlessDialog').open || S?.mode==='clue') return;
   if (!S || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
@@ -806,7 +863,8 @@ function frame(now) {
     if (P && S.mode !== 'title' && !$('hud').hidden) updateHUD();
     TreasureView.frame();
     if ($('town').open && !$('townSheet').open && !$('courtyard').open && typeof Townsfolk !== 'undefined') Townsfolk.tick(dt);
-    if ($('training').open) paintHero($('trainHero'),selCls,now/1000);
+    if ($('endlessDialog').open) drawEndless(now/1000);
+    else if ($('training').open) paintHero($('trainHero'),selCls,now/1000);
     else if (S.mode === 'title' || $('book').open) Gallery.draw(now / 1000);
     if (!$('over').hidden) paintHero($('resultHero'),P.cls.id,now/1000,P.evo,P.evoS);
     if (S.mode === 'evolve' && P && P.evo) paintHero($('evoTo'), P.cls.id, now / 1000, P.evo, P.evoS);
@@ -870,6 +928,9 @@ function init() {
     $('classGrid').querySelector('.on').focus({preventScroll:true});
   };
   $('btnGo').onclick = Journey.launch;
+  $('openEndless').onclick=()=>openEndless(selCls);
+  $('retryEndless').onclick=()=>openEndless(P.cls.id,P.evo?.id);
+  $('closeEndless').onclick=()=>$('endlessDialog').close();
   $('btnPause').onclick = () => openPause();
   $('btnBag').onclick = () => openBag('play');
   $('btnSkill').addEventListener('pointerdown', e => { e.preventDefault(); activateSkill(); });

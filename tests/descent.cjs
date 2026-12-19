@@ -271,7 +271,77 @@ for(const {id} of CLASSES){
   assert.equal(Journey.highest(id),101);
   assert.equal(SAVE.journeys[id].record,101);
 }
-console.log('8 jobs, W1 only, old saves, 100 waves, W101/105, trials and non-duplicate payouts OK');
+console.log('8 jobs, W1 campaign, old saves, 100 waves, W101/105, trials and non-duplicate payouts OK');
+function checkEndlessStarts(){
+  const beforeSeed=seed;
+  const old=(clearedThrough,evos)=>Training.load({...empty(),evos:{warrior:evos},journeys:{warrior:{clearedThrough}}});
+  SAVE=old(95,{kensei:5});assert(!Journey.endlessForm('warrior','kensei'));
+  SAVE=old(100,{kensei:5,maken:4});assert(Journey.endlessForm('warrior','kensei'));
+  SAVE=old(100,{kensei:5,maken:5,hakai:4});
+  assert(!Journey.endlessForm('warrior','maken'));
+  SAVE.evos.warrior.hakai=5;
+  SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+  assert(!Journey.claimLegacy('warrior','hakai'));
+  writable=false;
+  assert(!Journey.claimLegacy('warrior','maken'));assert(!Journey.endlessForm('warrior','maken'));
+  writable=true;
+  assert(Journey.claimLegacy('warrior','maken'));
+  SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+  assert(Journey.endlessForm('warrior','maken'));assert(!Journey.claimLegacy('warrior','kensei'));
+  assert(!Journey.endlessForm('warrior','kensei'));
+  SAVE=empty();
+  for(const {id} of CLASSES){
+    const forms=EVOS[id];
+    SAVE.evos[id]=Object.fromEntries(forms.map(ev=>[ev.id,EVO_MAX]));
+    SAVE.mastery[id]=100000;
+    for(const [i,ev] of forms.entries()){
+      // Lv.50に到達しただけの系統や、別の職業で踏破した系統は使用できない。
+      const entry={endless:ev.id};
+      newRun(id,entry);assert.equal(S.floor,1);assert.equal(P.lv,1);
+      P.evo=ev;P.evoI=i;P.evoS=EVO_MAX;buildTraits();recalc();
+      beginWave(100);assert(!Journey.endlessForm(id,ev.id));
+      clearWave(true);
+      assert.equal(S.firstPrize,i?0:Journey.prize(100,0));
+      assert.equal(S.newEndless,ev.id);
+      SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+      assert.equal(Journey.endlessForm(id,ev.id),ev);
+      assert.equal(SAVE.journeys[id].endless.length,i+1);
+      assert(!Journey.endlessForm(CLASSES.find(c=>c.id!==id).id,ev.id));
+      const saved=JSON.stringify(SAVE);
+      newRun(id,entry);
+      assert.equal(S.floor,101);assert.equal(S.cleared,100);assert.equal(S.t,0);assert.equal(S.pending,0);
+      assert(!S.realm&&!S.trial&&!S.rank&&!S.chest&&!S.clue&&!S.bounty&&!S.gain&&!S.firstPrize);
+      assert.equal(P.lv,180);assert.equal(P.need,xpNeed(180));assert.equal(P.hp,P.st.maxHp);
+      assert.equal(P.evo,ev);assert.equal(P.evoS,EVO_MAX);assert(isAff(W().dtype));
+      assert.equal(P.trs.length,2);assert(UPGRADES.every(u=>P.upN[u.id]===u.max));
+      assert.equal(new Set(P.subs.map(s=>s.id)).size,SUB_MAX);
+      assert(P.subs.every(s=>s.lv===SUB_LV_MAX));
+      assert.equal(S.allies.length,2);assert(S.allies.every(a=>a.unit.lv===P.lv&&a.role.evolved));
+      const gear=[P.weapon,P.armor,P.acc];
+      assert(gear.every(it=>it.issued && it.fl===100 && !Training.salePrice(it) && !salvageXp(it)));
+      assert.equal(Training.settle(false).total,0);
+      assert.equal(JSON.stringify(SAVE),saved);
+      const stats=JSON.stringify(P.st);
+      P.weapon.dmg=1;P.armor.mods.length=0;
+      newRun(id,entry);
+      assert(P.weapon.dmg>1);assert.equal(JSON.stringify(P.st),stats);
+      assert.equal(Journey.reward(false),Journey.payout(101,0));
+      assert.equal(Journey.reward(false),0);
+      const loot=makeItem('weapon',101,3,P.cls);
+      P.bag.push(P.weapon);P.weapon=loot;
+      const sale=Training.settle(false);
+      assert.equal(sale.rows.length,1);assert.equal(sale.total,Training.salePrice(loot));
+      newRun(id);assert.equal(S.floor,1);assert.equal(P.lv,1);assert(!P.evo);
+    }
+  }
+  SAVE=empty();SAVE.abyss.secured=1;SAVE.abyss.opened[0]=1;
+  newRun('warrior',{gate:0,depth:1});beginWave(100);
+  P.evo=EVOS.warrior[0];P.evoS=EVO_MAX;clearWave(true);
+  assert.equal(Journey.highest('warrior'),1);assert(!Journey.endlessForm('warrior',P.evo.id));
+  SAVE=empty();seed=beforeSeed;
+  console.log('W101 OK: 24 separate unlocks, gear and full builds, allies, no duplicate sales, realm exclusion');
+}
+checkEndlessStarts();
 // ボス撃破と宝箱の開封を別の操作として検証する。
 // 抽選を1回だけ固定し、その後の演出・報酬などは元の乱数を使う。
 function at(value,fn){

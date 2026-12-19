@@ -12,12 +12,13 @@ function tile(it,key) {
   const change=eq?'':(up?'▲ ':'')+upPercent(it);
   return `<button type="button" class="tile" data-k="${key}" aria-controls="itemDetail" aria-pressed="${bagSel===key}" style="--r:${quality.c}">
     <span class="item-art">${bagIcon(it)}</span>
-    <span class="tile-name"><small>${SLOT_NAME[it.slot]}${eq?'':' ・ '+quality.name}</small><b>${it.name}</b></span>
+    <span class="tile-name"><small>${SLOT_NAME[it.slot]}${it.issued?' ・ 支給品':eq?'':' ・ '+quality.name}</small><b>${it.name}</b></span>
     ${eq?'':`<span class="tile-diff ${up?'better':''}">${it.isNew?'<em>新</em>':''}${change}</span><span aria-hidden="true">›</span>`}
   </button>`;
 }
 function itemLines(it) {
   const list=[];
+  if(it.issued)list.push('支給品（換金・分解報酬なし）');
   if(it.slot==='weapon') list.push(badgeName(it.dtype)+(isAff(it.dtype)?' 得意':''),'威力 '+it.dmg,'攻撃間隔 '+it.cd+'秒');
   if(it.slot==='armor') list.push('最大HP +'+it.hp,'防御 +'+it.arm);
   return list.concat(it.mods.map(fmtMod)).map(t=>'<li>'+t+'</li>').join('');

@@ -100,6 +100,7 @@ const Training = (() => {
     return training+Town.summary()+Relics.summary()+(typeof Ranking!=='undefined'?Ranking.summary():'');
   }
   const salePrice = it => {
+    if(it.issued)return 0;
     const base=Math.round([6,10,17,30,55][it.rar]*(1+.025*Math.min(70,(it.fl||1)-1)));
     return Math.round(base*(100+Town.saleBonus())/100);
   };
@@ -111,7 +112,7 @@ const Training = (() => {
     if (!gaveUp) {
       const equipped=[P.weapon,P.armor,P.acc];
       for (const it of [...equipped,...P.bag]) {
-        if (!it) continue;
+        if (!it || it.issued) continue;
         rows.push({item:it, worn:equipped.includes(it), amount:salePrice(it)});
       }
     }
@@ -136,7 +137,7 @@ const Training = (() => {
     const list=rows.map(({item,worn,amount})=>`<div>
       ${bagIcon(item)}<span><small>${worn?'装備中':'かばん'} ・ ${RARITY[item.rar].name} ・ W${item.fl||1}</small>
       <b style="color:${RARITY[item.rar].c}">${item.name}</b></span><strong>${money(amount)}</strong></div>`);
-    $('saleRows').innerHTML=list.join('')+'<p>戦闘不能または踏破して帰還すると、装備中とかばんに残った品を換金します。分解済みの品は含みません。</p>';
+    $('saleRows').innerHTML=list.join('')+'<p>戦闘不能または踏破して帰還すると、装備中とかばんに残った品を換金します。分解済みの品と無限編の支給品は含みません。</p>';
     balance();
   }
 
