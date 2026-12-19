@@ -611,14 +611,14 @@
   const start = document.getElementById('btnStart');
   const label = start.querySelector('span');
   const scripts = [
-    ['js/data.js?v=ranger1', () => typeof CLS !== 'undefined'],
+    ['js/data.js?v=pierce1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=duel1', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=rank1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=ranger1', () => typeof update === 'function'],
+    ['js/core.js?v=pierce1', () => typeof update === 'function'],
     ['js/treasure.js?v=hunter1', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=prize1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=escorts1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=ranger1', () => typeof draw === 'function'],
+    ['js/render.js?v=pierce1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=hunter1', () => typeof SoundRoom !== 'undefined'],
@@ -640,7 +640,7 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@d51724ccfb6dbe20faab965c9533245a5d5891ec/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f543db93d0ebbf314a7f1eae3fe9766c76cbbb00/';
   const integrity = {
     'js/ranking.js?v=rank1': 'sha256-w9U5CIDV5s+Lky5NKKrp+fyPMPXH+sZtDn5l6suVFpQ=',
     'js/market.js?v=commission1': 'sha256-UiU583nwYj7Zdumw+UmGBf5jAHSYtUyU0vm9aiKBMV0=',
@@ -654,15 +654,15 @@
     'style.css?v=rank1': 'sha256-ek4snZanXcq4DF/jnLTBD/4ywypZpb8di2zZh9BQbHw=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
-    'js/core.js?v=ranger1': 'sha256-psH1IHGupa8Sur1ClzF41rHfc3AviOEOPSioPI8MP+A=',
+    'js/core.js?v=pierce1': 'sha256-LZEMiWDRbH1rMtQsgEgFw0AF4ZNarGPcVH+luBY0kgA=',
     'js/treasure.js?v=hunter1': 'sha256-Mod1AJ+gGyMqGODWfwP3X1gvpBd/xKf6diDGwVPGdrU=',
     'js/treasureview.js?v=prize1': 'sha256-rO4ZVST0pw8JL33pHkH4P+neUGarqnIIBJZDikvZuFE=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
-    'js/data.js?v=ranger1': 'sha256-zcUgC+5o+dM1SmT1PtACox0Lu8mHk263qPjj94M8RiU=',
+    'js/data.js?v=pierce1': 'sha256-4pfBXesLJ+wq3wzivGFtrjYEeLTRiyN9AVI5owizFt0=',
     'js/gallery.js?v=rally1': 'sha256-sgJ3wmnwv/fmEQKPcJIIJJ5t3LSF86vrFRBbnaEmh9s=',
     'js/inventory.js?v=bagkeep1': 'sha256-jUcQj7BIF3Il7mbmaBEBeEC3FBWTy6iJs7IVmkiSLTM=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
-    'js/render.js?v=ranger1': 'sha256-3InCso7g0ZtSph5XXYNEahuadwez1gyrXv/50P7Dp5A=',
+    'js/render.js?v=pierce1': 'sha256-1t8RW3Orbj+D9DUXX68PPcXA7o0FBAq/Zt4TdHqoNj0=',
     'js/relics.js?v=relicmarket1': 'sha256-iRFAWWdWbWktepow/V7bwXGGCjBl7VwB1AvfSG1FbSo=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
