@@ -244,12 +244,14 @@ for(const {id} of CLASSES){
 }
 console.log('8 jobs, W1 only, old saves, 100 waves, W101/105, trials and non-duplicate payouts OK');
 // ボス撃破と宝箱の開封を別の操作として検証する。
+// 抽選を1回だけ固定し、その後の演出・報酬などは元の乱数を使う。
+function at(value,fn){
+  const rng=Math.random;
+  Math.random=()=>{Math.random=rng;return value;};
+  try {return fn();} finally {Math.random=rng;}
+}
 function checkTreasure() {
   const rng=Math.random;
-  const at=(value,fn)=>{
-    Math.random=()=>{Math.random=rng;return value;};
-    try {return fn();} finally {Math.random=rng;}
-  };
   const ready=(floor,id='warrior')=>{SAVE=empty();newRun(id);beginWave(floor);spawnBoss();};
   const grant=tier=>{
     at([.8,.1,.005][tier],()=>Treasure.drop(S.boss));
@@ -388,12 +390,41 @@ function checkAbyss(){
   assert.equal(Abyss.destination({gate:0,depth:1}),null);
   newRun('warrior',{gate:0,depth:1});
   assert(!S.realm);
-  beginWave(100);kill(S.enemies.at(-1),'slash');
-  assert(!S.clue);
+  const carrier=(id='darkmage')=>({id,elite:true});
+  const defeat=(id,draw)=>{
+    const e=spawnEnemy(id,{elite:true});
+    at(draw,()=>kill(e,'slash'));
+  };
+  // 対象外は抽選自体を行わない。
+  function excluded(enemy){
+    const rng=Math.random;
+    Math.random=()=>assert.fail('unexpected clue roll: '+enemy.id);
+    try{Abyss.kill(enemy);}finally{Math.random=rng;}
+  }
+  beginWave(100);excluded(carrier());
+  beginWave(105);spawnBoss();excluded(carrier());excluded(S.boss);
+  kill(S.boss,'slash');assert(Treasure.pack(S.chest));checkFloor(5);
+  assert.equal(S.floor,106);assert(!S.clue);assert.equal(SAVE.abyss.secured,0);
+  newRun('warrior');
   beginWave(101);
-  const enemy=S.enemies.at(-1);
-  enemy.minion=true;kill(enemy,'slash');assert(!S.clue);
-  kill(S.enemies.at(-2),'slash');assert.deepEqual(S.clue,{id:0,target:105});
+  for(const id of Object.keys(ENEMIES)){
+    excluded({id,elite:false});
+    excluded({...carrier(id),minion:true});
+    if(!['darkmage','golem','fiend'].includes(id)){
+      excluded(carrier(id));
+      continue;
+    }
+    let wins=0;
+    for(let n=0;n<10000;n++){
+      at(n/10000,()=>Abyss.kill(carrier(id)));
+      if(S.clue){wins++;S.clue=null;}
+    }
+    assert.equal(wins,100,id);
+  }
+  defeat('darkmage',.01);assert(!S.clue);
+  defeat('golem',.999);assert(!S.clue);
+  defeat('fiend',.009999);assert.deepEqual(S.clue,{id:0,target:105});
+  excluded(carrier());
   S.spawnT=1;updateSpawns(.4);assert.equal(S.spawnT,.5);
   clearWave();checkFloor(5);
   assert.equal(S.floor,102);assert.equal(S.clue.target,105);
@@ -403,7 +434,8 @@ function checkAbyss(){
   beginWave(101);
   for(let j=0;j<4;j++){
     const target=105+j*5;
-    kill(S.enemies.at(-1),'slash');kill(S.enemies.at(-2),'slash');
+    defeat('darkmage',.5);assert(!S.clue);
+    defeat('golem',0);excluded(carrier());
     assert.deepEqual(S.clue,{id:j%3,target});
     beginWave(target);spawnBoss();
     const boss=S.boss;
@@ -447,8 +479,8 @@ function checkAbyss(){
   }
   assert.equal(rooms.size,9);
   newRun('ranger',{gate:0,depth:2});assert.equal(S.enchant.hp,1.05);
-  beginWave(101);kill(S.enemies.at(-1),'pierce');assert.equal(S.clue.id,1);
-  console.log('Abyss OK: W101–120, next boss, loss, repeat loot, persistence, 3 gates, 9 rooms and independent progress');
+  beginWave(109);defeat('darkmage',.009);assert.deepEqual(S.clue,{id:1,target:110});
+  console.log('Abyss OK: 100/10000 per eligible elite, no other rolls, W101–120, next boss, loss, repeat loot, persistence, 3 gates, 9 rooms');
 }
 checkAbyss();
 // 満杯時に残す品と分解経験値。比較の基準は常に現在装備中の同じ部位。

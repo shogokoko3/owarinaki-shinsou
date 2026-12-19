@@ -17,6 +17,24 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         return r.fulfill({path:file});
       });
       const tap=sel=>page.tap(sel);
+      async function checkDrop(endRun){
+        const results=await page.evaluate(endRun=>{
+          P.need=1e9;
+          if(endRun)beginWave(101);
+          const defeat=(id,elite,value)=>{
+            const e=spawnEnemy(id,{elite}),rng=Math.random;
+            Math.random=()=>{Math.random=rng;return value;};
+            try{kill(e,'slash');}finally{Math.random=rng;}
+            return !!S.clue;
+          };
+          const rolls=[defeat('golem',false,.005),defeat('slime',true,.005),
+            defeat('darkmage',true,.01),defeat(endRun?'fiend':'golem',true,.00999)];
+          S.pending=0;
+          if(endRun)onDeath(false);
+          return rolls;
+        },endRun);
+        assert.deepEqual(results,[false,false,false,true]);
+      }
       async function shot(name){
         if(process.env.FRIEND_SHOTS)await page.screenshot({path:path.join(process.env.FRIEND_SHOTS,'abyss-'+width+'-'+name+'.png')});
       }
@@ -25,13 +43,18 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       assert(await page.isHidden('#openAbyss'));
       await tap('#btnDungeon');await tap('#openMap');await tap('#mapAbyss');
       assert(await page.isHidden('#doorEntry'));assert(await page.isHidden('#doorUnlock'));
+      assert.match(await page.textContent('#doorRule'),/闇の術師・ゴーレム・悪魔.*精鋭.*1%/);
       await tap('#closeDoors');await tap('#closeMap');await tap('#btnGo');
       await page.evaluate(()=>{
         P.need=1e9;P.inv=1e5;
         beginWave(100);spawnBoss();kill(S.boss,'slash');S.pending=0;
       });
-      await tap('#packChest');await tap('#gateNext');
-      await page.evaluate(()=>{kill(S.enemies.at(-1),'slash');S.pending=0;});
+      await tap('#packChest');
+      await page.waitForSelector('#gateDialog[open]');
+      assert.match(await page.textContent('#gateText'),/闇の術師・ゴーレム・悪魔.*精鋭.*1%/);
+      await shot('rule');
+      await tap('#gateNext');
+      await checkDrop(false);
       await page.waitForSelector('#clueHUD:not([hidden])');
       assert.match(await page.textContent('#clueHUD'),/W105/);
       await shot('field');
@@ -61,7 +84,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       assert(await page.locator('.home-scene').evaluate(el=>el.clientWidth>=el.parentNode.clientWidth-2));
       await tap('#openAbyss');assert(await page.isHidden('#doorUnlock'));
       await tap('#doorEnter');await tap('#btnGo');
-      await page.evaluate(()=>{P.need=1e9;beginWave(101);kill(S.enemies.at(-1),'slash');onDeath(false);});
+      await checkDrop(true);
       await page.waitForSelector('#overAbyss:visible');
       assert.match(await page.textContent('#overAbyss'),/不死鳥の羽根.*失った/);
       assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem(SAVE_KEY)).abyss),{secured:1,opened:[1,0,0],best:[0,0,0]});
@@ -79,7 +102,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         assert.deepEqual(await page.evaluate(()=>[S.floor,S.realm,S.theme.name]),[1,{gate:2,depth:1},'星屑の回廊']);
       }
       assert.deepEqual(errors,[]);
-      console.log(live?'Public':'Local',width,'OK: W100, W101 clue, W105 boss, chest, return, unlock, class, reload, lost clue, retry');
+      console.log(live?'Public':'Local',width,'OK: W100 rules, W101 elite-only 1% roll, W105 boss, chest, return, unlock, class, reload, lost clue, retry');
       await ctx.close();
     }
   }finally{await browser.close();}

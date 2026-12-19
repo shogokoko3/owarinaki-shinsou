@@ -1,5 +1,10 @@
 // 終わりなき深淵。手がかりは次のボスを討つまで冒険中の一時データにのみ置く。
 const Abyss=(()=>{
+  const clueChance=.01;
+  const carriers=['darkmage','golem','fiend'];
+  const isClueCarrier=e=>e.elite&&carriers.includes(e.id);
+  const dropRule='W101以降、深淵の手がかりを落とすのは「'+carriers.map(id=>ENEMIES[id].name).join('・')+
+    '」の精鋭だけです。ボス出現前に1体倒すごとに'+(clueChance*100)+'%で抽選します。';
   const gates=[
     {name:'水没聖堂',key:'潮騒の雫',color:'#83f6ee',wall:'#185265',hue:0,
       note:'水路を横切る三連の潮波。波の進む向きと逆に抜けよう。',
@@ -56,7 +61,7 @@ const Abyss=(()=>{
       S.finds=(S.finds||0)+1;
       S.lastFind={id:S.clue.id,wave:S.floor};
       S.clue=null;
-    }else if(!e.minion&&!S.bossSpawned&&!S.clue){
+    }else if(!e.minion&&!S.bossSpawned&&!S.clue&&isClueCarrier(e)&&Math.random()<clueChance){
       const id=SAVE.abyss.secured%gates.length, g=gates[id], target=Math.ceil(S.floor/5)*5;
       S.clue={id,target};
       S.spawnT=Math.min(S.spawnT,.3);
@@ -135,7 +140,7 @@ const Abyss=(()=>{
       '<small>'+(stock(j)?'手がかり ×'+stock(j):a.opened[j]?'第'+a.opened[j]+'層まで':'封印中')+'</small></button>').join('');
     $('doorVista').innerHTML=icon(i)+'<h3>'+g.name+'</h3><span>'+g.key+'　× '+n+'</span>';
     $('doorNote').textContent=g.note;
-    $('doorRule').textContent='W101以降、魔物を倒すと手がかりを発見。魔物が活発化し、次のボスを倒すと確保できます。次は「'+gates[a.secured%gates.length].key+'」。'+
+    $('doorRule').textContent=dropRule+'入手すると魔物が活発化し、次のボスを倒すと確保できます。次は「'+gates[a.secured%gates.length].key+'」。'+
       (d?' 同じ手がかりを使うと、さらに深い層を開けます。':'');
     $('doorUnlock').hidden=!n;
     $('doorUnlock').textContent=g.key+'を使い'+(d?'第'+(d+1)+'層':'門')+'を開く';
@@ -190,6 +195,6 @@ const Abyss=(()=>{
       initDemo();renderSelect();showScreen('select');Journey.chooseRealm(r);
     };
   }
-  return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,
+  return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,dropRule,
     key:i=>gates[i].key};
 })();

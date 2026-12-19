@@ -234,12 +234,12 @@ const Journey = (() => {
     $('gateKicker').textContent=trial?S.theme.name+'　'+kinds[S.kind]+' '+S.rank:'WAVE 100　・　'+P.cls.name;
     $('gateTitle').textContent=trial?'試練達成':'深淵を踏破した';
     $('gateText').textContent=trial?'5ウェーブを生き抜いた。'+(S.rank===ranks?'この試練の全難度を制覇！':'次の難度に挑戦できます。'):
-      'W101で魔物を倒すと深淵の手がかりが現れます。魔物が活発化し、次のボスを倒すまで持ち帰れません。';
+      Abyss.dropRule+'入手すると魔物が活発化し、次のボスを倒すまで持ち帰れません。';
     if(found||waypoint){
       $('gateKicker').textContent='WAVE '+S.floor+'　・　'+(S.realm?Abyss.label(S.realm):'終わりなき深淵');
       $('gateTitle').textContent=found?'手がかりを確保':'守護者を撃破';
       $('gateText').textContent=found?'「'+Abyss.key(S.lastFind.id)+'」を確保しました。探索を続けても失いません。帰還後、深淵の門で使えます。':
-        'この先も探索を続けられます。W101以降は再び深淵の手がかりが現れます。';
+        'この先も探索を続けられます。'+Abyss.dropRule;
     }
     $('gateGem').innerHTML=found?Abyss.icon(S.lastFind.id):'';
     if(S.saveWarning)$('gateText').textContent+=' 端末への保存に失敗しました。';
