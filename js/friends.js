@@ -37,7 +37,13 @@ const Friends = (() => {
     Training.balance();
   }
   function reserve(s,m) {
-    const hold=m.op==='buyBox'?m.price:m.op==='offer'||m.op==='accept'?m.give:0;
+    let hold=m.op==='offer'||m.op==='accept'?m.give:0;
+    if(m.op==='buyBox'||m.op==='buyRelic')hold=m.price;
+    if(m.op==='listRelic'){
+      const id=Relics.marketId(m.key);
+      if(id===null)fail('出品する秘宝を確認してください。');
+      hold=-id-1;
+    }
     if(hold&&!canGive(hold))fail('所持数が足りません。最初の1個は保護されます。');
     const next={...SAVE},after=balance();
     if(m.op==='listBox')Treasure.adjust(next,m.key,-1);
@@ -68,7 +74,10 @@ const Friends = (() => {
       const gain=p.total[k]-(m.op==='join'?m.wallet[k]:s.total[k]+(m.delta?.[k]||0));
       const n=(old?.n||0)+gain;
       if(gain<0||!Number.isSafeInteger(n)||owned>n||owned<0||(old&&owned===0))fail('秘宝の照合に失敗しました。');
-      if(n)next.relics[id]={wave:old?.wave||0,n,owned};
+      if(n){
+        next.relics[id]={wave:old?.wave||0,n,owned};
+        if(old?.market||(!old&&m.op==='buyRelic'&&!p.note&&m.key==='r:'+id))next.relics[id].market=true;
+      }
     }
     // 出品時に仮押さえした箱とサーバー在庫の差だけを反映。通信待ちの間に持ち帰った箱は残す。
     const expected={...s.boxes},boxes=p.boxes||{};
@@ -87,7 +96,7 @@ const Friends = (() => {
     state=p;
     return m.op==='state'?'':p.note;
   }
-  async function sync(command,marketPage,stockKey){
+  async function sync(command,marketPage,stockKey,marketKind){
     let s=config();
     if(!s){
       if(command?.op!=='join')fail('最初に名前を登録してください。');
@@ -106,7 +115,7 @@ const Friends = (() => {
     let data;
     try{
       const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:marketPage===undefined,marketPage}),signal:controller.signal});
+        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:marketPage===undefined,marketPage,marketKind}),signal:controller.signal});
       if(!res.ok)throw new Error();
       data=await res.json();
     }catch{fail(s.pending?'通信が途切れました。処理中の内容を保存しました。「更新」で再確認してください。':'通信できません。「更新」で再接続してください。');}
@@ -115,14 +124,14 @@ const Friends = (() => {
     if(config()!==s)fail('データが更新されました。再読み込みしてください。');
     return reconcile(s,data.state,message,after);
   }
-  async function market(command,page,key){
+  async function market(command,page,key,kind){
     if(busy)fail('通信中です。');
     if(command?.op==='join'&&!nameOK(command.name))fail('冒険者名を日本語か英字で始まる12文字以内で入力してください。');
     busy=true;
     try{
-      const op=command?.op||config()?.pending?.message.op;
-      const note=await sync(command,page,key);
-      return {state,op,note};
+      const sent=command||config()?.pending?.message;
+      const note=await sync(command,page,key,kind);
+      return {state,op:sent?.op,key:sent?.key,note};
     }finally{busy=false;}
   }
 
@@ -385,8 +394,8 @@ const Friends = (() => {
       const s=config();
       if(!s||busy||document.hidden||($('title').hidden&&$('home').hidden)||$('friends').open)return;
       if(s.pending){
-        const box=s.pending.message.op.endsWith('Box')||s.pending.message.boxDelta;
-        $(box?'openMarket':'openFriends').classList.add('waiting');return;
+        const market=/(Box|Relic)$/.test(s.pending.message.op)||s.pending.message.boxDelta;
+        $(market?'openMarket':'openFriends').classList.add('waiting');return;
       }
       try{
         const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',

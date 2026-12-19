@@ -84,10 +84,11 @@ const Relics = (() => {
     const records={};
     for (let i=0;i<items.length;i++) {
       const r=save.relics?.[i];
-      // wave=0 は交換で初めて手に入れた秘宝。旧版は累計すべてが手元にある。
+      // wave=0 は取引で初めて手に入れた秘宝。旧版は累計すべてが手元にある。
       if (Number.isSafeInteger(r?.n) && r.n>0 && Number.isSafeInteger(r.wave) && r.wave>=0) {
         const owned=r.owned===undefined?r.n:r.owned;
         records[i]={n:r.n,wave:r.wave,owned:Number.isSafeInteger(owned)?Math.max(1,Math.min(owned,r.n)):1};
+        if(r.market===true&&!r.wave)records[i].market=true;
       }
     }
     save.relics=records;
@@ -149,6 +150,14 @@ const Relics = (() => {
   const group=i=>sets[Math.floor(i/6)];
   const number=i=>'No.'+String(i+1).padStart(2,'0');
   const rarity=i=>powers[i]?'神秘の秘宝':'通常の秘宝';
+  function marketId(key){
+    if(typeof key!=='string'||!/^r:(?:0|[1-9]\d?)$/.test(key))return null;
+    const id=Number(key.slice(2));
+    return id<total?id:null;
+  }
+  // 買う前に商品名と自分が得られる効果を確認できる。イラストは初入手まで伏せる。
+  const marketName=id=>items[id][0];
+  const marketEffect=id=>SAVE.relics[id]?'効果は重複しません':(powers[id]||rewards[count()])[0];
   const rate=(p,digits=7)=>Number((p*100).toFixed(digits))+'%';
   const wave=()=>P?S.floor:1;
   const bossWave=stage=>Math.ceil(stage/5)*5;
@@ -226,7 +235,7 @@ const Relics = (() => {
       <h3 id="relicTitle">${record?name:'封印された秘宝'}</h3>
       ${power?`<strong class="relic-power">${power[0]}</strong>`:''}
       <p>${record?story:hint}</p>
-      <div class="relic-record">${record?(record.wave?'初入手 W'+record.wave:'交換で初入手')+'　所持 '+record.owned+' 個　累計 '+record.n+' 個':'全ウェーブで入手可能'}</div>
+      <div class="relic-record">${record?(record.wave?'初入手 W'+record.wave:record.market?'市場で初入手':'交換で初入手')+'　所持 '+record.owned+' 個　累計 '+record.n+' 個':'全ウェーブで入手可能'}</div>
       <div class="relic-chance">この秘宝が落ちる確率<br>W${stage} 敵1体　約 1 / ${odds(chance(stage))}
         ${tiers.map(([label],i)=>`<br>W${chestWave} ${label}の宝箱　約 1 / ${odds(chestChance(chestWave,i))}`).join('')}
         ${Town.blessing.active?'<br>'+Town.blessing.name+' ×'+Town.blessing.relic+' 反映済み':''}</div>`;
@@ -274,5 +283,5 @@ const Relics = (() => {
       '秘宝図鑑　通常 '+count()+' / '+normalTotal+'　›';
   }
   const label=id=>SAVE.relics[id]?items[id][0]:number(id);
-  return {init,load,apply,earned,summary,chance,chestChance,draw,roll,show,link,total,normalTotal,count,acquire,label,number,icon,rarity};
+  return {init,load,apply,earned,summary,chance,chestChance,draw,roll,show,link,total,normalTotal,count,acquire,label,number,icon,rarity,marketId,marketName,marketEffect};
 })();

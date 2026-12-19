@@ -22,7 +22,7 @@ async function run(handle){
      if(u===api){
        const request=route.request();
        const result=await handle(request);
-       if(dropMarket&&request.postDataJSON()?.op==='buyBox'){dropMarket=false;return route.abort();}
+       if(dropMarket&&['buyBox','buyRelic'].includes(request.postDataJSON()?.op)){dropMarket=false;return route.abort();}
        if(lose&&request.postDataJSON()?.op==='accept'){lose=false;return route.abort();}
        return route.fulfill(result);
      }
@@ -117,6 +117,54 @@ async function run(handle){
   assert.deepEqual(await held(d2),[]);assert.equal(await d2.page.locator('#friendHeading').innerText(),'フレンド');
   await s.page.context().close();await d2.page.context().close();
   console.log('Chest market OK: carry, retreat, reload, listing, cancellation, anonymous sale, lost response, unpack');
+  const seller=await start(390,844,{gold:50,relics:{0:{wave:5,n:2},15:{wave:10,n:1},35:{wave:90,n:2}}});
+  const buyer=await start(320,568,{gold:800});
+  for(const p of [seller,buyer]){
+    await p.tap('#friendsClose');await p.tap('#openMarket');await p.market('relic');
+    assert.equal(await p.page.locator('#friendHeading').innerText(),'市場');
+  }
+  assert.equal(await seller.page.locator('[data-market="sell"]').count(),2);
+  assert.equal(await seller.page.locator('[data-key="r:15"]').count(),0);
+  await seller.snap('relic-stock');
+  const list=async(id,price)=>{
+    await seller.tap('[data-market="sell"][data-key="r:'+id+'"]');
+    if(!(await seller.data()).id){
+      await seller.fill('marketName','白夜');await seller.market('join');
+    }
+    await seller.fill('boxPrice',String(price));await seller.market('quote');
+    await seller.market('back');assert.equal(await seller.page.inputValue('#boxPrice'),String(price));
+    await seller.market('quote');await seller.market('yes');
+    assert.match(await seller.info(),/出品しました/);
+    assert.equal((await seller.data()).r[id].owned,1);
+  };
+  await list(0,130);await seller.market('take');await seller.market('yes');
+  assert.deepEqual((await seller.data()).r[0],{wave:5,n:2,owned:2});
+  await list(0,130);await seller.market('vault');await list(35,490);
+  await buyer.market('browse');await buyer.fill('marketName','旅猫');await buyer.market('join');
+  await buyer.market('box');assert.equal(await buyer.page.locator('[data-market="buy"]').count(),0);
+  await buyer.market('relic');await buyer.snap('relic-market');
+  assert.equal(await buyer.page.locator('.market-relic .sealed-art').count(),2);
+  assert.match(await buyer.page.locator('.market-relic b').first().innerText(),/深淵の星門/);
+  await buyer.market('buy');await buyer.snap('relic-review');
+  assert.match(await buyer.page.locator('.box-review').innerText(),/復活/);
+  dropMarket=true;await buyer.market('yes');assert((await buyer.data()).pending);
+  await buyer.page.reload();await buyer.tap('#btnStart:enabled');await buyer.tap('#openMarket');await buyer.market('sales');
+  await buyer.snap('relic-purchased');
+  const mystic={wave:0,n:1,owned:1,market:true};
+  assert.deepEqual((await buyer.data()).r[35],mystic);assert.equal((await buyer.data()).gold,310);
+  assert.equal(await buyer.page.locator('.market-relic .relic-art').count(),1);
+  await buyer.market('browse');await buyer.market('buy');await buyer.market('yes');
+  await buyer.market('sales');await buyer.snap('relic-history');
+  assert.deepEqual((await buyer.data()).r[0],mystic);
+  assert.equal((await buyer.data()).gold,180);
+  await buyer.market('vault');assert.equal(await buyer.page.locator('[data-market="sell"]').count(),0);
+  await seller.market('refresh');assert.equal((await seller.data()).gold,670);
+  assert.deepEqual((await seller.data()).r[35],{wave:90,n:2,owned:1});
+  await buyer.page.reload();await buyer.tap('#btnStart:enabled');await buyer.open();await buyer.act('reload');
+  assert.deepEqual((await buyer.data()).r[35],mystic);
+  assert.equal(await buyer.page.evaluate(()=>Relics.count()),1);
+  await seller.page.context().close();await buyer.page.context().close();
+  console.log('Relic market OK: normal + mystic, unowned art, sale, refund, retry, duplicate limit and persistence');
   const a=await start(390,844,{gold:400,relics:{0:{wave:2,n:3},35:{wave:7,n:2}}});
   const d=await start(320,568,{gold:500,relics:{3:{wave:13,n:2}}});
   await a.snap('welcome');await d.snap('small');

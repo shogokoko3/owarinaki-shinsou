@@ -85,7 +85,7 @@ const TreasureView = (() => {
     const b=S.lastChest;
     if (!b) return '';
     if(b.packed)return '<div class="evometer pausetr"><p class="evohead">W'+b.floor+' '+Treasure.labels[b.tier]+
-      'の宝箱　保管済み</p><p class="small">ホームの宝箱市場で開封・出品できます。</p></div>';
+      'の宝箱　保管済み</p><p class="small">ホームの市場で開封・出品できます。</p></div>';
     const g=S.gift;
     const lines=b.loot.map(({item,salvage})=>'<p class="small" style="color:'+RARITY[item.rar].c+'">'+
       RARITY[item.rar].name+'　'+item.name+(salvage?'（'+salvage+'）':'')+'</p>').join('');
@@ -260,7 +260,7 @@ const TreasureView = (() => {
       latch.checked=false;
       stage.hidden=true;
       grade.textContent='W'+b.floor+'　'+Treasure.labels[b.tier]+'の宝箱';
-      $('packHint').textContent='ホームの宝箱市場で開封・出品できます。\n回復と強化は今開けたときだけです。';
+      $('packHint').textContent='ホームの市場で開封・出品できます。\n回復と強化は今開けたときだけです。';
       layer.dataset.tier=b.tier;
       layer.style.setProperty('--flare',colors[b.tier]);
     }

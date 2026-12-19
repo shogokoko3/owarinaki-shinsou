@@ -665,7 +665,7 @@ function showOver(o) {
     <div><span>生存時間</span><strong>${fmtTime(S.t)}</strong></div>
     <div><span>撃破数</span><strong>${S.kills}</strong></div>
     </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
-    ${S.packed?'<button type="button" class="packed-count btn">未開封で保管 '+S.packed+'個　宝箱市場を開く</button>':''}`;
+    ${S.packed?'<button type="button" class="packed-count btn">宝箱を未開封で保管 '+S.packed+'個　市場を開く</button>':''}`;
   if(S.packed)$('overStats').querySelector('.packed-count').onclick=()=>$('openMarket').click();
   $('overMastery').innerHTML=`<div class="reward-title"><h3>${c.name}の熟練度</h3><b>+${S.gain}</b></div>
     ${masteryBar(m)}
