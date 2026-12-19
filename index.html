@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=relicmarket1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=commission1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -581,7 +581,7 @@
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=bagkeep1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicmarket1', () => typeof Relics !== 'undefined'],
-    ['js/market.js?v=relicmarket1', () => typeof Market !== 'undefined'],
+    ['js/market.js?v=commission1', () => typeof Market !== 'undefined'],
     ['js/friends.js?v=relicmarket1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
@@ -592,16 +592,16 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@1af547d07ee1f0ad0998583d7026cf036413d975/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@8fa98c9e63b0bf3de746ec02ed7ae9b62a5a9e60/';
   const integrity = {
-    'js/market.js?v=relicmarket1': 'sha256-HQjXt9Hgjk/LeK+H4Zn0LtZKpsDIL9kStYY5D2JLNx0=',
+    'js/market.js?v=commission1': 'sha256-UiU583nwYj7Zdumw+UmGBf5jAHSYtUyU0vm9aiKBMV0=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=relicmarket1': 'sha256-uViYne4w5VyPZnNV8WXGvkURR8iWje0X8eQp/7/ocXY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/descent.js?v=chest1': 'sha256-clu4vctTPGWCG54lSPNOepEYj5JvwZf9IxelH/iGXqM=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=relicmarket1': 'sha256-S4+sxJpooXP7R8rtx8CJqFIlVRn/Zg8VBc53YHfetbk=',
+    'style.css?v=commission1': 'sha256-n5naHSnvaj4OCzRLEz7VXEygPTbGID1+39HAaPDMfhM=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
     'js/core.js?v=boxmarket1': 'sha256-sP7PPdLzS2UL+rCeZmMCDoP1GQDW87IHjFzZ7tr1xTA=',
