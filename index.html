@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=pursuit1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=prize1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -75,6 +75,7 @@
     <button id="packChest" type="button">未開封で持ち帰る</button>
     <p id="packHint" role="status"></p>
   </div>
+  <button type="button" id="chestContinue" hidden><span>タップで続ける</span></button>
 </div>
 <div id="toasts"></div>
 
@@ -601,11 +602,11 @@
   const label = start.querySelector('span');
   const scripts = [
     ['js/data.js?v=voyage1', () => typeof CLS !== 'undefined'],
-    ['js/abyss.js?v=pursuit1', () => typeof Abyss !== 'undefined'],
+    ['js/abyss.js?v=prize1', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=pursuit1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=abyss1', () => typeof update === 'function'],
-    ['js/treasure.js?v=abyss1', () => typeof Treasure !== 'undefined'],
-    ['js/treasureview.js?v=abyss1', () => typeof TreasureView !== 'undefined'],
+    ['js/core.js?v=prize1', () => typeof update === 'function'],
+    ['js/treasure.js?v=prize1', () => typeof Treasure !== 'undefined'],
+    ['js/treasureview.js?v=prize1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=refuge1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=pursuit1', () => typeof draw === 'function'],
     ['js/effects.js?v=fx1', () => typeof ElementFx !== 'undefined'],
@@ -624,26 +625,26 @@
     ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
     ['js/training.js?v=chest1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=city1', () => typeof Allies !== 'undefined'],
-    ['js/ui.js?v=pursuit1', () => typeof init === 'function']
+    ['js/ui.js?v=prize1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@b386988b54c2161bc4fc6047a11d12fa8858bfbc/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@3f809bdec562d20d5c0c7815059be3f2b42661aa/';
   const integrity = {
     'js/market.js?v=commission1': 'sha256-UiU583nwYj7Zdumw+UmGBf5jAHSYtUyU0vm9aiKBMV0=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=relicmarket1': 'sha256-uViYne4w5VyPZnNV8WXGvkURR8iWje0X8eQp/7/ocXY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
-    'js/abyss.js?v=pursuit1': 'sha256-DsIFQRWysY4YHXKM5RfYGtxo6p2MvuB6DLrR7VJiDLU=',
+    'js/abyss.js?v=prize1': 'sha256-cPa9aTbD5SetsfQsxdXNPGlw3LMFUhf70/QB/4Xt7S0=',
     'js/descent.js?v=pursuit1': 'sha256-o734CwSaQfuvYH0n74kdTI4vDR2Qez8/DOteUx+htHU=',
     'js/soundtrack.js?v=autobgm1': 'sha256-xcsrtTpkLTAtNoTbkb88Pyunq0t2S2f3KPtM8E1IUps=',
-    'style.css?v=pursuit1': 'sha256-6oTAViyMbpSv/b9Ibw6KOBkTNxPYcJar6FXwE/TTgG4=',
+    'style.css?v=prize1': 'sha256-b5wTbdkTN9pzbyzw7pJBSijVO0A3c0Y7SG/1E88hthE=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=refuge1': 'sha256-zhlFaMkZ8vD3WNZVPYosCjUHdsTx0q/iGLinAAcYO5U=',
-    'js/core.js?v=abyss1': 'sha256-xDK/sEOqRM+UvsBdcq4niJ8VrH5rs43HH3P4d0VVKg4=',
-    'js/treasure.js?v=abyss1': 'sha256-7356jeA/ovaGT8MDlP7LLLYdT5oIH10M1a0L2APYA3k=',
-    'js/treasureview.js?v=abyss1': 'sha256-OpSzjGblnVbh/O2vBnbI+eS4yLFVC8P95H14AAAYKbE=',
+    'js/core.js?v=prize1': 'sha256-0KbBUZj+Fr8wqVbAsrQN0nJCK8ipDIMguTJRDvTK6bs=',
+    'js/treasure.js?v=prize1': 'sha256-I28LEmb5NAJST74Ttcu6xTpj401CMrq/0MNroeCBntk=',
+    'js/treasureview.js?v=prize1': 'sha256-rO4ZVST0pw8JL33pHkH4P+neUGarqnIIBJZDikvZuFE=',
     'js/effects.js?v=fx1': 'sha256-5BiRGYjbSiHWDZ/uACFP3cspYXu9ZE0DMg2qLLY6mR8=',
     'js/data.js?v=voyage1': 'sha256-v99wcGEdQhEBD/l3mFeN5oGgENCjMigYqWPlrMyHVrs=',
     'js/gallery.js?v=icons1': 'sha256-KVJkWOdpCPulUt6Vq9mhPpMtV+ZAE4/ePS6nqjKxnOU=',
@@ -655,7 +656,7 @@
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=chest1': 'sha256-uUlgsaW+UZ96uJCUPaNPw/x5fDT3sC0D6IlhCSYNxbs=',
     'js/allies.js?v=city1': 'sha256-lFEmrMqArCPVURB8ZeQJXbVaRPYUSDeqmRBzxyclu+4=',
-    'js/ui.js?v=pursuit1': 'sha256-Sg15yPOhmbOmOVSETjmaWCAekCKvjfWjVPoRW28x1WM='
+    'js/ui.js?v=prize1': 'sha256-cp2GHcSafmd4SFpKEvin07AMYPhOnye+5tK0/FRLaOQ='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
