@@ -43,7 +43,10 @@ function writeSave(next=SAVE, checkCurrent=false) {
   try {
     // 別のタブで成立した取引を古い所持数で上書きしない。
     const current=localStorage.getItem(SAVE_KEY);
-    if(current!==savedCopy && (checkCurrent || SAVE.social || JSON.parse(current||'null')?.social))return false;
+    if(current!==savedCopy){
+      const other=JSON.parse(current||'null');
+      if(checkCurrent || SAVE.social || other?.social || SAVE.chests || other?.chests)return false;
+    }
     const json=JSON.stringify(next);
     localStorage.setItem(SAVE_KEY,json);
     savedCopy=json;
@@ -422,7 +425,7 @@ function updateHUD() {
   if (b) {
     setTxt('bossName', b.def.name); setW('bossFill', b.hp / b.maxHp);
   } else if (S.chest?.opened===false) {
-    setTxt('progTxt', '宝箱をタップ'); setW('progFill', 1);
+    setTxt('progTxt', '宝箱を選択'); setW('progFill', 1);
   } else if (S.breakT > 0) {
     setTxt('progTxt', `次まで ${Math.ceil(S.breakT)}秒`); setW('progFill', 1 - S.breakT / S.breakMax);
   } else {
@@ -661,7 +664,9 @@ function showOver(o) {
     <div><span>ウェーブ</span><strong>${S.floor}</strong></div>
     <div><span>生存時間</span><strong>${fmtTime(S.t)}</strong></div>
     <div><span>撃破数</span><strong>${S.kills}</strong></div>
-    </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>`;
+    </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
+    ${S.packed?'<button type="button" class="packed-count btn">未開封で保管 '+S.packed+'個　宝箱市場を開く</button>':''}`;
+  if(S.packed)$('overStats').querySelector('.packed-count').onclick=()=>$('openMarket').click();
   $('overMastery').innerHTML=`<div class="reward-title"><h3>${c.name}の熟練度</h3><b>+${S.gain}</b></div>
     ${masteryBar(m)}
     ${up?`<p class="rank-up">レベルアップ　Lv.${o.before.lv} → Lv.${m.lv}</p>
@@ -735,7 +740,7 @@ addEventListener('keydown', e => {
   }
   if (S.mode === 'levelup') { if (!e.repeat && /^[1-4]$/.test(k)) choose(+k - 1); return; }
   if (S.mode === 'evolve') { if (k === 'Enter' || k === ' ') { e.preventDefault(); closeEvolve(); } return; }
-  if (S.mode==='play' && S.chest?.opened===false && (k==='Tab' || (k===' ' && e.target===$('chestLatch')))) return;
+  if (S.mode==='play' && S.chest?.opened===false && (k==='Tab' || (k===' ' && e.target.closest?.('#treasure')))) return;
   if (S.mode === 'play' && (k === ' ' || e.code === 'KeyK' || e.code === 'KeyJ')) { e.preventDefault(); activateSkill(); return; }
   if (k === 'Escape' || e.code === 'KeyP') {
     if (S.mode === 'play') openPause(); else if (S.mode === 'paused') resume(); else if (S.mode === 'bag') closeBag();
@@ -801,6 +806,7 @@ function init() {
   initDemo();
   Relics.init();
   TreasureView.initHaptics();
+  Market.init();
   if(typeof Friends!=='undefined')Friends.init();
   else $('openFriends').hidden=true;
   Gallery.init();

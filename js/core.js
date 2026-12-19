@@ -101,8 +101,7 @@ function startItems(cls, mlv) {
   if (rar) { addMods(w, 2, cls, 1); addMods(a, 2, cls, 1); addMods(c, 1, cls, 1); }
   return [w, a, c];
 }
-function rollRarity(min = 0) {
-  const F = S.floor;
+function rollRarity(min = 0, F = S.floor) {
   const w = [Math.max(14, 62 - F * 3), 25, 9 + F, 3 + F * 0.6, 0.8 + F * 0.25];
   let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
   for (; i < w.length - 1; i++) { r -= w[i]; if (r <= 0) break; }

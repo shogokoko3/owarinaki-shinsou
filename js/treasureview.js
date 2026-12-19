@@ -14,6 +14,7 @@ const TreasureView = (() => {
   const reveal=2.76;
   let current, heading, details, tiles, seal, cue;
   const tap=layer.querySelector('#chestTap'), latch=layer.querySelector('#chestLatch');
+  const choice=layer.querySelector('#boxChoice'), grade=layer.querySelector('#boxGrade');
   const canVibrate=typeof navigator.vibrate==='function';
   // WebKitのスイッチはユーザーが直接操作したときだけ触覚フィードバックを返す。
   const tapOnly=!canVibrate && navigator.maxTouchPoints>0 && 'switch' in latch;
@@ -63,7 +64,16 @@ const TreasureView = (() => {
     };
     latch.onclick=()=>{
       if (tap.hidden || layer.hidden || document.hidden) return;
-      if (Treasure.open(current)) tap.hidden=true;
+      if (Treasure.open(current)) tap.hidden=choice.hidden=grade.hidden=true;
+    };
+    $('packChest').onclick=()=>{
+      if(choice.hidden||layer.hidden||document.hidden||S.mode!=='play')return;
+      if(!Treasure.pack(current)){
+        $('packHint').textContent='保存できません。ほかのタブや端末の空き容量をご確認ください。';
+        return;
+      }
+      tap.hidden=choice.hidden=grade.hidden=layer.hidden=true;
+      toast('未開封で保管　W'+current.floor+' ・ '+Treasure.labels[current.tier]+'の宝箱','#ffe4a4');
     };
     document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopHaptics(); });
     addEventListener('pagehide',stopHaptics);
@@ -71,9 +81,11 @@ const TreasureView = (() => {
   }
   function history() {
     if (S.chest?.opened===false) return '<div class="evometer pausetr"><p class="evohead">W'+S.chest.floor+
-      ' 宝箱　未開封</p><p class="small">再開後に宝箱をタップして、中身を受け取れます。</p></div>';
+      ' 宝箱　未開封</p><p class="small">再開後に、開封か持ち帰りを選べます。</p></div>';
     const b=S.lastChest;
     if (!b) return '';
+    if(b.packed)return '<div class="evometer pausetr"><p class="evohead">W'+b.floor+' '+Treasure.labels[b.tier]+
+      'の宝箱　保管済み</p><p class="small">ホームの宝箱市場で開封・出品できます。</p></div>';
     const g=S.gift;
     const lines=b.loot.map(({item,salvage})=>'<p class="small" style="color:'+RARITY[item.rar].c+'">'+
       RARITY[item.rar].name+'　'+item.name+(salvage?'（'+salvage+'）':'')+'</p>').join('');
@@ -247,6 +259,8 @@ const TreasureView = (() => {
       current=b; cue=0;
       latch.checked=false;
       stage.hidden=true;
+      grade.textContent='W'+b.floor+'　'+Treasure.labels[b.tier]+'の宝箱';
+      $('packHint').textContent='ホームの宝箱市場で開封・出品できます。\n回復と強化は今開けたときだけです。';
       layer.dataset.tier=b.tier;
       layer.style.setProperty('--flare',colors[b.tier]);
     }
@@ -256,7 +270,7 @@ const TreasureView = (() => {
     const dt=b.opened?Math.max(0,t-b.openAt):-.4;
     const secret=b.opened && b.relic && t>=reveal, mystic=secret && b.relic.id>=Relics.normalTotal;
     const age=secret?t-reveal:dt, tier=mystic?2:secret?1:b.tier;
-    tap.hidden=b.opened || t<.34;
+    tap.hidden=choice.hidden=grade.hidden=b.opened || t<.34;
     if (cue===0 && t>=.34) {sfx('lock',b.tier);cue=1;}
     if (cue===1 && b.opened) {
       sfx('treasure',b.tier);
@@ -302,5 +316,10 @@ const TreasureView = (() => {
       }
     }
   }
-  return {frame,history,initHaptics,stopHaptics};
+  function vaultFeedback(tier,relic){
+    sfx('treasure',tier);
+    pulse(rhythms[tier]);
+    if(relic!==undefined)sfx('unseal',relic>=Relics.normalTotal?1:0);
+  }
+  return {frame,history,initHaptics,stopHaptics,vaultFeedback};
 })();

@@ -40,13 +40,62 @@ const Treasure = (() => {
   const appearance=Object.freeze([100-hit-jackpot,hit,jackpot]);
   const grade = r => r < jackpot/100 ? 2 : r < (jackpot+hit)/100 ? 1 : 0;
   const minimum = [[3,2],[4,3,2],[4,4,3,3,2]];
+  const labels=['通常','当たり','大当たり'];
+  // 同じウェーブ・等級の未開封箱はまとめて保存する。中身は開封時まで未抽選。
+  const validKey=k=>typeof k==='string'&&/^[1-9]\d{0,15}:[012]$/.test(k)&&
+    Number.isSafeInteger(Number(k.split(':')[0]))&&Number(k.split(':')[0])%5===0;
+  function entries(save=SAVE){
+    return Object.entries(save.chests||{}).filter(([k,n])=>validKey(k)&&Number.isSafeInteger(n)&&n>0);
+  }
+  function adjust(save,key,delta){
+    const n=(save.chests?.[key]||0)+delta;
+    if(!validKey(key)||!Number.isSafeInteger(n)||n<0||n>1e12)throw Error('宝箱の所持数を確認できません。');
+    save.chests={...save.chests};
+    if(n)save.chests[key]=n;
+    else delete save.chests[key];
+  }
+  function info(key){
+    if(!validKey(key))throw Error('宝箱を確認できません。');
+    const [floor,tier]=key.split(':').map(Number);
+    const sale=rar=>Training.salePrice({fl:floor,rar});
+    const count=minimum[tier].length;
+    return {key,floor,tier,count,label:labels[tier],low:minimum[tier].reduce((s,r)=>s+sale(r),0),
+      high:count*sale(4),rate:Number((Relics.chestChance(floor,tier)*100).toFixed(6))+'%'};
+  }
+  function pack(box){
+    if(!canChoose(box))return false;
+    const next={...SAVE};
+    adjust(next,box.floor+':'+box.tier,1);
+    if(!writeSave(next,true))return false;
+    SAVE=next;
+    S.packed=(S.packed||0)+1;
+    S.lastChest={...box,packed:true};
+    S.chest=null;
+    S.breakT=1.25;
+    return true;
+  }
+  function unpack(key){
+    const {floor,tier}=info(key);
+    const next={...SAVE,relics:{...SAVE.relics}};
+    adjust(next,key,-1);
+    const rarities=minimum[tier].map(min=>rollRarity(min,floor));
+    const gold=rarities.reduce((s,rar)=>s+Training.salePrice({fl:floor,rar}),0);
+    next.gold+=gold;
+    const relic=Relics.draw(floor,true,tier);
+    if(relic!==undefined&&next.relics[relic])next.relics[relic]={...next.relics[relic]};
+    const first=relic!==undefined&&Relics.acquire(next,relic,floor);
+    if(!writeSave(next,true))throw Error('保存できません。宝箱は消費していません。');
+    SAVE=next;
+    return {rarities,gold,relic,first};
+  }
   // 撃破時は箱の種類だけ決める。中身の抽選・付与は本人が開けたときの一度だけ。
   function drop(boss) {
     S.chest={floor:S.floor,tier:grade(Math.random()),boss:boss.def.name,bossId:boss.id,
       x:boss.x,y:boss.y,opened:false,wait:0,loot:[]};
   }
+  const canChoose=box=>box&&S.chest===box&&!box.opened&&S.mode==='play'&&S.breakT>0;
   function open(box) {
-    if (!box || S.chest!==box || box.opened || S.mode!=='play' || S.breakT<=0) return false;
+    if (!canChoose(box)) return false;
     box.opened=true;
     const {floor,tier}=box;
     // 開封後の演出時間は従来と同じ。待ち時間は休憩の残り秒数に影響させない。
@@ -134,5 +183,5 @@ const Treasure = (() => {
       }
     }
   }
-  return {drop,open,tick,grade,appearance};
+  return {drop,open,tick,grade,appearance,pack,unpack,entries,adjust,info,validKey,labels};
 })();

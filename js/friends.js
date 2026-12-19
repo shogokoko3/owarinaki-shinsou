@@ -32,14 +32,15 @@ const Friends = (() => {
   const fail=text=>{throw new Error(text);};
   // 先に一つの保存データに仮押さえと送信内容を記録。通信切断後は同じ操作番号で照会する。
   function persist(next) {
-    if(!writeSave(next))fail('保存できません。他のタブを閉じて再読み込みするか、端末の空き容量を確認してください。');
+    if(!writeSave(next,true))fail('保存できません。他のタブを閉じて再読み込みするか、端末の空き容量を確認してください。');
     SAVE=next;
     Training.balance();
   }
   function reserve(s,m) {
-    const hold=m.op==='offer'||m.op==='accept'?m.give:0;
+    const hold=m.op==='buyBox'?m.price:m.op==='offer'||m.op==='accept'?m.give:0;
     if(hold&&!canGive(hold))fail('所持数が足りません。最初の1個は保護されます。');
     const next={...SAVE},after=balance();
+    if(m.op==='listBox')Treasure.adjust(next,m.key,-1);
     if(hold>0){next.gold-=hold;after[0]-=hold;}
     if(hold<0){
       const id=-hold-1;
@@ -69,12 +70,24 @@ const Friends = (() => {
       if(gain<0||!Number.isSafeInteger(n)||owned>n||owned<0||(old&&owned===0))fail('秘宝の照合に失敗しました。');
       if(n)next.relics[id]={wave:old?.wave||0,n,owned};
     }
-    next.social={id:p.id,name:p.name,token:s.token,seq:p.seq,base:p.wallet,total:p.total,share:!!p.card};
-    if(s.pending||s.share!==!!p.card||JSON.stringify(s.base)!==JSON.stringify(p.wallet))persist(next);
+    // 出品時に仮押さえした箱とサーバー在庫の差だけを反映。通信待ちの間に持ち帰った箱は残す。
+    const expected={...s.boxes},boxes=p.boxes||{};
+    for(const [k,n] of m.boxDelta||[])expected[k]=(expected[k]||0)+n;
+    if(m.op==='listBox')expected[m.key]=(expected[m.key]||0)-1;
+    let changed=false;
+    for(const k of new Set([...Object.keys(expected),...Object.keys(boxes)])){
+      const n=boxes[k]??0,diff=n-(expected[k]||0);
+      if(!Treasure.validKey(k)||!Number.isSafeInteger(n)||n<0)fail('宝箱の照合に失敗しました。');
+      if(diff){Treasure.adjust(next,k,diff);changed=true;}
+    }
+    next.social={id:p.id,name:p.name,token:s.token,seq:p.seq,base:p.wallet,total:p.total,share:!!p.card,boxes,
+      selling:p.listings?.length||0,latestSale:p.sales?.[0]?.ref};
+    if(s.pending||changed||s.share!==!!p.card||JSON.stringify(s.base)!==JSON.stringify(p.wallet))persist(next);
+    $('openMarket').classList.remove('waiting');
     state=p;
     return m.op==='state'?'':p.note;
   }
-  async function sync(command){
+  async function sync(command,marketPage,stockKey){
     let s=config();
     if(!s){
       if(command?.op!=='join')fail('最初に名前を登録してください。');
@@ -82,7 +95,10 @@ const Friends = (() => {
     }else if(!s.pending){
       const delta=balance().map((v,i)=>v-s.base[i]);
       const changed=s.share&&JSON.stringify(state?.card)!==JSON.stringify(myCard());
-      if(command||changed||delta.some(v=>v))reserve(s,{...(s.share?{card:myCard()}:{}),...(command||{op:'sync'}),seq:s.seq+1,nonce:random(16),delta});
+      // 未登録・保管庫だけの利用では送信しない。出品する種類だけを事前に同期する。
+      const diff=stockKey?(SAVE.chests?.[stockKey]||0)-(s.boxes?.[stockKey]||0):0;
+      if(command||changed||diff||delta.some(v=>v))reserve(s,{...(s.share?{card:myCard()}:{}),...(command||{op:'sync'}),
+        ...(diff?{boxDelta:[[stockKey,diff]]}:{}),seq:s.seq+1,nonce:random(16),delta});
     }else if(command)fail('先に通信中の取引を更新してください。');
     s=config();
     const {message,after}=s.pending||{message:{op:'state'},after:balance()};
@@ -90,7 +106,7 @@ const Friends = (() => {
     let data;
     try{
       const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:true}),signal:controller.signal});
+        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:marketPage===undefined,marketPage}),signal:controller.signal});
       if(!res.ok)throw new Error();
       data=await res.json();
     }catch{fail(s.pending?'通信が途切れました。処理中の内容を保存しました。「更新」で再確認してください。':'通信できません。「更新」で再接続してください。');}
@@ -98,6 +114,16 @@ const Friends = (() => {
     if(data.error)fail(data.error);
     if(config()!==s)fail('データが更新されました。再読み込みしてください。');
     return reconcile(s,data.state,message,after);
+  }
+  async function market(command,page,key){
+    if(busy)fail('通信中です。');
+    if(command?.op==='join'&&!nameOK(command.name))fail('冒険者名を日本語か英字で始まる12文字以内で入力してください。');
+    busy=true;
+    try{
+      const op=command?.op||config()?.pending?.message.op;
+      const note=await sync(command,page,key);
+      return {state,op,note};
+    }finally{busy=false;}
   }
 
   const button=(act,label,cls='',key='')=>`<button type="button" class="btn ${cls}" data-do="${act}" data-key="${key}">${label}</button>`;
@@ -344,7 +370,7 @@ const Friends = (() => {
   function init(){
     addEventListener('storage',e=>{
       if(e.key!==SAVE_KEY||e.newValue===savedCopy||$('staleSave'))return;
-      if(!config()&&!e.newValue?.includes('"social":'))return;
+      if(!config()&&!SAVE.chests&&!e.newValue?.includes('"social":')&&!e.newValue?.includes('"chests":'))return;
       if(S?.mode==='play')openPause();
       const notice=document.createElement('dialog');
       notice.id='staleSave';
@@ -358,14 +384,19 @@ const Friends = (() => {
     async function checkInbox(){
       const s=config();
       if(!s||busy||document.hidden||($('title').hidden&&$('home').hidden)||$('friends').open)return;
-      if(s.pending){$('openFriends').classList.add('waiting');return;}
+      if(s.pending){
+        const box=s.pending.message.op.endsWith('Box')||s.pending.message.boxDelta;
+        $(box?'openMarket':'openFriends').classList.add('waiting');return;
+      }
       try{
         const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
           body:JSON.stringify(s.share?{op:'refresh',token:s.token,card:myCard(),version:s.seq}:{op:'state',token:s.token}),signal:AbortSignal.timeout(10000)});
         const {state:p}=await res.json();
         if(!p||config()!==s||busy||$('friends').open)return;
         const incoming=Object.values(p.links).some(v=>v.status==='in')||p.trades.some(t=>!t.out&&t.status==='open');
-        $('openFriends').classList.toggle('waiting',incoming||p.wallet.some((v,i)=>v!==s.base[i]));
+        const sold=p.sales?.[0]?.kind==='sell'&&p.sales[0].ref!==s.latestSale;
+        $('openMarket').classList.toggle('waiting',sold);
+        $('openFriends').classList.toggle('waiting',incoming||p.wallet.some((v,i)=>v!==s.base[i]&&(!sold||i)));
       }catch{ /* オフラインの冒険には影響させない */ }
     }
     setTimeout(checkInbox,1200);
@@ -373,6 +404,8 @@ const Friends = (() => {
     setInterval(checkInbox,60000);
     $('openFriends').onclick=()=>{
       if(busy)return;
+      $('friendHeading').textContent='フレンド';
+      $('marketTabs').hidden=true;
       show('friends');
       $('friends').showModal();
       if(config())update();
@@ -384,5 +417,5 @@ const Friends = (() => {
     $('friends').onclick=e=>click(e.target.closest('button[data-do],button[data-tab]')).catch(e=>status(e.message));
     $('friends').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   }
-  return {init};
+  return {init,market};
 })();

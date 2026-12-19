@@ -426,6 +426,8 @@ h1, h2, h3, h4 { color: #edf0e8; }
 }
 .home-links button:hover { color:white; text-shadow:0 0 8px #e5a850; }
 .home-links svg { width:1.42em; height:1.42em; stroke:#ffda94; stroke-width:1.7; fill:none; stroke-linejoin:round; stroke-linecap:round; }
+.home-links button { gap:.36em; }
+.home-links button:last-child { flex:.8; }
 @media (prefers-reduced-motion:no-preference) {
   .gate-light { animation:gate-pulse 4.8s ease-in-out infinite alternate; }
   .fireflies {
@@ -1631,7 +1633,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #staleSave button { width:100%; margin-top:14px; }
 #staleSave::backdrop { background:#04111ddb; }
 @media (max-width:360px) { .entry-menu { width:92%; } }
-#openFriends.waiting::after { content:""; position:absolute; top:5px; right:20%; border-radius:50%; width:9px; height:9px; background:#ff876a; box-shadow:0 0 6px #ffab45; }
+:is(#openFriends,#openMarket).waiting::after { content:""; position:absolute; top:5px; right:8%; border-radius:50%; width:9px; height:9px; background:#ff876a; box-shadow:0 0 6px #ffab45; }
 #friends {
   --hint:#bfced4; --edge:#405660;
   inset:var(--play-top,14px) 0 calc(var(--sb) + 10px); margin:auto; padding:0;
@@ -1699,6 +1701,59 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 .friend-entry p b { color:#ffdc94; }
 .trade-modes { margin:14px 0; }
 #friends .chosen { border-color:#eabf69; background:#44372b; color:#ffde96; box-shadow:0 0 11px #ffd64714; }
+/* 宝箱市場。保管・購入・出品確認で等級とウェーブの位置を揃える。 */
+.box-bar,.box-price,.box-log,.box-benefits>div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.box-bar { padding:12px 0; border-bottom:1px solid var(--edge); color:#c3d5de; }
+.box-bar b { color:#abebdd; }
+.box-bar strong,.box-price strong,.box-benefits dd,.packed-count { color:#ffdf9c; }
+.box-price { margin:12px 0; }
+.box-row { margin-bottom:12px; border-radius:12px; background:linear-gradient(120deg,#19313e,#0a1824); border:1px solid #446272; padding:0 12px 12px; }
+.box-row .box-price { border-top:1px solid #37505c; padding-top:10px; margin:0; }
+.box-row .box-price button { min-width:42%; }
+.box-summary { display:flex; align-items:center; gap:12px; padding:14px 0; --jewel:#91eddb; }
+.box-summary[data-tier="1"] { --jewel:#96caff; }
+.box-summary[data-tier="2"] { --jewel:#e2b0ff; }
+.box-summary>div { min-width:0; overflow-wrap:anywhere; display:grid; }
+.box-summary b { color:var(--jewel); font:800 19px/1.5 var(--mincho); }
+.box-summary span { font-size:14px; color:#e4e7e9; }
+.box-art { display:block; flex:none; width:clamp(68px,20vw,90px); height:auto; overflow:hidden; filter:drop-shadow(0 2px 9px color-mix(in srgb,var(--jewel,#6ce0cc) 28%,transparent)); }
+.box-empty { text-align:center; padding:20px 10px 0; }
+.box-empty .box-art { width:108px; margin:auto; }
+.box-empty p { color:#c6d3dc; margin:12px 0; }
+.box-log { border-top:1px solid var(--edge); }
+.box-log .box-art { width:50px; }
+.box-log small { flex-shrink:0; }
+.box-benefits { background:#071622a6; padding:9px 12px; border-radius:9px; margin-bottom:16px; }
+.box-benefits>div { min-height:32px; font-size:14px; flex-wrap:wrap; }
+.box-benefits dd { margin:0; font-weight:700; }
+.box-reveal { text-align:center; padding-bottom:16px; }
+.box-reveal .box-summary { flex-direction:column; }
+.box-reveal .box-art { width:145px; }
+.box-reveal>strong { font:800 28px var(--mincho); color:#ffdb8e; }
+.box-reveal p { font-size:14px; margin-top:5px; }
+.box-prize { display:grid; justify-items:center; color:#ffe8ad; background:radial-gradient(#9058b558,transparent 70%); }
+.box-prize svg { width:125px; }
+.box-prize span { color:#e5cffd; font-size:14px; }
+@media(prefers-reduced-motion:no-preference){
+  .box-reveal .box-art,.box-prize { animation:box-reward .6s cubic-bezier(.2,.8,.2,1) backwards; }
+  .box-prize { animation-delay:.35s; }
+}
+@keyframes box-reward { from { opacity:0; transform:translateY(12px) scale(.84); filter:brightness(2.4); } }
+.packed-count.btn { margin:6px 0; width:100%; padding:10px 4px; font-size:14px; min-height:46px; }
+#friends .box-review .primary { flex:1.9; }
+.box-reveal p span { white-space:nowrap; }
+@media(max-height:680px){
+  .box-bar { padding:6px 0; }
+  #friends .box-review h3 { margin:8px 0 0; font-size:17px; }
+  .box-review .box-summary { padding:6px 0; }
+  .box-review .box-art { width:60px; }
+  .box-review .box-benefits { padding-block:5px; margin-bottom:6px; }
+  .box-review .trade-total { margin:6px 0; padding:6px; }
+  .box-review .friend-hint { margin:6px 0; }
+  .box-reveal .box-art { width:95px; }
+  .box-reveal .box-summary { padding:6px 0; gap:0; }
+  .box-reveal { padding-bottom:0; }
+}
 .trade-total { padding:10px; font-size:15px; border-block:1px solid var(--edge); color:#c6d9df; }
 .trade-total strong { color:#ffda92; }
 .friend-record .friend-job { display:flex; gap:10px; align-items:center; margin-top:8px; }
@@ -2088,6 +2143,19 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   background:#0b1929ee; color:#ffe7ac; box-shadow:0 0 16px #0009; letter-spacing:.08em;
 }
 #chestLatch:focus-visible + span { outline:2px solid white; outline-offset:3px; }
+#boxGrade,#boxChoice {
+  position:absolute; left:50%; top:50%; width:320px; margin-left:-160px;
+  transform:scale(var(--zoom)); transform-origin:50% 0; text-shadow:0 2px 5px #000;
+}
+#boxGrade { transform:scale(var(--zoom)) translateY(-215px); font:800 22px/1.6 var(--mincho); color:#ffedbe; }
+#boxChoice { transform:scale(var(--zoom)) translateY(110px); }
+#packChest {
+  min-height:54px; width:218px; font:700 17px var(--sans); color:#cdf7f2;
+  background:linear-gradient(#193844,#0b202e); border:1px solid #7ab6b9; border-radius:10px;
+  box-shadow:inset 0 0 0 3px #0c222b,0 4px 18px #020b17cc; pointer-events:auto; touch-action:manipulation;
+}
+#packChest:active { filter:brightness(1.3); }
+#packHint { margin:12px auto 0; font-size:16px; font-weight:500; color:#d5e6eb; line-height:1.6; white-space:pre-line; }
 .chest-head { position:absolute; top:-225px; width:100%; filter:drop-shadow(0 3px 3px #080616); }
 .chest-head span {
   display:flex; align-items:center; justify-content:center; gap:10px; color:#ffe4a7;

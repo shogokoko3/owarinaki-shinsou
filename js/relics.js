@@ -124,10 +124,14 @@ const Relics = (() => {
     else if(r.n<Number.MAX_SAFE_INTEGER){r.n++;r.owned++;}
     return !r;
   }
-  function roll(wave, chest=false, tier=0) {
+  function draw(wave, chest=false, tier=0) {
     if (Math.random()>=(chest?chestChance(wave,tier):chance(wave))) return;
     const ticket=Math.floor(Math.random()*tickets);
-    const id=ticket<2*normalTotal?Math.floor(ticket/2):ticket-normalTotal;
+    return ticket<2*normalTotal?Math.floor(ticket/2):ticket-normalTotal;
+  }
+  function roll(wave, chest=false, tier=0) {
+    const id=draw(wave,chest,tier);
+    if(id===undefined)return;
     const first=acquire(SAVE,id,wave);
     const reward=first && (powers[id] || rewards[count()-1]);
     // 神秘の効果だけは初入手した冒険にも即時反映。次の冒険ではapplyから一度だけ反映。
@@ -270,5 +274,5 @@ const Relics = (() => {
       '秘宝図鑑　通常 '+count()+' / '+normalTotal+'　›';
   }
   const label=id=>SAVE.relics[id]?items[id][0]:number(id);
-  return {init,load,apply,earned,summary,chance,chestChance,roll,show,link,total,normalTotal,count,acquire,label,number,icon,rarity};
+  return {init,load,apply,earned,summary,chance,chestChance,draw,roll,show,link,total,normalTotal,count,acquire,label,number,icon,rarity};
 })();

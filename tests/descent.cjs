@@ -13,7 +13,8 @@ const assert=require('node:assert/strict');
 let seed=87631;
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 const nothing=()=>{}, recordMonster=nothing, banner=nothing, toast=nothing, sfx=nothing, markBag=nothing;
-const SND={ctx:null},JOY={},KEYS=new Set(),INPUT={x:0,y:0}, writeSave=()=>true, node={showModal:nothing};
+let writable=true;
+const SND={ctx:null},JOY={},KEYS=new Set(),INPUT={x:0,y:0}, writeSave=()=>writable, node={showModal:nothing};
 const nodes={}, $=id=>nodes[id]??={showModal:nothing,close:nothing,addEventListener:nothing};
 const startGame=newRun;
 Journey.init();
@@ -352,6 +353,32 @@ function checkTreasure() {
   const proceed=SAVE.gold;$('gateNext').onclick();assert.equal(SAVE.gold,proceed);
   assert.equal(S.gift.until,105);
   newRun('warrior');assert(!S.chest && !S.gift && !S.lastChest);
+  for(const floor of [5,100,105])for(const tier of [0,1,2]){
+    ready(floor);kill(S.boss,'slash');
+    const box=S.chest,key=floor+':'+tier;
+    box.tier=tier;
+    const stats=()=>[P.hp,P.bag.length,S.relicDrops.length,SAVE.gold,S.gain];
+    const before=stats();
+    writable=false;assert(!Treasure.pack(box));assert.equal(S.chest,box);assert.deepEqual(Treasure.entries(),[]);
+    writable=true;assert(Treasure.pack(box));assert(!Treasure.open(box));assert(!Treasure.pack(box));
+    assert.deepEqual(stats(),before);assert.deepEqual(Treasure.entries(),[[key,1]]);
+    assert(!S.chest&&!S.gift&&S.lastChest.packed);
+    checkFloor(2);
+    if(floor===100){assert.equal(S.mode,'gate');$('gateReturn').onclick();}
+    else assert.equal(S.floor,floor+1);
+    const {count,low,high}=Treasure.info(key);
+    const previous=JSON.stringify(SAVE);
+    Math.random=()=>0;
+    writable=false;assert.throws(()=>Treasure.unpack(key));assert.equal(JSON.stringify(SAVE),previous);
+    writable=true;
+    const result=Treasure.unpack(key);
+    Math.random=rng;
+    assert.equal(result.gold,low);assert(high>=low);assert.equal(result.rarities.length,count);
+    assert.equal(result.relic,0);assert.equal(SAVE.relics[0].wave,floor);
+    assert.equal(SAVE.gold,before[3]+low);assert.deepEqual(Treasure.entries(),[]);
+    assert.throws(()=>Treasure.unpack(key));
+  }
+  console.log('Sealed boxes OK: save failure, W5/W100/infinite, all tiers, home gold and relics, no double rewards');
   console.log('Boss chests OK: 3 grades, 8 jobs, 28 powers, salvage, independent relic rolls and W100 return');
 }
 checkTreasure();

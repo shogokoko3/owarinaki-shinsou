@@ -9,7 +9,7 @@ const shotDir=process.env.FRIEND_SHOTS;
 async function run(handle){
  const b=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
  const errors=[];
- let lose=false;
+ let lose=false,dropMarket=false;
  try {
   async function start(width,height,seed){
    const ctx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
@@ -22,6 +22,7 @@ async function run(handle){
      if(u===api){
        const request=route.request();
        const result=await handle(request);
+       if(dropMarket&&request.postDataJSON()?.op==='buyBox'){dropMarket=false;return route.abort();}
        if(lose&&request.postDataJSON()?.op==='accept'){lose=false;return route.abort();}
        return route.fulfill(result);
      }
@@ -68,8 +69,54 @@ async function run(handle){
    await tap('#btnStart');
    await snap('home'+width);
    await open();
-   return {page,snap,act,tab,fill,tap,data,info,reg,open,make};
+   const market=async op=>{await tap('[data-market="'+op+'"]');await wait();};
+   return {page,snap,act,tab,fill,tap,data,info,reg,open,make,market};
   }
+  const s=await start(390,844,{gold:25}),d2=await start(320,568,{gold:500});
+  await s.tap('#friendsClose');await s.tap('#btnDungeon');await s.tap('#btnGo');
+  await s.page.waitForFunction(()=>S.mode==='play');
+  await s.page.evaluate(()=>{
+    P.need=1e8;beginWave(5);spawnBoss();kill(S.boss,'slash');S.chest.tier=2;S.pending=0;
+  });
+  await s.page.waitForSelector('#packChest',{state:'visible'});
+  await s.page.waitForTimeout(550);
+  await s.snap('pack');
+  await s.tap('#packChest');
+  await s.page.waitForFunction(()=>S.floor===6);
+  await s.tap('#btnPause');await s.tap('#btnGiveUp');await s.tap('#btnGiveUp');
+  await s.page.waitForSelector('#overStats .packed-count');
+  await s.tap('.packed-count');await s.snap('result-vault');await s.tap('#friendsClose');
+  const held=p=>p.page.evaluate(()=>Treasure.entries());
+  assert.deepEqual(await held(s),[['5:2',1]]);
+  await s.page.reload();await s.tap('#btnStart:enabled');await s.tap('#openMarket');
+  await s.snap('vault');await s.market('sell');
+  await s.fill('marketName','星灯');await s.market('join');
+  const initial=(await s.data()).gold;
+  const sell=async()=>{
+    await s.fill('boxPrice','0');await s.market('quote');assert.match(await s.info(),/整数/);
+    await s.fill('boxPrice','370');await s.market('quote');await s.snap('sell');await s.market('yes');
+    assert.match(await s.info(),/出品しました/);
+    assert.deepEqual(await held(s),[]);
+  };
+  await sell();await s.market('take');await s.market('yes');
+  assert.deepEqual(await held(s),[['5:2',1]]);
+  await s.market('sell');await sell();
+  await d2.tap('#friendsClose');await d2.tap('#openMarket');await d2.market('browse');
+  await d2.fill('marketName','霧');await d2.market('join');
+  await d2.snap('market');await d2.market('buy');await d2.snap('buy');
+  dropMarket=true;await d2.market('yes');assert((await d2.data()).pending);
+  assert.deepEqual(await held(d2),[]);
+  await d2.page.reload();await d2.tap('#btnStart:enabled');await d2.tap('#openMarket');await d2.market('sales');
+  assert.equal((await d2.data()).gold,130);assert.deepEqual(await held(d2),[['5:2',1]]);
+  await s.market('refresh');assert.equal((await s.data()).gold,initial+370);
+  await s.snap('sold');
+  await d2.market('open');await d2.market('yes');await d2.page.waitForTimeout(720);await d2.snap('opened');
+  assert((await d2.data()).gold>130);assert.deepEqual(await held(d2),[]);
+  await d2.market('sales');await d2.market('vault');assert.deepEqual(await held(d2),[]);
+  await d2.tap('#friendsClose');await d2.tap('#openFriends');await d2.act('reload');await d2.snap('buyer-friends');
+  assert.deepEqual(await held(d2),[]);assert.equal(await d2.page.locator('#friendHeading').innerText(),'フレンド');
+  await s.page.context().close();await d2.page.context().close();
+  console.log('Chest market OK: carry, retreat, reload, listing, cancellation, anonymous sale, lost response, unpack');
   const a=await start(390,844,{gold:400,relics:{0:{wave:2,n:3},35:{wave:7,n:2}}});
   const d=await start(320,568,{gold:500,relics:{3:{wave:13,n:2}}});
   await a.snap('welcome');await d.snap('small');
