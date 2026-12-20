@@ -4,8 +4,10 @@ const Abyss=(()=>{
   const carriers=['darkmage','golem','fiend'];
   const isClueCarrier=e=>e.elite&&carriers.includes(e.id);
   const clueStart=21;
-  const dropRule='無限編W'+clueStart+'以降（門の中ではW101以降）、深淵の手がかりを落とすのは「'+carriers.map(id=>ENEMIES[id].name).join('・')+
-    '」の精鋭だけです。ボス出現前に1体倒すごとに'+(clueChance*100)+'%で抽選します。';
+  const isClueWave=f=>!!(S.endless||S.realm)&&f>=clueStart;
+  const guardianWave=f=>Math.ceil(f/5)*5;
+  const dropRule='無限編・深淵の門の<b>W'+clueStart+'以降</b>、ボス出現前に'+carriers.map(id=>ENEMIES[id].name).join('・')+
+    'の精鋭を倒すと、1体につき<b>'+(clueChance*100)+'%</b>で入手。魔物が活発化し、次の守護者を倒すと確保できます。';
   const gates=[
     {name:'水没聖堂',key:'潮騒の雫',color:'#83f6ee',wall:'#185265',hue:0,
       note:'水路を横切る三連の潮波。波の進む向きと逆に抜けよう。',
@@ -156,6 +158,7 @@ const Abyss=(()=>{
     save.abyss={secured,opened,best:opened.map((d,i)=>d?natural(raw?.best?.[i]):0)};
   }
   const stock=i=>total(SAVE.abyss.secured,i)-SAVE.abyss.opened[i];
+  const nextClue=()=>SAVE.abyss.secured%gates.length;
   const valid=i=>Number.isInteger(i)&&i>=0&&i<gates.length;
   function unlock(i){
     if(!valid(i)||stock(i)<1)return false;
@@ -174,7 +177,7 @@ const Abyss=(()=>{
   function kill(e){
     if(e.def?.escort===2)S.hz=S.hz.filter(h=>h.escort!==e);
     if(S.mode!=='play'||S.breakT>0)return;
-    if(S.endless?S.floor<clueStart:!S.realm||S.floor<=Descent.end)return;
+    if(!isClueWave(S.floor))return;
     if(e.boss){
       if(!S.clue||e!==S.boss||e.def!==guardianFor(S.floor))return;
       // 直後の clearWave → Journey.reward で突破報酬と一緒に保存。
@@ -183,7 +186,7 @@ const Abyss=(()=>{
       S.lastFind={id:S.clue.id,wave:S.floor};
       S.clue=null;
     }else if(!e.minion&&!S.bossSpawned&&!S.clue&&isClueCarrier(e)&&Math.random()<clueChance){
-      const id=SAVE.abyss.secured%gates.length, g=gates[id], target=Math.ceil(S.floor/5)*5;
+      const id=nextClue(), g=gates[id], target=guardianWave(S.floor);
       S.clue={id,target};
       // 取得したフレームから被弾を止め、同時に発生したレベルアップは説明の後に表示する。
       S.mode='clue';KEYS.clear();JOY.on=false;S.flash=0;
@@ -222,7 +225,7 @@ const Abyss=(()=>{
     }
     S.fieldT=(S.boss?13:10)-Math.min(3,(depth-1)*.35);
   }
-  // 無限編の抽選開始直前か、門を手動で開いたときにだけ3種を読み込む。
+  // 抽選開始直前か、門を手動で開いたときにだけ3種を読み込む。
   let atlas;
   function prepare(){
     if(atlas)return;
@@ -281,8 +284,9 @@ const Abyss=(()=>{
       '<small>'+(stock(j)?'手がかり ×'+stock(j):a.opened[j]?'第'+a.opened[j]+'層まで':'封印中')+'</small></button>').join('');
     $('doorVista').innerHTML=icon(i)+'<h3>'+g.name+'</h3><span>'+g.key+'　× '+n+'</span>';
     $('doorNote').textContent=g.note;
-    $('doorRule').textContent=dropRule+'入手すると魔物が活発化し、次のボスを倒すと確保できます。次は「'+gates[a.secured%gates.length].key+'」。'+
-      (d?' 同じ手がかりを使うと、さらに深い層を開けます。':'');
+    const j=nextClue(), next=gates[j];
+    $('doorRule').innerHTML='<span class="next-clue">'+icon(j)+'次の手がかり <strong style="color:'+next.color+'">'+next.key+'</strong> → '+next.name+'</span>'+
+      dropRule+(d?' 同じ手がかりで次の層を開けます。':'');
     $('doorUnlock').hidden=!n;
     $('doorUnlock').textContent=g.key+'を使い'+(d?'第'+(d+1)+'層':'門')+'を開く';
     $('doorEntry').hidden=!d;
@@ -345,5 +349,5 @@ const Abyss=(()=>{
     };
   }
   return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,explain,prepare,
-    clueStart,guardians,guardianFor,arrival,cast,escorts,escortAI,enrage,rageCount,key:i=>gates[i].key};
+    clueStart,isClueWave,guardianWave,guardians,guardianFor,arrival,cast,escorts,escortAI,enrage,rageCount,key:i=>gates[i].key};
 })();

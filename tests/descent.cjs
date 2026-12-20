@@ -769,16 +769,36 @@ function checkAbyss(){
       } else clearWave();
       checkFloor(5);
     }
-    assert.equal(S.mode,'gate');$('gateNext').onclick();assert.equal(S.floor,16);
+    assert.equal(S.mode,'gate');assert.match($('gateText').textContent,/W21.*W25/);
+    $('gateNext').onclick();assert.equal(S.floor,16);
     assert.equal(SAVE.abyss.best[gate],15);
+    beginWave(20);excluded(carrier());
+    beginWave(21);
+    excluded({...carrier(),minion:true});excluded(carrier('slime'));
+    at(.01,()=>Abyss.kill(carrier()));assert(!S.clue);
+    const id=(gate+1)%3;
+    defeat(['darkmage','golem','fiend'][gate],.009999);
+    assert.deepEqual(S.clue,{id,target:25});
+    resumeClue();excluded(carrier());Treasure.retainDrops();
+    beginWave(25);spawnBoss();
+    assert.equal(S.boss.id,['tidewyrm','pyrebird','starregent'][id]);
+    kill(S.boss,'slash');assert(!S.clue);assert.equal(Abyss.stock(id),1);
+    assert(Treasure.pack(S.chest));checkFloor(5);
+    assert.equal(S.mode,'gate');assert.equal($('gateTitle').textContent,'手がかりを確保');
+    $('gateNext').onclick();assert.equal(S.floor,26);
+    assert.equal(SAVE.abyss.best[gate],25);
     assert.equal(JSON.stringify(SAVE.journeys),normal);
   }
   assert.equal(rooms.size,9);
   newRun('ranger',{gate:0,depth:2});assert.equal(S.enchant.hp,1.05);
+  beginWave(20);excluded(carrier());
+  beginWave(21);at(0,()=>Abyss.kill(carrier()));assert.deepEqual(S.clue,{id:1,target:25});
+  newRun('ranger',{gate:0,depth:2});
+  beginWave(25);spawnBoss();excluded(carrier());assert.equal(S.boss.id,S.phase.z.boss);
   beginWave(109);defeat('darkmage',.009);assert.deepEqual(S.clue,{id:1,target:110});
   resumeClue();
   beginWave(110);spawnBoss();assert.equal(S.boss.id,'pyrebird');
-  console.log('Abyss OK: 100/10000 per eligible elite, W101–120, 3 guardians and rage attacks, loss, repeat loot, persistence, 3 gates, 9 rooms');
+  console.log('Abyss OK: 100/10000 per eligible elite, W20/21/25 in all 3 gates, W101–120, 3 guardians and rage attacks, loss, repeat loot, persistence, 9 rooms');
 }
 checkAbyss();
 function checkEscorts(){

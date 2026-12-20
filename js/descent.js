@@ -300,9 +300,11 @@ const Journey = (() => {
       '通常編の全100ウェーブを踏破しました。街へ帰還して報酬を受け取ります。';
     if(found||waypoint){
       $('gateKicker').textContent='WAVE '+S.floor+'　・　'+(S.realm?Abyss.label(S.realm):'無限編');
-      $('gateTitle').textContent=found?'手がかりを確保':'守護者を撃破';
+      $('gateTitle').textContent=found?'手がかりを確保':S.theme.name+'を突破';
       $('gateText').textContent=found?'「'+Abyss.key(S.lastFind.id)+'」を確保しました。探索を続けても失いません。帰還後、深淵の門で使えます。':
-        'この先も探索を続けられます。さらに奥へ進みますか？';
+        S.floor<Abyss.clueStart&&S.floor+15>=Abyss.clueStart?
+          'W'+Abyss.clueStart+'から一部の精鋭が手がかりを落とします。次の守護者を倒して確保しましょう（最短W'+Abyss.guardianWave(Abyss.clueStart)+'）。':
+          'この先も探索を続けられます。さらに奥へ進みますか？';
     }
     if(finale && S.newEndless){
       $('gateText').textContent+='\n「'+evoName(P.evo,EVO_MAX)+'」の無限編を解放！\n職業選択からW1・Lv.1で挑戦できます。';

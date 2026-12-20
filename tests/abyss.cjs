@@ -20,7 +20,8 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       async function checkDrop(endRun){
         const results=await page.evaluate(endRun=>{
           P.need=1e9;
-          if(endRun)beginWave(101);
+          P.inv=1e5;
+          beginWave(21);
           const defeat=(id,elite,value)=>{
             const e=spawnEnemy(id,{elite}),rng=Math.random;
             Math.random=()=>{Math.random=rng;return value;};
@@ -36,7 +37,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         await page.waitForSelector('#clueDialog[open]');
         assert.equal(await page.textContent('#clueName'),endRun?'不死鳥の羽根':'潮騒の雫');
         assert.match(await page.textContent('#clueUse'),endRun?/灰燼の炉心/:/水没聖堂/);
-        assert.match(await page.textContent('#clueWarning'),endRun?/活発化.*W105.*失い/s:/活発化.*W25.*失い/s);
+        assert.match(await page.textContent('#clueWarning'),/活発化.*W25.*失い/s);
         assert.match(await page.textContent('#clueGoal'),endRun?/紅蓮の不死鳥/:/潮喰らいの海竜/);
         const snapshot=()=>page.evaluate(()=>[S.mode,S.t,S.floorT,P.hp,S.spawnT,S.enemies.length]);
         const paused=await snapshot();
@@ -61,7 +62,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       assert(await page.isHidden('#openAbyss'));
       await tap('#btnDungeon');await tap('#openMap');await tap('#mapAbyss');
       assert(await page.isHidden('#doorEntry'));assert(await page.isHidden('#doorUnlock'));
-      assert.match(await page.textContent('#doorRule'),/無限編W21.*闇の術師・ゴーレム・悪魔.*精鋭.*1%/);
+      assert.match(await page.textContent('#doorRule'),/潮騒の雫.*水没聖堂.*無限編・深淵の門のW21.*闇の術師・ゴーレム・悪魔.*精鋭.*1%/);
       await page.waitForFunction(()=>getComputedStyle(document.querySelector('#doorVista .clue-gem')).backgroundImage.includes('abyss-clues.png'));
       assert.equal(await page.locator('#doorList .clue-gem').count(),3);
       await tap('#closeDoors');await tap('#closeMap');await tap('#btnGo');
@@ -99,7 +100,6 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       assert.deepEqual(await page.evaluate(()=>[S.floor,P.lv,P.evoS,P.weapon.fl,S.allies.length]),[1,1,0,1,0]);
       await page.waitForFunction(()=>$('floorTxt').textContent==='∞ W1');
       await tap('#btnPause');await shot('endless-start');await tap('#btnResume');
-      await page.evaluate(()=>{P.inv=1e5;beginWave(21);});
       await checkDrop(false);
       await page.waitForSelector('#clueHUD:not([hidden])');
       assert.match(await page.textContent('#clueHUD'),/W25/);
@@ -131,6 +131,8 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       await page.waitForFunction(()=>document.getElementById('doorVista').offsetWidth>0);
       await page.waitForTimeout(800);
       await shot('open');
+      assert.match(await page.textContent('#doorRule'),/不死鳥の羽根.*灰燼の炉心/);
+      assert(await page.locator('.next-clue').evaluate(el=>el.offsetHeight<=28));
       assert(await page.locator('#abyssDoors').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       await tap('#doorUnlock');assert(await page.isHidden('#doorUnlock'));
       await page.waitForTimeout(960);await shot('unlocked');
@@ -146,10 +148,17 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       assert(await page.locator('.home-scene').evaluate(el=>el.clientWidth>=el.parentNode.clientWidth-2));
       await tap('#openAbyss');assert(await page.isHidden('#doorUnlock'));
       await tap('#doorEnter');await tap('#btnGo');
+      await page.evaluate(()=>{beginWave(15);clearWave(true);checkFloor(5);});
+      await page.waitForSelector('#gateDialog[open]');
+      assert.match(await page.textContent('#gateTitle'),/静寂の鐘楼を突破/);
+      assert.match(await page.textContent('#gateText'),/W21.*W25/);
+      await shot('waypoint');
+      await tap('#gateNext');
+      assert.deepEqual(await page.evaluate(()=>[S.floor,S.realm.gate]),[16,0]);
       await checkDrop(true);
       await page.waitForSelector('#overAbyss:visible');
       assert.match(await page.textContent('#overAbyss'),/不死鳥の羽根.*失った/);
-      assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem(SAVE_KEY)).abyss),{secured:1,opened:[1,0,0],best:[0,0,0]});
+      assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem(SAVE_KEY)).abyss),{secured:1,opened:[1,0,0],best:[15,0,0]});
       await tap('#btnRetry');
       assert.deepEqual(await page.evaluate(()=>[S.floor,S.realm,!!S.clue]),[1,{gate:0,depth:1},false]);
       if(!live){
@@ -168,7 +177,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       for(const [id,name] of ['tidewyrm','pyrebird','starregent'].entries()){
         const boss=await page.evaluate(id=>{
           S.enemies=[];S.eshots=[];S.shots=[];S.fx=[];S.texts=[];
-          beginWave(105);S.clue={id,target:105};spawnBoss();P.need=1e9;
+          beginWave(25);S.clue={id,target:25};spawnBoss();P.need=1e9;
           S.spawnT=20;P.inv=20;P.atkT=20;
           S.boss.patT=0;
           return S.boss.id;
@@ -199,7 +208,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         },name));
       }
       assert.deepEqual(errors,[]);
-      console.log(live?'Public':'Local',width,'OK: W100, 3 guardians, 2 to 7 to 9 escorts, rage HUD, book, chest, return, unlock, reload, level-up, lost clue, retry');
+      console.log(live?'Public':'Local',width,'OK: W100, endless and gate W21, W25 guardians, 2 to 7 to 9 escorts, rage HUD, book, chest, return, unlock, reload, level-up, lost clue, retry');
       await ctx.close();
     }
   }finally{await browser.close();}

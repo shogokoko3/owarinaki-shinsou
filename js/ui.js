@@ -474,7 +474,7 @@ function updateAllyHUD() {
 }
 function updateHUD() {
   updateAllyHUD();
-  if(!hudCache.clueAtlas&&(S.endless?S.floor>=Abyss.clueStart-1:S.realm&&S.floor>=Descent.end)){
+  if(!hudCache.clueAtlas&&Abyss.isClueWave(S.floor+1)){
     Abyss.prepare();hudCache.clueAtlas=true;
   }
   // 小さい画面でもボスと攻撃予告を隠さないよう、手がかり欄に回避のヒントを出す。
