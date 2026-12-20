@@ -406,7 +406,7 @@
     </details>
     <details class="fold"><summary>入手確率と仕組み</summary>
       <b id="relicRate"></b>
-      <p>敵の撃破と宝箱の開封で別々に抽選します。通常の宝箱が基準の1倍で、同じウェーブの敵1体の100倍です。無限モードでも確率は上がります。</p>
+      <p>敵の撃破時と宝箱の開封時に別々に抽選します。持ち帰った宝箱も当選率は同じです。無限モードでも確率は上がります。</p>
       <div id="relicExamples"></div>
       <p>どの敵・宝箱からも全36種が手に入ります。当選時に選ばれる確率は通常の秘宝30種が各1/33、神秘の秘宝6種が各1/66です。</p>
       <p>入手時に自動登録され、かばんの枠は使いません。重複は入手数に記録されます。</p>
@@ -643,7 +643,7 @@
     ['js/gallery.js?v=rally1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=endless101a', () => typeof initInventory === 'function'],
-    ['js/relics.js?v=fieldloot1', () => typeof Relics !== 'undefined'],
+    ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
     ['js/market.js?v=fieldloot1', () => typeof Market !== 'undefined'],
     ['js/ranking.js?v=rank1', () => typeof Ranking !== 'undefined', true],
     ['js/friends.js?v=rank1', () => typeof Friends !== 'undefined', true],
@@ -657,7 +657,7 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f828bcfa2e82ff2e310940714a4861b905384e71/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@95f301ec8f3b50d6e72f0d99c4622ce6aac91451/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
@@ -683,7 +683,7 @@
     'js/inventory.js?v=endless101a': 'sha256-cS1YQl/i3Q+Ku75hRw1H894WhBCW4nyBZxCGU8vnbSA=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=fieldloot1': 'sha256-3QkekJK2cZ96HAF35o0DaM3wPIsdAadv29P4DzURCmo=',
-    'js/relics.js?v=fieldloot1': 'sha256-e1uRy2sZmNUQoOMyjsrFsXKKrbrZA1Fk0E8BQbWzUfw=',
+    'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=fieldloot1': 'sha256-RQJqmLhbLLdjvXY5v5SY5GPMr4hS0vhJAOrnkTc9+QE=',
