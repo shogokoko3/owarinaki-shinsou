@@ -100,12 +100,12 @@ const Ranking=(()=>{
     const showMine=mine.stats&&(!endless||mine.rank)&&!b.items.some(p=>p.id===state.id);
     const owned=awards(mine.titles);
     const until=stamp(b.until)+' 0時';
-    const disclosure='<p>参加すると冒険者名・ID、職業・熟練度、総合4部門と無限編の進化先別記録、所持称号を他の冒険者に公開します。街の配置や取引履歴は公開されません。</p>';
+    const disclosure='<p>参加すると冒険者名・ID、編集したプロフィールとひとこと、職業・熟練度、総合4部門と無限編の進化先別記録、所持称号を他の冒険者に公開します。街の配置や取引履歴は公開されません。</p>';
     const label=endless?pathName()+'　最高突破':labels[category];
     body().innerHTML='<div class="rank-dates"><strong>'+(state.enrolled?'自分の順位':'集計中')+'</strong> '+stamp(b.until-14*86400000)+' 〜 '+until+'（日本時間）</div>'+
       navigation(b)+(endless&&!collapsed?picker():'')+
       (state.enrolled&&mine.stats?(showMine?entry(mine,true):''):'<details class="rank-opt"><summary>ランキングに参加する</summary>'+disclosure+wide('enter','公開して参加する')+'</details>')+
-      '<div class="rank-label"><strong>'+label+'　'+num(b.total)+'人</strong>'+(rows?'<small>タップでプロフィール</small>':'')+'</div>'+
+      '<div class="rank-label"><strong>'+label+'　'+num(b.total)+'人</strong>'+btn('profile','マイプロフィール ›',state.id,'ghost rank-mine')+'</div>'+
       (rows||'<p class="rank-empty">'+(endless?'まだ記録がありません。<br>'+pathName()+'でW101を突破すると記録されます。':'この部門にはまだ記録がありません。')+'</p>')+
       ((page||b.total>20)?'<div class="rank-pager">'+(page?btn('page','前へ',page-1):'')+'<span>'+(page+1)+' / '+Math.max(1,Math.ceil(b.total/20))+'</span>'+((page+1)*20<b.total?btn('page','次へ',page+1):'')+'</div>':'')+
       '<section class="rank-awards"><h3>総合4部門の所持称号</h3>'+(owned.length?owned.map(x=>'<b>'+x+'</b>').join('')+'<small>'+until+'まで有効</small>':'<p>前期の入賞称号はありません。</p>')+'</section>'+
@@ -116,24 +116,159 @@ const Ranking=(()=>{
     const delay=b.until-Date.now();
     if(delay>0)timer=setTimeout(()=>{if(!busy&&$('leaderboard').open){page=0;focus='';refresh();}},delay+1000);
   }
+  // ランキングには選択番号とひとことだけを持たせ、画像はプロフィールを開いた時に描く。
+  const scenes=[
+    ['深淵の門','entrance','44%'],['星の回廊','home','38%'],
+    ['港町','town-harbor','24%'],['城塞','town-fortress','27%'],
+    ['王宮','town-palace','22%'],['伝説の都','town-legend','23%']
+  ];
+  const frames=['黄金','翡翠','紫水晶','紅玉'];
+  const initial={hero:0,form:0,stage:0,scene:0,frame:0,honor:0,line:''};
+  let draft,tab=0;
+  const unlocked=(c,ev)=>Journey.endlessForm(c.id,ev.id)?EVO_MAX:evoGot(c.id,ev.id);
+  function portraitOf(p,look){
+    const route=category===4&&p.rank&&!look.hero;
+    const c=look.hero?CLASSES[look.hero-1]:route?job:CLASSES[p.job]||CLS[SAVE.last]||CLASSES[0];
+    const ev=route?form:EVOS[c.id][look.form-1],stage=route?EVO_MAX:look.stage;
+    const visible=ev&&unlocked(c,ev)>=stage;
+    const name=ev?c.name+' ・ '+evoName(ev,stage):c.name;
+    return {c,ev:visible?ev:null,stage:visible?stage:0,name};
+  }
+  function card(p,look=p.look||initial){
+    const {name}=portraitOf(p,look);
+    const k=look.honor?look.honor-1:p.titles.findIndex(grade);
+    const badge=grade(p.titles[k])?title(k,p.titles[k]):'';
+    const [,file,pos]=scenes[look.scene],suffix=file.startsWith('town-')?'?v=refuge1':'';
+    return '<section class="rank-person" data-edge="'+look.frame+'" style="--scene:url(art/'+file+'.webp'+suffix+');--scene-y:'+pos+'">'+
+      '<div class="rank-emblem"><canvas width="240" height="240" aria-hidden="true"></canvas></div>'+
+      '<div class="rank-identity">'+(badge?'<b>✦ '+badge+'</b>':'')+
+      '<h3>'+p.name+'</h3><span>'+name+'</span><small>ID　'+p.id+'</small></div>'+
+      '<div class="rank-motto" dir="auto"></div></section>';
+  }
+  function drawCard(p,look=p.look||initial){
+    const canvas=body().querySelector('.rank-emblem canvas'),{c,ev,stage}=portraitOf(p,look);
+    body().querySelector('.rank-motto').textContent=look.line;
+    // 初めて開く職業では、アトラスが読み込まれ次第、初期の姿から差し替える。
+    const paint=()=>paintHero(canvas,c.id,0,ev,stage);
+    paint();
+    if(ev&&!Art.sheet(c.id)){
+      let left=60;
+      const retry=()=>{
+        if(!canvas.isConnected)return;
+        if(Art.sheet(c.id))paint();
+        else if(--left)setTimeout(retry,100);
+      };
+      setTimeout(retry,100);
+    }
+  }
+  const choice=(field,v,active,label)=>'<button type="button" data-rank="choose" data-field="'+field+
+    '" data-value="'+v+'" aria-pressed="'+active+'">'+label+'</button>';
+  function characterChoices(){
+    const c=CLASSES[draft.hero-1],ev=c&&EVOS[c.id][draft.form-1];
+    let html='<div class="look-jobs">'+CLASSES.map((cls,i)=>choice('hero',i+1,c===cls,
+      '<canvas width="120" height="120" aria-hidden="true"></canvas>'+cls.name)).join('')+'</div>';
+    if(c){
+      html+='<h4>進化の姿</h4><div class="look-forms">'+choice('form',0,!ev,'初期')+
+        EVOS[c.id].map((e,i)=>{
+          const n=unlocked(c,e);
+          return n?choice('form',i+1,ev===e,evoName(e,n)):'<button disabled>未解放</button>';
+        }).join('')+'</div>';
+      if(ev)html+='<div class="look-levels">'+EVO_LVS.map((lv,i)=>unlocked(c,ev)>i?
+        choice('stage',i+1,draft.stage===i+1,'Lv.'+lv):'<button disabled>Lv.'+lv+'</button>').join('')+'</div>';
+    }
+    return html+'<div class="look-auto">'+choice('hero',0,!c,'ランキングの職業に合わせる')+'</div>'+
+      '<p>進化した姿は、見る人がまだ解放していない場合、初期の姿で表示されます。</p>';
+  }
+  function decorationChoices(){
+    return '<h4>背景</h4><div class="look-scenes">'+scenes.map(([label,file,pos],i)=>{
+      const thumb=i<2?file+'.webp':file.replace('town-','town-icon-')+'.webp?v=growth1';
+      return choice('scene',i,draft.scene===i,'<img alt="" src="art/'+thumb+'" style="object-position:50% '+pos+'">'+label);
+    }).join('')+'</div><h4>フレーム</h4><div class="look-frames">'+frames.map((label,i)=>
+      choice('frame',i,i===draft.frame,'<i data-edge="'+i+'"></i>'+label)).join('')+'</div>';
+  }
+  function textChoices(){
+    const ranks=state.board.me.titles;
+    return '<label for="lookLine">ひとこと <span id="lookCount"></span></label>'+
+      '<input id="lookLine" maxlength="64" autocomplete="off" placeholder="例　秘宝を集めています！">'+
+      '<p>ランキング参加中は他のプレイヤーに公開されます。個人情報は書かないでください。</p>'+
+      '<h4>名前に添える称号</h4><div class="look-honors">'+choice('honor',0,!draft.honor,'自動')+
+      choice('honor',5,draft.honor===5,'表示しない')+ranks.map((n,i)=>grade(n)?
+        choice('honor',i+1,draft.honor===i+1,title(i,n)):'').join('')+'</div>'+
+      '<p>'+(ranks.some(grade)?'選んだ部門の称号を保有中だけ表示します。':'総合4部門で入賞すると称号を選べます。')+'表示設定は効果に影響しません。</p>';
+  }
+  function validLine(){
+    const text=draft.line.trim().normalize('NFC');
+    return [...text].length<=32&&!/[\p{Cc}\p{Cs}\p{Bidi_Control}<>]/u.test(text);
+  }
+  function updateLine(){
+    draft.line=$('lookLine').value;
+    const text=draft.line.trim().normalize('NFC');
+    $('lookCount').textContent=[...text].length+' / 32';
+    $('lookLine').setAttribute('aria-invalid',String(!validLine()));
+    body().querySelector('.rank-motto').textContent=text;
+    status(validLine()?'':'32文字以内で入力してください。半角の < > や制御文字は使えません。');
+  }
+  function editPanel(resetScroll=false){
+    const panel=$('lookOptions'),top=resetScroll?0:panel.scrollTop;
+    $('lookPreview').innerHTML=card(state.board.me,draft);
+    drawCard(state.board.me,draft);
+    $('lookTabs').innerHTML=['キャラ','背景・枠','自己紹介'].map((s,i)=>choice('tab',i,tab===i,s)).join('');
+    panel.innerHTML=[characterChoices,decorationChoices,textChoices][tab]();
+    if(tab===0)panel.querySelectorAll('canvas').forEach((el,i)=>paintHero(el,CLASSES[i].id));
+    if(tab===2){
+      $('lookLine').value=draft.line;
+      $('lookLine').oninput=updateLine;
+      updateLine();
+    }
+    panel.scrollTop=top;
+  }
+  function editProfile(){
+    clearTimeout(timer);
+    draft={...initial,...state.board.me.look};tab=0;
+    if(draft.honor&&draft.honor!==5&&!grade(state.board.me.titles[draft.honor-1]))draft.honor=0;
+    $('rankHeading').textContent='プロフィール編集';
+    $('rankRefresh').hidden=true;$('rankClose').textContent='キャンセル';
+    body().innerHTML='<div class="look-editor"><div id="lookPreview"></div>'+
+      '<div id="lookTabs" role="group" aria-label="編集項目"></div><div id="lookOptions"></div>'+
+      '<div class="look-actions">'+btn('resetLook','初期設定に戻す','','ghost')+
+      btn('saveLook',state.enrolled?'保存して公開':'保存する','','primary')+'</div></div>';
+    editPanel(true);
+  }
+  function stopEdit(){
+    draft=null;
+    $('rankHeading').textContent='ランキング';$('rankRefresh').hidden=false;$('rankClose').textContent='閉じる';
+  }
+  function choose(field,n){
+    if(field==='tab')tab=n;
+    else{
+      if(draft[field]===n)return;
+      draft[field]=n;
+      if(field==='hero')draft.form=draft.stage=0;
+      if(field==='form'){
+        const c=CLASSES[draft.hero-1];
+        draft.stage=n?unlocked(c,EVOS[c.id][n-1]):0;
+      }
+    }
+    editPanel(field==='tab');
+    if(field==='form'&&n)$('lookOptions').querySelector('.look-levels').scrollIntoView({block:'nearest'});
+  }
   function profile(id){
     const b=state.board,own=id===state.id,p=own?b.me:b.items.find(i=>i.id===id);
-    if(!p?.stats){focus='';return;}
+    if(!p||(!own&&!p.stats)){focus='';return;}
     focus=id;
     const rel=state.links[id]?.status;
-    const endless=category===4;
-    const hero=endless?job:CLASSES[p.job];
-    const subtitle=endless?job.name+' ・ '+pathName():hero.name+'　熟練 Lv.'+p.lv;
+    const endless=category===4&&p.rank;
     const call=own?settings():rel==='friend'?'<p>フレンド登録済み</p>':rel==='out'?'<p>申請中です</p>':rel==='in'?
       wide('approve','届いた申請を承認')+btn('decline','申請を辞退','','ghost rank-wide'):
       p.closed?'<p>フレンド申請を受け付けていません。</p>':wide('request','フレンド申請を送る');
-    body().innerHTML=btn('back','一覧に戻る','','ghost')+
-      '<section class="rank-person"><canvas width="200" height="200" id="rankHero"></canvas><div><h3>'+p.name+'</h3><small>ID　'+id+'</small><p>'+subtitle+'</p></div></section>'+
-      (endless?'<div class="rank-path-result"><span>無限編　最高突破</span><b>'+num(p.rank)+'位　'+format(4,p.best)+'</b></div>':'')+
-      (own?'':call)+'<dl>'+p.stats.map((v,k)=>'<div><dt>'+metrics[k]+'</dt><dd>'+format(k,v)+'</dd></div>').join('')+'</dl>'+
+    body().innerHTML='<div class="rank-actions">'+btn('back','‹ 一覧に戻る','','ghost')+
+      (own?btn('edit','プロフィール編集','','primary'):'')+'</div>'+card(p)+
+      (endless?'<div class="rank-path-result"><span>無限編　'+job.name+' ・ '+pathName()+'</span><b>'+num(p.rank)+'位　'+format(4,p.best)+'</b></div>':'')+
+      (own?'':call)+(p.stats?'<dl><div><dt>最高到達の職業</dt><dd>'+CLASSES[p.job].name+'　熟練 Lv.'+p.lv+'</dd></div>'+
+        p.stats.map((v,k)=>'<div><dt>'+metrics[k]+'</dt><dd>'+format(k,v)+'</dd></div>').join('')+'</dl>':
+        '<p>現在は非公開です。ランキングに参加するとプロフィールと戦績が公開されます。</p>')+
       '<section class="rank-awards"><h3>所持称号</h3>'+(awards(p.titles).map(t=>'<b>'+t+'</b>').join('')||'<p>称号はありません。</p>')+'</section>'+(own?call:'');
-    const known=endless&&(evoGot(job.id,form.id)>=EVO_MAX||Journey.endlessForm(job.id,form.id));
-    paintHero($('rankHero'),hero.id,0,known?form:null,known?EVO_MAX:0);
+    drawCard(p);
     body().scrollTop=0;
   }
   async function refresh(cmd,message='',force=false){
@@ -142,6 +277,10 @@ const Ranking=(()=>{
     busy=true;status('記録を確認しています…');$('leaderboard').setAttribute('aria-busy','true');
     try{
       const result=await Friends.ranking(cmd,{category,page,path:category===4?form.id:undefined},force);
+      if(cmd?.op==='profile'){
+        if(result.note){status(result.note);return;}
+        stopEdit();
+      }
       state=result.state;
       render();status(result.note||message);
     }catch(e){
@@ -154,13 +293,25 @@ const Ranking=(()=>{
           form=EVOS[job.id].find(ev=>ev.id===b.path);
         }
       }
-      if(SAVE.social?.pending||!state&&SAVE.social)body().innerHTML='<p>接続後に、保留中の操作も確認します。</p>'+wide('reload','再接続する');
+      if(SAVE.social?.pending||!state&&SAVE.social){
+        stopEdit();
+        body().innerHTML='<p>接続後に、保留中の操作も確認します。</p>'+wide('reload','再接続する');
+      }
       status(e.message);
     }finally{busy=false;$('leaderboard').removeAttribute('aria-busy');}
   }
   function click(e){
     const b=e.target.closest('[data-rank]');if(!b||busy)return;
     const {rank:op,value}=b.dataset;status();
+    if(op==='edit'&&focus===state.id)return editProfile();
+    if(op==='choose'&&draft)return choose(b.dataset.field,+value);
+    if(op==='resetLook'&&draft){draft={...initial};return editPanel(true);}
+    if(op==='saveLook'&&draft){
+      if(!validLine()){tab=2;editPanel(true);$('lookLine').focus();return;}
+      const look={...draft,line:draft.line.trim().normalize('NFC')};
+      const reset=Object.keys(initial).every(k=>look[k]===initial[k]);
+      return refresh({op:'profile',look:reset?null:look},'プロフィールを保存しました。');
+    }
     if(op==='profile'){scroll=body().scrollTop;profile(value);return;}
     if(op==='back'){focus='';render();body().scrollTop=scroll;return;}
     if(op==='page')page=+value;
@@ -189,9 +340,14 @@ const Ranking=(()=>{
       job=CLS[SAVE.last]||CLASSES[0];form=preferred(job);
       dialog.showModal();refresh();
     };
-    $('rankClose').onclick=()=>dialog.close();
+    function cancelEdit(){
+      if(busy)return;
+      stopEdit();status();render();
+    }
+    $('rankClose').onclick=()=>draft?cancelEdit():dialog.close();
+    dialog.oncancel=e=>{if(draft){e.preventDefault();cancelEdit();}};
     $('rankRefresh').onclick=()=>refresh(undefined,'',true);
-    dialog.onclose=()=>clearTimeout(timer);
+    dialog.onclose=()=>{clearTimeout(timer);stopEdit();};
     body().onclick=click;
   }
   return {init,apply,summary};
