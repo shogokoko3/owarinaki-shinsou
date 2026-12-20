@@ -630,7 +630,7 @@
     ['js/descent.js?v=fieldloot1', () => typeof Journey !== 'undefined'],
     ['js/core.js?v=fieldloot1', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
-    ['js/treasure.js?v=fieldloot1', () => typeof Treasure !== 'undefined'],
+    ['js/treasure.js?v=fieldloot2', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=fieldloot1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=escorts1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=fieldloot1', () => typeof draw === 'function'],
@@ -657,7 +657,7 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@fc887453c5e4dcb136bc3151be63857a8f421cf1/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f828bcfa2e82ff2e310940714a4861b905384e71/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
@@ -675,7 +675,7 @@
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
     'js/core.js?v=fieldloot1': 'sha256-uOSHnEcbQqif/0meV7dwvLTt3QdDr7GhpWuGCG8/CM0=',
-    'js/treasure.js?v=fieldloot1': 'sha256-Wy0E2SVasW4p9SGKOV344bl2U3GVdacdjjAy/AHnsXE=',
+    'js/treasure.js?v=fieldloot2': 'sha256-nMSZJ680jvK6GK5VRrT+5T1UNWfPsh5svNBRocZu8os=',
     'js/treasureview.js?v=fieldloot1': 'sha256-AWSqaAda8FCIS6Wd/DNQJbiReGc2blUBpaGWzAXpKoQ=',
     'js/effects.js?v=paths1': 'sha256-JEpKNLWv/RBy+rALgtk6YHo0368jn3dMg04JJquFiO8=',
     'js/data.js?v=paths1': 'sha256-FaljpYFGkYu+gvV4CFORn5d1xxfOaRdd7f55XRmXLc8=',
