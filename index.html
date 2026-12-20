@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=wavechests1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=wavechests2" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -632,8 +632,8 @@
     ['js/descent.js?v=rankpaths1', () => typeof Journey !== 'undefined'],
     ['js/core.js?v=wavechests1', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
-    ['js/treasure.js?v=wavechests1', () => typeof Treasure !== 'undefined'],
-    ['js/treasureview.js?v=wavechests1', () => typeof TreasureView !== 'undefined'],
+    ['js/treasure.js?v=wavechests2', () => typeof Treasure !== 'undefined'],
+    ['js/treasureview.js?v=wavechests2', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=escorts1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=fieldloot1', () => typeof draw === 'function'],
     ['js/effects.js?v=paths1', () => typeof ElementFx !== 'undefined'],
@@ -659,7 +659,7 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@8ff12eab90fb0ca7657356e771d548cbf9dc1fcd/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@fe152e5e84c2525a21534a08bc909cf734aee636/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
@@ -673,12 +673,12 @@
     'js/abyss.js?v=duel1': 'sha256-VVjWqwYT0iZVJtpt+lINNTiZBB4u0cmPOjWNM/nsEpQ=',
     'js/descent.js?v=rankpaths1': 'sha256-9mf7CWGqs1S88svVagSeqQWIiogB0Gly0UuJoYylRhI=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=wavechests1': 'sha256-wnOi14VGkhBH1nTvgM7F8ipAjjkKy5BfmRAD8LcHiYM=',
+    'style.css?v=wavechests2': 'sha256-o2OszyaqP/i7UKU9DUy5/NSsXLIzKaWZ2nAo9pHahgY=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
     'js/core.js?v=wavechests1': 'sha256-tswubxiLkW0Vosf25cKUIVIivG4vJVEwKw7gU1wLgKs=',
-    'js/treasure.js?v=wavechests1': 'sha256-otqvlJEF0ovE4c2dqSPJmy0rXQhjnhVoYnmZVFGmfZg=',
-    'js/treasureview.js?v=wavechests1': 'sha256-Noxhz6Ck8Kiv3MU9yLBJcMPTqX4WnIy02MlOMlAliq0=',
+    'js/treasure.js?v=wavechests2': 'sha256-4ugti5t9FYox9rj1r8gQ9HYz3QLnC6p+XTvLqjlzzSo=',
+    'js/treasureview.js?v=wavechests2': 'sha256-ZwBf6gpM0HPatejzmyHCIVY2Od8hzTOIuGmahGzEAKQ=',
     'js/effects.js?v=paths1': 'sha256-JEpKNLWv/RBy+rALgtk6YHo0368jn3dMg04JJquFiO8=',
     'js/data.js?v=paths1': 'sha256-FaljpYFGkYu+gvV4CFORn5d1xxfOaRdd7f55XRmXLc8=',
     'js/gallery.js?v=sigils1': 'sha256-kBZEc1yVDRls/Hc4aLtmQ8iv34jmSvVnx8e/Woc8Be0=',
