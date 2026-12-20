@@ -36,7 +36,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
         await page.waitForSelector('#clueDialog[open]');
         assert.equal(await page.textContent('#clueName'),endRun?'不死鳥の羽根':'潮騒の雫');
         assert.match(await page.textContent('#clueUse'),endRun?/灰燼の炉心/:/水没聖堂/);
-        assert.match(await page.textContent('#clueWarning'),/活発化.*W105.*失い/s);
+        assert.match(await page.textContent('#clueWarning'),endRun?/活発化.*W105.*失い/s:/活発化.*W25.*失い/s);
         assert.match(await page.textContent('#clueGoal'),endRun?/紅蓮の不死鳥/:/潮喰らいの海竜/);
         const snapshot=()=>page.evaluate(()=>[S.mode,S.t,S.floorT,P.hp,S.spawnT,S.enemies.length]);
         const paused=await snapshot();
@@ -61,12 +61,13 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       assert(await page.isHidden('#openAbyss'));
       await tap('#btnDungeon');await tap('#openMap');await tap('#mapAbyss');
       assert(await page.isHidden('#doorEntry'));assert(await page.isHidden('#doorUnlock'));
-      assert.match(await page.textContent('#doorRule'),/闇の術師・ゴーレム・悪魔.*精鋭.*1%/);
+      assert.match(await page.textContent('#doorRule'),/無限編W21.*闇の術師・ゴーレム・悪魔.*精鋭.*1%/);
       await page.waitForFunction(()=>getComputedStyle(document.querySelector('#doorVista .clue-gem')).backgroundImage.includes('abyss-clues.png'));
       assert.equal(await page.locator('#doorList .clue-gem').count(),3);
       await tap('#closeDoors');await tap('#closeMap');await tap('#btnGo');
       await page.evaluate(()=>{
         P.need=1e9;P.inv=1e5;
+        P.lv=50;for(let i=0;i<EVO_MAX;i++)evolve();
         beginWave(100);spawnBoss();kill(S.boss,'slash');S.chest.tier=2;S.pending=0;
       });
       // テスト用の確定ドロップで装備・秘宝の2ページが、それぞれ確認を待つことを検証。
@@ -88,12 +89,20 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       }
       await page.waitForSelector('#gateDialog[open]');
       assert.doesNotMatch(await page.textContent('#gateDialog'),/手がかり|精鋭|1%/);
-      assert.match(await page.textContent('#gateText'),/無限モード/);
+      assert.match(await page.textContent('#gateText'),/通常編.*帰還.*無限編/s);
+      assert(await page.isHidden('#gateNext'));
       await shot('rule');
-      await tap('#gateNext');
+      await tap('#gateReturn');await tap('#retryEndless');
+      assert.match(await page.textContent('#endlessBuild'),/W1.*Lv.1/);
+      await shot('endless');
+      await tap('#startEndless');await page.waitForFunction(()=>S.mode==='play'&&!!S.endless);
+      assert.deepEqual(await page.evaluate(()=>[S.floor,P.lv,P.evoS,P.weapon.fl,S.allies.length]),[1,1,0,1,0]);
+      await page.waitForFunction(()=>$('floorTxt').textContent==='∞ W1');
+      await tap('#btnPause');await shot('endless-start');await tap('#btnResume');
+      await page.evaluate(()=>{P.inv=1e5;beginWave(21);});
       await checkDrop(false);
       await page.waitForSelector('#clueHUD:not([hidden])');
-      assert.match(await page.textContent('#clueHUD'),/W105/);
+      assert.match(await page.textContent('#clueHUD'),/W25/);
       await page.evaluate(()=>{
         for(const [id,dx,dy] of [['golem',-156,-154],['darkmage',139,-231],['fiend',165,83],['ghost',-110,224]]){
           spawnEnemy(id,{pos:{x:P.x+dx,y:P.y+dy},elite:false});
@@ -103,7 +112,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       await page.waitForTimeout(690);
       await shot('field');
       await page.waitForFunction(()=>!!Art.sheet('guardians')&&!!Art.sheet('escorts'));
-      await page.evaluate(()=>{beginWave(105);spawnBoss();});
+      await page.evaluate(()=>{beginWave(25);spawnBoss();});
       assert.equal(await page.evaluate(()=>S.boss.id),'tidewyrm');
       await page.waitForTimeout(420);
       assert(await page.isVisible('#clueHUD'));
@@ -113,7 +122,7 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       assert(await page.isHidden('#clueHUD'));
       assert(await page.evaluate(()=>!S.clue&&SAVE.abyss.secured===1));
       await shot('chest');
-      // W101で手がかりの抽選を試した敵からも箱が落ちる。最後のボス箱まで保管する。
+      // 無限編W21で手がかりの抽選を試した敵からも箱が落ちる。最後のボス箱まで保管する。
       await tap(await page.isVisible('#waveChests')?'[data-wave-action="store"]':'#packChest');
       await page.waitForSelector('#gateDialog[open]');
       assert.match(await page.textContent('#gateText'),/潮騒の雫/);

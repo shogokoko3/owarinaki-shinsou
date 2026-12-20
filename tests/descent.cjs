@@ -239,15 +239,19 @@ for(const {id} of CLASSES){
     step();
   }
   assert.equal(S.mode,'gate');assert.equal(Journey.highest(id),101);
-  const player=P;
+  const player=P, key=P.evo.id;
+  assert($('gateNext').hidden);
   $('gateNext').onclick();
-  assert.equal(S.floor,101);assert.equal(P,player);assert.equal(S.allies.length,2);assert.equal(P.evoS,5);
-  assert.equal(P.subs.length,1);assert.equal(P.upN[UPGRADES[0].id],1);
+  assert.equal(S.floor,100);assert.equal(S.mode,'gate');
+  $('gateReturn').onclick();assert.equal(S.mode,'dead');
+  newRun(id,{endless:key});assert.notEqual(P,player);assert.equal(S.endless,key);assert.equal(S.floor,1);
+  assert.equal(P.lv,1);assert.equal(S.allies.length,0);assert.equal(P.evoS,0);
+  beginWave(100);clearWave(true);checkFloor(5);assert.equal(S.floor,101);
   clearWave();checkFloor(5);
   beginWave(105);spawnBoss();assert(S.boss.def);
   SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
   assert.equal(SAVE.journeys[id].record,101);
-  assert.equal(SAVE.journeys[id].records[P.evo.id],101);
+  assert.equal(SAVE.journeys[id].records[key],101);
   assert(!('gates' in SAVE.journeys[id]));
   for(const f of [6,21,96,101]){
     newRun(id,f,2,1);
@@ -308,40 +312,34 @@ function checkEndlessStarts(){
       assert.equal(Journey.endlessForm(id,ev.id),ev);
       assert.equal(SAVE.journeys[id].endless.length,i+1);
       assert.equal(SAVE.journeys[id].records[ev.id],undefined);
-      if(i===0){
-        beginWave(101);Journey.reward(false);
-        assert.equal(SAVE.journeys[id].records[ev.id],101);
-      }
       assert(!Journey.endlessForm(CLASSES.find(c=>c.id!==id).id,ev.id));
-      const saved=JSON.stringify(SAVE);
+      const saved=JSON.stringify(SAVE),startSeed=seed;
+      const initial=()=>JSON.stringify([P.lv,P.st,P.hp,P.subs,P.upN,P.up,P.weapon.name,P.armor.name,P.acc.name]);
+      newRun(id);const normal=initial();seed=startSeed;
       newRun(id,entry);
-      assert.equal(S.floor,101);assert.equal(S.cleared,100);assert.equal(S.t,0);assert.equal(S.pending,0);
+      assert.equal(S.floor,1);assert.equal(S.cleared,0);assert.equal(S.t,0);assert.equal(S.pending,0);
       assert(!S.realm&&!S.trial&&!S.rank&&!S.chest&&!S.clue&&!S.bounty&&!S.gain&&!S.firstPrize);
-      assert.equal(P.lv,180);assert.equal(P.need,xpNeed(180));assert.equal(P.hp,P.st.maxHp);
-      assert.equal(P.evo,ev);assert.equal(P.evoS,EVO_MAX);assert(isAff(W().dtype));
-      assert.equal(P.trs.length,2);assert(UPGRADES.every(u=>P.upN[u.id]===u.max));
-      assert.equal(new Set(P.subs.map(s=>s.id)).size,SUB_MAX);
-      assert(P.subs.every(s=>s.lv===SUB_LV_MAX));
-      assert.equal(S.allies.length,2);assert(S.allies.every(a=>a.unit.lv===P.lv&&a.role.evolved));
-      const gear=[P.weapon,P.armor,P.acc];
-      assert(gear.every(it=>it.issued && it.fl===100 && !Training.salePrice(it) && !salvageXp(it)));
-      assert.equal(Training.settle(false).total,0);
+      assert.equal(initial(),normal);assert.equal(P.need,xpNeed(1));assert.equal(P.hp,P.st.maxHp);
+      assert.equal(S.endless,ev.id);assert.equal(P.evo,null);assert.equal(P.evoS,0);
+      assert.equal(P.trs.length,0);assert.equal(S.allies.length,0);
+      assert([P.weapon,P.armor,P.acc].every(it=>!it.issued&&it.fl===1));
       assert.equal(JSON.stringify(SAVE),saved);
-      const stats=JSON.stringify(P.st);
-      P.weapon.dmg=1;P.armor.mods.length=0;
-      newRun(id,entry);
-      assert(P.weapon.dmg>1);assert.equal(JSON.stringify(P.st),stats);
-      assert.equal(Journey.reward(false),Journey.payout(101,0));
-      assert.equal(Journey.reward(false),0);
+      assert.equal(Journey.reward(false),Journey.payout(1,0));assert.equal(Journey.reward(false),0);
+      assert.equal(SAVE.journeys[id].records[ev.id],1);
+      for(const lv of EVO_LVS){
+        P.lv=lv;Allies.levelUp();P.evoLast=(i+1)%3;
+        assert.equal(evolve(),ev);
+        assert.equal(S.allies.length,lv<30?0:2);
+      }
+      assert.equal(P.evoS,5);assert(S.allies.every(a=>a.unit.lv===50&&a.role.evolved));
+      beginWave(100);spawnBoss();kill(S.boss,'slash');assert(Treasure.open(S.chest));
+      assert(!S.chest.returnGold&&S.gift);confirmLoot();checkFloor(5);
+      assert.equal(S.floor,101);assert.equal(S.firstPrize,0);
       beginWave(102+i);Journey.reward(false);
       SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
       assert.deepEqual(Object.values(SAVE.journeys[id].records),forms.slice(0,i+1).map((_,j)=>102+j));
       newRun(id,entry);Journey.reward(false);
       assert.equal(SAVE.journeys[id].records[ev.id],102+i);
-      const loot=makeItem('weapon',101,3,P.cls);
-      P.bag.push(P.weapon);P.weapon=loot;
-      const sale=Training.settle(false);
-      assert.equal(sale.rows.length,1);assert.equal(sale.total,Training.salePrice(loot));
       newRun(id);assert.equal(S.floor,1);assert.equal(P.lv,1);assert(!P.evo);
     }
   }
@@ -352,11 +350,21 @@ function checkEndlessStarts(){
   beginWave(101);Journey.reward(false);assert.deepEqual(SAVE.journeys.warrior.records,{});
   SAVE=Training.load({...empty(),journeys:{warrior:{clearedThrough:100,record:176,endless:['kensei']}}});
   assert.deepEqual(SAVE.journeys.warrior.records,{});
+  newRun('warrior',{floor:96,kind:0,rank:1});
+  P.evo=EVOS.warrior[1];P.evoS=EVO_MAX;beginWave(100);clearWave(true);
+  assert(!Journey.endlessForm('warrior',P.evo.id));
   newRun('warrior',{floor:1,kind:0,rank:1});
   assert(S.trial);P.evo=EVOS.warrior[0];P.evoS=EVO_MAX;
   beginWave(101);Journey.reward(false);assert.deepEqual(SAVE.journeys.warrior.records,{});
   SAVE=empty();seed=beforeSeed;
-  console.log('W101 OK: 24 separate unlocks, gear and full builds, allies, no duplicate sales, realm exclusion');
+  SAVE=Training.load({...empty(),best:{warrior:{floor:134}},journeys:{warrior:{clearedThrough:100,record:134,endless:['kensei'],records:{kensei:134}}}});
+  for(let i=0;i<2;i++){
+    assert.equal(SAVE.best.warrior.floor,100);assert.equal(SAVE.journeys.warrior.record,34);
+    assert.equal(SAVE.journeys.warrior.records.kensei,34);assert.equal(Journey.waveLabel(Journey.overall('warrior')),'無限W34');
+    SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+  }
+  SAVE=empty();
+  console.log('Endless W1 OK: 24 paths, same level-1 builds, fixed evolutions, allies, W100 continuation and legacy W134 -> W34');
 }
 checkEndlessStarts();
 // ボス撃破と宝箱の開封を別の操作として検証する。
@@ -472,7 +480,7 @@ function checkTreasure() {
   $('gateReturn').onclick();$('gateReturn').onclick();assert.equal(SAVE.gold,before+extra);
   ready(100);kill(S.boss,'slash');Treasure.open(S.chest);confirmLoot();checkFloor(5);
   const proceed=SAVE.gold;$('gateNext').onclick();assert.equal(SAVE.gold,proceed);
-  assert.equal(S.gift.until,105);
+  assert.equal(S.floor,100);assert(!S.gift);
   newRun('warrior');assert(!S.chest && !S.gift && !S.lastChest);
   for(const floor of [5,100,105])for(const tier of [0,1,2]){
     ready(floor);kill(S.boss,'slash');
@@ -550,7 +558,7 @@ function checkFieldChests(){
   assert(Treasure.open(S.chest));assert.equal(S.chest.returnGold,0);
   assert.equal(S.gift,previous);confirmLoot();checkFloor(10);
   assert(!S.chest.field&&S.chest.coins>0&&S.mode==='play');
-  assert(Treasure.open(S.chest));assert(S.gift!==previous);
+  assert(Treasure.open(S.chest));assert(!S.gift);
   const bonus=S.chest.returnGold,earned=SAVE.gold;
   assert(bonus>0);confirmLoot();checkFloor(10);assert.equal(S.mode,'gate');
   $('gateReturn').onclick();assert.equal(SAVE.gold,earned+bonus);
@@ -620,7 +628,7 @@ function checkFieldChests(){
       assert.equal(S.mode,'play');assert(Treasure.advance(b));assert(!Treasure.advance(b));
     }
     assert(!Treasure.packAll()&&!Treasure.openAll());
-    assert.equal(S.chest,boss);assert.equal(S.gift,boss.power);
+    assert.equal(S.chest,boss);assert(!S.gift);
     const total=SAVE.gold;
     checkFloor(5);assert.equal(S.mode,'gate');$('gateReturn').onclick();
     assert.equal(SAVE.gold,total+extra);
@@ -655,15 +663,20 @@ function checkAbyss(){
     Math.random=()=>assert.fail('unexpected clue roll: '+enemy.id);
     try{Abyss.kill(enemy);}finally{Math.random=rng;}
   }
-  beginWave(100);excluded(carrier());
+  const infinite=id=>{
+    const key=EVOS[id][0].id;
+    Object.assign(SAVE.journeys[id],{clearedThrough:100,endless:[key]});
+    newRun(id,{endless:key});assert.equal(S.endless,key);
+  };
+  beginWave(21);excluded(carrier());beginWave(100);excluded(carrier());
   assert.equal(normalBossIds.length,28);
   assert(normalBossIds.every(id=>BOSS_BY_ID[id].guardian==null));
   beginWave(105);spawnBoss();excluded(carrier());excluded(S.boss);
   assert.equal(S.boss.def.guardian,undefined);
   kill(S.boss,'slash');assert(Treasure.pack(S.chest));checkFloor(5);
   assert.equal(S.floor,106);assert(!S.clue);assert.equal(SAVE.abyss.secured,0);
-  newRun('warrior');
-  beginWave(101);
+  infinite('warrior');beginWave(20);excluded(carrier());
+  beginWave(21);
   for(const id of Object.keys(ENEMIES)){
     excluded({id,elite:false});
     excluded({...carrier(id),minion:true});
@@ -680,17 +693,17 @@ function checkAbyss(){
   }
   defeat('darkmage',.01);assert(!S.clue);
   defeat('golem',.999);assert(!S.clue);
-  defeat('fiend',.009999);assert.deepEqual(S.clue,{id:0,target:105});
+  defeat('fiend',.009999);assert.deepEqual(S.clue,{id:0,target:25});
   resumeClue();
   excluded(carrier());
   S.spawnT=1;updateSpawns(.4);assert.equal(S.spawnT,.5);
   clearWave();
   while(S.chest?.field)assert(Treasure.pack(S.chest));
   checkFloor(5);
-  assert.equal(S.floor,102);assert.equal(S.clue.target,105);
+  assert.equal(S.floor,22);assert.equal(S.clue.target,25);
   assert.equal(SAVE.abyss.secured,0);
   SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
-  newRun('mage');assert(!S.clue);assert.equal(Abyss.stock(0),0);
+  infinite('mage');assert(!S.clue);assert.equal(Abyss.stock(0),0);
   beginWave(101);
   for(let j=0;j<4;j++){
     const target=105+j*5;
@@ -771,7 +784,7 @@ checkAbyss();
 function checkEscorts(){
   const live=()=>S.enemies.filter(e=>e.def.escort!=null&&!e.dead);
   for(const [id,name] of ['reefdrake','emberwing','starsentry'].entries()){
-    newRun('warrior');beginWave(105);S.enemies=[];
+    newRun('warrior',{endless:EVOS.warrior[0].id});beginWave(105);S.enemies=[];
     for(let n=0;n<500;n++)assert.equal(ENEMIES[pickType()].escort,undefined);
     P.atkT=P.inv=S.spawnT=99;P.need=1e9;
     if(id===1){P.x=ROOM-20;P.y=20;}
@@ -837,7 +850,7 @@ function checkEscorts(){
     assert.equal(live().length,0);assert(S.chest&&!S.clue);
     assert.equal(SAVE.abyss.secured,stock+1);
     // 初回の固有技より先に激昂した場合。移動と再使用は加速し、予告時間は一定。
-    newRun('warrior');beginWave(105);S.enemies=[];
+    newRun('warrior',{endless:EVOS.warrior[0].id});beginWave(105);S.enemies=[];
     S.clue={id,target:105};spawnBoss();
     const early=S.boss;
     early.hp=1;early.patT=0;early.spd=0;

@@ -3,7 +3,8 @@ const Abyss=(()=>{
   const clueChance=.01;
   const carriers=['darkmage','golem','fiend'];
   const isClueCarrier=e=>e.elite&&carriers.includes(e.id);
-  const dropRule='W101以降、深淵の手がかりを落とすのは「'+carriers.map(id=>ENEMIES[id].name).join('・')+
+  const clueStart=21;
+  const dropRule='無限編W'+clueStart+'以降（門の中ではW101以降）、深淵の手がかりを落とすのは「'+carriers.map(id=>ENEMIES[id].name).join('・')+
     '」の精鋭だけです。ボス出現前に1体倒すごとに'+(clueChance*100)+'%で抽選します。';
   const gates=[
     {name:'水没聖堂',key:'潮騒の雫',color:'#83f6ee',wall:'#185265',hue:0,
@@ -172,7 +173,8 @@ const Abyss=(()=>{
   const label=r=>gates[r.gate].name+'・第'+r.depth+'層';
   function kill(e){
     if(e.def?.escort===2)S.hz=S.hz.filter(h=>h.escort!==e);
-    if(S.mode!=='play'||S.floor<=Descent.end||S.breakT>0)return;
+    if(S.mode!=='play'||S.breakT>0)return;
+    if(S.endless?S.floor<clueStart:!S.realm||S.floor<=Descent.end)return;
     if(e.boss){
       if(!S.clue||e!==S.boss||e.def!==guardianFor(S.floor))return;
       // 直後の clearWave → Journey.reward で突破報酬と一緒に保存。
@@ -220,7 +222,7 @@ const Abyss=(()=>{
     }
     S.fieldT=(S.boss?13:10)-Math.min(3,(depth-1)*.35);
   }
-  // W100に到達するか、門を手動で開いたときにだけ3種をまとめて読み込む。
+  // 無限編の抽選開始直前か、門を手動で開いたときにだけ3種を読み込む。
   let atlas;
   function prepare(){
     if(atlas)return;
@@ -343,5 +345,5 @@ const Abyss=(()=>{
     };
   }
   return {load,stock,unlock,destination,label,kill,zone,field,boost,home,hud,result,init,icon,explain,prepare,
-    guardians,guardianFor,arrival,cast,escorts,escortAI,enrage,rageCount,key:i=>gates[i].key};
+    clueStart,guardians,guardianFor,arrival,cast,escorts,escortAI,enrage,rageCount,key:i=>gates[i].key};
 })();

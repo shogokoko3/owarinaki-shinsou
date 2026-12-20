@@ -300,7 +300,8 @@ function renderDetail(reset) {
     <div class="profile-page" data-pages="mastery" hidden>
       <h4>${c.name}の熟練度</h4>${masteryBar(m)}
       <p class="evo-help">ウェーブの進み具合とボス撃破で熟練度が上がります。${MASTERY_EACH}。</p>
-      <h4>最高記録</h4><p class="best">${b?`ウェーブ ${b.floor}・${fmtTime(b.time)}・Lv.${b.lv}・${b.kills}体撃破`:'まだ記録がありません'}</p>
+      <h4>通常編の最高到達</h4><p class="best">${b?b.legacy?'W100 踏破':`W${b.floor}・${fmtTime(b.time)}・Lv.${b.lv}・${b.kills}体撃破`:'まだ記録がありません'}</p>
+      ${SAVE.journeys[c.id].record?'<h4>無限編の最高突破</h4><p class="best">W'+SAVE.journeys[c.id].record+'</p>':''}
       <h4>熟練度の特典</h4>
       <ul class="perks">${MASTERY_PERKS.map(p=>`<li class="${m.lv>=p.lv?'got':''}"><span>Lv.${p.lv}</span>${p.text}</li>`).join('')}</ul>
     </div>`;
@@ -355,6 +356,7 @@ function evoMeterHtml() {
     return `<div class="evometer"><p class="evohead">${head}</p>${chainHtml(ev, s, s)}</div>`;
   }
   const L = EVOS[P.cls.id], sc = evoScores(), lead = evoLead(), mx = Math.max(1, ...sc);
+  if(S.endless)return '<div class="evometer"><p class="evohead">無限編　Lv.10で'+L[lead].names[0]+'へ進化</p>'+chainHtml(L[lead],0,0)+'</div>';
   const any = sc.some(v => v > 0);
   return `<div class="evometer"><p class="evohead">Lv${EVO_LVS[0]}で進化　いまの行き先：${any ? `<b style="color:${L[lead].look.aura}">${L[lead].names[0]}</b>` : '<b>まだ決まっていない</b>'}</p>
     ${L.map((ev, i) => `<div class="evorow${any && i === lead ? ' lead' : ''}" style="--c:${ev.look.aura}"><span>${ev.names[0]}</span><i><b style="width:${sc[i] / mx * 100}%"></b></i><em>${sc[i]}</em></div>`).join('')}</div>`;
@@ -387,14 +389,14 @@ function openEndless(id,preferred) {
       go.textContent=legacy.length?'登録する進化先を選択':'進化先が未解放です';
       return;
     }
-    const {gear,subs}=endlessKit(cls,ev);
-    $('endlessBuild').innerHTML=`<h3>Lv.${ENDLESS_LEVEL}　${evoName(ev,EVO_MAX)} <span>進化 Ⅴ</span></h3>
-      <p>通常攻撃　<b>${PATH_MOVES[ev.id][0]}</b> ・ 仲間2体</p>
+    const gear=[cls.start.weapon,cls.start.armor,cls.start.acc],record=SAVE.journeys[id].records[ev.id];
+    $('endlessBuild').innerHTML=`<h3>W1　Lv.1　${cls.name} <span>${record?'最高突破 W'+record:'記録なし'}</span></h3>
+      <p>初期装備で出発し、選んだ系統に進化します。</p>
       <div class="issued-gear">${gear.map(it=>`<div>${bagIcon(it)}<span>${it.name}</span></div>`).join('')}</div>
-      <p>サブ武器 Lv.${SUB_LV_MAX}　${subs.map(k=>SUBS[k].name).join('・')}</p>
-      <small>毎回、標準装備と全回復の状態で出発します。支給品の換金・分解報酬はありません。</small>`;
+      <p>Lv.10　<b>${ev.names[0]}</b>　→　Lv.50　<b>${evoName(ev,EVO_MAX)}</b></p>
+      <small>Lv.30で仲間が参戦。W100を越えても探索が続きます。</small>`;
     const register=legacy.includes(ev.id);
-    go.textContent=evoName(ev,EVO_MAX)+(register?'を登録して出発':'でW101から出発');
+    go.textContent=register?'登録して無限編 W1へ':'無限編 W1から出発';
     go.onclick=()=>{
       if(!$('endlessDialog').open)return;
       if(register && !Journey.claimLegacy(id,ev.id)){
@@ -472,7 +474,7 @@ function updateAllyHUD() {
 }
 function updateHUD() {
   updateAllyHUD();
-  if(S.floor>=Descent.end&&!hudCache.clueAtlas){
+  if(!hudCache.clueAtlas&&(S.endless?S.floor>=Abyss.clueStart-1:S.realm&&S.floor>=Descent.end)){
     Abyss.prepare();hudCache.clueAtlas=true;
   }
   // 小さい画面でもボスと攻撃予告を隠さないよう、手がかり欄に回避のヒントを出す。
@@ -491,7 +493,7 @@ function updateHUD() {
   }
   setW('xpFill', P.xp / P.need); setTxt('xpTxt', `${Math.floor(P.xp)} / ${P.need}`);
   setTxt('lvTxt', `Lv.${P.lv}`);
-  setTxt('floorTxt', (S.floor>Descent.end?'∞ ':S.rank?'試'+S.rank+' W':'WAVE ')+S.floor); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
+  setTxt('floorTxt', (S.endless?'∞ W':S.rank?'試'+S.rank+' W':'WAVE ')+S.floor); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
   const b = S.boss;
   if (hudCache.boss !== !!b) {
     hudCache.boss = !!b;
@@ -524,7 +526,7 @@ function updateHUD() {
 function renderSubIcons() {
   let evo = '';
   if (P.evo) evo = `<span class="evohud" style="--c:${P.evo.look.aura}">${evoName(P.evo, P.evoS)}<small>${EVO_ROMAN[P.evoS]}</small></span>`;
-  else if (evoScores().some(v => v > 0)) { const ev = EVOS[P.cls.id][evoLead()]; evo = `<span class="evohud pre" style="--c:${ev.look.aura}">進化→${ev.names[0]}</span>`; }
+  else if (S.endless||evoScores().some(v => v > 0)) { const ev = EVOS[P.cls.id][evoLead()]; evo = `<span class="evohud pre" style="--c:${ev.look.aura}">進化→${ev.names[0]}</span>`; }
   const aff = `<span class="affhud">得意 ${P.aff.map(badge).join('')}</span>`;
   $('subIcons').innerHTML = evo + aff + P.subs.map(s => {
     const k = SUBS[s.id].dtype;
@@ -562,7 +564,7 @@ function choiceHtml(o, i) {
   } else {
     name = '休息'; glyph = '癒'; type = '回復'; desc = S.allies.length ? '自分と参戦中の仲間のHPを全回復する' : 'HPを全回復する';
   }
-  const ev = !P.evo && EVOS[P.cls.id][evoPathOf(o)];
+  const ev = !P.evo && !S.endless && EVOS[P.cls.id][evoPathOf(o)];
   return `<button type="button" class="card" data-i="${i}" aria-pressed="false" style="--tone:${color}">
     <span class="rune">${glyph}</span>
     <span class="choice-info">
@@ -580,6 +582,7 @@ function levelForecast(choice) {
     const next = P.evoS < EVO_MAX;
     return `<p>${next ? `次の進化　Lv.${EVO_LVS[P.evoS]}` : '最終進化'}<b style="color:${P.evo.look.aura}">${evoName(P.evo, P.evoS + (next ? 1 : 0))}</b></p>`;
   }
+  if(S.endless)return '<p>Lv.10で進化（選択済み）<b>'+EVOS[P.cls.id][evoLead()].names[0]+'</b></p>';
   const paths = EVOS[P.cls.id], scores = evoScores(), path = evoPathOf(choice);
   if (path >= 0) scores[path]++;
   const lead = scores.some(Boolean) ? evoLead(scores, path >= 0 ? path : P.evoLast) : -1;
@@ -658,7 +661,7 @@ function openEvolve(ev) {
     `<li${t === '得意' || t === '極み' ? ' class="gainaff"' : ''}><span class="tagl">${t}</span><span>${x}</span></li>`).join('')
     + `<li><span class="tagl">回復</span><span>${EVO_LVS[s - 1] >= Allies.unlock ? '自分と参戦中の仲間の' : ''}HPが全回復した</span></li>`;
   $('evoChain').innerHTML = chainHtml(ev, s, s);
-  $('evoPaths').innerHTML = s > 1 ? '' : `<span class="tagl">選んだ道の点数</span>` + L.map((e, i) =>
+  $('evoPaths').innerHTML = s > 1 || S.endless ? '' : `<span class="tagl">選んだ道の点数</span>` + L.map((e, i) =>
     `<span class="evp${e === ev ? ' on' : ''}" style="--c:${e.look.aura}">${e.names[0]} <b>${sc[i]}</b></span>`).join('');
   paintHero($('evoFrom'), P.cls.id, 0, s > 1 ? ev : null, s - 1);
   paintHero($('evoTo'), P.cls.id, 0, ev, s);
@@ -690,7 +693,7 @@ function openPause() {
   const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
   const unopened=S.chestQueue.length+Number(S.chest?.opened===false);
   $('pauseStats').innerHTML = [
-    ['職業', P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}・進化${EVO_ROMAN[P.evoS]}）` : P.cls.name], ['ウェーブ', `${S.floor}`], ['レベル', P.lv], ['撃破', S.kills + '体'],
+    ['職業', P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}・進化${EVO_ROMAN[P.evoS]}）` : P.cls.name], [S.endless?'無限編':'ウェーブ', `${S.floor}`], ['レベル', P.lv], ['撃破', S.kills + '体'],
     ['区域', Descent.subtitle()],['今回の突破報酬',S.bounty.toLocaleString('ja-JP')+' G'],
     ['宝箱のゴールド',S.chestGold.toLocaleString('ja-JP')+' G'],
     ...(unopened ? [['開封待ちの宝箱',unopened+'個']] : []),
@@ -722,8 +725,9 @@ function onDeath(gaveUp) {
   SAVE.mastery[id] = (SAVE.mastery[id] || 0) + S.gain;
   const after = masteryLevel(id);
   const b = SAVE.best[id];
-  const rec = !S.realm && (!b || S.floor > b.floor || (S.floor === b.floor && S.t > b.time));
-  if (rec) SAVE.best[id] = { floor: S.floor, time: Math.round(S.t), lv: P.lv, kills: S.kills };
+  const rec = S.endless?S.endlessBest:!S.realm && (!b || S.floor > b.floor || (S.floor === b.floor && (b.legacy||S.t > b.time)));
+  if(S.endless)SAVE.journeys[id].reached=Math.max(SAVE.journeys[id].reached,S.floor);
+  else if (rec) SAVE.best[id] = { floor: Math.min(S.floor,Descent.end), time: Math.round(S.t), lv: P.lv, kills: S.kills };
   // 戦闘不能が確定した時点で一度だけ換金。結果の再表示では加算しない。
   const sale=Training.settle(gaveUp);
   Treasure.retainDrops();
@@ -743,7 +747,7 @@ function showOver(o) {
     <h3>${name} <span>Lv.${P.lv}</span></h3>
     <p>${P.evo?c.name+' ・ 進化 '+EVO_ROMAN[P.evoS]:'Lv.'+EVO_LVS[0]+'で初進化'}</p>`;
   $('overStats').innerHTML=`<div class="run-metrics">
-    <div><span>ウェーブ</span><strong>${S.floor}</strong></div>
+    <div><span>${S.endless?'無限編 到達':'ウェーブ'}</span><strong>${S.floor}</strong></div>
     <div><span>生存時間</span><strong>${fmtTime(S.t)}</strong></div>
     <div><span>撃破数</span><strong>${S.kills}</strong></div>
     </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
@@ -764,8 +768,8 @@ function showOver(o) {
   Training.result(o.sale,o.gaveUp);
   if (!o.saved) $('saleTotal').insertAdjacentHTML('beforeend','<p>この端末に保存できません。</p>');
   $('btnRetry').textContent=S.realm?Abyss.label(S.realm)+'に再挑戦':S.trial?'W1から試練に再挑戦':'W1から再挑戦';
-  $('retryEndless').hidden=!!(S.realm || S.trial || S.cleared<Descent.end || !Journey.endlessForm(c.id,P.evo?.id));
-  if(!$('retryEndless').hidden)$('btnRetry').textContent='W1から';
+  $('retryEndless').hidden=!S.endless&&!!(S.realm || S.trial || S.cleared<Descent.end || !Journey.endlessForm(c.id,P.evo?.id));
+  if(!$('retryEndless').hidden)$('btnRetry').textContent='通常編 W1から';
   showScreen('over');
   $('resultBody').scrollTop=0;
   paintHero($('resultHero'),c.id,0,P.evo,P.evoS);
@@ -944,7 +948,7 @@ function init() {
   };
   $('btnGo').onclick = Journey.launch;
   $('openEndless').onclick=()=>openEndless(selCls);
-  $('retryEndless').onclick=()=>openEndless(P.cls.id,P.evo?.id);
+  $('retryEndless').onclick=()=>openEndless(P.cls.id,S.endless||P.evo?.id);
   $('closeEndless').onclick=()=>$('endlessDialog').close();
   $('btnPause').onclick = () => openPause();
   $('btnBag').onclick = () => openBag('play');

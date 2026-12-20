@@ -1758,9 +1758,9 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #trialHint { color:#c3d5d9; margin:4px 0 9px; font-size:12px; }
 #gateDialog { text-align:center; padding:28px 20px 20px; background:radial-gradient(ellipse at 50% -40%,#1a8178,#142833 58%,#0c1520); overflow:auto; }
 #gateDialog h2 { font-size:30px; margin:14px auto; color:#ffe09d; }
-#gateText { text-wrap:balance; }
+#gateText { text-wrap:balance; white-space:pre-line; }
 #gateKicker,#gatePrize { display:block; color:#93efd8; letter-spacing:.08em; }
-#gatePrize { margin:19px 0; font-size:17px; }
+#gatePrize { margin:19px 0; font-size:17px; white-space:pre-line; text-wrap:balance; }
 #gateReturn { width:100%; margin-top:10px; }
 #soundRoom { inset:auto 0 max(14px,calc(var(--sb) + 8px)); max-height:min(570px,79dvh); }
 #soundRoom .switcher button { min-height:44px; font-size:14px; }

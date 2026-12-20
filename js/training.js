@@ -137,7 +137,7 @@ const Training = (() => {
     const list=rows.map(({item,worn,amount})=>`<div>
       ${bagIcon(item)}<span><small>${worn?'装備中':'かばん'} ・ ${RARITY[item.rar].name} ・ W${item.fl||1}</small>
       <b style="color:${RARITY[item.rar].c}">${item.name}</b></span><strong>${money(amount)}</strong></div>`);
-    $('saleRows').innerHTML=list.join('')+'<p>戦闘不能または踏破して帰還すると、装備中とかばんに残った品を換金します。分解済みの品と無限編の支給品は含みません。</p>';
+    $('saleRows').innerHTML=list.join('')+'<p>戦闘不能または踏破して帰還すると、装備中とかばんに残った品を換金します。分解済みの品は含みません。</p>';
     balance();
   }
 

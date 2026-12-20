@@ -85,11 +85,11 @@ async function run(handle){
         for(const [j,c] of CLASSES.entries()){
           if(!full&&j)continue;
           const p=SAVE.journeys[c.id];
-          p.clearedThrough=100;p.record=200;
+          p.clearedThrough=100;p.record=100;p.reached=101;
           p.endless=EVOS[c.id].map(ev=>ev.id);
-          p.records=full?Object.fromEntries(p.endless.map((key,i)=>[key,101+j*3+i])):{kensei:112,hakai:101};
+          p.records=full?Object.fromEntries(p.endless.map((key,i)=>[key,1+j*3+i])):{kensei:12,hakai:1};
         }
-        SAVE.best.warrior.floor=201;
+        SAVE.best.warrior.floor=100;
         writeSave();
       },width===390);
       contestants.push(u);
@@ -230,14 +230,14 @@ async function run(handle){
     const infinite='.rank-infinite';
     await y.rank(infinite);
     assert.deepEqual(await y.page.locator('#rankBody nav span').allTextContents(),['1位','1位','1位','―']);
-    assert.deepEqual(await y.page.locator('.rank-line strong').allTextContents(),['W112','W101']);
+    assert.deepEqual(await y.page.locator('.rank-line strong').allTextContents(),['W12','W1']);
     assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),selected);
     await y.snap('paths320');await y.rank(peer);await y.snap('path-profile');
     assert.match(await y.page.locator('.rank-person').innerText(),/召喚士 ・ 冥王/);
     assert.match(await y.page.locator('.rank-path-result').innerText(),/戦士 ・ 天剣/);
-    assert.match(await y.page.locator('.rank-path-result').innerText(),/2位.*W101/s);
+    assert.match(await y.page.locator('.rank-path-result').innerText(),/2位.*W1/s);
     await y.rank('back');await y.rank('.rank-paths [data-value="hakai"]');
-    assert.deepEqual(await y.page.locator('.rank-line strong').allTextContents(),['W102','W101']);
+    assert.deepEqual(await y.page.locator('.rank-line strong').allTextContents(),['W2','W1']);
     await y.rank(infinite);assert.equal(await y.page.locator('.rank-jobs').count(),0);
     await y.rank(infinite);await y.rank('.rank-jobs [data-value="summoner"]');
     assert.equal(await y.page.locator('.rank-self').count(),0);
@@ -251,13 +251,13 @@ async function run(handle){
     await y.page.evaluate(()=>{const now=Date.now;Date.now=()=>now()+31000;});
     await y.rank('#rankBody nav button[data-value="1"]');
     assert.equal(y.rankCalls(),before+2);
-    await y.page.evaluate(()=>{SAVE.best.warrior.floor=222;writeSave()});
+    await y.page.evaluate(()=>{SAVE.journeys.warrior.reached=122;writeSave()});
     await y.rank('#rankBody nav button[data-value="0"]');
     assert.equal(y.rankCalls(),before+3);
-    assert.equal(await y.page.locator('.rank-self strong').innerText(),'W222');
+    assert.equal(await y.page.locator('.rank-self strong').innerText(),'無限W122');
     await x.rank('back');await x.rank(infinite);await x.snap('paths390');
     const jobs=await x.page.evaluate(()=>CLASSES.map(c=>[c.id,EVOS[c.id].map(e=>e.id)]));
-    let wave=101;
+    let wave=1;
     for(const [job,forms] of jobs){
       await x.rank('.rank-jobs [data-value="'+job+'"]');
       for(const form of forms){
@@ -267,7 +267,7 @@ async function run(handle){
         assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),selected);
       }
     }
-    assert.equal(wave,125);
+    assert.equal(wave,25);
     await y.rank('#rankBody nav button[data-value="2"]');
     assert.equal(await y.page.locator('.rank-self strong').innerText(),'800 G');
     assert.equal(await y.page.locator('.rank-jobs').count(),0);
@@ -630,7 +630,7 @@ async function run(handle){
   await a.act('share');await a.snap('consent');await a.act('confirm');
   await d.act('reload');await d.snap('shared');
   await d.tap('.friend-entry [data-do="record"]');await d.snap('visit');
-  assert.match(await d.page.locator('.friend-record').innerText(),/W123/);
+  assert.match(await d.page.locator('.friend-record').innerText(),/無限W23/);
   assert.equal(await d.page.locator('.friend-record .city-ribbon').textContent(),'蒼月の都');
   await d.act('garden');await d.snap('yardVisit');
   assert(await d.page.isHidden('#yardSave'));assert(await d.page.isHidden('#yardTools'));
@@ -640,9 +640,9 @@ async function run(handle){
   assert.equal(await d.page.locator('#yardBoard .yard-piece').first().evaluate(el=>el.style.getPropertyValue('--flip')),'-1');
   await d.tap('#yardClose');
   await d.act('visit');await d.snap('square');await d.act('roster');
-  await a.page.evaluate(()=>{SAVE.best.ranger.floor=155;writeSave();});
+  await a.page.evaluate(()=>{SAVE.journeys.ranger.reached=55;writeSave();});
   await a.act('reload');await d.act('reload');
-  assert.match(await d.page.locator('.friend-entry').innerText(),/W155/);
+  assert.match(await d.page.locator('.friend-entry').innerText(),/無限W55/);
   await a.act('share');await d.act('reload');
   assert.equal(await d.page.locator('.friend-entry [data-do="record"]').count(),0);
   await a.make(-36,120);

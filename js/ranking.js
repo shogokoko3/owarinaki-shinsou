@@ -42,16 +42,19 @@ const Ranking=(()=>{
     'entei','raitei','hyoushou','seija','jousai','kurokishi','shokei','yoru','shinobi',
     'kengou','raijin','shura','bakuha','touki','ougon'];
   function milestones(){
-    const wave=Math.max(...CLASSES.map(c=>SAVE.best[c.id]?.floor||0));
+    const wave=Math.max(...CLASSES.map(c=>Journey.overall(c.id)));
     const relics=Relics.count(),town=Town.city().levels.reduce((sum,v)=>sum+v,0);
     const records=Object.assign({},...CLASSES.map(c=>SAVE.journeys[c.id].records));
-    const cleared=paths.filter(id=>records[id]>=101).length;
+    const cleared=paths.filter(id=>records[id]>=1).length;
     const baseTitles=collections.flatMap(([group,base,names,goals])=>names.map((name,i)=>{
       let value=0,need=goals?.[i]||0,rule='最初から使用可能';
-      if(base===110){value=wave;rule='W'+need+'に到達';}
+      if(base===110){
+        value=wave;rule=Journey.waveLabel(need)+'に到達';
+        if(need>Descent.end){value=Math.max(0,value-Descent.end);need-=Descent.end;}
+      }
       if(base===120){value=relics;rule='通常秘宝 '+need+'種類';}
       if(base===130){value=town;rule='施設合計 Lv.'+need;}
-      if(base===140){value=cleared;rule=need+'系統でW101突破';}
+      if(base===140){value=cleared;rule=need+'系統で無限編W1突破';}
       if(base===150){
         const c=CLS[jobs[i]];
         value=masteryLevel(c.id).lv;need=5;rule=c.name+' 熟練Lv.5';
@@ -87,7 +90,7 @@ const Ranking=(()=>{
     return items?.length?'<h4>ランキング称号</h4>'+items.join(''):'';
   }
   const num=n=>n.toLocaleString('ja-JP');
-  const format=(k,v)=>k===4?'W'+num(v):['W'+num(v),v+' / 30',num(v)+' G',v+' / 85'][k];
+  const format=(k,v)=>k===4?'W'+num(Math.max(0,v-Descent.end)):[Journey.waveLabel(v),v+' / 30',num(v)+' G',v+' / 85'][k];
   const stamp=t=>new Date(t).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo',month:'long',day:'numeric'});
   const body=()=>$('rankBody');
   const btn=(op,text,value='',style='')=>'<button type="button" class="btn '+style+'" data-rank="'+op+'" data-value="'+value+'">'+text+'</button>';
@@ -168,12 +171,12 @@ const Ranking=(()=>{
   }
   function rules(){
     if(category===4)return '<details class="rank-guide"><summary>無限編の集計方法</summary>'+
-      '<p>最終進化ごとに、W101以降で最後まで突破した最高ウェーブを競います。W100からの続行とW101からの出発が対象です。試練と深淵の門は含みません。</p>'+
+      '<p>無限編で出発時に選んだ系統ごとに、最後まで突破した最高ウェーブを競います。旧W101は無限編W1として引き継ぎます。通常編・試練・深淵の門は対象外です。</p>'+
       '<p>進化先別の集計開始前の記録は含みません。ホームに戻るか「更新」で自己ベストを同期します。隔週土曜0時に集計が切り替わり、参加中は次の同期で再掲載されます。同記録は同順位です。</p>'+
       '<p>称号と効果の対象は総合4部門です。30秒以内に同じ一覧を見直すときは「更新」で最新の順位を確認できます。</p></details>';
     return '<details class="rank-guide"><summary>称号と効果・集計方法</summary><p>隔週土曜 0時（日本時間）に締め切り、確定した上位10位に次の14日間、称号と効果を自動付与。複数部門の効果は重なります。</p>'+
       [1,2,4].map((n,i)=>'<div><small>'+['1位','2〜3位','4〜10位'][i]+'</small>'+honorFrame(title(category,n))+'<span>'+effect(category,n)+'</span></div>').join('')+
-      '<p>期間中に同期した最高到達ウェーブ、通常秘宝の収集種類、所持ゴールド、全17施設の合計Lvを使います。ゴールドは最終同期時の残高です。0は対象外、同点は同順位です。</p>'+
+      '<p>ウェーブ部門では通常編W100の次に無限編W1からの最高到達を集計します。他の部門は通常秘宝の収集種類、所持ゴールド、全17施設の合計Lvを使います。ゴールドは最終同期時の残高です。0は対象外、同点は同順位です。</p>'+
       '<p>ホームに戻るか「更新」で同期します。取得した順位は最長30秒間再利用します。「更新」を押すと最新の順位が表示されます。参加中は次期も同期すると自動参加します。新しい効果は同期後の冒険から有効です。</p></details>';
   }
   function settings(){
@@ -196,7 +199,7 @@ const Ranking=(()=>{
       navigation(b)+(endless&&!collapsed?picker():'')+
       (state.enrolled&&mine.stats?(showMine?entry(mine,true):''):'<details class="rank-opt"><summary>ランキングに参加する</summary>'+disclosure+wide('enter','公開して参加する')+'</details>')+
       '<div class="rank-label"><strong>'+label+'　'+num(b.total)+'人</strong>'+btn('profile','マイプロフィール ›',state.id,'ghost rank-mine')+'</div>'+
-      (rows||'<p class="rank-empty">'+(endless?'まだ記録がありません。<br>'+pathName()+'でW101を突破すると記録されます。':'この部門にはまだ記録がありません。')+'</p>')+
+      (rows||'<p class="rank-empty">'+(endless?'まだ記録がありません。<br>'+pathName()+'の系統を選び、無限編W1を突破すると記録されます。':'この部門にはまだ記録がありません。')+'</p>')+
       ((page||b.total>20)?'<div class="rank-pager">'+(page?btn('page','前へ',page-1):'')+'<span>'+(page+1)+' / '+Math.max(1,Math.ceil(b.total/20))+'</span>'+((page+1)*20<b.total?btn('page','次へ',page+1):'')+'</div>':'')+
       '<section class="rank-awards"><h3>総合4部門の所持称号</h3>'+(owned.length?owned.join('')+'<small>'+until+'まで有効</small>':'<p>前期の入賞称号はありません。</p>')+'</section>'+
       rules()+settings();
@@ -504,7 +507,7 @@ const Ranking=(()=>{
       const reset=Object.keys(initial).every(k=>look[k]===initial[k]);
       const item=look.honor>=100&&milestones().find(row=>row.id===look.honor);
       if(item&&!item.available&&look.honor!==state.board.me.look?.honor){status('この称号はまだ獲得していません。');return;}
-      const proof=item&&item.need&&(item.id>=150||!state.enrolled)?{milestone:item.value}:{};
+        const proof=item&&item.need&&(item.id>=150||!state.enrolled)?{milestone:item.value+([114,115].includes(item.id)?Descent.end:0)}:{};
       return refresh({op:'profile',look:reset?null:look,...proof},'プロフィールを保存しました。');
     }
     if(op==='profile'){scroll=body().scrollTop;profile(value);return;}

@@ -14,7 +14,7 @@ const Friends = (() => {
   const validAsset=n=>Number.isInteger(n)&&n!==0&&n>=-36&&n<=999999999;
   const config=()=>SAVE.social;
   function myCard(){
-    const best=c=>SAVE.best[c.id]?.floor||0;
+    const best=c=>Journey.overall(c.id);
     const job=CLASSES.reduce((a,c)=>best(c)>best(a)?c:a,CLS[SAVE.last]||CLASSES[0]);
     const normal=Relics.count();
     return {job:CLASSES.indexOf(job),lv:masteryLevel(job.id).lv,floor:best(job),normal,
@@ -22,7 +22,11 @@ const Friends = (() => {
   }
   function progress(){
     const c=myCard();
-    const endless=Object.assign({},...CLASSES.map(job=>SAVE.journeys[job.id].records));
+    // 通信時だけ旧版のW101起点に変換し、既存の進化先別ランキングと比較可能にする。
+    const endless={};
+    for(const job of CLASSES)for(const [key,wave] of Object.entries(SAVE.journeys[job.id].records)){
+      if(wave>0)endless[key]=Descent.end+wave;
+    }
     return {job:c.job,lv:c.lv,wave:c.floor,town:c.city.levels.reduce((v,n)=>v+n,0),endless};
   }
   function honors(p,old){
@@ -247,7 +251,7 @@ const Friends = (() => {
     const {names,pop,done}=Town.describe(c.city),job=CLASSES[c.job];
     const district=index??names.length-1;
     const places=names.map((n,i)=>button('visit',n,i===district?'chosen':'ghost',i)).join('');
-    const stats=[['最高到達',c.floor?'W'+num(c.floor):'記録なし'],['総人口',pop+' 人'],['通常の秘宝',c.normal+' / '+Relics.normalTotal],['神秘の秘宝',c.mystic+' / '+(Relics.total-Relics.normalTotal)]];
+    const stats=[['最高到達',c.floor?Journey.waveLabel(c.floor):'記録なし'],['総人口',pop+' 人'],['通常の秘宝',c.normal+' / '+Relics.normalTotal],['神秘の秘宝',c.mystic+' / '+(Relics.total-Relics.normalTotal)]];
     body().innerHTML='<section class="friend-record" data-owner="'+id+'"><div class="friend-line">'+
       person(id,own?state.name:state.links[id].name)+button('roster','戻る','ghost')+'</div>'+
       '<div class="friend-job"><canvas width="180" height="180" id="recordHero"></canvas><div><small>'+(c.floor?'最高到達の職業':'選択中の職業')+'</small><b>'+job.name+'　熟練 Lv.'+c.lv+'</b></div></div>'+
@@ -267,7 +271,7 @@ const Friends = (() => {
       const c=cardFor(id), info=c&&Town.describe(c.city);
       return '<section class="friend-entry"><div class="friend-line">'+
         (c?Town.crest(c.city):'')+person(id,v.name)+button('remove','解除','ghost',id)+'</div>'+
-        (c?'<p><b>'+(c.floor?'W'+num(c.floor):'記録なし')+'</b>　'+(c.city.name||info.district)+' ・ '+info.pop+'人</p>':'<p>進捗は非公開です</p>')+
+        (c?'<p><b>'+(c.floor?Journey.waveLabel(c.floor):'記録なし')+'</b>　'+(c.city.name||info.district)+' ・ '+info.pop+'人</p>':'<p>進捗は非公開です</p>')+
         '<div class="friend-choices">'+(c?button('record','進捗・街を見る','',id):'')+button('pick','秘宝を取引','primary',id)+'</div></section>';
     }).join('');
     const friends=contacts('friend'),inbox=pending().filter(t=>!t.out).length;

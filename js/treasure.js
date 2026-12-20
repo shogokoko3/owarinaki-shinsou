@@ -168,7 +168,8 @@ const Treasure = (() => {
     const sub=!box.field && floor===5 && P.evo && pick(P.subs.filter(s=>s.lv<SUB_LV_MAX));
     if (sub) addSub(sub.id);
     // 試練の最終戦はその場で冒険が終わるので、次の区域の力は得意武器に置き換える。
-    const carry=!box.field && floor>=25 && !S.rank;
+    const finale=floor===Descent.end&&!S.rank&&!S.realm&&!S.endless;
+    const carry=!box.field && floor>=25 && !S.rank && !finale;
     const favored=tier===2 || (!carry && !sub);
     const loot=minimum[tier].map((min,i)=>{
       const ty=i===0 && favored ? pick(P.cls.aff) : null;
@@ -192,7 +193,7 @@ const Treasure = (() => {
     }
     const power=carry ? gift(box.bossId,floor) : null;
     if(!box.field)S.gift=power;
-    const returnGold=!box.field && floor===Descent.end && !S.rank && !S.realm ? Training.salePrice({rar:3,fl:floor}) : 0;
+    const returnGold=!box.field && finale ? Training.salePrice({rar:3,fl:floor}) : 0;
     const bonus=sub ? SUBS[sub.id].name+'  Lv.'+(sub.lv-1)+' → '+sub.lv :
       power ? power.name+'　W'+(floor+1)+'〜'+power.until : '得意属性の武器　'+loot.find(r=>r.item.dtype && isAff(r.item.dtype)).item.name;
     S.lastChest=Object.assign(box,{relic,bonus,returnGold,power});

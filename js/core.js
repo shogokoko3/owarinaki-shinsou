@@ -133,44 +133,7 @@ function upPercent(it) {
 }
 
 // ---------- 新しい冒険 ----------
-// W100到達時のレベル中央値。支給品は固定値で、出発前の表示と戦闘に同じ内容を使う。
-const ENDLESS_LEVEL=180;
-function endlessKit(cls,ev) {
-  const base=cls.start, fl=Descent.end, rar=4, mult=RARITY[rar].mult;
-  const issue=(slot,name,mods)=>({slot,name,mods,rar,fl,issued:true});
-  const weapon=issue('weapon',DT_PREFIX[ev.dt]+cls.wkind,[
-    {s:'dt_'+ev.dt,v:.15},{s:'aspd',v:.08},{s:'crit',v:.05},{s:'hp',v:200}
-  ]);
-  weapon.dtype=ev.dt;
-  weapon.dmg=Math.round(base.weapon.dmg*(1+.14*(fl-1))*mult);
-  weapon.cd=Math.round(base.weapon.cd*97)/100;
-  const armor=issue('armor','星環の'+base.armor.name.split('の').pop(),[
-    {s:'hp',v:240},{s:'armor',v:33},{s:'regen',v:8},{s:'area',v:.09}
-  ]);
-  armor.hp=Math.round((8+5*fl)*mult);
-  armor.arm=Math.round((1+fl*.35)*mult);
-  const acc=issue('acc','星環の'+base.acc.name.split('の').pop(),[
-    {s:'hp',v:205},{s:'armor',v:29},{s:'regen',v:7},{s:'leech',v:.02},
-    cls.id==='summoner'?{s:'summon',v:1}:{s:'atk',v:.08}
-  ]);
-  // 職業の得意属性と進化系統に沿ったサブ武器を優先する。
-  const matching=Object.keys(SUBS).filter(id=>cls.aff.includes(SUBS[id].dtype));
-  const subs=[...new Set([ev.subs[0],...matching,...ev.subs,'halo','curse'])].slice(0,SUB_MAX);
-  return {gear:[weapon,armor,acc],subs};
-}
-function prepareEndless(ev,subs) {
-  S.endless=ev.id;
-  S.cleared=Descent.end;
-  P.lv=ENDLESS_LEVEL; P.need=xpNeed(P.lv);
-  P.evo=ev; P.evoI=EVOS[P.cls.id].indexOf(ev); P.evoS=EVO_MAX;
-  if(ev.gain && !P.aff.includes(ev.dt))P.aff.push(ev.dt);
-  buildTraits();
-  for(const u of UPGRADES){
-    P.upN[u.id]=u.max;
-    for(let i=0;i<u.max;i++)u.f(P);
-  }
-  for(const id of subs)for(let i=0;i<SUB_LV_MAX;i++)addSub(id);
-}
+// 無限編も通常編と同じ初期状態。選んだ系統は最初の進化で適用する。
 function newRun(clsId, trial=null) {
   const cls = CLS[clsId];
   const mlv = masteryLevel(clsId).lv;
@@ -179,8 +142,8 @@ function newRun(clsId, trial=null) {
   S.trial=S.realm?null:Journey.plan(clsId,trial);
   S.bounty=0; S.firstPrize=0; S.cleared=0;
   const ev=!S.realm && !S.trial && trial?.endless && Journey.endlessForm(clsId,trial.endless);
-  const kit=ev && endlessKit(cls,ev);
-  const [w, a, c] = kit ? kit.gear.map(it=>({...it,uid:++UID})) : startItems(cls, mlv);
+  S.endless=ev?.id||null;
+  const [w, a, c] = startItems(cls, mlv);
   P = {
     cls, x: ROOM / 2, y: ROOM / 2, r: 14, face: { x: 1, y: 0 }, moving: false, aim: 0, swing: 0,
     lv: 1, xp: 0, need: xpNeed(1), weapon: w, armor: a, acc: c, bag: [],
@@ -190,15 +153,13 @@ function newRun(clsId, trial=null) {
     atkT: 0.4, skillT: 0, inv: 0, hurt: 0, dash: null, st: null, hp: null,
     stormShots: 0, stormDelay: 0,
   };
-  if(kit)prepareEndless(ev,kit.subs);
   recalc();
   P.hp = P.st.maxHp;
-  if (!kit && mlv >= 9) {
+  if (mlv >= 9) {
     const ids = Object.keys(SUBS).filter(k => cls.aff.includes(SUBS[k].dtype));
     addSub(pick(ids));
   }
   startFloor();
-  if(kit)Allies.levelUp();
 }
 const xpNeed = lv => Math.floor(6 + 6 * lv + 0.5 * lv * lv + 0.012 * lv * lv * lv);
 
@@ -257,7 +218,7 @@ const sk = () => 1 + P.st.skill;
 const WAVE_BREAK = 3, BOSS_BREAK = 4.5; // 突破してから次のウェーブまでの秒数
 function startFloor() { // 冒険の最初だけ：部屋を作り、真ん中から始める
   S.enemies = []; S.shots = []; S.eshots = []; S.zones = []; S.pickups = []; S.fx = []; S.parts = []; S.texts = []; S.hz = [];
-  const first=S.endless ? Descent.end+1 : 1;
+  const first=1;
   S.theme = Descent.zone(first).theme;
   S.decor = makeDecor();
   P.x = ROOM / 2; P.y = ROOM / 2; P.dash = null;
@@ -278,7 +239,7 @@ function beginWave(F) {
   if (F % 5 === 1) S.ambientT = 0;
   S.spawnT = 1.2;
   for (let i = 0; i < 6; i++) spawnEnemy();
-  banner((S.realm?Abyss.label(S.realm)+' W':F>Descent.end?'無限 ':S.rank?'試練 '+S.rank+' ・ W':'ウェーブ ')+F, Descent.subtitle());
+  banner((S.realm?Abyss.label(S.realm)+' W':S.endless?'無限編 W':S.rank?'試練 '+S.rank+' ・ W':'ウェーブ ')+F, Descent.subtitle());
   if (F > 1) sfx('wave');
 }
 function makeDecor() {
@@ -1351,6 +1312,7 @@ function evoScores() {
 }
 // いちばん点の高い道（同点なら最後に選んだ道、それもなければ先の道）
 function evoLead(sc = evoScores(), last = P.evoLast) {
+  if(S.endless)return EVOS[P.cls.id].findIndex(ev=>ev.id===S.endless);
   const mx = Math.max(...sc);
   const tied = sc.map((v, i) => (v === mx ? i : -1)).filter(i => i >= 0);
   return tied.includes(last) ? last : tied[0];
