@@ -364,7 +364,7 @@ function checkTreasure() {
   assert.deepEqual(Treasure.appearance,counts.map(n=>n/100));
   // W100で各箱の当落を分ける乱数を開封処理に渡し、敵の抽選とは独立に検証。
   const original=Relics.roll;
-  for(const [tier,draw,won] of [[0,.004,false],[1,.00446,true],[1,.00448,false],[2,.02979,true],[2,.02981,false]]){
+  for(const [tier,draw,won] of [[0,.002383,true],[0,.002385,false],[1,.003575,true],[1,.003577,false],[2,.02979,true],[2,.02981,false]]){
     ready(100);
     let calls=0;
     Relics.roll=(f,chest,grade)=>{
@@ -434,7 +434,7 @@ function checkTreasure() {
   Relics.roll=(floor,chest,tier)=>{
     rolls.push(!!chest);
     if (!chest) return at(.99,()=>real(floor));
-    const values=[.00297,.999];Math.random=()=>values.shift()??rng();
+    const values=[.00238,.999];Math.random=()=>values.shift()??rng();
     try {return real(floor,true,tier);} finally {Math.random=rng;}
   };
   kill(S.boss,'slash');
@@ -446,8 +446,9 @@ function checkTreasure() {
   assert.equal(P.up.gateRevive,1);
   assert(!Relics.roll(100,true).first);assert.equal(SAVE.relics[Relics.total-1].owned,2);
   Relics.roll=real;
-  assert(!at(.002981,()=>Relics.roll(100,true)));
-  assert(at(.003,()=>Relics.roll(105,true)));
+  // 同じ抽選値で通常箱のW100は外れ、W105は当選する。
+  assert(!at(.0024,()=>Relics.roll(100,true)));
+  assert(at(.0024,()=>Relics.roll(105,true)));
   confirmLoot();
   checkFloor(5);assert.equal(S.mode,'gate');
   const before=SAVE.gold, extra=Training.salePrice({fl:100,rar:3});

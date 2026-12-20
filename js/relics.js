@@ -115,9 +115,9 @@ const Relics = (() => {
     const base=(49+Math.min(100,wave)+100*extra/(100+extra))/5e6;
     return Town.blessing.active?base*Town.blessing.relic:base;
   }
-  // 通常箱の1倍は同じウェーブの敵1体の100倍。星冠の祝福はchanceで適用済み。
-  const tiers=[['通常',1],['当たり',1.5],['大当たり',10]];
-  const chestChance=(wave,tier=0)=>chance(wave)*100*tiers[tier][1];
+  // 敵1体の当選率に対する倍率。箱ごとに設定し、星冠の祝福はchanceで一度だけ適用する。
+  const tiers=[['通常',80],['当たり',120],['大当たり',1000]];
+  const chestChance=(wave,tier=0)=>chance(wave)*tiers[tier][1];
   function acquire(save,id,wave=0) {
     if(!Number.isInteger(id)||id<0||id>=total)throw new RangeError('秘宝番号が不正です');
     const r=save.relics[id];
@@ -165,9 +165,10 @@ const Relics = (() => {
     const floor=bossWave(stage);
     const waves=floor===100?[5,100]:[floor,100].sort((a,b)=>a-b);
     const head=waves.map(f=>`<th scope="col">W${f}</th>`).join('');
-    const rows=tiers.map(([label,mult],i)=>`<tr><th scope="row">${label} <span>${mult}倍</span></th><td>${Treasure.appearance[i]}%</td>${
+    const rows=tiers.map(([label,mult],i)=>`<tr><th scope="row">${label} <span>${mult/tiers[0][1]}倍</span></th><td>${Treasure.appearance[i]}%</td>${
       waves.map(f=>`<td>${rate(chestChance(f,i),5)}</td>`).join('')}</tr>`).join('');
     return `<p>宝箱のドロップ率は通常の敵が${rate(Treasure.fieldRate(false))}、精鋭が${rate(Treasure.fieldRate(true))}、ボスが100%です。箱のWは5ウェーブごとに共通です（W1〜5ならW5）。</p>
+      <p>通常の宝箱の秘宝当選率は、箱に表示されたウェーブの敵1体の${tiers[0][1]}倍です。表の倍率は通常の宝箱を基準にしています。</p>
       <table class="chest-rates" aria-label="宝箱の出現率と1箱あたりの秘宝当選率">
       <thead><tr><th scope="col" rowspan="2">宝箱</th><th scope="col" rowspan="2">出現率</th>
         <th scope="colgroup" colspan="2">秘宝の当選率</th></tr>
