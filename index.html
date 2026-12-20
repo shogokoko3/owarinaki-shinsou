@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=endlessw1a" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=gatew21a" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -628,8 +628,8 @@
   const label = start.querySelector('span');
   const scripts = [
     ['js/data.js?v=paths1', () => typeof CLS !== 'undefined'],
-    ['js/abyss.js?v=endlessw1a', () => typeof Abyss !== 'undefined'],
-    ['js/descent.js?v=endlessw1a', () => typeof Journey !== 'undefined'],
+    ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
+    ['js/descent.js?v=gatew21a', () => typeof Journey !== 'undefined'],
     ['js/core.js?v=endlessw1a', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=endlessw1a', () => typeof Treasure !== 'undefined'],
@@ -655,11 +655,11 @@
     ['js/training.js?v=endlessw1a', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=freeauto1', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=endlessw1a', () => typeof init === 'function']
+    ['js/ui.js?v=gatew21a', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@b6a52b1ecc8253a0d37869d0b9d2572e846c28ab/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@db3fa77e9720f6a51e45fcdf9bc36998f8536c38/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
@@ -670,10 +670,10 @@
     'js/friends.js?v=endlessw1a': 'sha256-e93guqDcdkz9RUnooFl2QAqXxw+FOJKQp5TvU9zvs/g=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
-    'js/abyss.js?v=endlessw1a': 'sha256-v8CdpsurQH5/nAjk6Rt9ByClLWQELpnucbxYO8LUBrk=',
-    'js/descent.js?v=endlessw1a': 'sha256-XYd4j8c0cxksxVSAb3frWeKV31e1SvSD3JRmDyN3v9Y=',
+    'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
+    'js/descent.js?v=gatew21a': 'sha256-KtSqdLbpJcXvGqzRuRDqPa9FBElzX7Osw5pL6NG0uec=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=endlessw1a': 'sha256-FRN8Azw75FwGV2gY7tGNtYW4+GwKqeK75oEfRT2YPF0=',
+    'style.css?v=gatew21a': 'sha256-N3Ehzr2mlwXq9igl5F27qsA1+RV0x0BdenbIejh1ako=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
     'js/core.js?v=endlessw1a': 'sha256-0PPeePWo3RnWQIRC2AhNN7v9BHHmLIfQ8QbVEHOLpNs=',
@@ -690,7 +690,7 @@
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=endlessw1a': 'sha256-6d9j92skUWcwS/lOyQzc7tEFLETv7UtlYJLfYFxFrdc=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=endlessw1a': 'sha256-ZpIOY9msA+BQte9aZjege3J142Vh0IHsZZFsxPIGVGk='
+    'js/ui.js?v=gatew21a': 'sha256-zoYVF72w6vcg8imA9vAGs8+SZXxYnS2+IryJGpbcLPY='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
