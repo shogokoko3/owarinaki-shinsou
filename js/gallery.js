@@ -3,8 +3,7 @@
 function honorFrame({name,rarity}){
   const label=RARITY[rarity].name+'　'+name;
   return '<b class="honor-plate" role="img" data-rarity="'+rarity+'" title="'+label+'" aria-label="'+label+'">'+
-    '<svg aria-hidden="true" viewBox="0 0 216 48" preserveAspectRatio="none"><use href="#honor'+rarity+'"/></svg>'+
-    '<i style="--letters:'+name.length+'">'+name+'</i></b>';
+    '<i'+(name.length>=8?' class="honor-long"':'')+' style="--letters:'+name.length+'">'+name+'</i></b>';
 }
 
 // レア度と所持状態を区別する。図鑑と称号選択のどちらでも同じ目印を使う。

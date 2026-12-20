@@ -132,7 +132,24 @@ async function run(handle){
     await choose(x,'frame',15);await x.snap('crests-bottom');
     await choose(x,'decor',1);await choose(x,'scene',5);
     assert.equal(await x.page.locator('.look-scenes button').count(),12);
-    await x.page.waitForFunction(()=>[...document.querySelectorAll('.look-scenes img')].every(i=>i.complete&&i.naturalWidth));
+    const scenes=await x.page.locator('.look-scenes .vista').evaluateAll(async tiles=>{
+      const img=new Image();img.src=getComputedStyle(tiles[0]).backgroundImage.split('"')[1];await img.decode();
+      return tiles.map(el=>{
+        const s=getComputedStyle(el);
+        return [s.backgroundImage.includes('profile-scenes.webp'),Math.round(el.clientWidth/el.clientHeight),
+          Math.round(parseFloat(s.backgroundPositionX)*2/100),Math.round(parseFloat(s.backgroundPositionY)*3/100)];
+      });
+    });
+    assert.deepEqual(scenes,Array.from({length:12},(_,i)=>[true,2,i%3,Math.floor(i/3)]));
+    assert(await x.page.locator('.look-scenes').evaluate(el=>
+      el.getBoundingClientRect().bottom<=el.parentElement.getBoundingClientRect().bottom));
+    for(const [index,town] of ['harbor','fortress','palace','legend'].entries()){
+      await choose(x,'scene',index+2);
+      const vista=x.page.locator('#lookPreview img.vista');
+      assert.equal(await vista.getAttribute('src'),'art/town-'+town+'.webp?v=refuge1');
+      await vista.evaluate(el=>el.decode());
+    }
+    await x.snap('town-scenes');
     await x.page.evaluate(async()=>{const img=new Image();img.src='art/profile-realms.webp';await img.decode();});
     await choose(x,'scene',11);
     await x.snap('edit-scene');
@@ -268,6 +285,21 @@ async function run(handle){
     assert.equal(await x.page.locator('.look-honors button:disabled').count(),0);
     assert.equal(await x.page.locator('[data-value="3"][data-field="honor"] .honor-mark').innerText(),'装着中');
     await x.snap('titles390');
+    await x.page.locator('.honor-plate').first().evaluate(async el=>{
+      const img=new Image();img.src=getComputedStyle(el,'::before').backgroundImage.split('"')[1];await img.decode();
+    });
+    // 小型端末の2列表示。9文字までの魔物討伐称号が装飾にかからないこと。
+    const overlap=await x.page.evaluate(()=>{
+      const sample=document.createElement('div');
+      sample.style.cssText='position:fixed;visibility:hidden;width:124px';
+      sample.innerHTML=HuntTitles.all.map(honorFrame).join('');
+      document.body.append(sample);
+      const names=[...sample.children].filter(el=>el.querySelector('i').getBoundingClientRect().width>
+        el.clientWidth*[.81,.76,.66,.64,.65][el.dataset.rarity]+1).map(el=>el.textContent);
+      sample.remove();
+      return names;
+    });
+    assert.deepEqual(overlap,[]);
     const names=[];
     for(const [group,count] of [['旅立ち',6],['冒険',6],['秘宝',6],['街の復興',6],['無限編',4],['職業',8],['最終進化',24]]){
       await filter(x,group);
@@ -276,8 +308,9 @@ async function run(handle){
       names.push(...await cards.locator('b').allTextContents());
       assert(await cards.evaluateAll(buttons=>buttons.every(b=>{
         const plate=b.querySelector('.honor-plate'),n=plate.dataset.rarity;
-        return plate.querySelector('use').getAttribute('href')==='#honor'+n&&
-          plate.querySelector('use').getBBox().width>0&&b.querySelector('em').textContent===RARITY[n].name;
+        const art=getComputedStyle(plate,'::before');
+        return art.backgroundImage.includes('honor-plates.webp')&&parseFloat(art.backgroundPositionY)===n*25&&
+          plate.querySelector('i').offsetWidth<=plate.clientWidth*.8&&b.querySelector('em').textContent===RARITY[n].name;
       })));
       if(group==='冒険'){
         await choose(x,'honor',115);

@@ -226,11 +226,13 @@ const Ranking=(()=>{
   }
   // 2列×3段の原画。隣の景色が映らないよう境界の数ピクセルを除く。
   function scenery(i,thumb=false){
+    // 見本は全12景の同じ比率の切り抜き。各街の大きな原画は選んだときだけ読む。
+    if(thumb)return '<span class="vista" aria-hidden="true" style="background-position:'+
+      i%3*50+'% '+Math.floor(i/3)*100/3+'%"></span>';
     const [,file,pos]=scenes[i];
     if(file){
-      const town=file.startsWith('town-');
-      const src=town&&thumb?file.replace('town-','town-icon-')+'.webp?v=growth1':file+'.webp'+(town?'?v=refuge1':'');
-      return '<img class="vista'+(town&&thumb?' town-thumb':'')+'" alt="" src="art/'+src+'" style="object-position:50% '+pos+'">';
+      const src=file+'.webp'+(file.startsWith('town-')?'?v=refuge1':'');
+      return '<img class="vista" alt="" src="art/'+src+'" style="object-position:50% '+pos+'">';
     }
     const tile=i-6,x=tile%2*768+3,y=Math.round(Math.floor(tile/2)*1024/3)+3;
     return '<svg class="vista" aria-hidden="true" viewBox="'+x+' '+y+' 762 334" preserveAspectRatio="xMidYMid slice">'+
