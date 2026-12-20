@@ -81,11 +81,11 @@ const Ranking=(()=>{
     if(category===4)return '<details class="rank-guide"><summary>無限編の集計方法</summary>'+
       '<p>最終進化ごとに、W101以降で最後まで突破した最高ウェーブを競います。W100からの続行とW101からの出発が対象です。試練と深淵の門は含みません。</p>'+
       '<p>進化先別の集計開始前の記録は含みません。ホームに戻るか「更新」で自己ベストを同期します。隔週土曜0時に集計が切り替わり、参加中は次の同期で再掲載されます。同記録は同順位です。</p>'+
-      '<p>称号と効果の対象は総合4部門です。</p></details>';
+      '<p>称号と効果の対象は総合4部門です。30秒以内に同じ一覧を見直すときは「更新」で最新の順位を確認できます。</p></details>';
     return '<details class="rank-guide"><summary>称号と効果・集計方法</summary><p>隔週土曜 0時（日本時間）に締め切り、確定した上位10位に次の14日間、称号と効果を自動付与。複数部門の効果は重なります。</p>'+
       [1,2,4].map((n,i)=>'<div><small>'+['1位','2〜3位','4〜10位'][i]+'</small><b>'+title(category,n)+'</b><span>'+effect(category,n)+'</span></div>').join('')+
       '<p>期間中に同期した最高到達ウェーブ、通常秘宝の収集種類、所持ゴールド、全17施設の合計Lvを使います。ゴールドは最終同期時の残高です。0は対象外、同点は同順位です。</p>'+
-      '<p>ホームに戻るか「更新」で同期します。参加中は次期も同期すると自動参加します。新しい効果は同期後の冒険から有効です。</p></details>';
+      '<p>ホームに戻るか「更新」で同期します。取得した順位は最長30秒間再利用します。「更新」を押すと最新の順位が表示されます。参加中は次期も同期すると自動参加します。新しい効果は同期後の冒険から有効です。</p></details>';
   }
   function settings(){
     return btn('reception',state.closed?'フレンド申請　受付停止中':'フレンド申請　受付中','','ghost rank-wide')+
@@ -136,12 +136,12 @@ const Ranking=(()=>{
     paintHero($('rankHero'),hero.id,0,known?form:null,known?EVO_MAX:0);
     body().scrollTop=0;
   }
-  async function refresh(cmd,message=''){
+  async function refresh(cmd,message='',force=false){
     if(busy)return;
     if(!SAVE.social&&!cmd){body().innerHTML=welcome();status();return;}
     busy=true;status('記録を確認しています…');$('leaderboard').setAttribute('aria-busy','true');
     try{
-      const result=await Friends.ranking(cmd,{category,page,path:category===4?form.id:undefined});
+      const result=await Friends.ranking(cmd,{category,page,path:category===4?form.id:undefined},force);
       state=result.state;
       render();status(result.note||message);
     }catch(e){
@@ -190,7 +190,7 @@ const Ranking=(()=>{
       dialog.showModal();refresh();
     };
     $('rankClose').onclick=()=>dialog.close();
-    $('rankRefresh').onclick=()=>refresh();
+    $('rankRefresh').onclick=()=>refresh(undefined,'',true);
     dialog.onclose=()=>clearTimeout(timer);
     body().onclick=click;
   }

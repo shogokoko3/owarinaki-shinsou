@@ -14,6 +14,7 @@ async function run(handle){
   async function start(width,height,seed){
    const ctx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
    const page=await ctx.newPage();
+   let rankCalls=0;
    page.setDefaultTimeout(12000);
    page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
    page.on('console',m=>{if(m.type()==='error'&&m.text().includes('CORS'))console.log(m.text().slice(0,230))});
@@ -21,6 +22,7 @@ async function run(handle){
      const u=route.request().url();
      if(u===api){
        const request=route.request();
+       if(request.postDataJSON()?.board)rankCalls++;
        const result=await handle(request);
        if(dropMarket&&['buyBox','buyRelic'].includes(request.postDataJSON()?.op)){dropMarket=false;return route.abort();}
        if(lose&&request.postDataJSON()?.op==='accept'){lose=false;return route.abort();}
@@ -72,7 +74,7 @@ async function run(handle){
    await snap('home'+width);
    await open();
    const market=async op=>{await tap('[data-market="'+op+'"]');await wait();};
-   return {page,snap,act,tab,fill,tap,data,info,reg,open,make,market};
+   return {page,snap,act,tab,fill,tap,data,info,reg,open,make,market,rankCalls:()=>rankCalls};
   }
   if(process.env.TEST_RANK){
     const contestants=[];
@@ -111,6 +113,7 @@ async function run(handle){
     await x.rank('#rankRefresh');await x.rank(peer);await x.rank('approve');
     assert.match(await x.page.locator('#rankBody').innerText(),/登録済み/);
     await y.rank('back');
+    const before=y.rankCalls(),seq=await y.page.evaluate(()=>SAVE.social.seq);
     for(let i=0;i<4;i++){
       await y.rank('#rankBody nav button[data-value="'+i+'"]');
       assert.equal(await y.page.locator('#rankBody nav [aria-pressed=true]').getAttribute('data-value'),String(i));
@@ -129,6 +132,19 @@ async function run(handle){
     await y.rank(infinite);await y.rank('.rank-jobs [data-value="summoner"]');
     assert.equal(await y.page.locator('.rank-self').count(),0);
     await y.snap('noRecord320');
+    assert.equal(y.rankCalls(),before);
+    assert.equal(await y.page.evaluate(()=>SAVE.social.seq),seq);
+    await y.tap('#rankClose');await y.rank('#openRanking');
+    assert.equal(y.rankCalls(),before);
+    await y.rank('#rankRefresh');assert.equal(y.rankCalls(),before+1);
+    assert.equal(await y.page.evaluate(()=>SAVE.social.seq),seq);
+    await y.page.evaluate(()=>{const now=Date.now;Date.now=()=>now()+31000;});
+    await y.rank('#rankBody nav button[data-value="1"]');
+    assert.equal(y.rankCalls(),before+2);
+    await y.page.evaluate(()=>{SAVE.best.warrior.floor=222;writeSave()});
+    await y.rank('#rankBody nav button[data-value="0"]');
+    assert.equal(y.rankCalls(),before+3);
+    assert.equal(await y.page.locator('.rank-self strong').innerText(),'W222');
     await x.rank('back');await x.rank(infinite);await x.snap('paths390');
     const jobs=await x.page.evaluate(()=>CLASSES.map(c=>[c.id,EVOS[c.id].map(e=>e.id)]));
     let wave=101;
@@ -144,6 +160,7 @@ async function run(handle){
     assert.equal(await y.page.locator('.rank-self strong').innerText(),'800 G');
     assert.equal(await y.page.locator('.rank-jobs').count(),0);
     await y.rank('leave');assert.equal(await y.page.evaluate(()=>SAVE.social.enrolled),false);
+    await x.rank('#rankRefresh');
     await x.rank('.rank-jobs [data-value="warrior"]');await x.rank('.rank-paths [data-value="kensei"]');
     assert.equal(await x.page.locator('.rank-line').count(),1);
     assert(await y.page.evaluate(()=>{

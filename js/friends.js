@@ -109,7 +109,7 @@ const Friends = (() => {
        !!s.enrolled!==!!p.enrolled||!!s.closed!==!!p.closed||JSON.stringify(s.honors)!==JSON.stringify(next.social.honors))persist(next);
     $('openMarket').classList.remove('waiting');
     state=p;
-    return m.op==='state'?'':p.note;
+    return m.op==='state'||m.op==='refresh'?'':p.note;
   }
   async function sync(command,marketPage,stockKey,marketKind,board){
     let s=config();
@@ -118,15 +118,16 @@ const Friends = (() => {
       reserve({token:random(32),seq:0},{...command,wallet:balance()});
     }else if(!s.pending){
       const delta=balance().map((v,i)=>v-s.base[i]);
-      const changed=s.share&&JSON.stringify(state?.card)!==JSON.stringify(myCard());
+      const changed=!board&&s.share&&JSON.stringify(state?.card)!==JSON.stringify(myCard());
       // 未登録・保管庫だけの利用では送信しない。出品する種類だけを事前に同期する。
       const diff=stockKey?(SAVE.chests?.[stockKey]||0)-(s.boxes?.[stockKey]||0):0;
-      if(command||changed||diff||delta.some(v=>v)||(board&&s.enrolled))reserve(s,{...(s.share?{card:myCard()}:{}),
+      if(command||changed||diff||delta.some(v=>v))reserve(s,{...(s.share?{card:myCard()}:{}),
         ...((command?.enabled||s.enrolled)&&command?.enabled!==false?{progress:progress()}:{}),...(command||{op:'sync'}),
         ...(diff?{boxDelta:[[stockKey,diff]]}:{}),seq:s.seq+1,nonce:random(16),delta});
     }else if(command)fail('先に通信中の取引を更新してください。');
     s=config();
-    const {message,after}=s.pending||{message:{op:'state'},after:balance()};
+    // 閲覧だけなら取引番号を進めない。進捗はホームと同じ方法で差分がある時だけ更新する。
+    const {message,after}=s.pending||{message:board&&s.enrolled?inboxMessage(s):{op:'state'},after:balance()};
     const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
     let data;
     try{
@@ -138,15 +139,66 @@ const Friends = (() => {
     finally{clearTimeout(timeout);}
     if(data.error)fail(data.error);
     if(config()!==s)fail('データが更新されました。再読み込みしてください。');
-    return reconcile(s,data.state,message,after);
+    const note=reconcile(s,data.state,message,after);
+    if(!board)rankPages.clear(); // 受信した申請・取引でプロフィールが変わる場合がある。
+    return note;
   }
-  async function ranking(command,board){
+  function inboxMessage(s){
+    const msg={op:s.share||s.enrolled?'refresh':'state',token:s.token,version:s.seq};
+    if(s.share)msg.card=myCard();
+    if(s.enrolled)msg.progress={...progress(),unposted:SAVE.gold-s.base[0],relic:Relics.count()};
+    return msg;
+  }
+  // この端末の同じ参加状態・戦績の間だけ再利用する。サーバーの集計期限を越えない。
+  const rankPages=new Map();
+  let rankKey='',warming;
+  const pageKey=b=>[b.category,b.path||'',b.page].join('/');
+  function stamp(s){
+    if(!s?.id||s.pending)return '';
+    return JSON.stringify([s.id,s.seq,s.closed,s.enrolled,s.enrolled&&progress(),SAVE.gold,Relics.count()]);
+  }
+  function cached(board){
+    const item=rankPages.get(pageKey(board));
+    if(!item||Date.now()>=item.expires||rankKey!==stamp(config()))return null;
+    return item.state;
+  }
+  function remember(p){
+    const s=config(),key=stamp(s);
+    if(!key||!p.board||p.id!==s.id||p.seq!==s.seq||!!p.enrolled!==!!s.enrolled)return;
+    const {pack,...b}=p.board;
+    const expires=Math.min(b.until,Date.now()+30000);
+    if(!Number.isSafeInteger(expires)||expires<=Date.now())return;
+    if(rankKey!==key||pack)rankPages.clear();
+    rankKey=key;
+    function keep(board){
+      const state={id:p.id,links:p.links,closed:p.closed,enrolled:p.enrolled,board};
+      if(rankPages.size>=40)rankPages.delete(rankPages.keys().next().value);
+      rankPages.set(pageKey(board),{expires,state});
+    }
+    keep(b);
+    if(!pack)return;
+    for(const row of pack.pages){
+      // 空の部門は番号または進化先IDだけを受け取る。
+      const {refs=[],category,path=null,total=0,rank=null,best=0}=typeof row==='object'?row:
+        typeof row==='string'?{category:4,path:row}:{category:row};
+      const items=refs.map(([pos,rank,best])=>({...pack.people[pos],rank,best}));
+      keep({category,path,total,items,page:0,until:b.until,places:b.places,me:{...b.me,rank,best}});
+    }
+  }
+  async function ranking(command,board,force=false){
+    if(!force&&!command){
+      if(warming&&!cached(board))await Promise.race([warming,new Promise(resolve=>setTimeout(resolve,500))]);
+      const hit=cached(board);
+      if(hit)return {state:hit};
+    }
     if(busy)fail('通信中です。');
     if(command?.op==='join'&&!nameOK(command.name))fail('冒険者名はひらがな・カタカナ・漢字・英字などで始まる12文字以内で入力してください。');
     busy=true;
     try{
-      const note=await sync(command,undefined,undefined,undefined,board);
+      if(command||force)rankPages.clear();
+      const note=await sync(command,undefined,undefined,undefined,{...board,batch:!board.page});
       if(!state.board)fail('ランキングの更新をお待ちください。');
+      remember(state);
       return {state,note};
     }finally{busy=false;}
   }
@@ -419,7 +471,7 @@ const Friends = (() => {
       notice.showModal();
     });
     // 未処理の申請や交換がある場合は、ホームでボタンに印を付ける。
-    async function checkInbox(){
+    async function checkInbox(preload=false){
       const s=config();
       if(!s||busy||document.hidden||($('title').hidden&&$('home').hidden)||$('friends').open||$('leaderboard')?.open)return;
       if(s.pending){
@@ -427,27 +479,34 @@ const Friends = (() => {
         $(market?'openMarket':'openFriends').classList.add('waiting');return;
       }
       try{
-        const msg={op:s.share||s.enrolled?'refresh':'state',token:s.token,version:s.seq};
-        if(s.share)msg.card=myCard();
-        if(s.enrolled){
-          msg.progress={...progress(),unposted:SAVE.gold-s.base[0],relic:Relics.count()};
-          if(!s.honors||s.honors.until<=Date.now())msg.board={};
-        }
+        const msg=inboxMessage(s),key=stamp(s);
+        if(preload||s.enrolled&&(!s.honors||s.honors.until<=Date.now()))msg.board={batch:true};
         const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
           body:JSON.stringify(msg),signal:AbortSignal.timeout(10000)});
         const {state:p}=await res.json();
-        if(!p||config()!==s||busy||$('friends').open||$('leaderboard')?.open)return;
-        if(p.board&&p.id===s.id&&p.seq===s.seq)persist({...SAVE,social:{...s,honors:honors(p,s.honors)}});
+        if(!p||config()!==s||busy||$('friends').open||!preload&&$('leaderboard')?.open)return;
+        if(p.board&&p.id===s.id&&p.seq===s.seq&&key===stamp(s)){
+          const h=honors(p,s.honors);
+          if(JSON.stringify(h)!==JSON.stringify(s.honors))persist({...SAVE,social:{...s,honors:h}});
+          // 未受領の売上などがあれば、一覧を開いたときに通常の照合を行う。
+          if(p.wallet.some((v,i)=>v!==s.base[i]))rankPages.clear();
+          else remember(p);
+        }
         const incoming=Object.values(p.links).some(v=>v.status==='in')||p.trades.some(t=>!t.out&&t.status==='open');
         const sold=p.sales?.[0]?.kind==='sell'&&p.sales[0].ref!==s.latestSale;
         $('openMarket').classList.toggle('waiting',sold);
         $('openFriends').classList.toggle('waiting',incoming||p.wallet.some((v,i)=>v!==s.base[i]&&(!sold||i)));
       }catch{ /* オフラインの冒険には影響させない */ }
     }
-    setTimeout(checkInbox,1200);
+    // 既存の受信確認に最初のページを同梱。タイトルとホームの連続リクエストをまとめる。
+    function warmHome(){
+      if(!config()||warming||cached({category:0,page:0}))return;
+      warming=checkInbox(true).finally(()=>{warming=null;});
+    }
+    setTimeout(warmHome,1200);
     if(typeof Ranking!=='undefined')Ranking.init();
     else $('openRanking').hidden=true;
-    new MutationObserver(()=>{if(!$('home').hidden&&config()?.enrolled)checkInbox();})
+    new MutationObserver(()=>{if(!$('home').hidden)warmHome();})
       .observe($('home'),{attributes:true,attributeFilter:['hidden']});
     for(const id of ['town','training'])$(id).addEventListener('close',()=>{if(config()?.enrolled)checkInbox();});
     $('courtyard').addEventListener('close',()=>{if(config()?.share)checkInbox();});
