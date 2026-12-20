@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=gatew21a" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=mastery100a" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -627,10 +627,10 @@
   const start = document.getElementById('btnStart');
   const label = start.querySelector('span');
   const scripts = [
-    ['js/data.js?v=paths1', () => typeof CLS !== 'undefined'],
+    ['js/data.js?v=mastery100a', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
-    ['js/descent.js?v=gatew21a', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=endlessw1a', () => typeof update === 'function'],
+    ['js/descent.js?v=mastery100a', () => typeof Journey !== 'undefined'],
+    ['js/core.js?v=mastery100a', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=endlessw1a', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=wavechests3', () => typeof TreasureView !== 'undefined'],
@@ -644,53 +644,53 @@
     ['js/sfx.js?v=chest1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=sigils1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=endless101a', () => typeof initInventory === 'function'],
+    ['js/inventory.js?v=mastery100a', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
     ['js/market.js?v=fieldloot1', () => typeof Market !== 'undefined'],
-    ['js/ranking.js?v=endlessw1a', () => typeof Ranking !== 'undefined', true],
+    ['js/ranking.js?v=mastery100a', () => typeof Ranking !== 'undefined', true],
     ['js/friends.js?v=endlessw1a', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
     ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
-    ['js/training.js?v=endlessw1a', () => typeof Training !== 'undefined'],
+    ['js/training.js?v=mastery100a', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=freeauto1', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=gatew21a', () => typeof init === 'function']
+    ['js/ui.js?v=mastery100a', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@db3fa77e9720f6a51e45fcdf9bc36998f8536c38/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@e51e4bef2dc90bdef40aa404126e3bf6c52f9e6f/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
     'js/pathart.js?v=paths1': 'sha256-qbUnRCXBaR59CConMeahckQqEyMgbAu60XCWX9NlN+A=',
-    'js/ranking.js?v=endlessw1a': 'sha256-q8NK14ZfvyNuzNgC/3Q9JEwqwTnAvcWpIM/E+XDLvKs=',
+    'js/ranking.js?v=mastery100a': 'sha256-iTSxY75Hofm5/qC2uO5USvjcY8khd2VhfbXgZgzW9As=',
     'js/market.js?v=fieldloot1': 'sha256-AE5fCAKorAuQMcvLp082Sp5KUBzDaqeE4y6GCwQZY7k=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=endlessw1a': 'sha256-e93guqDcdkz9RUnooFl2QAqXxw+FOJKQp5TvU9zvs/g=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
-    'js/descent.js?v=gatew21a': 'sha256-KtSqdLbpJcXvGqzRuRDqPa9FBElzX7Osw5pL6NG0uec=',
+    'js/descent.js?v=mastery100a': 'sha256-zeZFlS44xddrsnYPpxr0esg4iyrsOmqBGHO3e2Bs35A=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=gatew21a': 'sha256-N3Ehzr2mlwXq9igl5F27qsA1+RV0x0BdenbIejh1ako=',
+    'style.css?v=mastery100a': 'sha256-+CBs2jXkVPaFPA19U07izR3A/CaFYDOU1rW6ceX2w98=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
-    'js/core.js?v=endlessw1a': 'sha256-0PPeePWo3RnWQIRC2AhNN7v9BHHmLIfQ8QbVEHOLpNs=',
+    'js/core.js?v=mastery100a': 'sha256-miOxwm9rTbo4YqqZ1csELzyiCHb5EDbNStrvNiTKuXo=',
     'js/treasure.js?v=endlessw1a': 'sha256-7cI29iZgkT8Eu2HCRxxzmdqSv0ijLPAuCFtntF7iOpY=',
     'js/treasureview.js?v=wavechests3': 'sha256-VGqkTImRs/rzfchS+E3D9CFTVUJ1AzRb+fcHMZucv7o=',
     'js/effects.js?v=paths1': 'sha256-JEpKNLWv/RBy+rALgtk6YHo0368jn3dMg04JJquFiO8=',
-    'js/data.js?v=paths1': 'sha256-FaljpYFGkYu+gvV4CFORn5d1xxfOaRdd7f55XRmXLc8=',
+    'js/data.js?v=mastery100a': 'sha256-rWUiJLPsOLmbCDpWO1QqiqUu8frbwRfdsGcdXfFRhIk=',
     'js/gallery.js?v=sigils1': 'sha256-kBZEc1yVDRls/Hc4aLtmQ8iv34jmSvVnx8e/Woc8Be0=',
-    'js/inventory.js?v=endless101a': 'sha256-cS1YQl/i3Q+Ku75hRw1H894WhBCW4nyBZxCGU8vnbSA=',
+    'js/inventory.js?v=mastery100a': 'sha256-j7PNte4Ss3gNDxa3iT9tVzGuw+o4+ZNcFdFf2v3n3Wc=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=fieldloot1': 'sha256-3QkekJK2cZ96HAF35o0DaM3wPIsdAadv29P4DzURCmo=',
     'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
-    'js/training.js?v=endlessw1a': 'sha256-6d9j92skUWcwS/lOyQzc7tEFLETv7UtlYJLfYFxFrdc=',
+    'js/training.js?v=mastery100a': 'sha256-ThO1cwua8zMmFOLNKopiUu8pFAudriNuhF2/uwQMLZw=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=gatew21a': 'sha256-zoYVF72w6vcg8imA9vAGs8+SZXxYnS2+IryJGpbcLPY='
+    'js/ui.js?v=mastery100a': 'sha256-NRZcW4GN+mOKFCjyDwe2aHTn7eWz7bIdVhfcftuRCs4='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
