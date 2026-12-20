@@ -475,10 +475,16 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #rankBody .rank-label small{font-size:12px}
 #rankBody dl{margin:10px 0}
 #rankBody:has(.rank-person){padding-top:10px}
-.rank-line{display:grid;align-items:center;width:100%;text-align:left;grid-template-columns:46px minmax(0,1fr) auto;gap:6px;background:transparent;border:none;border-bottom:1px solid #31414b;padding:10px 0;min-height:65px;color:inherit;font:inherit}
+.rank-line{display:grid;align-items:center;width:100%;text-align:left;grid-template-columns:44px clamp(42px,12vw,54px) minmax(0,1fr) auto;gap:0 8px;background:transparent;border:none;border-bottom:1px solid #31414b;padding:9px 2px;min-height:68px;color:inherit;font:inherit}
 .rank-line:hover{background:#1a333e}
+.rank-avatar{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:11px;border:1px solid var(--gem);background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--aura) 30%,#101725),#08131e 78%);box-shadow:inset 0 0 0 2px #0a131ac7,0 2px 6px #01070d66}
 .rank-line span>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rankBody .rank-line small{font-size:clamp(12px,3.5vw,14px)}
+#rankBody .rank-line .rank-honor{color:var(--gem);font-weight:600}
 .rank-line strong{font-size:clamp(12px,3.7vw,16px);color:#ffe6af;font-variant-numeric:tabular-nums;max-width:42vw;overflow-wrap:anywhere}
+.rank-long .rank-number,.rank-long .rank-avatar{grid-row:1/3}
+.rank-long span,.rank-long strong{grid-column:3/-1;max-width:100%}
+.rank-long strong{justify-self:end}
 .rank-self{background:#1c353d;border:1px solid #548988;border-radius:10px;margin-top:10px;padding-right:8px}
 .rank-number{text-align:center;color:#bed0d8;font-size:14px;overflow-wrap:anywhere}
 .rank-number:is([data-medal="1"],[data-medal="2"],[data-medal="3"]){background:linear-gradient(130deg,#fff2b7,#e6aa4a);color:#352712;border-radius:50%;line-height:38px;width:38px;justify-self:center;box-shadow:inset 0 0 0 2px #32291344}
@@ -543,6 +549,8 @@ h1, h2, h3, h4 { color: #edf0e8; }
 .look-actions{padding:9px 0 13px;border-top:1px solid #415862}
 .look-actions .primary{flex:1}
 @media(max-width:355px){
+  .rank-line{grid-template-columns:39px 42px minmax(0,1fr) auto;column-gap:5px;font-size:14px}
+  .rank-self{padding-right:5px}
   #leaderboard:has(.look-editor) h2{font-size:17px}
   #leaderboard .rank-actions .btn,#leaderboard .look-actions .btn{font-size:13px;padding:7px}
   #lookOptions .look-jobs button{font-size:11px}

@@ -103,6 +103,8 @@ async function run(handle){
       await u.snap('rank'+width);
     }
     const [x,y]=contestants;
+    await x.rank('#rankRefresh');
+    assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),'✦ 深淵の覇者');
     const choose=(u,field,n)=>u.rank('#rankBody [data-field="'+field+'"][data-value="'+n+'"]');
     const motto='月明かりの下で、一緒に秘宝を探そう。';
     await x.rank('.rank-mine');await x.rank('edit');
@@ -113,7 +115,8 @@ async function run(handle){
     await choose(x,'tab',1);await choose(x,'scene',5);await choose(x,'frame',2);
     await x.page.waitForFunction(()=>[...document.querySelectorAll('.look-scenes img')].every(i=>i.complete&&i.naturalWidth));
     await x.snap('edit-scene');
-    await choose(x,'tab',2);await x.fill('lookLine','<test>');await x.rank('saveLook');
+    await choose(x,'tab',2);await choose(x,'honor',3);
+    await x.fill('lookLine','<test>');await x.rank('saveLook');
     assert.equal(await x.page.locator('#lookLine').getAttribute('aria-invalid'),'true');
     await x.fill('lookLine',motto);await x.snap('edit-line');
     assert.equal(x.rankCalls(),editing);
@@ -124,6 +127,17 @@ async function run(handle){
     await x.rank('edit');await x.rank('resetLook');await x.rank('#rankClose');
     assert.equal(await x.page.locator('.rank-motto').textContent(),motto);
     await x.rank('back');
+    const selected='✦ 黄金の大商人';
+    assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),selected);
+    assert.equal(await x.page.locator('.rank-self .rank-avatar').getAttribute('aria-label'),'冥王');
+    await x.page.waitForFunction(()=>{
+      const el=document.querySelector('.rank-self .rank-avatar');
+      if(!Art.sheet('summoner'))return false;
+      const ref=document.createElement('canvas');ref.width=el.width;ref.height=el.height;
+      paintHero(ref,'summoner',0,EVOS.summoner[1],EVO_MAX);
+      return ref.toDataURL()===el.toDataURL();
+    });
+    await x.snap('list-hero390');
     await y.rank('.rank-mine');await y.rank('edit');await choose(y,'hero',2);
     assert.equal(await y.page.locator('.look-forms button:disabled').count(),3);
     await y.snap('edit320');await choose(y,'tab',2);
@@ -132,7 +146,13 @@ async function run(handle){
     await x.rank('reception');
     await y.rank('#rankRefresh');
     const peer='.rank-line:not(.rank-self)';
+    // 相手の選んだ称号・フレームを反映。未解放の進化姿は初期の姿にする。
+    assert.equal(await y.page.locator(peer+' .rank-avatar').getAttribute('aria-label'),'召喚士');
+    assert.equal(await y.page.locator(peer).getAttribute('data-edge'),'2');
+    assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),selected);
+    await y.snap('list-hero320');
     await y.rank(peer);await y.snap('rank-profile');
+    assert.equal(await y.page.locator('.rank-identity b').innerText(),selected);
     assert.equal(await y.page.locator('.rank-motto').textContent(),motto);
     assert.equal(await y.page.locator('.rank-person').getAttribute('data-edge'),'2');
     assert.equal(await y.page.locator('[data-rank="edit"]').count(),0);
@@ -146,12 +166,14 @@ async function run(handle){
     for(let i=0;i<4;i++){
       await y.rank('#rankBody nav button[data-value="'+i+'"]');
       assert.equal(await y.page.locator('#rankBody nav [aria-pressed=true]').getAttribute('data-value'),String(i));
+      if(i!==3)assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),selected);
     }
     await y.tap('.rank-guide summary');await y.snap('rank-rules');
     const infinite='.rank-infinite';
     await y.rank(infinite);
     assert.deepEqual(await y.page.locator('#rankBody nav span').allTextContents(),['1位','1位','1位','―']);
     assert.deepEqual(await y.page.locator('.rank-line strong').allTextContents(),['W112','W101']);
+    assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),selected);
     await y.snap('paths320');await y.rank(peer);await y.snap('path-profile');
     assert.match(await y.page.locator('.rank-person').innerText(),/召喚士 ・ 冥王/);
     assert.match(await y.page.locator('.rank-path-result').innerText(),/戦士 ・ 天剣/);
@@ -183,12 +205,19 @@ async function run(handle){
       for(const form of forms){
         await x.rank('.rank-paths [data-value="'+form+'"]');
         assert.equal(await x.page.locator('.rank-self strong').innerText(),'W'+wave++);
+        assert.equal(await x.page.locator('.rank-self .rank-avatar').getAttribute('aria-label'),'冥王');
+        assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),selected);
       }
     }
     assert.equal(wave,125);
     await y.rank('#rankBody nav button[data-value="2"]');
     assert.equal(await y.page.locator('.rank-self strong').innerText(),'800 G');
     assert.equal(await y.page.locator('.rank-jobs').count(),0);
+    await y.page.evaluate(()=>{SAVE.gold=9876543210;writeSave();});
+    await y.rank('#rankRefresh');
+    assert.equal(await y.page.locator('.rank-self strong').innerText(),'9,876,543,210 G');
+    assert(await y.page.locator('.rank-self .rank-honor').evaluate(e=>e.scrollWidth<=e.clientWidth));
+    await y.snap('list-gold320');
     await y.rank('leave');assert.equal(await y.page.evaluate(()=>SAVE.social.enrolled),false);
     await x.rank('#rankRefresh');
     await x.rank('.rank-jobs [data-value="warrior"]');await x.rank('.rank-paths [data-value="kensei"]');
@@ -197,10 +226,15 @@ async function run(handle){
     await y.fill('lookLine','まだ非公開です');await y.rank('saveLook');
     assert.equal(await y.page.locator('.rank-motto').textContent(),'まだ非公開です');
     assert.equal(await y.page.evaluate(()=>SAVE.social.enrolled),false);
+    await x.rank('.rank-mine');await x.rank('edit');await choose(x,'tab',2);
+    await choose(x,'honor',5);await x.rank('saveLook');await x.rank('back');
+    assert.equal(await x.page.locator('.rank-self .rank-honor').count(),0);
     await x.rank('.rank-mine');await x.rank('edit');await x.rank('resetLook');await x.rank('saveLook');
     assert.equal(await x.page.locator('.rank-motto').textContent(),'');
-    console.log('Profile previews, stages, text, themes, cancellation, private saves and peer display OK');
+    console.log('Ranking avatars, selected/automatic/hidden titles, profile previews, private saves and peer display OK');
     assert(await y.page.evaluate(()=>{
+      // 前期の入賞データがあるので、比較用の能力値だけは称号なしで取得する。
+      delete SAVE.social.honors;
       const base=Training.bonuses('warrior');
       SAVE.social.honors={until:Date.now()+90000,ranks:[1,2,3,10]};
       newRun('warrior');
@@ -458,5 +492,15 @@ if(require.main===module)(async()=>{
    const q=sqlite.prepare(sql);
    return {async all(){return {results:q.all(...args)}},async run(){return {meta:q.run(...args)}}};
  }}}};
- await run(async r=>({json:await execute(db,JSON.parse(r.postData())),headers:{'Access-Control-Allow-Origin':new URL(url).origin}}));
+ await run(async r=>{
+   const m=r.postDataJSON(),json=await execute(db,m);
+   // テスト用の一時DBにのみ前期の戦績を設定し、実際の集計で2つの称号を得る。
+   if(process.env.TEST_RANK&&m.op==='participate'&&m.enabled){
+     const p=json.state,key=Object.keys(p.scores).find(k=>p.scores[k]),prev='p'+(Number(key.slice(1))-1);
+     const previous={wave:p.name==='星降る城'?205:125,gold:p.wallet[0],town:0,relic:0};
+     sqlite.prepare('UPDATE players SET ledger=json_set(ledger,?,json(?)) WHERE id=?')
+       .run('$.scores.'+prev,JSON.stringify(previous),p.id);
+   }
+   return {json,headers:{'Access-Control-Allow-Origin':new URL(url).origin}};
+ });
 })().catch(e=>{console.error(e);process.exitCode=1});

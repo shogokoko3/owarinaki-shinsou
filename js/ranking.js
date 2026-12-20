@@ -70,12 +70,42 @@ const Ranking=(()=>{
     const n=p.rank;
     return '<b class="rank-number" data-medal="'+(n<=3?n:0)+'">'+(n?n+'位':'圏外')+'</b>';
   }
+  function featuredTitle(p,look){
+    const k=look.honor?look.honor-1:p.titles.findIndex(grade);
+    return grade(p.titles[k])?title(k,p.titles[k]):'';
+  }
   function entry(p,mine=false){
-    const h=p.titles.map((r,k)=>title(k,r)).filter(Boolean);
-    const caption=category===4?h[0]||job.name+' ・ '+pathName():
-      title(category,p.titles[category])||h[0]||CLASSES[p.job].name+' ・ 熟練 Lv.'+p.lv;
-    return '<button type="button" class="rank-line'+(mine?' rank-self':'')+'" data-rank="profile" data-value="'+p.id+'">'+badge(p)+
-      '<span><b>'+(mine?'あなた':p.name)+'</b><small>'+caption+'</small></span><strong>'+format(category,category===4?p.best:p.stats[category])+'</strong></button>';
+    const look=p.look||initial,honor=featuredTitle(p,look);
+    const {c,ev,stage}=portraitOf(p,look);
+    const avatar=ev?evoName(ev,stage):c.name;
+    const caption=honor?'<small class="rank-honor">✦ '+honor+'</small>':
+      '<small>'+avatar+(!ev&&c===CLASSES[p.job]?' ・ 熟練 Lv.'+p.lv:'')+'</small>';
+    const score=format(category,category===4?p.best:p.stats[category]);
+    return '<button type="button" class="rank-line'+(mine?' rank-self':'')+(score.length>9?' rank-long':'')+
+      '" data-rank="profile" data-value="'+p.id+'" data-edge="'+look.frame+'">'+badge(p)+
+      '<canvas class="rank-avatar" role="img" aria-label="'+avatar+'" width="112" height="112"></canvas>'+
+      '<span><b>'+(mine?'あなた':p.name)+'</b>'+caption+'</span><strong>'+score+'</strong></button>';
+  }
+  // 画面から離れた行のために、全職業の進化画像を先読みしない。
+  let rowObserver;
+  function drawEntries(b){
+    const players=new Map(b.items.map(p=>[p.id,p]));
+    players.set(b.me.id,b.me);
+    function draw(canvas){
+      const p=players.get(canvas.parentNode.dataset.value);
+      drawPortrait(canvas,portraitOf(p,p.look||initial));
+    }
+    rowObserver=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver((entries,observer)=>{
+      for(const {target,isIntersecting} of entries){
+        if(!isIntersecting||!target.isConnected)continue;
+        observer.unobserve(target);
+        draw(target);
+      }
+    },{root:body(),rootMargin:'72px 0px'});
+    for(const canvas of body().querySelectorAll('.rank-avatar')){
+      if(rowObserver)rowObserver.observe(canvas);
+      else draw(canvas);
+    }
   }
   function rules(){
     if(category===4)return '<details class="rank-guide"><summary>無限編の集計方法</summary>'+
@@ -93,6 +123,7 @@ const Ranking=(()=>{
   }
   function render(){
     if(!state)return;
+    rowObserver?.disconnect();
     const b=state.board,mine=b.me;
     category=b.category;page=b.page;
     const rows=b.items.map(p=>entry(p,p.id===state.id)).join('');
@@ -112,11 +143,12 @@ const Ranking=(()=>{
       rules()+settings();
     body().scrollTop=0;
     if(focus)profile(focus);
+    if(!focus)drawEntries(b);
     clearTimeout(timer);
     const delay=b.until-Date.now();
     if(delay>0)timer=setTimeout(()=>{if(!busy&&$('leaderboard').open){page=0;focus='';refresh();}},delay+1000);
   }
-  // ランキングには選択番号とひとことだけを持たせ、画像はプロフィールを開いた時に描く。
+  // 一覧とプロフィールで同じキャラ・進化段階・称号の表示設定を使う。
   const scenes=[
     ['深淵の門','entrance','44%'],['星の回廊','home','38%'],
     ['港町','town-harbor','24%'],['城塞','town-fortress','27%'],
@@ -136,8 +168,7 @@ const Ranking=(()=>{
   }
   function card(p,look=p.look||initial){
     const {name}=portraitOf(p,look);
-    const k=look.honor?look.honor-1:p.titles.findIndex(grade);
-    const badge=grade(p.titles[k])?title(k,p.titles[k]):'';
+    const badge=featuredTitle(p,look);
     const [,file,pos]=scenes[look.scene],suffix=file.startsWith('town-')?'?v=refuge1':'';
     return '<section class="rank-person" data-edge="'+look.frame+'" style="--scene:url(art/'+file+'.webp'+suffix+');--scene-y:'+pos+'">'+
       '<div class="rank-emblem"><canvas width="240" height="240" aria-hidden="true"></canvas></div>'+
@@ -146,16 +177,19 @@ const Ranking=(()=>{
       '<div class="rank-motto" dir="auto"></div></section>';
   }
   function drawCard(p,look=p.look||initial){
-    const canvas=body().querySelector('.rank-emblem canvas'),{c,ev,stage}=portraitOf(p,look);
     body().querySelector('.rank-motto').textContent=look.line;
+    drawPortrait(body().querySelector('.rank-emblem canvas'),portraitOf(p,look));
+  }
+  function drawPortrait(canvas,{c,ev,stage}){
     // 初めて開く職業では、アトラスが読み込まれ次第、初期の姿から差し替える。
     const paint=()=>paintHero(canvas,c.id,0,ev,stage);
     paint();
-    if(ev&&!Art.sheet(c.id)){
+    const sheet=ev?c.id:'heroes';
+    if(!Art.sheet(sheet)){
       let left=60;
       const retry=()=>{
-        if(!canvas.isConnected)return;
-        if(Art.sheet(c.id))paint();
+        if(!canvas.isConnected||!$('leaderboard').open)return;
+        if(Art.sheet(sheet))paint();
         else if(--left)setTimeout(retry,100);
       };
       setTimeout(retry,100);
@@ -255,6 +289,7 @@ const Ranking=(()=>{
   function profile(id){
     const b=state.board,own=id===state.id,p=own?b.me:b.items.find(i=>i.id===id);
     if(!p||(!own&&!p.stats)){focus='';return;}
+    rowObserver?.disconnect();
     focus=id;
     const rel=state.links[id]?.status;
     const endless=category===4&&p.rank;
@@ -347,7 +382,7 @@ const Ranking=(()=>{
     $('rankClose').onclick=()=>draft?cancelEdit():dialog.close();
     dialog.oncancel=e=>{if(draft){e.preventDefault();cancelEdit();}};
     $('rankRefresh').onclick=()=>refresh(undefined,'',true);
-    dialog.onclose=()=>{clearTimeout(timer);stopEdit();};
+    dialog.onclose=()=>{clearTimeout(timer);rowObserver?.disconnect();stopEdit();};
     body().onclick=click;
   }
   return {init,apply,summary};
