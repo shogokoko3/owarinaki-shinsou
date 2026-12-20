@@ -196,7 +196,7 @@ const Friends = (() => {
     busy=true;
     try{
       if(command||force)rankPages.clear();
-      const note=await sync(command,undefined,undefined,undefined,{...board,batch:!board.page});
+      const note=await sync(command,undefined,undefined,undefined,{...board,batch:!board.page,lookVersion:2});
       if(!state.board)fail('ランキングの更新をお待ちください。');
       remember(state);
       return {state,note};
@@ -480,7 +480,7 @@ const Friends = (() => {
       }
       try{
         const msg=inboxMessage(s),key=stamp(s);
-        if(preload||s.enrolled&&(!s.honors||s.honors.until<=Date.now()))msg.board={batch:true};
+        if(preload||s.enrolled&&(!s.honors||s.honors.until<=Date.now()))msg.board={batch:true,lookVersion:2};
         const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
           body:JSON.stringify(msg),signal:AbortSignal.timeout(10000)});
         const {state:p}=await res.json();

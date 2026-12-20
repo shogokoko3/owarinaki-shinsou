@@ -115,9 +115,24 @@ async function run(handle){
     await choose(x,'hero',2);await choose(x,'form',2);
     await choose(x,'stage',2);assert.match(await x.page.locator('.rank-person').innerText(),/死霊術師/);
     await choose(x,'stage',5);await x.snap('edit-hero');
-    await choose(x,'tab',1);await choose(x,'scene',5);await choose(x,'frame',2);
+    await choose(x,'tab',1);
+    assert.equal(await x.page.locator('.look-frames button').count(),16);
+    await x.page.waitForFunction(()=>[...document.querySelectorAll('.look-frames canvas')].every(el=>
+      el.getContext('2d').getImageData(0,0,el.width,el.height).data.some(v=>v)));
+    assert(await x.page.locator('.look-frames use').evaluateAll(nodes=>nodes.length===16&&nodes.every((use,i)=>
+      use.getAttribute('href')==='#crest'+i&&use.getBBox().width>=72&&use.getBBox().height>=72)));
+    await choose(x,'frame',4);await x.snap('crests-top');
+    await choose(x,'frame',15);await x.snap('crests-bottom');
+    await choose(x,'decor',1);await choose(x,'scene',5);
+    assert.equal(await x.page.locator('.look-scenes button').count(),12);
     await x.page.waitForFunction(()=>[...document.querySelectorAll('.look-scenes img')].every(i=>i.complete&&i.naturalWidth));
+    await x.page.evaluate(async()=>{const img=new Image();img.src='art/profile-realms.webp';await img.decode();});
+    await choose(x,'scene',11);
     await x.snap('edit-scene');
+    await choose(x,'scene',6);
+    await choose(x,'decor',0);await choose(x,'frame',4);await x.snap('crests-sakura');
+    await choose(x,'decor',1);await choose(x,'scene',11);
+    await choose(x,'decor',0);await choose(x,'frame',15);
     await choose(x,'tab',3);await choose(x,'honor',3);await choose(x,'tab',2);
     await x.fill('lookLine','<test>');await x.rank('saveLook');
     assert.equal(await x.page.locator('#lookLine').getAttribute('aria-invalid'),'true');
@@ -125,7 +140,8 @@ async function run(handle){
     assert.equal(x.rankCalls(),editing);
     await x.rank('saveLook');
     assert.equal(await x.page.locator('.rank-motto').textContent(),motto);
-    assert.equal(await x.page.locator('.rank-person').getAttribute('data-edge'),'2');
+    assert.equal(await x.page.locator('.rank-person').getAttribute('data-edge'),'15');
+    assert.equal(await x.page.locator('.rank-person .vista').getAttribute('viewBox'),'771 686 762 334');
     await x.snap('profile-own');
     await x.rank('edit');await x.rank('resetLook');await x.rank('#rankClose');
     assert.equal(await x.page.locator('.rank-motto').textContent(),motto);
@@ -143,7 +159,12 @@ async function run(handle){
     await x.snap('list-hero390');
     await y.rank('.rank-mine');await y.rank('edit');await choose(y,'hero',2);
     assert.equal(await y.page.locator('.look-forms button:disabled').count(),3);
-    await y.snap('edit320');await choose(y,'tab',2);
+    await y.snap('edit320');await choose(y,'tab',1);
+    await choose(y,'frame',7);await y.snap('crests320');
+    await choose(y,'frame',14);await y.snap('torii320');
+    await choose(y,'decor',1);await choose(y,'scene',9);await y.snap('vista320');
+    assert(await y.page.locator('#lookPreview').evaluate(el=>el.getBoundingClientRect().top>=0));
+    await choose(y,'tab',2);
     await y.fill('lookLine','夜'.repeat(32));await y.snap('edit320line');
     await y.rank('#rankClose');await y.rank('back');
     await x.rank('reception');
@@ -151,14 +172,18 @@ async function run(handle){
     const peer='.rank-line:not(.rank-self)';
     // 相手の選んだ称号・フレームを反映。未解放の進化姿は初期の姿にする。
     assert.equal(await y.page.locator(peer+' .rank-avatar').getAttribute('aria-label'),'召喚士');
-    assert.equal(await y.page.locator(peer).getAttribute('data-edge'),'2');
+    assert.equal(await y.page.locator(peer).getAttribute('data-edge'),'15');
+    assert.equal(await y.page.locator(peer+' .rank-icon use').getAttribute('href'),'#crest15');
     assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),selected);
     await y.snap('list-hero320');
     await y.rank(peer);await y.snap('rank-profile');
     assert.equal(await y.page.locator('.rank-identity b').innerText(),selected);
     assert.equal(await frameOf(y,'.rank-identity'),'3');
     assert.equal(await y.page.locator('.rank-motto').textContent(),motto);
-    assert.equal(await y.page.locator('.rank-person').getAttribute('data-edge'),'2');
+    assert.equal(await y.page.locator('.rank-person').getAttribute('data-edge'),'15');
+    assert.equal(await y.page.locator('.rank-emblem use').getAttribute('href'),'#crest15');
+    assert.equal(await y.page.locator('.rank-person .vista').getAttribute('viewBox'),'771 686 762 334');
+    console.log('16 crests, 12 backgrounds, frame previews, save and peer compatibility OK');
     assert.equal(await y.page.locator('[data-rank="edit"]').count(),0);
     assert.match(await y.page.locator('#rankBody').innerText(),/受け付けていません/);
     await x.rank('reception');await y.rank('#rankRefresh');

@@ -142,8 +142,8 @@ const Ranking=(()=>{
     const score=format(category,category===4?p.best:p.stats[category]);
     return '<button type="button" class="rank-line'+(mine?' rank-self':'')+(score.length>9?' rank-long':'')+
       '" data-rank="profile" data-value="'+p.id+'" data-edge="'+look.frame+'">'+badge(p)+
-      '<canvas class="rank-avatar" role="img" aria-label="'+avatar+'" width="112" height="112"></canvas>'+
-      '<span><b>'+(mine?'あなた':p.name)+'</b>'+caption+'</span><strong>'+score+'</strong></button>';
+      emblem(look.frame,'rank-icon',avatar)+
+      '<span class="rank-name"><b>'+(mine?'あなた':p.name)+'</b>'+caption+'</span><strong>'+score+'</strong></button>';
   }
   // 画面から離れた行のために、全職業の進化画像を先読みしない。
   let rowObserver;
@@ -151,7 +151,7 @@ const Ranking=(()=>{
     const players=new Map(b.items.map(p=>[p.id,p]));
     players.set(b.me.id,b.me);
     function draw(canvas){
-      const p=players.get(canvas.parentNode.dataset.value);
+      const p=players.get(canvas.closest('[data-rank="profile"]').dataset.value);
       drawPortrait(canvas,portraitOf(p,p.look||initial));
     }
     rowObserver=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver((entries,observer)=>{
@@ -211,11 +211,32 @@ const Ranking=(()=>{
   const scenes=[
     ['深淵の門','entrance','44%'],['星の回廊','home','38%'],
     ['港町','town-harbor','24%'],['城塞','town-fortress','27%'],
-    ['王宮','town-palace','22%'],['伝説の都','town-legend','23%']
+    ['王宮','town-palace','22%'],['伝説の都','town-legend','23%'],
+    ['桜月夜'],['溶岩の城'],['精霊の森'],['氷の宮殿'],['星見の書庫'],['紫の蝕']
   ];
-  const frames=['黄金','翡翠','紫水晶','紅玉'];
+  const frames=['黄金','翡翠','紫水晶','紅玉','天翼','魔角','氷晶','獄炎',
+    '三日月','桜花','古樹','歯車','聖盾','星詠','鳥居','冥王'];
+  function emblem(frame,kind,avatar){
+    const size=avatar?112:kind==='rank-emblem'?240:144;
+    const role=avatar?'class="rank-avatar" role="img" aria-label="'+avatar+'"':'aria-hidden="true"';
+    return '<span class="avatar-art '+kind+'" data-edge="'+frame+'">'+
+      '<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#crest'+frame+'"/></svg>'+
+      '<canvas '+role+' width="'+size+'" height="'+size+'"></canvas></span>';
+  }
+  // 2列×3段の原画。隣の景色が映らないよう境界の数ピクセルを除く。
+  function scenery(i,thumb=false){
+    const [,file,pos]=scenes[i];
+    if(file){
+      const town=file.startsWith('town-');
+      const src=town&&thumb?file.replace('town-','town-icon-')+'.webp?v=growth1':file+'.webp'+(town?'?v=refuge1':'');
+      return '<img class="vista'+(town&&thumb?' town-thumb':'')+'" alt="" src="art/'+src+'" style="object-position:50% '+pos+'">';
+    }
+    const tile=i-6,x=tile%2*768+3,y=Math.round(Math.floor(tile/2)*1024/3)+3;
+    return '<svg class="vista" aria-hidden="true" viewBox="'+x+' '+y+' 762 334" preserveAspectRatio="xMidYMid slice">'+
+      '<image width="1536" height="1024" href="art/profile-realms.webp"/></svg>';
+  }
   const initial={hero:0,form:0,stage:0,scene:0,frame:0,honor:0,line:''};
-  let draft,tab=0,honorFilter='全種類',ownership='owned',huntKey='';
+  let draft,tab=0,decor=0,honorFilter='全種類',ownership='owned',huntKey='';
   const unlocked=(c,ev)=>Journey.endlessForm(c.id,ev.id)?EVO_MAX:evoGot(c.id,ev.id);
   function portraitOf(p,look){
     const route=category===4&&p.rank&&!look.hero;
@@ -228,9 +249,8 @@ const Ranking=(()=>{
   function card(p,look=p.look||initial){
     const {name}=portraitOf(p,look);
     const badge=featuredTitle(p,look);
-    const [,file,pos]=scenes[look.scene],suffix=file.startsWith('town-')?'?v=refuge1':'';
-    return '<section class="rank-person" data-edge="'+look.frame+'" style="--scene:url(art/'+file+'.webp'+suffix+');--scene-y:'+pos+'">'+
-      '<div class="rank-emblem"><canvas width="240" height="240" aria-hidden="true"></canvas></div>'+
+    return '<section class="rank-person" data-edge="'+look.frame+'">'+scenery(look.scene)+
+      emblem(look.frame,'rank-emblem')+
       '<div class="rank-identity">'+(badge?honorFrame(badge):'')+
       '<h3>'+p.name+'</h3><span>'+name+'</span><small>ID　'+p.id+'</small></div>'+
       '<div class="rank-motto" dir="auto"></div></section>';
@@ -241,7 +261,15 @@ const Ranking=(()=>{
   }
   function drawPortrait(canvas,{c,ev,stage}){
     // 初めて開く職業では、アトラスが読み込まれ次第、初期の姿から差し替える。
-    const paint=()=>paintHero(canvas,c.id,0,ev,stage);
+    const paint=()=>{
+      paintHero(canvas,c.id,0,ev,stage);
+      // 16個の試着用アイコンには同じ原画を共有。各枠で読み込み待ちを増やさない。
+      if(canvas.closest('#lookPreview'))for(const target of body().querySelectorAll('.look-frames canvas')){
+        const ctx=target.getContext('2d');
+        ctx.clearRect(0,0,target.width,target.height);
+        ctx.drawImage(canvas,0,0,target.width,target.height);
+      }
+    };
     paint();
     const sheet=ev?c.id:'heroes';
     if(!Art.sheet(sheet)){
@@ -273,11 +301,12 @@ const Ranking=(()=>{
       '<p>進化した姿は、見る人がまだ解放していない場合、初期の姿で表示されます。</p>';
   }
   function decorationChoices(){
-    return '<h4>背景</h4><div class="look-scenes">'+scenes.map(([label,file,pos],i)=>{
-      const thumb=i<2?file+'.webp':file.replace('town-','town-icon-')+'.webp?v=growth1';
-      return choice('scene',i,draft.scene===i,'<img alt="" src="art/'+thumb+'" style="object-position:50% '+pos+'">'+label);
-    }).join('')+'</div><h4>フレーム</h4><div class="look-frames">'+frames.map((label,i)=>
-      choice('frame',i,i===draft.frame,'<i data-edge="'+i+'"></i>'+label)).join('')+'</div>';
+    const header='<div class="look-decor" role="group" aria-label="装飾の種類">'+
+      choice('decor',0,!decor,'アイコン枠　'+frames.length)+choice('decor',1,!!decor,'背景　'+scenes.length)+'</div>';
+    if(decor)return header+'<div class="look-scenes">'+scenes.map(([label],i)=>
+      choice('scene',i,draft.scene===i,scenery(i,true)+label)).join('')+'</div>';
+    return header+'<div class="look-frames">'+frames.map((label,i)=>
+      choice('frame',i,i===draft.frame,emblem(i,'look-icon')+label)).join('')+'</div>';
   }
   function textChoices(){
     return '<label for="lookLine">ひとこと <span id="lookCount"></span></label>'+
@@ -361,9 +390,9 @@ const Ranking=(()=>{
   function editPanel(resetScroll=false){
     const panel=$('lookOptions'),top=resetScroll?0:panel.scrollTop;
     $('lookPreview').innerHTML=card(state.board.me,draft);
-    drawCard(state.board.me,draft);
     $('lookTabs').innerHTML=['キャラ','背景・枠','自己紹介','称号'].map((s,i)=>choice('tab',i,tab===i,s)).join('');
     panel.innerHTML=[characterChoices,decorationChoices,textChoices,honorChoices][tab]();
+    drawCard(state.board.me,draft);
     if(tab===3)$('honorFilter').onchange=e=>{honorFilter=e.target.value;ownership='all';editPanel(true);};
     if($('huntFilter'))$('huntFilter').onchange=e=>{huntKey=e.target.value;ownership='all';editPanel(true);};
     if(tab===0)panel.querySelectorAll('canvas').forEach((el,i)=>paintHero(el,CLASSES[i].id));
@@ -376,6 +405,7 @@ const Ranking=(()=>{
   }
   function editProfile(start=0,key=''){
     clearTimeout(timer);
+    decor=0;
     draft={...initial,...state.board.me.look};tab=start;honorFilter=key?'魔物討伐':'全種類';ownership=key?'all':'owned';
     const current=HuntTitles.all.find(t=>t.id===draft.honor);
     huntKey=key||(current&&SAVE.bestiary[current.key]!=null?current.key:'');
@@ -393,6 +423,7 @@ const Ranking=(()=>{
     $('rankHeading').textContent='ランキング';$('rankRefresh').hidden=false;$('rankClose').textContent='閉じる';
   }
   function choose(field,n){
+    if(field==='decor'){decor=n;return editPanel(true);}
     if(field==='tab')tab=n;
     else{
       if(draft[field]===n)return;

@@ -468,6 +468,181 @@
       <use href="#hfJewel" transform="translate(108 42) scale(.54 .45)" color="#ff4620"/>
       <use href="#hfWing"/><use href="#hfWing" transform="translate(216 0) scale(-1 1)"/>
     </g>
+    <!-- アイコン枠。中央にはキャラを描画し、52px前後でも輪郭が残るようにする。 -->
+    <radialGradient id="crestNight" cx=".5" cy=".42" r=".6">
+      <stop stop-color="#162343"/><stop offset=".63" stop-color="#080f24"/><stop offset="1" stop-color="#233450"/>
+    </radialGradient>
+    <linearGradient id="crestLeaf" x2=".2" y2="1">
+      <stop stop-color="#e5ffae"/><stop offset=".35" stop-color="#89ea68"/><stop offset=".7" stop-color="#258251"/><stop offset="1" stop-color="#bbec67"/>
+    </linearGradient>
+    <linearGradient id="crestFire" x2=".12" y2="1">
+      <stop stop-color="#ff93a2"/><stop offset=".4" stop-color="#ce1930"/><stop offset=".76" stop-color="#f83a12"/><stop offset="1" stop-color="#ff980d"/>
+    </linearGradient>
+    <linearGradient id="crestFrost" x2=".36" y2="1">
+      <stop stop-color="#ebffff"/><stop offset=".29" stop-color="#40ddff"/><stop offset=".6" stop-color="#075fc6"/><stop offset="1" stop-color="#8bffff"/>
+    </linearGradient>
+    <g id="crestStar" fill="currentColor">
+      <path d="M0-8 2-2 7 0 2 2 0 8-2 2-7 0-2-2Z"/><circle r="1.6" fill="#fff"/>
+    </g>
+    <g id="crestDisc">
+      <circle cx="50" cy="50" r="39" fill="url(#crestNight)" stroke="currentColor" stroke-width="3"/>
+      <circle cx="50" cy="50" r="35" fill="none" stroke="currentColor" opacity=".55" stroke-width="1.4"/>
+    </g>
+    <g id="crest0">
+      <circle cx="50" cy="50" r="44" fill="#573213" stroke="url(#hfGold)" stroke-width="5"/>
+      <use href="#crestDisc"/>
+      <circle cx="50" cy="50" r="42" fill="none" stroke="#fff7b7" stroke-width="2" stroke-dasharray="1.6 5"/>
+      <use href="#hfJewel" transform="translate(50 8) scale(.94 .72)" color="#ffbe24"/>
+      <use href="#hfJewel" transform="translate(50 92) scale(.94 .72)" color="#ffa820"/>
+      <path fill="#fff1ac" d="M9 42 16 50 9 58 2 50ZM91 42 98 50 91 58 84 50Z"/>
+    </g>
+    <path id="crestOct" d="M30 5H70L95 30V70L70 95H30L5 70V30Z"/>
+    <g id="crest1">
+      <use href="#crestOct" fill="url(#crestNight)" stroke="#6effd4" stroke-width="4"/>
+      <use href="#crestOct" transform="translate(5 5) scale(.9)" fill="none" stroke="#159883" stroke-width="5"/>
+      <path fill="#12464c" stroke="url(#hfGold)" stroke-width="2.6" d="M3 30 30 3 22 22ZM70 3 97 30 78 22ZM3 70 30 97 22 78ZM70 97 97 70 78 78Z"/>
+      <path fill="#94ffde" d="M10 23 23 10 18 18ZM77 10 90 23 82 18ZM10 77 23 90 18 82ZM77 90 90 77 82 82Z"/>
+    </g>
+    <g id="crest2">
+      <path d="M50 2 82 18 98 50 82 82 50 98 18 82 2 50 18 18Z" fill="url(#crestNight)" stroke="url(#hfAmethyst)" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M50 7 92 50 50 93 8 50Z" fill="none" stroke="#eac8ff" stroke-width="2"/>
+      <g fill="url(#hfAmethyst)" stroke="#ffe0ff" stroke-width="1.3">
+        <path id="crestFacet" d="M50 1 61 12 50 17 39 12Z"/>
+        <use href="#crestFacet" transform="rotate(90 50 50)"/><use href="#crestFacet" transform="rotate(180 50 50)"/><use href="#crestFacet" transform="rotate(270 50 50)"/>
+      </g>
+    </g>
+    <g id="crest3">
+      <rect x="7" y="7" width="86" height="86" rx="16" fill="url(#crestNight)" stroke="url(#crestFire)" stroke-width="7"/>
+      <rect x="11" y="11" width="78" height="78" rx="12" fill="none" stroke="url(#hfGold)" stroke-width="2"/>
+      <g id="crestRuby">
+        <path d="M5 29V5H29L19 19Z" fill="#67172a" stroke="#ffe297" stroke-width="2"/>
+        <use href="#hfJewel" transform="translate(12 12) rotate(-45) scale(.85)" color="#ff2445"/>
+      </g>
+      <use href="#crestRuby" transform="rotate(90 50 50)"/><use href="#crestRuby" transform="rotate(180 50 50)"/><use href="#crestRuby" transform="rotate(270 50 50)"/>
+    </g>
+    <g id="crestAngelWing">
+      <path d="M25 40Q5 31 1 7Q16 23 31 21L19 43 18 66 24 78Q11 76 5 57L12 59Q3 53 1 35L10 42Q2 35 1 20Z" fill="url(#hfSteel)" stroke="#fff1b6" stroke-width="1.5"/>
+      <path d="M3 13Q8 30 25 34L29 24Q12 24 3 13M3 29Q7 42 20 46L21 39ZM5 46 18 59 18 51Z" fill="#f2fcff"/>
+      <path d="M6 20Q11 28 24 30M6 34 20 42M6 46 18 54" stroke="#ffc55c" stroke-width="2" fill="none"/>
+    </g>
+    <g id="crest4">
+      <circle cx="50" cy="51" r="37" fill="url(#crestNight)" stroke="url(#hfGold)" stroke-width="6"/>
+      <ellipse cx="50" cy="11" rx="23" ry="6" fill="none" stroke="#edaa33" stroke-width="5"/>
+      <ellipse cx="50" cy="10" rx="23" ry="5" fill="none" stroke="#fffbc8" stroke-width="2"/>
+      <use href="#crestAngelWing"/><use href="#crestAngelWing" transform="translate(100) scale(-1 1)"/>
+      <path d="M21 75Q50 87 79 75L50 97Z" fill="url(#hfGold)" stroke="#ffebac"/>
+      <use href="#hfJewel" transform="translate(50 86)" color="#23c7ff"/>
+    </g>
+    <g id="crestHorn">
+      <path d="M30 33Q5 30 9 2Q13 13 34 17L40 25 19 54 8 44 2 52V22L14 28" fill="#290c2c" stroke="#ff3b65" stroke-width="2"/>
+      <path d="M11 6Q11 27 27 29L34 18Q16 15 11 6M3 25 19 35 18 49 11 36 4 43Z" fill="url(#crestFire)"/>
+      <path d="M16 14 20 21 30 24 23 19Z" fill="#ffb6a6"/>
+      <path d="M7 52Q17 79 42 82L33 95Q7 81 3 65L16 72Z" fill="#5a1134" stroke="#ff3364" stroke-width="2"/>
+    </g>
+    <g id="crest5">
+      <circle cx="50" cy="50" r="38" fill="url(#crestNight)" stroke="url(#crestFire)" stroke-width="5"/>
+      <use href="#crestHorn"/><use href="#crestHorn" transform="translate(100) scale(-1 1)"/>
+      <path d="M23 80 50 85 77 80 50 98Z" fill="#5e0b34" stroke="#ff446b" stroke-width="2"/>
+      <use href="#hfJewel" transform="translate(50 87)" color="#ff1954"/>
+    </g>
+    <g id="crestSpike">
+      <path d="M50 1 57 14 53 21H47L43 14Z" fill="url(#crestFrost)" stroke="#c6faff" stroke-width="1.6"/>
+      <path d="M50 3V19L44 14Z" fill="#ddffff"/>
+      <path d="M58 17 68 7 66 21Z" fill="#5ecfff" stroke="#c5faff"/>
+    </g>
+    <g id="crest6">
+      <circle cx="50" cy="50" r="37" fill="url(#crestNight)" stroke="url(#crestFrost)" stroke-width="6"/>
+      <g id="crestCrystals">
+        <use href="#crestSpike"/><use href="#crestSpike" transform="rotate(45 50 50)"/>
+      </g>
+      <use href="#crestCrystals" transform="rotate(90 50 50)"/><use href="#crestCrystals" transform="rotate(180 50 50)"/><use href="#crestCrystals" transform="rotate(270 50 50)"/>
+    </g>
+    <g id="crest7">
+      <path d="M50 96Q3 92 4 49L12 58Q6 37 24 15Q20 32 32 33Q30 17 53 1Q46 20 61 23L75 8Q71 25 89 39L91 29Q105 72 72 89Z" fill="url(#crestFire)" stroke="#ff9932" stroke-width="2"/>
+      <path d="M49 94Q6 81 10 57L20 66Q13 39 24 28L28 46Q47 36 46 15Q55 29 51 36Q69 32 72 22L73 43 88 43Q100 74 63 91Z" fill="#ffb01c"/>
+      <circle cx="50" cy="54" r="34" fill="url(#crestNight)" stroke="#ff6b0b" stroke-width="4"/>
+      <path d="M12 56Q14 77 42 80Q8 74 12 56M41 95Q29 76 50 70L48 84 59 77 54 95ZM80 75Q93 54 84 44Q100 59 80 75" fill="#fff493"/>
+    </g>
+    <g id="crest8">
+      <circle cx="52" cy="49" r="38" fill="#121538" stroke="#827afd" stroke-width="2"/>
+      <path d="M61 5A46 46 0 1 0 94 64Q68 96 33 66Q10 30 61 5Z" fill="url(#hfGold)" stroke="#fff9b2" stroke-width="2"/>
+      <path d="M35 12A43 43 0 0 0 24 78Q4 43 35 12" fill="#fffedd"/>
+      <use href="#crestStar" transform="translate(80 17) scale(1.7)" color="#fff391"/>
+      <use href="#crestStar" transform="translate(63 10) scale(.64)" color="#fff"/>
+      <use href="#crestStar" transform="translate(92 37) scale(.76)" color="#87faff"/>
+      <use href="#crestStar" transform="translate(31 84) scale(.75)" color="#fff"/>
+    </g>
+    <g id="crestPetal">
+      <path d="M41 21Q33 10 46 3L50 8 54 3Q67 10 59 21Z" fill="#f8729c" stroke="#ffe2f2" stroke-width="2"/>
+      <path d="M42 15Q39 8 46 5L50 11 54 5Q61 8 59 15L51 19 50 14 49 19Z" fill="#ffc3da"/>
+    </g>
+    <g id="crest9">
+      <g id="crestBloom">
+        <use href="#crestPetal"/><use href="#crestPetal" transform="rotate(36 50 50)"/><use href="#crestPetal" transform="rotate(72 50 50)"/>
+        <use href="#crestPetal" transform="rotate(108 50 50)"/><use href="#crestPetal" transform="rotate(144 50 50)"/>
+      </g>
+      <use href="#crestBloom" transform="rotate(180 50 50)"/>
+      <circle cx="50" cy="50" r="34" fill="url(#crestNight)" stroke="url(#hfGold)" stroke-width="3"/>
+      <g fill="#fff1ad"><circle cx="16" cy="58" r="3"/><circle cx="84" cy="58" r="3"/><circle cx="50" cy="84" r="4"/></g>
+    </g>
+    <g id="crestBough">
+      <path d="M50 94Q-12 74 22 29L42 9" stroke="#884625" stroke-width="7" fill="none"/>
+      <path d="M50 94Q-12 74 22 29L42 9" stroke="#eac172" stroke-width="2" fill="none"/>
+      <path d="M35 84Q13 86 8 73L27 77Q6 70 2 48Q10 50 16 58Q-1 36 10 19L17 36Q18 11 45 5Q44 19 21 28L12 11Q9 20 11 26L20 39Q10 69 35 84Z" fill="url(#crestLeaf)" stroke="#c3f58b" stroke-width="1.5"/>
+      <path d="M8 54 16 68M11 29 16 45M25 22 39 10" stroke="#11633f" stroke-width="2"/>
+    </g>
+    <g id="crest10">
+      <circle cx="50" cy="50" r="36" fill="url(#crestNight)" stroke="#b1b845" stroke-width="3"/>
+      <use href="#crestBough"/><use href="#crestBough" transform="translate(100) scale(-1 1)"/>
+      <use href="#hfJewel" transform="translate(50 88) scale(1.2 1)" color="#62fb5b"/>
+    </g>
+    <g id="crestCog">
+      <path d="M42 14 45 2H55L58 14Z" fill="url(#hfGold)" stroke="#f8b364" stroke-width="1.5"/>
+      <path d="M47 12 48 4H54L54 12Z" fill="#a16335"/>
+    </g>
+    <g id="crest11">
+      <g id="crestTeeth">
+        <use href="#crestCog"/><use href="#crestCog" transform="rotate(30 50 50)"/><use href="#crestCog" transform="rotate(60 50 50)"/>
+      </g>
+      <use href="#crestTeeth" transform="rotate(90 50 50)"/><use href="#crestTeeth" transform="rotate(180 50 50)"/><use href="#crestTeeth" transform="rotate(270 50 50)"/>
+      <circle cx="50" cy="50" r="39" fill="url(#crestNight)" stroke="url(#hfGold)" stroke-width="8"/>
+      <circle cx="50" cy="50" r="38" fill="none" stroke="#5d3824" stroke-width="4" stroke-dasharray="2 7.95"/>
+      <circle cx="50" cy="50" r="33" fill="none" stroke="#6edeff" stroke-width="2"/>
+    </g>
+    <path id="crestShield" d="M50 3Q65 16 93 15V45Q94 76 50 97Q6 76 7 45V15Q35 16 50 3Z"/>
+    <g id="crest12">
+      <use href="#crestShield" fill="#123588" stroke="url(#hfGold)" stroke-width="5" stroke-linejoin="round"/>
+      <use href="#crestShield" transform="translate(8 8) scale(.84)" fill="url(#crestNight)" stroke="url(#hfSteel)" stroke-width="3"/>
+      <path d="M11 18H34L18 29 13 51ZM89 18H66L82 29 87 51ZM20 69 50 91 80 69 50 81Z" fill="#7bcfff"/>
+      <path d="M39 11 47 9 50 4 53 9 61 11 53 14 50 28 47 14Z" fill="url(#hfGold)"/>
+      <use href="#hfJewel" transform="translate(50 87) scale(.92)" color="#2d9bff"/>
+    </g>
+    <g id="crest13">
+      <path d="M50 1 62 21 85 15 79 38 99 50 79 62 85 85 62 79 50 99 38 79 15 85 21 62 1 50 21 38 15 15 38 21Z" fill="url(#hfAmethyst)" stroke="#fee9ff" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M50 2V98L41 50ZM2 50H98L50 58Z" fill="#ffe2ff"/>
+      <circle cx="50" cy="50" r="35" fill="url(#crestNight)" stroke="url(#hfGold)" stroke-width="3"/>
+      <ellipse cx="50" cy="50" rx="48" ry="26" transform="rotate(-45 50 50)" fill="none" stroke="#ffd67f" stroke-width="1.8"/>
+      <use href="#crestStar" transform="translate(80 20) scale(1.36)" color="#ffe879"/>
+      <use href="#crestStar" transform="translate(17 83)" color="#edc4ff"/>
+    </g>
+    <g id="crest14">
+      <circle cx="50" cy="53" r="39" fill="#280f23" stroke="#ffcf83" stroke-width="2"/>
+      <path d="M8 93 16 12H27L20 93ZM92 93 84 12H73L80 93Z" fill="url(#crestFire)" stroke="#f68d43" stroke-width="2"/>
+      <path d="M2 6Q50 15 98 6L92 17Q50 22 8 17ZM6 24H94V30H6Z" fill="#fa4221" stroke="#ffad46" stroke-width="1.7"/>
+      <path d="M1 4Q50 12 99 4L96 10Q50 17 4 10ZM7 83H22V94H6ZM78 83H93L94 94H78Z" fill="#301a35" stroke="#ffcb68" stroke-width="1.6"/>
+      <rect x="43" y="13" width="14" height="17" rx="2" fill="#58142a" stroke="#ffda66" stroke-width="2"/>
+      <use href="#crestStar" transform="translate(50 21) scale(.72)" color="#ffdf9c"/>
+    </g>
+    <g id="crestSoul">
+      <path d="M47 88Q24 96 15 75L7 81Q12 68 7 62L1 65Q9 53 4 46Q0 35 11 21L10 38Q25 20 21 12L19 18Q14 9 29 3Q24 16 37 12L19 42Q13 76 47 88Z" fill="#17bc91" stroke="#8affda" stroke-width="2"/>
+      <path d="M8 35Q17 48 10 55L12 44ZM16 74Q11 70 10 59L26 82ZM24 23 33 13 36 21Z" fill="#dcfff6"/>
+    </g>
+    <g id="crest15">
+      <circle cx="50" cy="49" r="37" fill="url(#crestNight)" stroke="#7334ae" stroke-width="5"/>
+      <use href="#crestSoul"/><use href="#crestSoul" transform="translate(100) scale(-1 1)"/>
+      <path d="M36 80Q36 70 50 70T64 80V88L58 90V97H42V90L36 88Z" fill="url(#hfSteel)" stroke="#7cfde0" stroke-width="2"/>
+      <path d="M39 78 48 82 46 87 40 86ZM61 78 52 82 54 87 60 86ZM46 98V91H48V98ZM52 98V91H54V98Z" fill="#123c3d"/>
+    </g>
     <linearGradient id="sealMetal" x2=".25" y2="1">
       <stop stop-color="#ffe8af"/><stop offset=".46" stop-color="#ab8353"/>
       <stop offset=".67" stop-color="#f1d49b"/><stop offset="1" stop-color="#93704c"/>
