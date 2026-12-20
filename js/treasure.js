@@ -163,7 +163,8 @@ const Treasure = (() => {
     const {floor,tier}=box;
     // 開封演出は戦闘・休憩から独立した時計で進める。
     box.openAt=[.82,1,1.22][tier];
-    box.wait=box.openAt;
+    // 一覧から選んだときは、閉じた箱が光ってから蓋を開く。
+    box.wait=box.openAt-(S.chestRound?.boxes.length>1 ? .28 : 0);
     const sub=!box.field && floor===5 && P.evo && pick(P.subs.filter(s=>s.lv<SUB_LV_MAX));
     if (sub) addSub(sub.id);
     // 試練の最終戦はその場で冒険が終わるので、次の区域の力は得意武器に置き換える。
@@ -206,14 +207,23 @@ const Treasure = (() => {
       open(box);
       if(S.chestQueue.length){box.done=true;S.chest=S.chestQueue.shift();}
     }
-    const lead=boxes.reduce((a,b)=>a.tier>=b.tier?a:b);
-    S.chestRound.batch={boxes,lead};
+    // 最後の箱の時計で入手順に再生。秘宝はその箱の直後に封印を解く。
+    let duration=0;
+    const steps=boxes.map((box,index)=>{
+      const burst=duration+[.24,.32,.44][box.tier];
+      const end=burst+[.8,1,1.3][box.tier];
+      const secret=box.relic?end+.30:0;
+      duration=secret?secret+1.24:end;
+      return {box,index,burst,secret,end:duration};
+    });
+    S.chest.wait=S.chest.openAt;
+    S.chestRound.batch={steps,duration};
     return true;
   }
   // 装備と秘宝は別々に確認する。各ページの演出が終わるまでは連打を無視する。
   const revealAt=2.76;
   const ready=box=>box&&box.opened&&!box.done&&
-    box.wait>=(S.chestRound?.batch ? box.openAt+1.25 : box.revealing?revealAt+.4:box.openAt+.42+.075*(box.loot.length-1));
+    box.wait>=(S.chestRound?.batch ? box.openAt+S.chestRound.batch.duration : box.revealing?revealAt+.4:box.openAt+.42+.075*(box.loot.length-1));
   function advance(box){
     if(S.mode!=='play'||S.chest!==box||!ready(box))return false;
     if(box.relic&&!box.revealing&&!S.chestRound?.batch){

@@ -15,7 +15,7 @@ const TreasureView = (() => {
   let current, heading, details, tiles, seal, cue;
   const tap=layer.querySelector('#chestTap'), latch=layer.querySelector('#chestLatch');
   const choice=layer.querySelector('#boxChoice'), grade=layer.querySelector('#boxGrade');
-  const panel=layer.querySelector('#waveChests');
+  const panel=layer.querySelector('#waveChests'), rewards=layer.querySelector('#chestRewards');
   const canVibrate=typeof navigator.vibrate==='function';
   // WebKitのスイッチはユーザーが直接操作したときだけ触覚フィードバックを返す。
   const tapOnly=!canVibrate && navigator.maxTouchPoints>0 && 'switch' in latch;
@@ -69,8 +69,11 @@ const TreasureView = (() => {
     };
     next.onclick=()=>{
       if(next.hidden||layer.hidden||document.hidden||!Treasure.advance(current))return;
-      next.hidden=true;
+      rewards.hidden=next.hidden=true;
       if(current.done)layer.hidden=true;
+    };
+    rewards.onclick=()=>{
+      if(!rewards.hidden&&!layer.hidden&&!document.hidden&&S.mode==='play')showList(S.chestRound,true);
     };
     panel.onclick=waveAction;
     $('packChest').onclick=()=>{
@@ -90,28 +93,50 @@ const TreasureView = (() => {
   const source=b=>(!b.field?'ボス　':b.elite?'精鋭　':'')+b.boss;
   const boxArt=b=>'<svg class="box-art" aria-hidden="true" viewBox="'+b.tier*512+' '+(b.opened?490:0)+' 512 480">'+
     '<image href="art/chests.webp" width="1536" height="1024" preserveAspectRatio="none"/></svg>';
-  function receipt(b){
-    const r=b.relic;
-    const relic=r?'<div class="wave-relic">'+Relics.icon(r.id)+'<span>'+Relics.rarity(r.id)+' ・ '+(r.first?'初入手':'再入手')+
-      '<b>'+Relics.label(r.id)+'</b>'+(r.bonus||'')+'</span></div>':'';
-    const gear=b.loot.map(({item,salvage})=>'<div style="color:'+RARITY[item.rar].c+'">'+
-      item.name+'<small>'+(salvage||RARITY[item.rar].name)+'</small></div>').join('');
-    const bonus='<p>'+b.bonus+(b.power?' ・ '+b.power.desc:'')+'</p>';
-    return relic+(b.field?'':bonus)+'<details class="wave-gear"><summary>装備 '+b.loot.length+'点 ・ HP回復</summary>'+
-      (b.field?bonus:'')+gear+'</details>';
+  const pending=b=>!b.opened&&!b.packed;
+  function grid(boxes,selected=-1){
+    return '<div class="wave-grid">'+boxes.map((b,i)=>{
+      const state=b.packed?'packed':b.opened?'opened':'sealed';
+      const label=(i+1)+'箱目　'+Treasure.labels[b.tier]+'　'+source(b)+'　'+
+        (b.packed?'保管済み':b.opened?'開封済み　'+money(b.gold):'未開封');
+      const attr=' class="wave-icon '+state+'" style="--jewel:'+colors[b.tier]+'" aria-label="'+label+'"';
+      if(selected<0||!pending(b))return '<span role="img"'+attr+'>'+boxArt(b)+'</span>';
+      return '<button type="button" data-wave-action="select" data-index="'+i+'" aria-pressed="'+(i===selected)+'"'+attr+'>'+boxArt(b)+'</button>';
+    }).join('')+'</div>';
   }
-  // 記録は今回の冒険だけ。市場の規格（5ウェーブ単位）と実際の入手階を区別。
+  // 個別開封と一括開封を合わせた、このウェーブの獲得分だけを集計する。
+  function report(opened){
+    const gold=opened.reduce((sum,b)=>sum+b.gold,0);
+    const gear=opened.flatMap(b=>b.loot).sort((a,b)=>b.item.rar-a.item.rar);
+    const relics=opened.filter(b=>b.relic);
+    const bonuses=opened.filter(b=>!b.field).map(b=>'<p>'+b.bonus+(b.power?' ・ '+b.power.desc:'')+'</p>').join('');
+    const drops=relics.map(({relic:r})=>'<div class="wave-relic">'+Relics.icon(r.id)+'<span>'+Relics.rarity(r.id)+' ・ '+(r.first?'初入手':'再入手')+
+      '<b>'+Relics.label(r.id)+'</b>'+(r.bonus||'')+'</span></div>').join('');
+    const items=gear.map(({item,salvage})=>'<div style="color:'+RARITY[item.rar].c+'">'+equipmentIcon(item)+
+      '<span>'+item.name+'</span><small>'+(salvage||RARITY[item.rar].name)+'</small></div>').join('');
+    return '<div class="wave-report"><div class="wave-gold"><span>宝箱ゴールド</span><b>+'+money(gold)+'</b></div>'+
+      '<p>HP大回復 × '+opened.length+'　・　秘宝 '+relics.length+'個　・　装備 '+gear.length+'点</p>'+bonuses+drops+
+      '<h3>獲得装備　'+gear.length+'点</h3><div class="wave-gear">'+items+'</div></div>';
+  }
+  // 長い冒険では、詳細を開いたウェーブのアイコンと報酬だけを描画する。
+  document.addEventListener('toggle',event=>{
+    const record=event.target;
+    if(!record.open||!record.matches('.wave-history>details')||record.childElementCount>1)return;
+    const boxes=S.chestLog[record.dataset.round]?.boxes||S.chestQueue;
+    const opened=boxes.filter(b=>b.opened);
+    record.insertAdjacentHTML('beforeend',grid(boxes)+(opened.length?report(opened):''));
+  },true);
   function history(){
     const rounds=S.chestLog.slice();
     if(!S.chestRound&&S.chestQueue.length)rounds.push({floor:S.floor,boxes:S.chestQueue});
     if(!rounds.length)return '';
     const count=rounds.reduce((n,r)=>n+r.boxes.length,0);
     return '<details class="wave-history"><summary>宝箱の記録　'+count+'箱</summary>'+
-      rounds.reverse().map(({floor,boxes})=>'<details><summary>W'+floor+'　'+boxes.length+'箱　開封 '+boxes.filter(b=>b.opened).length+
-        ' ・ 保管 '+boxes.filter(b=>b.packed).length+'</summary>'+boxes.map(b=>
-        '<div class="wave-record"><b style="color:'+colors[b.tier]+'">'+Treasure.labels[b.tier]+'　'+source(b)+'</b>'+
-        '<span>'+(b.packed?'未開封で保管':b.opened?'開封　+'+money(b.gold):S.breakT?'未開封 ・ 再開して開封または持ち帰り':'未開封 ・ 突破後に開封可能')+'</span>'+
-        (b.opened?receipt(b):'')+'</div>').join('')+'</details>').join('')+'</details>';
+      rounds.map(({floor,boxes},i)=>{
+        const left=boxes.filter(pending).length;
+        return '<details data-round="'+i+'"><summary>W'+floor+'　'+boxes.length+'箱　開封 '+boxes.filter(b=>b.opened).length+
+          ' ・ 保管 '+boxes.filter(b=>b.packed).length+(left?' ・ 未開封 '+left:'')+'</summary></details>';
+      }).reverse().join('')+'</details>';
   }
   function action(type,text,index=''){
     const attr=' data-wave-action="'+type+'" data-index="'+index+'"';
@@ -120,42 +145,49 @@ const TreasureView = (() => {
       return '<label><input type="checkbox" switch autocomplete="off"'+attr+'>'+text+'</label>';
     return '<button type="button"'+attr+'>'+text+'</button>';
   }
-  function row(b,i){
-    const pending=!b.opened&&!b.packed;
+  function selectedActions(b,i){
     const {coinLow,coinHigh}=Treasure.goldRange(b.floor,b.tier);
-    return '<article aria-label="'+(i+1)+'箱目　'+Treasure.labels[b.tier]+'　'+source(b)+'" style="--jewel:'+colors[b.tier]+'"><div class="wave-box-info">'+boxArt(b)+
-      '<div><b>'+Treasure.labels[b.tier]+'の宝箱</b><span>'+source(b)+'</span></div>'+
-      '<strong>'+(b.packed?'保管済み':b.opened?'+'+money(b.gold):coinLow+'〜'+money(coinHigh))+'</strong></div>'+
-      (pending?'<div class="wave-actions">'+action('pack','持ち帰る',i)+action('open','開封',i)+'</div>':b.opened?receipt(b):'')+'</article>';
+    return '<div class="wave-selection" style="--jewel:'+colors[b.tier]+'"><div class="wave-box-info">'+
+      '<div><b>'+Treasure.labels[b.tier]+'の宝箱</b><span>'+source(b)+'</span></div><strong>'+
+      coinLow.toLocaleString('ja-JP')+'〜'+money(coinHigh)+'</strong></div>'+
+      '<div class="wave-actions">'+action('pack','持ち帰る',i)+action('open','この箱を開封',i)+'</div></div>';
   }
-  let listed;
-  function showList(round){
-    if(!panel.hidden&&listed===round)return;
+  let listed,selected;
+  function showList(round,results=false){
+    const {coins,mastery,floor,boxes}=round;
+    if(listed!==round||!boxes[selected]||!pending(boxes[selected]))selected=boxes.findIndex(pending);
     listed=round;
-    tap.hidden=choice.hidden=grade.hidden=next.hidden=stage.hidden=canvas.hidden=true;
+    tap.hidden=choice.hidden=grade.hidden=next.hidden=rewards.hidden=stage.hidden=canvas.hidden=true;
     layer.style.opacity=1;layer.style.setProperty('--veil',1);
     layer.hidden=panel.hidden=false;
-    const {batch,coins,mastery,floor}=round,boxes=batch?batch.boxes:round.boxes;
-    const left=boxes.filter(b=>!b.opened&&!b.packed).length;
-    const gold=boxes.reduce((sum,b)=>sum+(b.gold||0),0);
-    const gear=boxes.reduce((sum,b)=>sum+b.loot.length,0);
-    const relics=boxes.filter(b=>b.relic).length;
-    const title=batch?'開封結果':'獲得した宝箱';
+    const left=boxes.filter(pending).length;
+    const opened=boxes.filter(b=>b.opened);
     const clue=S.lastFind?.wave===floor?'「'+Abyss.key(S.lastFind.id)+'」を確保　':'';
-    const info=batch?'装備 '+gear+'点'+(relics?' ・ 秘宝 '+relics+'個':'')+'　+'+money(gold):
-      clue+'突破 +'+money(coins)+' ・ 熟練度 +'+mastery;
-    const foot=batch?action('finish','タップで続ける'):left>1?
+    const title=results?'獲得報酬　'+opened.length+'箱分':'獲得した宝箱　'+boxes.length+'箱';
+    const info=results?'':clue+'突破 +'+money(coins)+' ・ 熟練度 +'+mastery;
+    const body=results?report(opened):grid(boxes,selected);
+    const foot=results?action(S.chest.opened?'finish':'back',left?'宝箱一覧に戻る':'タップで続ける'):left>1?
       action('store',left===boxes.length?'すべて保管':'残りを保管')+action('all','一括開封（'+left+'箱）'):'';
-    panel.innerHTML='<header><span>ウェーブ '+floor+'</span><h2 id="waveChestTitle">'+title+'　'+boxes.length+'箱</h2><p>'+info+'</p></header>'+
-      '<div class="wave-list">'+boxes.map(row).join('')+'</div><footer><p role="status">'+
-      (S.saveWarning?'保存できませんでした。端末の空き容量をご確認ください。':batch?'装備をタップすると内訳を確認できます。':
-        (boxes[0].floor!==floor?'W'+boxes[0].floor+'相当 ・ ':'')+'保管した箱は市場で開封・出品できます。')+'</p>'+
-      (foot?'<div class="wave-actions">'+foot+'</div>':'')+'</footer>';
+    const hint=results?'':(boxes[0].floor!==floor?'W'+boxes[0].floor+'相当 ・ ':'')+'保管後は市場で開封・出品できます。';
+    panel.innerHTML='<header><span>ウェーブ '+floor+'</span><h2 id="waveChestTitle">'+title+'</h2>'+(info?'<p>'+info+'</p>':'')+'</header>'+
+      '<div class="wave-list">'+body+'</div>'+
+      (results?'':selectedActions(boxes[selected],selected))+'<footer><p role="status">'+
+      (S.saveWarning?'保存できませんでした。端末の空き容量をご確認ください。':hint)+'</p>'+
+      (foot?'<div class="wave-actions">'+foot+'</div>':'')+
+      (!results&&opened.length?'<div class="wave-recap">'+action('report','獲得報酬を見る（'+opened.length+'箱分）')+'</div>':'')+'</footer>';
   }
   function waveAction(event){
     const button=event.target.closest('[data-wave-action]');
     if(!button||panel.hidden||layer.hidden||document.hidden||S.mode!=='play'||listed!==S.chestRound)return;
     const op=button.dataset.waveAction,b=listed.boxes[button.dataset.index];
+    if(op==='select'){
+      panel.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false');
+      button.setAttribute('aria-pressed','true');
+      selected=Number(button.dataset.index);
+      panel.querySelector('.wave-selection').outerHTML=selectedActions(b,selected);
+      return;
+    }
+    if(op==='report'||op==='back'){showList(listed,op==='report');return;}
     const scroll=panel.querySelector('.wave-list').scrollTop,packed=S.packed;
     if(op==='pack'||op==='store'){
       if(!(op==='store'?Treasure.packAll():Treasure.pack(b))){
@@ -174,10 +206,11 @@ const TreasureView = (() => {
     }
     if(!S.chest.opened){
       showList(listed);
-      panel.querySelector('.wave-list').scrollTop=scroll;
+      if(op==='pack')panel.querySelector('.wave-list').scrollTop=scroll;
+      panel.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest'});
     }
   }
-  function setup(b) {
+  function setup(b,progress) {
     stage.hidden=false;
     const g=b.power, mystic=b.relic?.id>=Relics.normalTotal;
     const cards=b.loot.map(({item})=>{
@@ -186,7 +219,7 @@ const TreasureView = (() => {
         '<b>'+RARITY[item.rar].name+'</b><small hidden>分解</small></div>';
     }).join('');
     const perk=g?g.desc:b.tier===2?'得意武器を含むレジェンド装備2点以上':b.tier?'レジェンド装備確定':'';
-    stage.innerHTML='<div class="chest-head"><span>W'+(b.sourceFloor||b.floor)+'　'+b.boss+' 撃破</span><strong>'+titles[b.tier]+'</strong></div>'+
+    stage.innerHTML='<div class="chest-head"><span>'+progress+'W'+(b.sourceFloor||b.floor)+'　'+b.boss+' 撃破</span><strong>'+titles[b.tier]+'</strong></div>'+
       '<div class="chest-result"><div class="chest-loot">'+cards+'</div>'+
       '<div class="chest-bonus"><b>'+b.bonus+'</b>'+(perk?'<span>'+perk+'</span>':'')+'</div>'+
       '<div class="chest-sum"><b>宝箱 +'+b.gold.toLocaleString('ja-JP')+' G</b>　<span>HP大回復</span>'+
@@ -194,7 +227,7 @@ const TreasureView = (() => {
     if (b.relic) {
       const {id,first,saved,bonus}=b.relic;
       const info=!saved?'端末に保存できません':first?(bonus||'秘宝図鑑に登録'):'再入手　所持 '+SAVE.relics[id].owned+' 個';
-      stage.insertAdjacentHTML('beforeend','<div class="chest-secret" hidden><div class="chest-head"><span>封印解放</span><strong>'+
+      stage.insertAdjacentHTML('beforeend','<div class="chest-secret" hidden><div class="chest-head"><span>'+progress+'封印解放</span><strong>'+
         Relics.rarity(id)+'</strong></div>'+Relics.icon(id)+'<div class="chest-bonus"><b>'+Relics.label(id)+'</b><span>'+
         (first && !mystic && bonus?'次の冒険から　':'')+info+'</span></div></div>');
     }
@@ -304,9 +337,8 @@ const TreasureView = (() => {
     }
     ctx.restore();
   }
-  function jewel(b,t,dt,secret) {
+  function jewel(b,t,dt,secret,closing) {
     const idle=still.matches, opened=dt>=0, arrival=idle?1:ease((t-.04)/.57);
-    const closing=b.revealing && t>reveal-.33;
     const jitter=idle?0:closing?3:!opened && dt>-.36?1.35+b.tier:0;
     const width=(143+17*b.tier)*(.26+.74*arrival)*(idle?1:1+.15*Math.sin(dt*17)*Math.exp(-Math.abs(dt)*6));
     const left=clamp((b.x-S.cam.x)/S.viewW,-.39,.39), top=clamp((b.y-S.cam.y)/S.viewH,-.39,.39);
@@ -355,22 +387,30 @@ const TreasureView = (() => {
     c.restore();
   }
   function frame() {
-    const b=S.chest;
-    if (!b || b.done || S.mode!=='play' || S.breakT<=.15) {
+    const active=S.chest;
+    if (!active || active.done || S.mode!=='play' || S.breakT<=.15) {
       if (!layer.hidden) { layer.hidden=true; stopHaptics(); }
-      if (!b) current=null;
-      if (!b||b.done){listed=null;panel.hidden=true;}
+      if (!active||active.done){current=listed=null;panel.hidden=true;}
       return;
     }
     const round=S.chestRound,batch=round?.batch;
-    if(round?.boxes.length>1&&(!b.opened||batch&&Treasure.ready(b))){
+    if(round&&((round.boxes.length>1&&!active.opened)||(batch&&Treasure.ready(active))||(!panel.hidden&&listed===round))){
       layer.hidden=false;
-      if(!b.opened&&listed!==round)sfx('lock',Math.max(...round.boxes.map(box=>box.tier)));
-      showList(round);
+      if(!active.opened&&listed!==round)sfx('lock',Math.max(...round.boxes.map(box=>box.tier)));
+      if(panel.hidden||listed!==round)showList(round,!!batch);
       return;
     }
     panel.hidden=true;
     canvas.hidden=false;
+    const elapsed=active.opened?active.wait-active.openAt:-.4;
+    const step=batch?.steps.find(s=>elapsed<s.end);
+    const b=step?.box||active;
+    const dt=step?elapsed-step.burst:elapsed;
+    const t=step?b.openAt+dt:b.wait;
+    const secretAge=step?elapsed-step.secret:t-reveal;
+    const revealing=step?step.secret>0&&secretAge>=-.30:b.revealing;
+    const secret=revealing&&secretAge>=0, mystic=secret&&b.relic.id>=Relics.normalTotal;
+    const age=secret?secretAge:dt, tier=mystic?2:secret?1:b.tier;
     if (current!==b) {
       current=b; cue=0;
       latch.checked=false;
@@ -390,19 +430,15 @@ const TreasureView = (() => {
       layer.dataset.tier=b.tier;
       layer.style.setProperty('--flare',colors[b.tier]);
     }
-    if (b.opened && stage.hidden && !batch) setup(b);
+    if (b.opened && dt>=0 && stage.hidden) setup(b,step?(step.index+1)+' / '+batch.steps.length+'　':'');
     layer.hidden=false;
-    const t=b.wait;
-    const dt=b.opened?Math.max(0,t-b.openAt):-.4;
-    const secret=b.revealing && t>=reveal, mystic=secret && b.relic.id>=Relics.normalTotal;
-    const age=secret?t-reveal:dt, tier=mystic?2:secret?1:b.tier;
     tap.hidden=choice.hidden=grade.hidden=b.opened || t<.34;
-    next.hidden=!Treasure.ready(b);
+    next.hidden=!!batch||!Treasure.ready(active);
+    rewards.hidden=next.hidden||!round||!!(b.relic&&!b.revealing);
     if (cue===0 && t>=.34) {if(!b.opened)sfx('lock',b.tier);cue=1;}
-    if (cue===1 && b.opened) {
-      const top=batch?batch.lead.tier:b.tier;
-      sfx('treasure',top);
-      if (!secret) pulse(rhythms[top]);
+    if (cue===1 && b.opened && dt>=0) {
+      sfx('treasure',b.tier);
+      if (!secret) pulse(rhythms[b.tier]);
       cue=2;
     }
     if (cue===2 && secret) {
@@ -421,28 +457,15 @@ const TreasureView = (() => {
     const idle=still.matches;
     layer.style.opacity=fade(t*8)*fade((S.breakT-.15)*4);
     layer.style.setProperty('--veil',fade((t-.08)*2.4));
-    if(batch){
-      // 一度の演出で最も豪華な箱を見せ、秘宝は結果にもすべて残す。
-      const lead=batch.lead,base=colors[lead.tier];
-      const found=dt>.66&&batch.boxes.some(box=>box.relic);
-      if(found&&cue===2){
-        const rare=batch.boxes.some(box=>box.relic?.id>=Relics.normalTotal);
-        sfx('unseal',rare?1:0);pulse(rare?[65,65,125]:[85]);cue=3;
-      }
-      aura(lead.tier,idle?1:t,dt,base,found);
-      jewel(lead,t,dt,false);
-      motes(lead.tier,t,found?dt-.66:dt,base,found);
-      return;
-    }
     if (t>.24) aura(tier,idle?1:t,age,colors[tier],secret);
-    jewel(b,t,age,secret);
+    jewel(b,t,age,secret,revealing&&secretAge>-.33);
     motes(tier,t,age,colors[tier],secret);
-    if (!b.opened) return;
+    if (!b.opened||dt<0) return;
     if(!next.hidden){
       const text=b.relic&&!b.revealing?'秘宝を確認':S.chestQueue.length?'一覧に戻る':'タップで続ける';
       if(next.firstElementChild.textContent!==text)next.firstElementChild.textContent=text;
     }
-    const show=ease((dt+.04)*3.7), hide=b.revealing?fade((reveal-.11-t)*5):1;
+    const show=ease((dt+.04)*3.7), hide=revealing?fade((-.11-secretAge)*5):1;
     heading.style.opacity=show*hide;
     heading.style.transform='scale('+(idle?1:1.36-.36*show)+')';
     details.style.opacity=show*hide;

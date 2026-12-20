@@ -27,7 +27,7 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
       const tap=selector=>page.tap(selector);
       const action=(op,i)=>tap('[data-wave-action="'+op+'"]'+(i==null?'':'[data-index="'+i+'"]'));
       const fits=()=>page.locator('#waveChests').evaluate(p=>p.scrollHeight<=p.clientHeight+1&&
-        [...p.querySelectorAll('article,button,.wave-list')].every(el=>el.scrollWidth<=el.clientWidth+1));
+        [...p.querySelectorAll('.wave-grid,button,.wave-list,.wave-report')].every(el=>el.scrollWidth<=el.clientWidth+1));
       await page.goto(url+'?mute=1',{waitUntil:'domcontentloaded'});
       await tap('#btnStart:enabled');await tap('#btnDungeon');await tap('#btnGo');
       await page.evaluate(()=>{
@@ -44,41 +44,88 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
           }finally{Math.random=rng;}
           clearWave();S.pending=0;
         };
-        testChests(6,[0,1,2,0]);
+        testChests(6,[0,1,2,0,0,1,0,0,0,0,1,0]);
         window.coinsBefore=SAVE.gold;window.timeBefore=S.t;
         Relics.roll=()=>undefined;
       });
       await page.waitForSelector('#waveChests:visible');
-      if(width===390)assert.equal(await page.locator('#waveChests input[switch]').count(),5);
-      assert.equal(await page.locator('.wave-list article').count(),4);assert(await fits());
+      if(width===390)assert.equal(await page.locator('#waveChests input[switch]').count(),2);
+      assert.deepEqual(await page.locator('#waveChests .wave-icon').evaluateAll(icons=>{
+        const rows={};
+        for(const icon of icons){
+          if(icon.textContent.trim()||!icon.querySelector('.box-art'))throw Error('Not an icon');
+          const y=Math.round(icon.getBoundingClientRect().top);
+          rows[y]=(rows[y]||0)+1;
+        }
+        return Object.values(rows);
+      }),[5,5,2]);
+      assert(await fits());
       await shot('list');
       await tap('#btnPause');await tap('#btnResume');
+      await action('select',2);
+      await action('select',0);
       await action('pack',0);assert.equal(await page.evaluate(()=>SAVE.chests['10:0']),1);
+      await action('select',1);
       await action('open',1);
       await page.waitForSelector('#chestContinue:visible');
       assert(await page.evaluate(()=>S.t===timeBefore&&S.chest.tier===1&&S.chest.loot.length===3));
-      await tap('#chestContinue');
+      await shot('single');await tap('#chestRewards');
+      assert.equal(await page.locator('#waveChests .wave-gear>div').count(),3);
+      await action('finish');
       await page.waitForSelector('#waveChests:visible');
-      assert.equal(await page.locator('[data-wave-action="open"]').count(),2);
+      assert.equal(await page.locator('[data-wave-action="select"]').count(),10);
+      await shot('mixed');
+      await action('report');await action('back');
       await page.evaluate(()=>{
+        let n=0;
+        window.cues=[];
+        window.scenes=[];
+        const stage=document.querySelector('.chest-stage');
+        const observer=new MutationObserver(()=>{
+          const title=stage.querySelector('.chest-head span')?.textContent;
+          if(title&&title!==scenes.at(-1))scenes.push(title);
+        });
+        observer.observe(stage,{childList:true});
+        window.stopScenes=()=>observer.disconnect();
+        window.sfx=(name,tier)=>{if(name==='treasure'||name==='unseal')cues.push([name,tier]);};
         Relics.roll=(wave,box,tier)=>{
+          if(n++>=2)return;
           const id=tier?Relics.normalTotal:0;
           return {id,first:Relics.acquire(SAVE,id,wave),saved:writeSave()};
         };
       });
-      await action('all');await page.waitForSelector('[data-wave-action="finish"]');
+      await action('all');
+      await page.waitForFunction(()=>cues.length===1);
+      await page.waitForTimeout(350);await shot('batch');
+      await tap('#btnPause');
+      const paused=await page.evaluate(()=>S.chest.wait);
+      await page.waitForTimeout(160);assert.equal(await page.evaluate(()=>S.chest.wait),paused);
+      await tap('#btnResume');
+      await page.waitForSelector('[data-wave-action="finish"]',{timeout:35000});
+      assert(await page.evaluate(()=>{
+        stopScenes();
+        return scenes.length===10&&scenes.every((title,i)=>title.startsWith((i+1)+' / 10　W6'));
+      }));
+      assert.deepEqual(await page.evaluate(()=>cues),[
+        ['treasure',2],['unseal',1],['treasure',0],['unseal',0],
+        ...[0,1,0,0,0,0,1,0].map(t=>['treasure',t])
+      ]);
       assert(await fits());assert.equal(await page.locator('#waveChests .wave-relic').count(),2);
       assert(await page.evaluate(()=>{
-        const [a,b,c,d]=S.chestRound.boxes;
+        const boxes=S.chestRound.boxes;
+        const gold=boxes.reduce((s,b)=>s+(b.gold||0),0);
         update(600);TreasureView.frame();
-        return a.packed&&!a.opened&&S.chestRound.batch.lead===c&&S.t===timeBefore&&
-          SAVE.gold===coinsBefore+b.gold+c.gold+d.gold&&S.chestGold===SAVE.gold-coinsBefore&&
+        return boxes[0].packed&&!boxes[0].opened&&S.chestRound.batch.steps.length===10&&S.t===timeBefore&&
+          SAVE.gold===coinsBefore+gold&&S.chestGold===SAVE.gold-coinsBefore&&
+          document.querySelector('#waveChests .wave-gold b').textContent==='+'+gold.toLocaleString('ja-JP')+' G'&&
+          document.querySelectorAll('#waveChests .wave-gear>div').length===boxes.flatMap(b=>b.loot).length&&
           !Treasure.openAll()&&!Treasure.packAll()&&S.chestQueue.length===0&&!S.chest.done;
       }));
       await shot('result');
+      const last=page.locator('#waveChests .wave-gear>div').last();
+      await last.scrollIntoViewIfNeeded();
+      assert(await last.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#waveChests footer').getBoundingClientRect().top+1));
       await tap('#btnPause');await tap('#btnResume');await page.waitForSelector('[data-wave-action="finish"]:visible');
-      await tap('#waveChests .wave-gear summary');
-      assert(await page.locator('#waveChests .wave-gear[open]').count());
       await action('finish');await page.waitForFunction(()=>S.floor===7);
       await page.evaluate(()=>testChests(7,[1,0,0,1,1,2,0,0]));
       await action('store');
@@ -86,13 +133,16 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
       assert.deepEqual(await page.evaluate(()=>[S.packed,S.chestLog.length,SAVE.chests['10:0'],SAVE.chests['10:1'],SAVE.chests['10:2']]),[9,2,5,3,1]);
       await tap('#btnPause');await tap('#pauseEvo .wave-history>summary');
       assert.equal(await page.locator('#pauseEvo .wave-history>details').count(),2);
-      await tap('#pauseEvo .wave-history>details:last-child>summary');await shot('history');
+      await tap('#pauseEvo .wave-history>details:last-child>summary');
+      await page.waitForSelector('#pauseEvo .wave-history .wave-gear');
+      assert.equal(await page.locator('#pauseEvo .wave-history .wave-icon').count(),12);
+      await shot('history');
       await tap('#btnResume');await page.evaluate(()=>onDeath(true));
       await page.waitForSelector('#overStats .wave-history:visible');
       assert.equal(await page.locator('#overStats .wave-history>details').count(),2);
       await tap('#overStats .wave-history>summary');await shot('end');
       assert.deepEqual(errors,[]);
-      console.log(live?'Public':'Local',width,'wave chests: choice, mixed storage, batch, relics, wait and history OK');
+      console.log(live?'Public':'Local',width,'wave chests: 5 columns, mixed storage, 10 reveals, 2 relics, rewards, wait and history OK');
       await ctx.close();
     }
   }finally{await browser.close();}
