@@ -65,6 +65,14 @@ const Training = (() => {
 
   function load(save) {
     save.gold=natural(save.gold);
+    const mastery={}, paid={};
+    for(const {id} of CLASSES){
+      const points=natural(save.mastery?.[id]), level=natural(save.masteryPaid?.[id]);
+      if(points)mastery[id]=points;
+      if(level)paid[id]=Math.min(level,MASTERY_MAX);
+    }
+    save.mastery=mastery;
+    save.masteryPaid=paid;
     const levels={};
     for (const id of scopes) {
       levels[id]={};
@@ -125,11 +133,11 @@ const Training = (() => {
     Town.refresh();
     Gallery.refreshHomeIcons();
   }
-  function result({rows,total},gaveUp) {
+  function result({rows,total},gaveUp,masteryBonus=0) {
     const crown=Town.blessing.active && S.bounty>0?
       '<br>'+Town.blessing.name+'　突破G +'+Town.blessing.gold+'% 反映済み':'';
-    $('saleTotal').innerHTML=`<h3>獲得合計 <b>+${money(total+S.bounty+S.chestGold)}</b></h3>
-      <p>突破 ${money(S.bounty-S.firstPrize)} ・ 初回 ${money(S.firstPrize)}<br>宝箱 ${money(S.chestGold)} ・ 装備の換金 ${money(total)}${crown}</p>
+    $('saleTotal').innerHTML=`<h3>獲得合計 <b>+${money(total+S.bounty+S.chestGold+masteryBonus)}</b></h3>
+      <p>突破 ${money(S.bounty-S.firstPrize)} ・ 初回 ${money(S.firstPrize)}<br>宝箱 ${money(S.chestGold)} ・ 装備の換金 ${money(total)}${masteryBonus?'<br>熟練度報酬 '+money(masteryBonus):''}${crown}</p>
       <span>所持ゴールド <strong data-balance></strong></span>`;
     const detail=$('saleDetail');
     detail.open=false;

@@ -185,6 +185,7 @@ function showScreen(name) {
   $('title').hidden = name !== 'title';
   $('home').hidden = name !== 'home';
   if (name === 'home') {
+    creditPastMastery();
     Abyss.home();
     $('homeJob').textContent = CLS[selCls].name;
     $('homeMastery').textContent = '熟練 Lv.' + masteryLevel(selCls).lv;
@@ -232,10 +233,57 @@ function renderSelect(reset=true) {
   renderDetail(reset);
   renderTypeChart();
 }
+// 旧版はLv.10到達後もポイントを保存していた。全職業分を一度の書き込みで精算。
+function creditPastMastery(){
+  const next={...SAVE,mastery:{...SAVE.mastery},masteryPaid:{...SAVE.masteryPaid}};
+  let gold=0;
+  for(const c of CLASSES)if(next.mastery[c.id])gold+=grantMastery(next,c.id,0).gold;
+  if(!gold)return;
+  const saved=writeSave(next,true);
+  if(saved)SAVE=next;
+  const notice=toast(saved?'これまでの熟練度報酬　＋'+gold.toLocaleString('ja-JP')+' G':'熟練度報酬を保存できません。再読み込みで再試行します。','#ffda8e');
+  notice.classList.add('mastery-credit');
+  notice.setAttribute('role','status');
+  $('home').appendChild(notice);
+}
 function masteryBar(m) {
-  const value=m.need?Math.round(m.pts/m.need*100):100;
-  return `<div class="xp-caption"><b>熟練 Lv.${m.lv}</b><span>${m.need?`${m.pts} / ${m.need}`:'最大レベル'}</span></div>
+  const value=m.need?Math.floor(m.pts/m.need*100):100;
+  return `<div class="xp-caption"><b>熟練 Lv.${m.lv} / ${MASTERY_MAX}</b><span>${m.need?`${m.pts.toLocaleString('ja-JP')} / ${m.need.toLocaleString('ja-JP')}`:'最大レベル'}</span></div>
     <div class="mbar" role="progressbar" aria-label="熟練度" aria-valuenow="${value}"><i style="width:${value}%"></i></div>`;
+}
+function masteryRewards(c,m){
+  const perks=masteryPerks(c.id);
+  const next=perks.find(p=>p.lv>m.lv), target=Math.max(15,5*(Math.floor(m.lv/5)+1));
+  const stat=masteryGrowth(m.lv);
+  const fmt=n=>n.toLocaleString('ja-JP');
+  const milestone=next?'<div class="mastery-next"><small>次の特典　Lv.'+next.lv+'</small><strong>'+next.text+'</strong>'+
+    '<span>Lv.'+target+' の報酬　＋'+fmt(masteryGold(target))+' G</span></div>':'';
+  const sections=[[2,10],[11,50],[51,100]].map(([from,to])=>{
+    const rows=[];
+    for(let lv=from;lv<=to;lv++){
+      const p=perks.find(item=>item.lv===lv), gold=masteryGold(lv);
+      if(!p&&!gold)continue;
+      const status=m.lv>=lv?'取得済み':next?.lv===lv?'次の特典':'未取得';
+      rows.push('<li class="'+(m.lv>=lv?'got':next?.lv===lv?'upcoming':'')+'"><div><b>Lv.'+lv+'</b><small>'+status+'</small></div><div>'+
+        (p?p.text:'')+(p?.title?honorFrame(p.title):'')+(gold?'<em>＋'+fmt(gold)+' G</em>':'')+'</div></li>');
+    }
+    return '<details class="fold mastery-track"'+(Math.min(m.lv+1,100)>=from&&Math.min(m.lv+1,100)<=to?' open':'')+'><summary>Lv.'+from+' 〜 '+to+
+      (to===10?'　基本特典':'　'+(to===50?'スキル強化 Ⅰ':'スキル強化 Ⅱ'))+'</summary><ul>'+rows.join('')+'</ul></details>';
+  }).join('');
+  const tier=masteryTier(m.lv);
+  return '<div class="mastery-stats"><span>攻撃力 <b>＋'+fmt(stat*100+(m.lv>=10?10:0))+'%</b></span><span>最大HP <b>＋'+fmt(stat*100)+'%</b></span></div>'+
+    (tier?'<div class="mastery-earned">'+honorFrame({name:MASTERY_JOBS[c.id].titles[tier-1],rarity:2+tier})+'<span>'+MASTERY_JOBS[c.id].effect(tier)+'</span></div>':'')+
+    milestone+'<p class="evo-help">ウェーブの進行とボス撃破で獲得し、次の冒険から反映されます。'+MASTERY_EACH+'</p>'+
+    '<div class="mastery-path">'+sections+'</div><div class="mastery-earned">'+honorFrame({name:MASTERY_ALL_TITLE,rarity:4})+
+    '<span>熟練Lv.100の職業　'+masteredJobs()+' / '+CLASSES.length+'</span></div>';
+}
+function classSkillText(c,lv){
+  const tier=masteryTier(lv);
+  if(!tier)return c.skill.desc;
+  if(c.id==='summoner')return c.skill.desc.replace('10秒',10+tier+'秒');
+  if(c.id==='ranger')return c.skill.desc.replace('20本',20+2*tier+'本');
+  if(c.id==='mage')return c.skill.desc.replace('7体',7+tier+'体');
+  return c.skill.desc+'。'+MASTERY_JOBS[c.id].effect(tier);
 }
 function allyIcon(role, evolved = role.evolved) {
   return `<i class="ally-pic${evolved ? ' evolved' : ''}" aria-hidden="true" style="background-position:${role.tile%6*20}% ${Math.floor(role.tile/6)*20}%"></i>`;
@@ -281,7 +329,7 @@ function renderDetail(reset) {
     <div class="profile-page" data-pages="overview">
       <div class="aff-bonus"><span>得意属性</span><b>ダメージ ×${aff}</b><b>撃破経験値 ×${axp}</b></div>
       <div class="move"><div><span>自動攻撃</span><strong>${c.attack.name}</strong></div><p>${c.attack.desc}</p></div>
-      <div class="move"><div><span>スキル</span><strong>${c.skill.name}</strong> ${badge(c.skill.dtype)}<small>再使用 ${c.skill.cd}秒</small></div><p>${c.skill.desc}</p></div>
+      <div class="move"><div><span>スキル</span><strong>${c.skill.name}</strong> ${badge(c.skill.dtype)}<small>再使用 ${c.skill.cd}秒</small></div><p>${classSkillText(c,m.lv)}</p></div>
       <div id="allyDetails">${allyInfo(c)}</div>
     </div>
     <div class="profile-page" data-pages="loadout" hidden>
@@ -299,11 +347,9 @@ function renderDetail(reset) {
     </div>
     <div class="profile-page" data-pages="mastery" hidden>
       <h4>${c.name}の熟練度</h4>${masteryBar(m)}
-      <p class="evo-help">ウェーブの進み具合とボス撃破で熟練度が上がります。${MASTERY_EACH}。</p>
+      ${masteryRewards(c,m)}
       <h4>通常編の最高到達</h4><p class="best">${b?b.legacy?'W100 踏破':`W${b.floor}・${fmtTime(b.time)}・Lv.${b.lv}・${b.kills}体撃破`:'まだ記録がありません'}</p>
       ${SAVE.journeys[c.id].record?'<h4>無限編の最高突破</h4><p class="best">W'+SAVE.journeys[c.id].record+'</p>':''}
-      <h4>熟練度の特典</h4>
-      <ul class="perks">${MASTERY_PERKS.map(p=>`<li class="${m.lv>=p.lv?'got':''}"><span>Lv.${p.lv}</span>${p.text}</li>`).join('')}</ul>
     </div>`;
   const details = $('allyDetails');
   let level = Allies.unlock, selected = 0;
@@ -721,9 +767,8 @@ function onDeath(gaveUp) {
   const frac = S.cleared===S.floor?0:S.isBoss && S.bossSpawned ? 0.6 : .5*Descent.progress()/S.quota;
   const partial = Math.round(floorMastery(S.floor) * frac);
   S.gain += partial;
-  const id = P.cls.id, before = masteryLevel(id);
-  SAVE.mastery[id] = (SAVE.mastery[id] || 0) + S.gain;
-  const after = masteryLevel(id);
+  const id = P.cls.id;
+  const {before,after,gold:masteryBonus}=grantMastery(SAVE,id,S.gain);
   const b = SAVE.best[id];
   const rec = S.endless?S.endlessBest:!S.realm && (!b || S.floor > b.floor || (S.floor === b.floor && (b.legacy||S.t > b.time)));
   if(S.endless)SAVE.journeys[id].reached=Math.max(SAVE.journeys[id].reached,S.floor);
@@ -734,12 +779,12 @@ function onDeath(gaveUp) {
   const saved=writeSave();
   burst(P.x, P.y, P.cls.look.body, 30);
   if(!S.victory)sfx('dead');
-  setTimeout(() => showOver({ before, after, partial, gaveUp, rec, sale, saved }), gaveUp ? 150 : 1100);
+  setTimeout(() => showOver({ before, after, masteryBonus, partial, gaveUp, rec, sale, saved }), gaveUp ? 150 : 1100);
 }
 function showOver(o) {
   const rate=S.kills?Math.round(S.affKills/S.kills*100):0;
   const c=P.cls, m=o.after, up=m.lv>o.before.lv;
-  const perks=MASTERY_PERKS.filter(p=>p.lv>o.before.lv && p.lv<=m.lv);
+  const perks=masteryPerks(c.id).filter(p=>p.lv>o.before.lv && p.lv<=m.lv);
   const name=P.evo?evoName(P.evo,P.evoS):c.name;
   $('recordMark').hidden=!o.rec;
   $('overTitle').textContent=S.victory?(S.rank?'試練達成':S.realm||S.finds?'深淵から帰還':'深淵踏破'):o.gaveUp?'冒険を終了':'冒険の結果';
@@ -760,12 +805,14 @@ function showOver(o) {
   $('overMastery').innerHTML=`<div class="reward-title"><h3>${c.name}の熟練度</h3><b>+${S.gain}</b></div>
     ${masteryBar(m)}
     ${up?`<p class="rank-up">レベルアップ　Lv.${o.before.lv} → Lv.${m.lv}</p>
-      <ul class="perks">${perks.map(p=>`<li class="got"><span>Lv.${p.lv}</span>${p.text}</li>`).join('')}</ul>`:''}
+      ${o.masteryBonus?'<p class="mastery-bonus">熟練度報酬　＋'+o.masteryBonus.toLocaleString('ja-JP')+' G</p>':''}
+      <ul class="perks">${perks.map(p=>`<li class="got"><span>Lv.${p.lv}</span><div>${p.text}${p.title?honorFrame(p.title):''}</div></li>`).join('')}</ul>
+      ${m.lv===MASTERY_MAX&&masteredJobs()===CLASSES.length?honorFrame({name:MASTERY_ALL_TITLE,rarity:4}):''}`:''}
     <details class="fold"><summary>熟練度の内訳</summary>
       <div class="gain-list"><span>ウェーブ突破 <b>+${S.gainFloors}</b></span><span>ボス撃破 <b>+${S.gainBoss}</b></span><span>最後のウェーブの進行 <b>+${o.partial}</b></span></div>
     </details>`;
   Relics.link($('overRelics'));
-  Training.result(o.sale,o.gaveUp);
+  Training.result(o.sale,o.gaveUp,o.masteryBonus);
   if (!o.saved) $('saleTotal').insertAdjacentHTML('beforeend','<p>この端末に保存できません。</p>');
   $('btnRetry').textContent=S.realm?Abyss.label(S.realm)+'に再挑戦':S.trial?'W1から試練に再挑戦':'W1から再挑戦';
   $('retryEndless').hidden=!S.endless&&!!(S.realm || S.trial || S.cleared<Descent.end || !Journey.endlessForm(c.id,P.evo?.id));

@@ -999,6 +999,33 @@ h1, h2, h3, h4 { color: #edf0e8; }
 .perks .got span { color:var(--mint); }
 .xp-caption { font-size:13px; color:var(--hint); }
 .xp-caption b { color:var(--mint); }
+.mastery-credit { position:absolute;top:calc(70px + var(--st));left:5%;width:90%;background:#091722f2;border:1px solid #c79d56;border-radius:8px;padding:10px;pointer-events:none; }
+[data-pages="mastery"] { scroll-margin-top:58px; }
+.mastery-stats,.mastery-earned { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 10px;font:14px/1.5 var(--sans); }
+.mastery-stats b { color:var(--mint);white-space:nowrap; }
+.mastery-earned { justify-content:center;text-align:center; }
+.mastery-earned .honor-plate { max-width:188px; }
+.mastery-next {
+  display:grid;gap:3px;padding:12px 14px;border:1px solid #89754c;border-radius:10px;
+  background:linear-gradient(115deg,#353332,#1a262d 80%);font:14px/1.5 var(--sans);color:#f3dfb4;
+}
+.mastery-next small { font-size:13px;color:var(--gold); }
+.mastery-next strong { color:#fff2cd;font:700 17px/1.5 var(--mincho); }
+.mastery-path .fold { margin:0; }
+.mastery-path summary { font:700 15px/1.5 var(--sans); }
+.mastery-path details[open] summary { color:var(--gold); }
+.mastery-track ul { list-style:none;padding:0;margin:0 0 8px; }
+.mastery-track li { display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center;padding:8px 4px;gap:6px;border-top:1px solid #ffffff12;font:14px/1.5 var(--sans);color:#bbccd3; }
+.mastery-track li small { display:block;font-size:12px; }
+.mastery-track li em { display:block;color:inherit;font-style:normal; }
+.mastery-track .got { color:var(--ink); }
+.mastery-track .got div:first-child { color:var(--mint); }
+.mastery-track .got em,.mastery-bonus { color:var(--gold); }
+.mastery-track .upcoming { color:#ffdfa4;background:linear-gradient(90deg,#ecad4818,transparent); }
+.mastery-track .honor-plate,.perks .honor-plate { margin:4px 0;max-width:186px; }
+.mastery-bonus { font-size:15px;margin:8px 0; }
+#overMastery .perks li span { width:3.7em; }
+#overMastery .perks li div { flex:1;min-width:0; }
 .mbar { height:9px; border:0; border-radius:10px; }
 .fold { border-top:1px solid var(--edge); margin-top:10px; }
 .fold summary { cursor:pointer; padding:12px 0; color:#e1e9ed; font-weight:600; }

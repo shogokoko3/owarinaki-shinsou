@@ -46,11 +46,27 @@ function freshState(mode) {
 }
 
 // ---------- 熟練度 ----------
-function masteryLevel(id) {
-  let pts = (SAVE.mastery && SAVE.mastery[id]) || 0, lv = 1;
+function masteryLevel(id,save=SAVE) {
+  let pts = save.mastery?.[id] || 0, lv = 1;
   while (lv < MASTERY_MAX && pts >= masteryNeed(lv)) { pts -= masteryNeed(lv); lv++; }
   return { lv, pts, need: lv < MASTERY_MAX ? masteryNeed(lv) : 0 };
 }
+// ポイントと支給済みの節目を所持金と同じセーブに記録。旧セーブの超過分も対象。
+function grantMastery(save,id,gain) {
+  const before=masteryLevel(id,save);
+  save.mastery[id]=Math.min(Number.MAX_SAFE_INTEGER,(save.mastery[id]||0)+gain);
+  const after=masteryLevel(id,save);
+  const paid=save.masteryPaid??={};
+  let gold=0;
+  for(let lv=(paid[id]||10)+1;lv<=after.lv;lv++)gold+=masteryGold(lv);
+  if(gold){
+    paid[id]=after.lv;
+    save.gold+=gold;
+  }
+  return {before,after,gold};
+}
+const masteredJobs=()=>CLASSES.filter(c=>masteryLevel(c.id).lv===MASTERY_MAX).length;
+const bagCapacity=()=>Town.capacity()+Math.floor(P.mastery/40);
 
 // ---------- 装備 ----------
 function modPool(cls, dtype) {
@@ -148,7 +164,7 @@ function newRun(clsId, trial=null) {
     cls, x: ROOM / 2, y: ROOM / 2, r: 14, face: { x: 1, y: 0 }, moving: false, aim: 0, swing: 0,
     lv: 1, xp: 0, need: xpNeed(1), weapon: w, armor: a, acc: c, bag: [],
     up: { atk: 0, aspd: 0, hp: 0, spd: 0, area: 0, crit: 0, cdr: 0, leech: 0, xp: 0, armor: 0, regen: 0, affdmg: 0, skill: 0, summon: 0, ...Training.bonuses(clsId) },
-    upN: {}, subs: [], mastery: mlv, revive: mlv >= 7,
+    upN: {}, subs: [], mastery: mlv, skillTier: masteryTier(mlv), revive: mlv >= 7,
     aff: cls.aff.slice(), evo: null, evoI: -1, evoS: 0, evoLast: -1, trs: [],
     atkT: 0.4, skillT: 0, inv: 0, hurt: 0, dash: null, st: null, hp: null,
     stormShots: 0, stormDelay: 0,
@@ -188,14 +204,17 @@ function recalc() {
     }
     if (peak) st.atk += EVO_PEAK.atk;
   }
-  st.atk += u.atk + 0.03 * (m - 1) + (m >= 10 ? 0.10 : 0);
+  const growth=masteryGrowth(m);
+  st.atk += u.atk + growth + (m >= 10 ? 0.10 : 0);
+  st.skill += (m>=30 ? .05 : 0)+(m>=70 ? .05 : 0);
+  if(m>=90)spd+=.03;
   st.aspd += u.aspd; st.area += u.area; st.crit += u.crit;
   st.cdr += u.cdr + (m >= 6 ? 0.15 : 0);
   st.leech += u.leech; st.xp += u.xp + (m >= 2 ? 0.10 : 0);
   st.armor += u.armor; st.regen += u.regen; st.affdmg += u.affdmg; st.skill += u.skill;
   st.summon += u.summon;
   hp += u.hp;
-  st.maxHp = Math.round(hp * (1 + 0.03 * (m - 1)) * (peak ? 1 + EVO_PEAK.hp : 1) * (1+u.plate) * (1+Math.max(0,P.lv-90)*.005));
+  st.maxHp = Math.round(hp * (1 + growth) * (peak ? 1 + EVO_PEAK.hp : 1) * (1+u.plate) * (1+Math.max(0,P.lv-90)*.005));
   st.spd = c.base.spd * (1 + spd + u.spd);
   st.affMult = (m >= 3 ? AFF_DMG_M : AFF_DMG) + st.affdmg;
   st.affXp = m >= 8 ? AFF_XP_M : AFF_XP;
@@ -1083,7 +1102,7 @@ const ATTACKS = {
   },
 };
 function newMinion(big) {
-  return { x: P.x + rand(-20, 20), y: P.y + rand(-20, 20), big, st: 'idle', tgt: null, cd: rand(0, 0.6), ang: Math.random() * TAU, life: big ? 10 : Infinity, dead: false };
+  return { x: P.x + rand(-20, 20), y: P.y + rand(-20, 20), big, st: 'idle', tgt: null, cd: rand(0, 0.6), ang: Math.random() * TAU, life: big ? 10 + P.skillTier : Infinity, dead: false };
 }
 function updateMinions(dt) {
   if (!S.minions.length) return;
@@ -1125,10 +1144,10 @@ function updateMinions(dt) {
 
 // ---------- スキル ----------
 const SKILLS = {
-  quake() { explodeAt(P.x, P.y, 175 * areaM(), W().dmg * 3 * sk(), 'blunt', { kb: 320, fx: 'quake' }); S.shake = 16; },
+  quake() { explodeAt(P.x, P.y, 175 * areaM() * (1 + .1*P.skillTier), W().dmg * 3 * sk(), 'blunt', { kb: 320, fx: 'quake' }); S.shake = 16; },
   archon() { S.minions.push(newMinion(true)); S.fx.push({ k: 'ring', x: P.x, y: P.y, R: 110, c: DT.holy.c, t: 0, dur: 0.5 }); },
   frostrain() {
-    const n = 20;
+    const n = 20 + 2 * P.skillTier;
     for (let i = 0; i < n; i++) {
       const a = i / n * TAU;
       shoot({ k: 'arrow', x: P.x, y: P.y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, dmg: W().dmg * 1.3 * sk(), ty: 'ice', pierce: 3, life: 0.9, r: 6 });
@@ -1138,20 +1157,20 @@ const SKILLS = {
     let t = nearest(P.x, P.y, 480);
     if (!t) return false;
     const hit = new Set(), pts = [[P.x, P.y - 12]];
-    for (let i = 0; i < 7 && t; i++) {
+    for (let i = 0; i < 7 + P.skillTier && t; i++) {
       hit.add(t); pts.push([t.x, t.y]);
       hitEnemy(t, W().dmg * 2.6 * sk(), 'thunder', { kb: 40 });
       t = nearest(t.x, t.y, 230, hit);
     }
     S.fx.push({ k: 'bolt', pts, t: 0, dur: 0.4 });
   },
-  sanctuary() { S.zones.push({ k: 'area', x: P.x, y: P.y, r: 135 * areaM(), life: 6, tick: 0.5, tt: 0, dmg: W().dmg * 0.7 * sk(), ty: 'holy', follow: true, heal: 0.015 }); },
-  shadow() { dashSkill(250, W().dmg * 4 * sk(), 'dark', 0.18, 34 * areaM(), 0.4); },
-  raiko() { dashSkill(300, W().dmg * 3.5 * sk(), 'thunder', 0.2); },
+  sanctuary() { S.zones.push({ k: 'area', x: P.x, y: P.y, r: 135 * areaM() * (1 + .1*P.skillTier), life: 6, tick: 0.5, tt: 0, dmg: W().dmg * 0.7 * sk(), ty: 'holy', follow: true, heal: 0.015 }); },
+  shadow() { dashSkill(250, W().dmg * 4 * sk(), 'dark', 0.18, 34 * areaM() * (1 + .15*P.skillTier), 0.4); },
+  raiko() { dashSkill(300, W().dmg * 3.5 * sk() * (1 + .1*P.skillTier), 'thunder', 0.2); },
   frostfog() {
     for (let i = 0; i < 3; i++) {
       const a = i / 3 * TAU + Math.random();
-      S.zones.push({ k: 'area', x: P.x + Math.cos(a) * 95, y: P.y + Math.sin(a) * 95, r: 95 * areaM(), life: 5, tick: 0.5, tt: 0, dmg: W().dmg * 0.45 * sk(), ty: 'ice', fog: true });
+      S.zones.push({ k: 'area', x: P.x + Math.cos(a) * 95, y: P.y + Math.sin(a) * 95, r: 95 * areaM() * (1 + .1*P.skillTier), life: 5, tick: 0.5, tt: 0, dmg: W().dmg * 0.45 * sk(), ty: 'ice', fog: true });
     }
   },
 };
@@ -1476,13 +1495,14 @@ function updateZones(dt) {
 
 // ---------- 拾い物 ----------
 function updatePickups(dt) {
+  const reach=95+(P.mastery>=20?15:0)+(P.mastery>=60?15:0);
   for (const p of S.pickups) {
     p.t += dt;
     const q = d2(p.x, p.y, P.x, P.y);
     if (p.pull) { // ウェーブ突破のあとは、どこにあっても手元へ飛んでくる
       const dd = Math.sqrt(q) || 1, sp = Math.min(dd, (500 + p.t * 400) * dt);
       p.x += (P.x - p.x) / dd * sp; p.y += (P.y - p.y) / dd * sp;
-    } else if (q < 95 * 95) {
+    } else if (q < reach * reach) {
       const dd = Math.sqrt(q) || 1, sp = Math.min(dd, 280 * dt);
       p.x += (P.x - p.x) / dd * sp; p.y += (P.y - p.y) / dd * sp;
     }
@@ -1506,7 +1526,7 @@ function autoSalvages(it) {
 }
 // 満杯なら一覧と同じ強化率で比較。最下位が同率なら新着を分解する。
 function bagSlotFor(it) {
-  if (P.bag.length < Town.capacity()) return P.bag.length;
+  if (P.bag.length < bagCapacity()) return P.bag.length;
   let slot = -1, lowest = upRatio(it);
   for (let i = P.bag.length - 1; i >= 0; i--) {
     const ratio = upRatio(P.bag[i]);

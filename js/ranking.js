@@ -12,6 +12,7 @@ const Ranking=(()=>{
   const title=(k,n)=>({name:titles[k][3-grade(n)],rarity:grade(n)+1});
   // 0〜5 は従来の自動・入賞部門・非表示。100 以上は表示専用で、戦闘補正には使わない。
   // 番号は公開済みのプロフィールと共通。並び替えても同じ職業・進化先に対応させる。
+  const jobs=['warrior','summoner','ranger','mage','paladin','assassin','samurai','alchemist'];
   const collections=[
     ['旅立ち',100,['灯火の旅人','宵闇の放浪者','門前の剣客','星を読む者','深夜の探索者','気ままな傭兵']],
     ['冒険',110,['初陣の勇士','闇を切り拓く者','奈落の案内人','百層の挑戦者','果てなき旅路','深淵の超越者'],[5,20,50,100,150,200]],
@@ -19,6 +20,7 @@ const Ranking=(()=>{
     ['街の復興',130,['街の灯守','星灯りの恩人','月凪の船主','城壁の守り手','王宮の建築師','伝説の都の主'],[5,25,40,55,70,85]],
     ['無限編',140,['百層を越えし者','八つの道標','境界を渡る者','二十四道の極み'],[1,8,16,24]],
     ['職業',150,['鋼の先陣','精霊の盟友','森の追跡者','星詠みの賢者','誓いの盾','影を縫う者','一刀の求道者','真理の探究者']],
+    ['熟練度',184,[0,1].flatMap(n=>jobs.map(id=>MASTERY_JOBS[id].titles[n]))],
     ['最終進化',160,[
       '天を斬る者','大地を砕く者','煉獄の刃','熾天の御使い','冥府の統率者','天雷の契約者',
       '星を射る者','白銀の狩人','嵐を駆る者','日輪の化身','雷鳴の指揮者','氷雪の支配者',
@@ -29,7 +31,7 @@ const Ranking=(()=>{
   // 同じ条件で別職業の称号を得る場合は全職業で同じ枠にする。プロフィールの外枠とは独立。
   const tiers={
     100:0,110:[0,1,1,2,3,4],120:[0,1,2,2,3,4],130:[0,1,2,2,3,4],
-    140:[2,3,3,4],150:1,160:2
+    140:[2,3,3,4],150:1,160:2,184:[3,4].flatMap(n=>jobs.map(()=>n))
   };
   const honors=new Map();
   for(const [,base,names] of collections){
@@ -37,7 +39,7 @@ const Ranking=(()=>{
     names.forEach((name,i)=>honors.set(base+i,{name,rarity:Array.isArray(tier)?tier[i]:tier}));
   }
   for(const t of HuntTitles.all)honors.set(t.id,t);
-  const jobs=['warrior','summoner','ranger','mage','paladin','assassin','samurai','alchemist'];
+  honors.set(158,{name:MASTERY_ALL_TITLE,rarity:4});
   const paths=['kensei','hakai','maken','seirei','shiryou','raiyrei','sogeki','hyouka','arashi',
     'entei','raitei','hyoushou','seija','jousai','kurokishi','shokei','yoru','shinobi',
     'kengou','raijin','shura','bakuha','touki','ougon'];
@@ -59,12 +61,18 @@ const Ranking=(()=>{
         const c=CLS[jobs[i]];
         value=masteryLevel(c.id).lv;need=5;rule=c.name+' 熟練Lv.5';
       }
+      if(base===184){
+        const c=CLS[jobs[i%jobs.length]];
+        value=masteryLevel(c.id).lv;need=i<jobs.length?50:100;rule=c.name+' 熟練Lv.'+need;
+      }
       if(base===160){
         const c=CLS[jobs[Math.floor(i/3)]],ev=EVOS[c.id].find(e=>e.id===paths[i]);
         value=unlocked(c,ev);need=EVO_MAX;rule=evoName(ev,need)+'に進化';
       }
       return {group,id:base+i,name,value,need,rule,available:value>=need};
     }));
+    const value=masteredJobs();
+    baseTitles.push({group:'熟練度',id:158,name:MASTERY_ALL_TITLE,value,need:jobs.length,rule:'全職業で熟練Lv.100',available:value===jobs.length});
     return baseTitles.concat(HuntTitles.all.map(t=>{
       const count=SAVE.bestiary[t.key];
       return {...t,value:count||0,available:count>=t.need,unseen:count==null,rule:t.monster+' '+num(t.need)+'体'};

@@ -89,11 +89,11 @@ function renderBag(){
   // 表示だけを強化率順にして、装備・分解の対象は元の添字で参照する。
   const rows=P.bag.map((it,index)=>({it,index,ratio:upRatio(it)}))
     .sort((a,b)=>b.ratio-a.ratio);
-  $('bagFull').hidden=rows.length<Town.capacity();
+  $('bagFull').hidden=rows.length<bagCapacity();
   $('bagGrid').innerHTML=rows.length?rows.map(({it,index})=>tile(it,'bag:'+index)).join('')+
     '<p class="bag-tip">数値は装備中の品と比べた強さの目安です。▲ は強化候補です。</p>':
     '<div class="empty-bag"><b>かばんは空です</b><p>敵を倒して装備を拾いましょう。</p></div>';
-  $('bagCount').textContent=P.bag.length+' / '+Town.capacity();
+  $('bagCount').textContent=P.bag.length+' / '+bagCapacity();
   $('bagHint').hidden=!rows.length;
   renderItemDetail();renderStats();renderSalvage();
 }

@@ -475,9 +475,24 @@ function evoStageLines(ev, s) {
 }
 
 // ---- 熟練度（職業ごとに永続）----
-const MASTERY_MAX = 10;
+const MASTERY_MAX = 100;
 const masteryNeed = lv => Math.round(50 * Math.pow(lv, 1.4));
-const MASTERY_EACH = '熟練度レベルごとに 全ダメージ +3%・最大HP +3%';
+const MASTERY_EACH = '攻撃力と最大HPはLv.10まで毎回＋3%、Lv.11から毎回＋0.1%。Lv.15から5レベルごとにゴールドを獲得。';
+const masteryGold = lv => lv>=15 && lv<=MASTERY_MAX && lv%5===0 ? lv*50 : 0;
+const masteryTier = lv => lv>=100 ? 2 : lv>=50 ? 1 : 0;
+const masteryGrowth = lv => (30*(Math.min(lv,10)-1)+Math.max(0,lv-10))/1000;
+// Lv.50と100は同じスキルを二段階で強化。説明は強化後の合計値。
+const MASTERY_JOBS = {
+  warrior:   { titles:['岩盤を砕く者','大地を割る覇王'], effect:n=>'大地割りの半径 ＋'+10*n+'%' },
+  summoner:  { titles:['光霊の導き手','万霊の契約者'], effect:n=>'光の大精霊の召喚時間 '+(10+n)+'秒' },
+  ranger:    { titles:['凍星の射手','天を穿つ神弓'], effect:n=>'氷結の矢雨の矢が'+(20+2*n)+'本に増加' },
+  mage:      { titles:['雷光の紡ぎ手','万雷の大賢者'], effect:n=>'連鎖雷が最大'+(7+n)+'体に命中' },
+  paladin:   { titles:['聖域の番人','暁を守る聖盾'], effect:n=>'聖域の半径 ＋'+10*n+'%' },
+  assassin:  { titles:['宵を裂く双刃','月影の執行者'], effect:n=>'影渡りの攻撃幅 ＋'+15*n+'%' },
+  samurai:   { titles:['雷鳴の剣客','天断の剣聖'], effect:n=>'雷光一閃の威力 ＋'+10*n+'%' },
+  alchemist: { titles:['霧氷の調合師','星霜の錬金王'], effect:n=>'冷気の霧の半径 ＋'+10*n+'%' }
+};
+const MASTERY_ALL_TITLE='八職の極致';
 const MASTERY_PERKS = [
   { lv: 2,  text: '獲得経験値 +10%' },
   { lv: 3,  text: '得意属性のダメージ倍率が 1.3倍 → 1.4倍' },
@@ -487,7 +502,20 @@ const MASTERY_PERKS = [
   { lv: 7,  text: '一度だけ、倒れてもHP50%で立ち上がる' },
   { lv: 8,  text: '得意属性の経験値倍率が 1.5倍 → 1.8倍' },
   { lv: 9,  text: '得意属性のサブ武器を1つ持って始める' },
-  { lv: 10, text: '極み：全ダメージ +10%' },
+  { lv: 10, text: '攻撃力 +10%' },
+  { lv: 20, text: 'アイテムを引き寄せる距離 +15' },
+  { lv: 30, text: 'スキル威力 +5%' },
+  { lv: 40, text: 'かばんの容量 +1枠' },
+  { lv: 60, text: 'アイテムを引き寄せる距離 +15' },
+  { lv: 70, text: 'スキル威力 +5%' },
+  { lv: 80, text: 'かばんの容量 +1枠' },
+  { lv: 90, text: '移動速度 +3%' },
 ];
+function masteryPerks(id) {
+  const job=MASTERY_JOBS[id];
+  return MASTERY_PERKS.concat(job.titles.map((name,i)=>({
+    lv:(i+1)*50,text:job.effect(i+1),title:{name,rarity:3+i}
+  }))).sort((a,b)=>a.lv-b.lv);
+}
 const floorMastery = F => 10 + 3 * F;   // ウェーブを突破したときの熟練度
 const BOSS_MASTERY = 60;                 // ボス撃破の熟練度

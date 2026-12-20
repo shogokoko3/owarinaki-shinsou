@@ -406,10 +406,11 @@ const Journey = (() => {
       $('gateDialog').close();
       if(S.rank) {
         const id=P.cls.id;
-        SAVE.mastery[id]=(SAVE.mastery[id]||0)+S.gain;
+        const {gold}=grantMastery(SAVE,id,S.gain);
         const sale=Training.settle(false);
         writeSave();startGame(id,{...S.trial,rank:S.rank+1});
         if(sale.total)toast('前の試練の装備　+'+amount(sale.total),'#f5ce78');
+        if(gold)toast('熟練度報酬　+'+amount(gold),'#f5ce78');
       } else {S.mode='play';beginWave(S.floor+1);}
     };
     $('gateReturn').onclick=()=>{

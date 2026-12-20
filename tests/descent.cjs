@@ -801,6 +801,59 @@ function checkAbyss(){
   console.log('Abyss OK: 100/10000 per eligible elite, W20/21/25 in all 3 gates, W101–120, 3 guardians and rage attacks, loss, repeat loot, persistence, 9 rooms');
 }
 checkAbyss();
+function checkMastery(){
+  const total=lv=>Array.from({length:lv-1},(_,i)=>masteryNeed(i+1)).reduce((sum,n)=>sum+n,0);
+  assert.equal(total(10),4618);assert.equal(total(100),1298750);
+  const run=Array.from({length:100},(_,i)=>floorMastery(i+1)).reduce((a,b)=>a+b)+20*BOSS_MASTERY;
+  assert.equal(run,17350);assert.equal(Math.ceil(total(100)/run),75);
+  let legacy=Training.load({mastery:{warrior:total(50),mage:total(100)+100},gold:42});
+  assert.equal(grantMastery(legacy,'warrior',0).gold,13000);
+  assert.equal(grantMastery(legacy,'mage',0).gold,51750);
+  legacy=Training.load(JSON.parse(JSON.stringify(legacy)));
+  assert.equal(grantMastery(legacy,'mage',1).gold,0);
+  assert.equal(grantMastery(legacy,'warrior',total(100)-total(50)).gold,38750);
+  assert.equal(legacy.gold,42+2*51750);
+  assert.equal(masteryLevel('mage',legacy).need,0);
+  assert.equal(legacy.mastery.mage,total(100)+101);
+  const previous=SAVE;
+  SAVE=empty();
+  for(const {id} of CLASSES){
+    let last=0;
+    for(let lv=1;lv<=100;lv++){
+      const award=grantMastery(SAVE,id,total(lv)-last);last=total(lv);
+      assert.equal(award.after.lv,lv);assert.equal(award.gold,lv>=15&&lv%5===0?50*lv:0);
+      if(![10,19,20,29,30,39,40,49,50,59,60,69,70,79,80,89,90,99,100].includes(lv))continue;
+      newRun(id);const tier=lv<50?0:lv<100?1:2;
+      assert.equal(P.skillTier,tier);
+      assert.equal(bagCapacity(),12+Number(lv>=40)+Number(lv>=80));
+      const st={...P.st};
+      P.mastery=10;recalc();
+      assert(Math.abs(st.atk-P.st.atk-(lv-10)*.001)<1e-8);
+      assert(Math.abs(st.skill-P.st.skill-.05*(Number(lv>=30)+Number(lv>=70)))<1e-8);
+      assert(Math.abs(st.spd-P.st.spd-P.cls.base.spd*(lv>=90 ? .03 : 0))<1e-8);
+      P.mastery=lv;recalc();assert.equal(st.maxHp,P.st.maxHp);
+      S.pickups=[100,120].map(dx=>({x:P.x+dx,y:P.y,t:0}));
+      updatePickups(.01);
+      assert.deepEqual(S.pickups.map((p,i)=>p.x<P.x+100+20*i),[lv>=20,lv>=60]);
+      S.enemies=[];
+      if(id==='mage')for(let n=0;n<10;n++)spawnEnemy('slime',{pos:{x:P.x+50+n*5,y:P.y}});
+      useSkill();
+      const close=(a,b)=>assert(Math.abs(a-b)<1e-7,id+' '+lv);
+      if(id==='warrior')close(S.fx.find(f=>f.k==='quake').R,175*areaM()*(1+tier*.1));
+      if(id==='summoner')assert.equal(S.minions.find(m=>m.big).life,10+tier);
+      if(id==='ranger')assert.equal(S.shots.length,20+tier*2);
+      if(id==='mage')assert.equal(S.fx.find(f=>f.k==='bolt').pts.length,8+tier);
+      if(id==='paladin')close(S.zones[0].r,135*areaM()*(1+tier*.1));
+      if(id==='assassin')close(P.dash.w,34*areaM()*(1+tier*.15));
+      if(id==='samurai')close(P.dash.dmg,W().dmg*3.5*sk()*(1+tier*.1));
+      if(id==='alchemist')close(S.zones[0].r,95*areaM()*(1+tier*.1));
+    }
+  }
+  assert.equal(SAVE.gold,414000);assert.equal(masteredJobs(),8);
+  SAVE=previous;
+  console.log('Mastery OK: all 100 levels, 8 skills, thresholds, retroactive gold, reload, overflow and W100 pace');
+}
+checkMastery();
 function checkEscorts(){
   const live=()=>S.enemies.filter(e=>e.def.escort!=null&&!e.dead);
   for(const [id,name] of ['reefdrake','emberwing','starsentry'].entries()){
@@ -1155,7 +1208,7 @@ Relics.roll=(f,chest,tier)=>{
 for(const {id} of CLASSES){
   SAVE=empty();
   const full=Number(process.argv[3]||0);
-  if(full>0)SAVE.mastery[id]=100000;
+  if(full>0)SAVE.mastery[id]=Array.from({length:MASTERY_MAX-1},(_,i)=>masteryNeed(i+1)).reduce((a,b)=>a+b);
   for(const key of ['all','forge',id])for(const u of Training.options(key))
     SAVE.training[key][u.key]=Math.round(Training.cap(key,u)*full);
   function play(f,n,k=0){

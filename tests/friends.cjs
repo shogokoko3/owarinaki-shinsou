@@ -301,7 +301,7 @@ async function run(handle){
     });
     assert.deepEqual(overlap,[]);
     const names=[];
-    for(const [group,count] of [['旅立ち',6],['冒険',6],['秘宝',6],['街の復興',6],['無限編',4],['職業',8],['最終進化',24]]){
+    for(const [group,count] of [['旅立ち',6],['冒険',6],['秘宝',6],['街の復興',6],['無限編',4],['職業',8],['熟練度',17],['最終進化',24]]){
       await filter(x,group);
       const cards=x.page.locator('.look-honors button');
       assert.equal(await cards.count(),count);
@@ -333,13 +333,13 @@ async function run(handle){
         assert.equal(await frameOf(x,'#lookPreview'),'4');
       }
     }
-    assert.equal(new Set(names).size,60);
+    assert.equal(new Set(names).size,77);
     const hunts=await x.page.evaluate(()=>({
       ids:[...Object.keys(ENEMIES),...BOSSES.map(b=>b.id)],
       all:HuntTitles.all
     }));
     assert.equal(hunts.ids.length,44);
-    assert.equal(new Set([...names,...hunts.all.map(t=>t.name)]).size,192);
+    assert.equal(new Set([...names,...hunts.all.map(t=>t.name)]).size,209);
     assert.deepEqual(hunts.all.map(t=>t.id),Array.from({length:132},(_,i)=>200+i));
     for(const key of hunts.ids){
       const needs=hunts.all.filter(t=>t.key===key).map(t=>t.need);
@@ -421,7 +421,25 @@ async function run(handle){
     assert.equal(await x.page.locator('.rank-self .rank-honor').count(),0);
     await x.rank('.rank-mine');await x.rank('edit');await x.rank('resetLook');await x.rank('saveLook');
     assert.equal(await x.page.locator('.rank-motto').textContent(),'');
-    console.log('60 unique titles, thresholds, equipped cosmetic, private saves, peers, ranking effects, previews and reset OK');
+    await x.rank('equip');await filter(x,'熟練度');
+    assert.equal(await x.page.locator('.look-honors button:disabled').count(),17);
+    await x.rank('#rankClose');
+    await x.page.evaluate(()=>{
+      for(const c of CLASSES)SAVE.mastery[c.id]=1298750;
+      writeSave();
+    });
+    await x.rank('equip');await filter(x,'熟練度');
+    assert.equal(await x.page.locator('.look-honors button:enabled').count(),17);
+    for(const [id,name] of [[184,'岩盤を砕く者'],[192,'大地を割る覇王'],[158,'八職の極致']]){
+      await choose(x,'honor',id);await x.rank('saveLook');
+      assert.equal(await x.page.locator('.rank-identity b').innerText(),name);
+      if(id!==158){await x.rank('equip');await filter(x,'熟練度');}
+    }
+    await x.snap('full-mastery');await x.rank('back');await x.rank('#rankRefresh');
+    assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),'八職の極致');
+    await x.rank('.rank-mine');
+    assert.match(await x.page.locator('#rankBody').innerText(),/熟練 Lv\.100/);
+    console.log('77 unique titles, thresholds, equipped cosmetic, private saves, peers, ranking effects, previews and reset OK');
     await x.rank('#rankClose');
     const run=await x.page.evaluate(()=>{
       startGame('warrior');
@@ -627,10 +645,12 @@ async function run(handle){
   await a.page.reload();await a.tap('#btnStart');await a.open();
   assert.equal(await a.page.evaluate(()=>SAVE.cityStyle.weather),1);
   assert.equal(await d.page.locator('.friend-entry [data-do="record"]').count(),0);
+  await a.page.evaluate(()=>{SAVE.mastery.ranger=1298750;SAVE.masteryPaid.ranger=100;writeSave();});
   await a.act('share');await a.snap('consent');await a.act('confirm');
   await d.act('reload');await d.snap('shared');
   await d.tap('.friend-entry [data-do="record"]');await d.snap('visit');
   assert.match(await d.page.locator('.friend-record').innerText(),/無限W23/);
+  assert.match(await d.page.locator('.friend-record').innerText(),/レンジャー\s+熟練 Lv\.100/);
   assert.equal(await d.page.locator('.friend-record .city-ribbon').textContent(),'蒼月の都');
   await d.act('garden');await d.snap('yardVisit');
   assert(await d.page.isHidden('#yardSave'));assert(await d.page.isHidden('#yardTools'));
