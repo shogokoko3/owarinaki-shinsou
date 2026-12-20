@@ -178,10 +178,15 @@ const Journey = (() => {
           if(Number.isInteger(n))stars[key]=clamp(n,0,ranks);
         }
       }
-      const p=paths[c.id]={clearedThrough,stars,endless:[],legacy:[],
+      const p=paths[c.id]={clearedThrough,stars,endless:[],legacy:[],records:{},
         record:Number.isSafeInteger(old?.record)?Math.max(0,old.record):0};
       if(clearedThrough!==end)continue;
       const keys=EVOS[c.id].map(ev=>ev.id);
+      // 職業全体の旧記録は進化先を特定できないので流用しない。
+      for(const key of keys){
+        const wave=old?.records?.[key];
+        if(Number.isSafeInteger(wave)&&wave>end&&wave<=p.record)p.records[key]=wave;
+      }
       if(Array.isArray(old.endless)){
         p.endless=keys.filter(k=>old.endless.includes(k));
         if(Array.isArray(old.legacy))p.legacy=keys.filter(k=>old.legacy.includes(k)&&!p.endless.includes(k));
@@ -258,7 +263,13 @@ const Journey = (() => {
         S.newEndless=P.evo.id;
       }
     }
-    if(!S.realm&&f>end)p.record=Math.max(p.record,f);
+    if(!S.realm&&f>end){
+      p.record=Math.max(p.record,f);
+      if(!S.trial&&P.evoS===EVO_MAX&&EVOS[id].includes(P.evo)){
+        const key=P.evo.id;
+        p.records[key]=Math.max(p.records[key]||0,f);
+      }
+    }
     const gain=payout(f,S.rank)+first;
     S.bounty+=gain;S.firstPrize+=first;SAVE.gold+=gain;
     if(!writeSave() && !S.saveWarning){

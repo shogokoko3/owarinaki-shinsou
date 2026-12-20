@@ -247,6 +247,7 @@ for(const {id} of CLASSES){
   beginWave(105);spawnBoss();assert(S.boss.def);
   SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
   assert.equal(SAVE.journeys[id].record,101);
+  assert.equal(SAVE.journeys[id].records[P.evo.id],101);
   assert(!('gates' in SAVE.journeys[id]));
   for(const f of [6,21,96,101]){
     newRun(id,f,2,1);
@@ -306,6 +307,11 @@ function checkEndlessStarts(){
       SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
       assert.equal(Journey.endlessForm(id,ev.id),ev);
       assert.equal(SAVE.journeys[id].endless.length,i+1);
+      assert.equal(SAVE.journeys[id].records[ev.id],undefined);
+      if(i===0){
+        beginWave(101);Journey.reward(false);
+        assert.equal(SAVE.journeys[id].records[ev.id],101);
+      }
       assert(!Journey.endlessForm(CLASSES.find(c=>c.id!==id).id,ev.id));
       const saved=JSON.stringify(SAVE);
       newRun(id,entry);
@@ -327,6 +333,11 @@ function checkEndlessStarts(){
       assert(P.weapon.dmg>1);assert.equal(JSON.stringify(P.st),stats);
       assert.equal(Journey.reward(false),Journey.payout(101,0));
       assert.equal(Journey.reward(false),0);
+      beginWave(102+i);Journey.reward(false);
+      SAVE=Training.load(JSON.parse(JSON.stringify(SAVE)));
+      assert.deepEqual(Object.values(SAVE.journeys[id].records),forms.slice(0,i+1).map((_,j)=>102+j));
+      newRun(id,entry);Journey.reward(false);
+      assert.equal(SAVE.journeys[id].records[ev.id],102+i);
       const loot=makeItem('weapon',101,3,P.cls);
       P.bag.push(P.weapon);P.weapon=loot;
       const sale=Training.settle(false);
@@ -338,6 +349,12 @@ function checkEndlessStarts(){
   newRun('warrior',{gate:0,depth:1});beginWave(100);
   P.evo=EVOS.warrior[0];P.evoS=EVO_MAX;clearWave(true);
   assert.equal(Journey.highest('warrior'),1);assert(!Journey.endlessForm('warrior',P.evo.id));
+  beginWave(101);Journey.reward(false);assert.deepEqual(SAVE.journeys.warrior.records,{});
+  SAVE=Training.load({...empty(),journeys:{warrior:{clearedThrough:100,record:176,endless:['kensei']}}});
+  assert.deepEqual(SAVE.journeys.warrior.records,{});
+  newRun('warrior',{floor:1,kind:0,rank:1});
+  assert(S.trial);P.evo=EVOS.warrior[0];P.evoS=EVO_MAX;
+  beginWave(101);Journey.reward(false);assert.deepEqual(SAVE.journeys.warrior.records,{});
   SAVE=empty();seed=beforeSeed;
   console.log('W101 OK: 24 separate unlocks, gear and full builds, allies, no duplicate sales, realm exclusion');
 }

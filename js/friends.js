@@ -22,7 +22,8 @@ const Friends = (() => {
   }
   function progress(){
     const c=myCard();
-    return {job:c.job,lv:c.lv,wave:c.floor,town:c.city.levels.reduce((v,n)=>v+n,0)};
+    const endless=Object.assign({},...CLASSES.map(job=>SAVE.journeys[job.id].records));
+    return {job:c.job,lv:c.lv,wave:c.floor,town:c.city.levels.reduce((v,n)=>v+n,0),endless};
   }
   function honors(p,old){
     const b=p?.board;

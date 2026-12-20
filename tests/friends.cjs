@@ -27,6 +27,8 @@ async function run(handle){
        return route.fulfill(result);
      }
      if(!u.startsWith(url))return route.abort();
+     // 公開ゲームを検証するときも、交換・ランキングの通信は上で一時DBに限定する。
+     if(process.env.TEST_RANK&&process.env.RANK_LIVE)return route.continue();
      const file=path.resolve(root,u.slice(url.length).split('?')[0]||'index.html');
      return file.startsWith(root+path.sep)&&fs.existsSync(file)?route.fulfill({path:file}):route.abort();
    });
@@ -65,7 +67,7 @@ async function run(handle){
      await act('confirm');
      assert((await info()).includes('申し込みました'),await info());
    };
-   await page.goto(url);await page.waitForFunction(()=>!$('btnStart').disabled);
+   await page.goto(url+'?mute=1');await page.waitForFunction(()=>!$('btnStart').disabled);
    await tap('#btnStart');
    await snap('home'+width);
    await open();
@@ -76,6 +78,17 @@ async function run(handle){
     const contestants=[];
     for(const [width,height,name,gold] of [[390,844,'星降る城',400],[320,568,'星灯の旅人',800]]){
       const u=await start(width,height,{gold,best:{warrior:{floor:105}},relics:{0:{wave:10,n:2,owned:2}}});
+      await u.page.evaluate(full=>{
+        for(const [j,c] of CLASSES.entries()){
+          if(!full&&j)continue;
+          const p=SAVE.journeys[c.id];
+          p.clearedThrough=100;p.record=200;
+          p.endless=EVOS[c.id].map(ev=>ev.id);
+          p.records=full?Object.fromEntries(p.endless.map((key,i)=>[key,101+j*3+i])):{kensei:112,hakai:101};
+        }
+        SAVE.best.warrior.floor=201;
+        writeSave();
+      },width===390);
       contestants.push(u);
       u.rank=async (sel)=>{
         await u.tap(sel.startsWith('#')||sel.startsWith('.')?sel:'[data-rank="'+sel+'"]');
@@ -103,7 +116,36 @@ async function run(handle){
       assert.equal(await y.page.locator('#rankBody nav [aria-pressed=true]').getAttribute('data-value'),String(i));
     }
     await y.tap('.rank-guide summary');await y.snap('rank-rules');
+    const infinite='.rank-infinite';
+    await y.rank(infinite);
+    assert.deepEqual(await y.page.locator('#rankBody nav span').allTextContents(),['1位','1位','1位','―']);
+    assert.deepEqual(await y.page.locator('.rank-line strong').allTextContents(),['W112','W101']);
+    await y.snap('paths320');await y.rank(peer);await y.snap('path-profile');
+    assert.match(await y.page.locator('.rank-person').innerText(),/戦士 ・ 天剣/);
+    assert.match(await y.page.locator('.rank-path-result').innerText(),/2位.*W101/s);
+    await y.rank('back');await y.rank('.rank-paths [data-value="hakai"]');
+    assert.deepEqual(await y.page.locator('.rank-line strong').allTextContents(),['W102','W101']);
+    await y.rank(infinite);assert.equal(await y.page.locator('.rank-jobs').count(),0);
+    await y.rank(infinite);await y.rank('.rank-jobs [data-value="summoner"]');
+    assert.equal(await y.page.locator('.rank-self').count(),0);
+    await y.snap('noRecord320');
+    await x.rank('back');await x.rank(infinite);await x.snap('paths390');
+    const jobs=await x.page.evaluate(()=>CLASSES.map(c=>[c.id,EVOS[c.id].map(e=>e.id)]));
+    let wave=101;
+    for(const [job,forms] of jobs){
+      await x.rank('.rank-jobs [data-value="'+job+'"]');
+      for(const form of forms){
+        await x.rank('.rank-paths [data-value="'+form+'"]');
+        assert.equal(await x.page.locator('.rank-self strong').innerText(),'W'+wave++);
+      }
+    }
+    assert.equal(wave,125);
+    await y.rank('#rankBody nav button[data-value="2"]');
+    assert.equal(await y.page.locator('.rank-self strong').innerText(),'800 G');
+    assert.equal(await y.page.locator('.rank-jobs').count(),0);
     await y.rank('leave');assert.equal(await y.page.evaluate(()=>SAVE.social.enrolled),false);
+    await x.rank('.rank-jobs [data-value="warrior"]');await x.rank('.rank-paths [data-value="kensei"]');
+    assert.equal(await x.page.locator('.rank-line').count(),1);
     assert(await y.page.evaluate(()=>{
       const base=Training.bonuses('warrior');
       SAVE.social.honors={until:Date.now()+90000,ranks:[1,2,3,10]};
@@ -113,7 +155,7 @@ async function run(handle){
       return ok&&!P.up.honor&&Journey.payout(100,0)===155&&Math.abs(P.up.atk-base.atk)<1e-6;
     }));
     assert.deepEqual(errors,[]);
-    console.log('Ranking opt-in, four boards, profiles, blocked requests, approval, withdrawal, four buffs, expiry OK');
+    console.log('Ranking opt-in, four boards + 24 paths, profiles, blocked requests, approval, withdrawal, four buffs, expiry OK');
     return;
   }
   const s=await start(390,844,{gold:25}),d2=await start(320,568,{gold:500});
