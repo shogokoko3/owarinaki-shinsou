@@ -7,6 +7,20 @@ function honorFrame({name,rarity}){
     '<i style="--letters:'+name.length+'">'+name+'</i></b>';
 }
 
+// レア度と所持状態を区別する。図鑑と称号選択のどちらでも同じ目印を使う。
+const honorMark=(()=>{
+  const symbols={
+    owned:['獲得済み','<circle cx="10" cy="10" r="8"/><path d="m6 10 3 3 5-6"/>'],
+    locked:['未獲得','<rect x="3.5" y="8" width="13" height="10" rx="2"/><path d="M6 8V6a4 4 0 0 1 8 0v2M10 12v2"/>'],
+    equipped:['装着中','<path d="M2 5 6 9 10 3 14 9 18 5 16 14H4ZM5 17H15"/>'],
+    preview:['選択中','<path d="M10 2 18 10 10 18 2 10ZM8 10h4M10 8v4"/>']
+  };
+  return state=>{
+    const [label,path]=symbols[state];
+    return '<span class="honor-mark" data-state="'+state+'"><svg viewBox="0 0 20 20" aria-hidden="true">'+path+'</svg>'+label+'</span>';
+  };
+})();
+
 // 魔物図鑑の累計を唯一の獲得記録とする。先頭の番号は公開プロフィールで使う固定ID。
 const HuntTitles=(()=>{
   const species=new Map(), all=[];
@@ -245,7 +259,7 @@ const Gallery = (() => {
     return '<section class="hunt-panel"><div><b>討伐称号</b><span>'+
       (next?'次の称号まで あと'+fmt(next.need-count)+'体':'全称号を獲得')+'</span></div>'+
       '<ol>'+titles.map(t=>'<li class="'+(count>=t.need?'earned':t===next?'next':'')+'">'+
-        honorFrame(t)+'<span>'+fmt(t.need)+'体<em>'+(count>=t.need?'✓ 獲得済み':'未獲得')+'</em></span></li>').join('')+'</ol>'+
+        honorFrame(t)+'<span class="hunt-goal">'+honorMark(count>=t.need?'owned':'locked')+fmt(t.need)+'体</span></li>').join('')+'</ol>'+
       (canEquip?equip:'')+'</section>';
   }
   function showMonster(id) {

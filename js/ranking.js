@@ -215,7 +215,7 @@ const Ranking=(()=>{
   ];
   const frames=['黄金','翡翠','紫水晶','紅玉'];
   const initial={hero:0,form:0,stage:0,scene:0,frame:0,honor:0,line:''};
-  let draft,tab=0,honorFilter='獲得済み',huntKey='';
+  let draft,tab=0,honorFilter='全種類',ownership='owned',huntKey='';
   const unlocked=(c,ev)=>Journey.endlessForm(c.id,ev.id)?EVO_MAX:evoGot(c.id,ev.id);
   function portraitOf(p,look){
     const route=category===4&&p.rank&&!look.hero;
@@ -300,39 +300,50 @@ const Ranking=(()=>{
       '<optgroup label="'+kind+'">'+list+'</optgroup>').join('')+'</select>';
   }
   function honorChoices(){
-    const all=milestones(),owned=all.filter(row=>row.available);
+    const all=milestones();
     const ranked=state.board.me.titles.flatMap((rank,k)=>grade(rank)?
       [{id:k+1,...title(k,rank),rule:labels[k]+' '+rank+'位',available:true,group:'入賞'}]:[]);
-    const groups=['獲得済み','魔物討伐',...collections.map(([group])=>group),'入賞','未獲得'];
+    const groups=['全種類','魔物討伐',...collections.map(([group])=>group),'入賞'];
     const options=groups.map(group=>{
       const list=all.filter(row=>row.group===group);
-      const count=group==='獲得済み'?owned.length+ranked.length:group==='未獲得'?all.length-owned.length:
-        group==='入賞'?ranked.length:list.filter(row=>row.available).length+' / '+list.length;
-      return '<option'+(group===honorFilter?' selected':'')+' value="'+group+'">'+group+'　'+count+'</option>';
+      const count=group==='全種類'?'':group==='入賞'?'　'+ranked.length:
+        '　'+list.filter(row=>row.available).length+' / '+list.length;
+      return '<option'+(group===honorFilter?' selected':'')+' value="'+group+'">'+group+count+'</option>';
     }).join('');
     const hunting=honorFilter==='魔物討伐',picker=hunting?huntPicker():'';
-    let rows;
-    if(honorFilter==='獲得済み')rows=[...ranked,...owned];
-    else if(honorFilter==='入賞')rows=ranked;
-    else if(hunting)rows=all.filter(row=>!row.unseen&&row.key===huntKey);
-    else if(honorFilter==='未獲得')rows=all.filter(row=>!row.unseen&&!row.available);
-    else rows=all.filter(row=>row.group===honorFilter);
-    const items=rows.map(row=>{
+    let group;
+    if(honorFilter==='全種類')group=[...ranked,...all];
+    else if(honorFilter==='入賞')group=ranked;
+    else if(hunting)group=all.filter(row=>row.key===huntKey);
+    else group=all.filter(row=>row.group===honorFilter);
+    const held=group.filter(t=>t.available).length;
+    const filters=[['all','すべて',group.length],['owned','獲得済み',held],['locked','未獲得',group.length-held]];
+    const switches=filters.map(([key,label,count])=>'<button type="button" data-rank="ownership" data-value="'+key+
+      '" aria-pressed="'+(ownership===key)+'">'+label+' <span>'+count+'</span></button>').join('');
+    const rows=group.filter(t=>ownership==='all'||t.available===(ownership==='owned'));
+    const unseen=rows.filter(t=>t.unseen).length;
+    // 「自動」は先頭の入賞称号。保存済みの装着とプレビュー中の選択は区別する。
+    const equipped=state.board.me.look?.honor||ranked[0]?.id;
+    const preview=draft.honor||ranked[0]?.id;
+    const items=rows.filter(t=>!t.unseen).map(row=>{
       const {id,rule,available,value,need}=row;
       const item=honors.get(id)||row;
-      const caption=honorFrame(item)+'<small><em data-rarity="'+item.rarity+'">'+RARITY[item.rarity].name+'</em>'+
-        (hunting?num(need)+'体 <span>'+(available?'✓ 獲得済み':'あと'+num(need-value)+'体')+'</span>':rule)+'</small>';
-      if(!available)return '<button type="button" disabled>'+caption+
-        (hunting?'':'<small>未獲得　'+num(value)+' / '+num(need)+'</small>')+'</button>';
+      const mark=!available?'locked':id===equipped?'equipped':id===preview?'preview':'owned';
+      const goal=hunting?num(need)+'体':rule;
+      const progress=available?'':'<span class="honor-progress">'+(hunting?'あと'+num(need-value)+'体':num(value)+' / '+num(need))+'</span>';
+      const caption='<span class="honor-meta">'+honorMark(mark)+'<em data-rarity="'+item.rarity+'">'+RARITY[item.rarity].name+
+        '</em></span>'+honorFrame(item)+'<small>'+goal+progress+'</small>';
+      if(!available)return '<button type="button" disabled>'+caption+'</button>';
       return choice('honor',id,draft.honor===id,caption);
     }).join('');
-    const hidden=(hunting||honorFilter==='未獲得')&&all.some(row=>row.unseen);
-    const empty=honorFilter==='入賞'?'総合4部門で10位以内に入ると、次の2週間だけ選べます。':'常設称号をすべて獲得しました。';
+    let empty=ownership==='owned'?'この種類の称号はまだ獲得していません。':'この種類の未獲得の称号はありません。';
+    if(honorFilter==='入賞')empty='総合4部門で10位以内に入ると、次の2週間だけ選べます。';
+    if(hunting&&!picker)empty='魔物に出会うと、その魔物の称号が表示されます。';
     return '<div class="honor-tools"><select id="honorFilter" aria-label="称号の種類">'+options+'</select>'+
       choice('honor',0,!draft.honor,'自動')+choice('honor',5,draft.honor===5,'非表示')+'</div>'+
-      '<p class="honor-help">常設 '+owned.length+' / '+all.length+'　・　入賞 '+ranked.length+'　｜　装着は1つ</p>'+
-      picker+(items?'<div class="look-honors'+(hunting?' hunt-choices':'')+'">'+items+'</div>':hidden?'':'<p>'+empty+'</p>')+
-      (hidden?'<p>未遭遇の魔物の称号は、初めて出会ったときに表示されます。</p>':'')+
+      picker+'<div class="honor-states" role="group" aria-label="獲得状況で絞り込み">'+switches+'</div>'+
+      (items?'<div class="look-honors'+(hunting?' hunt-choices':'')+'">'+items+'</div>':unseen?'':'<p>'+empty+'</p>')+
+      (unseen?'<p>未遭遇の魔物の称号 '+unseen+'種は、初めて出会ったときに表示されます。</p>':'')+
       '<p>自動では入賞称号を優先します。表示を変えても、入賞による能力ボーナスは変わりません。</p>';
   }
   function validLine(){
@@ -353,8 +364,8 @@ const Ranking=(()=>{
     drawCard(state.board.me,draft);
     $('lookTabs').innerHTML=['キャラ','背景・枠','自己紹介','称号'].map((s,i)=>choice('tab',i,tab===i,s)).join('');
     panel.innerHTML=[characterChoices,decorationChoices,textChoices,honorChoices][tab]();
-    if(tab===3)$('honorFilter').onchange=e=>{honorFilter=e.target.value;editPanel(true);};
-    if($('huntFilter'))$('huntFilter').onchange=e=>{huntKey=e.target.value;editPanel(true);};
+    if(tab===3)$('honorFilter').onchange=e=>{honorFilter=e.target.value;ownership='all';editPanel(true);};
+    if($('huntFilter'))$('huntFilter').onchange=e=>{huntKey=e.target.value;ownership='all';editPanel(true);};
     if(tab===0)panel.querySelectorAll('canvas').forEach((el,i)=>paintHero(el,CLASSES[i].id));
     if(tab===2){
       $('lookLine').value=draft.line;
@@ -365,7 +376,7 @@ const Ranking=(()=>{
   }
   function editProfile(start=0,key=''){
     clearTimeout(timer);
-    draft={...initial,...state.board.me.look};tab=start;honorFilter=key?'魔物討伐':'獲得済み';
+    draft={...initial,...state.board.me.look};tab=start;honorFilter=key?'魔物討伐':'全種類';ownership=key?'all':'owned';
     const current=HuntTitles.all.find(t=>t.id===draft.honor);
     huntKey=key||(current&&SAVE.bestiary[current.key]!=null?current.key:'');
     if(draft.honor>=1&&draft.honor<=4&&!grade(state.board.me.titles[draft.honor-1]))draft.honor=0;
@@ -450,6 +461,7 @@ const Ranking=(()=>{
     const {rank:op,value}=b.dataset;status();
     if(op==='edit'&&focus===state.id)return editProfile();
     if(op==='equip'&&focus===state.id)return editProfile(3);
+    if(op==='ownership'&&draft){ownership=value;return editPanel(true);}
     if(op==='choose'&&draft)return choose(b.dataset.field,+value);
     if(op==='resetLook'&&draft){draft={...initial};return editPanel(true);}
     if(op==='saveLook'&&draft){
