@@ -113,7 +113,9 @@ const root=path.resolve(__dirname,'..'), live=!!process.env.ABYSS_LIVE;
       assert(await page.isHidden('#clueHUD'));
       assert(await page.evaluate(()=>!S.clue&&SAVE.abyss.secured===1));
       await shot('chest');
-      await tap('#packChest');
+      // W101で手がかりの抽選を試した敵からも箱が落ちる。最後のボス箱まで保管する。
+      const boxes=await page.evaluate(()=>S.chestQueue.length+1);
+      for(let i=0;i<boxes;i++)await tap('#packChest');
       await page.waitForSelector('#gateDialog[open]');
       assert.match(await page.textContent('#gateText'),/潮騒の雫/);
       await shot('secured');

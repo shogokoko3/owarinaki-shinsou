@@ -495,13 +495,13 @@ function checkFieldChests(){
     let hits=0;
     const target={...S.enemies[0],elite};
     for(let i=0;i<10000;i++)if(at(i/10000,()=>Treasure.fieldDrop(target)))hits++;
-    assert.equal(hits,elite?50:5);
+    assert.equal(hits,elite?1000:100);
   }
-  assert.equal(S.chestQueue.length,55);
+  assert.equal(S.chestQueue.length,1100);
   assert(!chestWaiting());assert(!S.chestGold);
   Treasure.retainDrops();Treasure.retainDrops();
-  assert.equal(S.packed,55);assert.equal(SAVE.gold,0);
-  assert.equal(Treasure.entries().reduce((n,[,count])=>n+count,0),55);
+  assert.equal(S.packed,1100);assert.equal(SAVE.gold,0);
+  assert.equal(Treasure.entries().reduce((n,[,count])=>n+count,0),1100);
 
   fresh(6);
   const enemy=S.enemies[0];
@@ -559,7 +559,7 @@ function checkFieldChests(){
       }finally{Math.random=rng;}
     }
   }
-  console.log('Field chests OK: normal 5/10000, elite 50/10000, queue, retention, W100 boss, 42 gold bounds in battle and storage');
+  console.log('Field chests OK: normal 100/10000, elite 1000/10000, queue, retention, W100 boss, 42 gold bounds in battle and storage');
 }
 checkFieldChests();
 
@@ -1025,6 +1025,21 @@ function checkBagPriority(){
 checkBagPriority();
 if(!process.argv.includes('--battle'))return;
 const sample=process.argv.includes('--trials'),samples=[];
+// --battle 0.5 --seed=1 のように指定して抽選を再現する。通常・精鋭別に落ちた時点で集計する。
+const battleSeed=process.argv.find(arg=>arg.startsWith('--seed='));
+if(battleSeed)seed=Number(battleSeed.slice(7))>>>0;
+let drops;
+const fieldDrop=Treasure.fieldDrop;
+Treasure.fieldDrop=e=>{
+  const index=e.elite?1:0;
+  drops.kills[index]++;
+  const hit=fieldDrop(e);
+  if(hit){
+    drops.boxes[index]++;
+    drops.byWave[S.floor-1]++;
+  }
+  return hit;
+};
 // 出現した実際の敵のウェーブを使い、珍しい秘宝の短時間の偏りをならす。
 let expectedDrops=0,fieldBoxes=0;
 const realDrop=Relics.roll;
@@ -1041,6 +1056,7 @@ for(const {id} of CLASSES){
     SAVE.training[key][u.key]=Math.round(Training.cap(key,u)*full);
   function play(f,n,k=0){
   expectedDrops=fieldBoxes=0;
+  drops={kills:[0,0],boxes:[0,0],byWave:Array(Descent.end).fill(0)};
   const before=SAVE.gold;
   newRun(id,n?{floor:f,rank:n,kind:k}:null);
   const startLevel=P.lv;
@@ -1082,7 +1098,16 @@ for(const {id} of CLASSES){
   const sale=Training.settle(false);
   const seconds=S.t+Math.max(0,Math.min(90,P.lv)-startLevel)*3+swaps*4+25;
   if(n) samples.push({id,f,n,k,seconds,expectedDrops,kills:S.kills,net:SAVE.gold-before,sale:sale.total,clear:S.mode==='gate'});
-  else console.log(id,S.mode,'W',S.floor,'Lv',P.lv,'sec',Math.round(S.t),'wave',S.bounty,'field boxes',fieldBoxes,'chest gold',S.chestGold,'sale',sale.total,'swaps',swaps,'G/h',Math.round((SAVE.gold-before)*3600/seconds));
+  else {
+    const field=drops.boxes[0]+drops.boxes[1];
+    assert.equal(drops.kills[0]+drops.kills[1]+S.bossKills,S.kills);
+    if(S.mode==='gate'){
+      assert.equal(S.bossKills,20);
+      assert.equal(field,fieldBoxes);
+    }
+    console.log(id,S.mode,'W',S.floor,'Lv',P.lv,'sec',Math.round(S.t),'wave',S.bounty,'field boxes',field,'chest gold',S.chestGold,'sale',sale.total,'swaps',swaps,'G/h',Math.round((SAVE.gold-before)*3600/seconds));
+    if(process.argv.includes('--chests'))console.log('CHESTS',JSON.stringify({id,mode:S.mode,wave:S.floor,...drops,boss:S.bossKills,gold:S.chestGold}));
+  }
   }
   play(1,0);
   if(sample)for(const f of [1,26,51,76,96]){

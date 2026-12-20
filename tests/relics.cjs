@@ -5,6 +5,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,'../js',name+'.js'),'utf8')
 const src=['data','abyss','descent','relics','core','pathattacks','treasure','allies','town','training','music','soundtrack'].map(read).join('\n');
 function verify(){
   const nothing=()=>{}, recordMonster=nothing, banner=nothing, sfx=nothing, markBag=nothing;
+  let toast=nothing; // 撃破時には宝箱の回収通知が出ることがある。
   const SND={ctx:null}, JOY={},KEYS=new Set(),INPUT={x:0,y:0},document={getElementById:()=>null};
   let latest, saves=0;
   function writeSave(){latest=JSON.stringify(SAVE);saves++;return true;}
@@ -182,7 +183,7 @@ function verify(){
   assert.equal(expected,10847674);
   console.log('Training fees, independent rolls, persistence, migration and caps OK. Expected budget',expected);
   // 曲の再生を開始する経路だけを通し、曲名の通知が出ないことを確認する。
-  const toast=()=>assert.fail('Unexpected BGM toast');
+  toast=()=>assert.fail('Unexpected BGM toast');
   SAVE.music=true;
   bgmReady=()=>({c:{currentTime:0},delay:{delayTime:{setValueAtTime:nothing}}});
   bgmGroup=()=>({});

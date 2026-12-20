@@ -44,7 +44,7 @@ const Treasure = (() => {
   const grade = r => r < jackpot/100 ? 2 : r < (jackpot+hit)/100 ? 1 : 0;
   const minimum = [[3,2],[4,3,2],[4,4,3,3,2]];
   const labels=['通常','当たり','大当たり'];
-  const fieldRate=elite=>elite ? .005 : .0005;
+  const fieldRate=elite=>elite ? .10 : .01;
   // 箱の中のゴールド。装備の換金額やウェーブ突破報酬とは独立して開封時に抽選。
   function goldRange(floor,tier){
     const coinLow=(15+floor)*[1,2,5][tier];
