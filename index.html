@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=ranklook1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=rankicon1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -645,7 +645,7 @@
     ['js/inventory.js?v=endless101a', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
     ['js/market.js?v=fieldloot1', () => typeof Market !== 'undefined'],
-    ['js/ranking.js?v=ranklook1', () => typeof Ranking !== 'undefined', true],
+    ['js/ranking.js?v=rankicon1', () => typeof Ranking !== 'undefined', true],
     ['js/friends.js?v=rankfast1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
@@ -657,12 +657,12 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@4d4e1a3b122bce261ca9dfc91e05cacf3de9f905/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@cb3daf6f1a29636b836c423de45d25ed2b2f44f1/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
     'js/pathart.js?v=paths1': 'sha256-qbUnRCXBaR59CConMeahckQqEyMgbAu60XCWX9NlN+A=',
-    'js/ranking.js?v=ranklook1': 'sha256-bpo3zKB/Ct2FpZIivELxTn9+ekvTPB3Yokcp97e9Qlo=',
+    'js/ranking.js?v=rankicon1': 'sha256-VDe2Y1lqEtjpcBk/bwR+zKCT0mDfQq/RHdn0Pza02wI=',
     'js/market.js?v=fieldloot1': 'sha256-AE5fCAKorAuQMcvLp082Sp5KUBzDaqeE4y6GCwQZY7k=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=rankfast1': 'sha256-dXkVdPdjRDkg4zeCgkpSlmhW0AQnKhP00gAkOzpmwzY=',
@@ -671,7 +671,7 @@
     'js/abyss.js?v=duel1': 'sha256-VVjWqwYT0iZVJtpt+lINNTiZBB4u0cmPOjWNM/nsEpQ=',
     'js/descent.js?v=rankpaths1': 'sha256-9mf7CWGqs1S88svVagSeqQWIiogB0Gly0UuJoYylRhI=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=ranklook1': 'sha256-tEQ56hY1H3D6bswddQFi5HmqNII0pDKWhPrd8o317cQ=',
+    'style.css?v=rankicon1': 'sha256-S8bW7W9KYTtGEgkjlKwPejoRwcUWDEDrr2k4gUtNSc8=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=escorts1': 'sha256-pcwJdECP9mzOrKBGq9CRxIbanfot88SKCoXG6WKK+p0=',
     'js/core.js?v=fieldloot1': 'sha256-uOSHnEcbQqif/0meV7dwvLTt3QdDr7GhpWuGCG8/CM0=',
