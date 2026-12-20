@@ -79,7 +79,8 @@ async function run(handle){
   if(process.env.TEST_RANK){
     const contestants=[];
     for(const [width,height,name,gold] of [[390,844,'星降る城',400],[320,568,'星灯の旅人',800]]){
-      const u=await start(width,height,{gold,best:{warrior:{floor:105}},relics:{0:{wave:10,n:2,owned:2}}});
+      const bestiary=width===390?{slime:1000,bat:99,reefdrake:5,skelking:1,tidewyrm:0}:{slime:100,bat:0};
+      const u=await start(width,height,{gold,bestiary,best:{warrior:{floor:105}},relics:{0:{wave:10,n:2,owned:2}}});
       await u.page.evaluate(full=>{
         for(const [j,c] of CLASSES.entries()){
           if(!full&&j)continue;
@@ -233,6 +234,26 @@ async function run(handle){
       if(group==='秘宝')assert.equal(await x.page.locator('.look-honors button:disabled').count(),5);
     }
     assert.equal(new Set(names).size,60);
+    const hunts=await x.page.evaluate(()=>({
+      ids:[...Object.keys(ENEMIES),...BOSSES.map(b=>b.id)],
+      all:HuntTitles.all
+    }));
+    assert.equal(hunts.ids.length,44);
+    assert.equal(new Set([...names,...hunts.all.map(t=>t.name)]).size,192);
+    assert.deepEqual(hunts.all.map(t=>t.id),Array.from({length:132},(_,i)=>200+i));
+    for(const key of hunts.ids){
+      const needs=hunts.all.filter(t=>t.key===key).map(t=>t.need);
+      const i=hunts.ids.indexOf(key);
+      assert.deepEqual(needs,i<10?[100,1000,10000]:i<13?[5,25,100]:i<41?[1,10,50]:[1,3,10]);
+    }
+    await filter(x,'魔物討伐');
+    assert.equal(await x.page.locator('#huntFilter option').count(),5);
+    assert.equal(await x.page.locator('.look-honors button:disabled').count(),1);
+    await x.page.selectOption('#huntFilter','tidewyrm');
+    assert.equal(await x.page.locator('.look-honors button:disabled').count(),3);
+    await filter(x,'未獲得');
+    assert.doesNotMatch(await x.page.locator('#lookOptions').innerText(),/砕星王|不死鳥狩り/);
+    await filter(x,'最終進化');
     await choose(x,'honor',164);await x.snap('titles-evolution');
     await x.rank('saveLook');
     assert.equal(await x.page.locator('.rank-identity b').innerText(),'✦ 冥府の統率者');
@@ -241,12 +262,32 @@ async function run(handle){
     assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),'✦ 冥府の統率者');
     await y.rank('#rankRefresh');
     assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),'✦ 冥府の統率者');
+    await x.rank('#rankClose');await x.tap('#openBook');await x.tap('[data-monster="slime"]');
+    assert.equal(await x.page.locator('.hunt-panel .earned').count(),2);
+    assert.match(await x.page.locator('.hunt-panel').innerText(),/あと9,000体/);
+    await x.snap('hunt-book');
+    await x.tap('[data-monster="starregent"]');
+    assert.equal(await x.page.locator('.hunt-panel').count(),0);
+    await x.tap('[data-monster="slime"]');await x.rank('#wearHunt');
+    assert.equal(await x.page.inputValue('#huntFilter'),'slime');
+    await choose(x,'honor',201);await x.snap('hunt-choices');await x.rank('saveLook');
+    assert.equal(await x.page.locator('.rank-identity b').innerText(),'✦ 翠玉の採り手');
+    await y.rank('#rankRefresh');
+    assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),'✦ 翠玉の採り手');
+    assert.deepEqual(await bonuses(),original);
+    await x.rank('#rankClose');await x.tap('#closeBook');await x.rank('#openRanking');
+    await x.rank('.rank-mine');await x.rank('equip');await choose(x,'honor',164);
+    await x.rank('saveLook');await x.rank('back');
     await y.rank('.rank-mine');await y.rank('equip');await filter(y,'最終進化');
     assert.equal(await y.page.locator('.look-honors button:disabled').count(),21);
-    await y.snap('titles320');await filter(y,'旅立ち');await choose(y,'honor',101);
+    await y.snap('titles320');await filter(y,'魔物討伐');
+    assert.equal(await y.page.locator('.look-honors button:disabled').count(),2);
+    await choose(y,'honor',200);await y.snap('hunt320');
+    await filter(y,'旅立ち');await choose(y,'honor',101);
     await y.rank('#rankClose');await y.rank('back');
     await y.rank('leave');assert.equal(await y.page.evaluate(()=>SAVE.social.enrolled),false);
     await x.rank('#rankRefresh');
+    await x.rank(infinite);
     await x.rank('.rank-jobs [data-value="warrior"]');await x.rank('.rank-paths [data-value="kensei"]');
     assert.equal(await x.page.locator('.rank-line').count(),1);
     await y.rank('.rank-mine');await y.rank('edit');await choose(y,'tab',2);
@@ -262,6 +303,23 @@ async function run(handle){
     await x.rank('.rank-mine');await x.rank('edit');await x.rank('resetLook');await x.rank('saveLook');
     assert.equal(await x.page.locator('.rank-motto').textContent(),'');
     console.log('60 unique titles, thresholds, equipped cosmetic, private saves, peers, ranking effects, previews and reset OK');
+    await x.rank('#rankClose');
+    const run=await x.page.evaluate(()=>{
+      startGame('warrior');
+      P.need=1e8;
+      const e=spawnEnemy('bat',{elite:true});
+      kill(e,'slash');kill(e,'slash');
+      const saved=JSON.parse(localStorage.getItem(SAVE_KEY)).bestiary;
+      kill(spawnEnemy('bat'),'slash');
+      const result=[saved.bat,saved.slime,S.huntAwards.map(a=>a.id),$('toasts').innerText];
+      onDeath(true);return result;
+    });
+    assert.deepEqual(run.slice(0,3),[100,1000,[203]]);
+    assert.match(run[3],/蝙蝠狩り/);
+    await x.page.waitForSelector('.hunt-result');
+    assert.match(await x.page.locator('.hunt-result').innerText(),/コウモリ 100体/);
+    await x.snap('hunt-result');
+    console.log('44 species, 132 titles, existing records, hidden species, peer display, elite kill, one notification and results OK');
     assert(await y.page.evaluate(()=>{
       // 前期の入賞データがあるので、比較用の能力値だけは称号なしで取得する。
       delete SAVE.social.honors;

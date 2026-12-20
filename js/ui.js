@@ -34,9 +34,14 @@ const evoGot = (clsId, pathId) => ((SAVE.evos[clsId] || {})[pathId]) || 0;
 function recordMonster(id, defeated = false) {
   const prev = SAVE.bestiary[id];
   if (prev !== undefined && !defeated) return;
-  SAVE.bestiary[id] = (prev || 0) + Number(defeated);
-  // Avoid synchronous storage on every hit. Flush new discoveries immediately.
-  if (!prev) writeSave();
+  const count=SAVE.bestiary[id]=(prev || 0) + Number(defeated);
+  const earned=defeated&&HuntTitles.species.get(id)?.titles.find(t=>t.need===count);
+  // 初遭遇・初撃破・称号獲得だけ即時保存。過去の記録は図鑑から直接判定する。
+  if (!prev || earned) writeSave();
+  if(earned){
+    (S.huntAwards??=[]).push(earned);
+    toast('称号獲得　✦ '+earned.name,'#ffda8e');
+  }
 }
 addEventListener('pagehide', () => { Voices.stop(); if (P) writeSave(); });
 function writeSave(next=SAVE, checkCurrent=false) {
@@ -739,6 +744,8 @@ function showOver(o) {
     <div><span>生存時間</span><strong>${fmtTime(S.t)}</strong></div>
     <div><span>撃破数</span><strong>${S.kills}</strong></div>
     </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
+    ${S.huntAwards?.length?'<details class="fold hunt-result" open><summary>討伐称号を獲得　'+S.huntAwards.length+'種</summary>'+
+      S.huntAwards.map(t=>'<p><b>✦ '+t.name+'</b><span>'+t.monster+' '+t.need.toLocaleString('ja-JP')+'体</span></p>').join('')+'</details>':''}
     ${S.packed?'<button type="button" class="packed-count btn">宝箱を未開封で保管 '+S.packed+'個　市場を開く</button>':''}`;
   if(S.packed)$('overStats').querySelector('.packed-count').onclick=()=>$('openMarket').click();
   Abyss.result();
@@ -801,7 +808,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if ($('abyssDoors').open || $('endlessDialog').open || S?.mode==='clue') return;
+  if ($('abyssDoors').open || $('endlessDialog').open || $('leaderboard').open || S?.mode==='clue') return;
   if (!S || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;

@@ -1,4 +1,70 @@
 'use strict';
+// 魔物図鑑の累計を唯一の獲得記録とする。先頭の番号は公開プロフィールで使う固定ID。
+const HuntTitles=(()=>{
+  const species=new Map(), all=[];
+  function add(kind,goals,rows){
+    for(const [base,key,...names] of rows){
+      const monster=(BOSS_BY_ID[key]||ENEMIES[key]).name;
+      const titles=names.map((name,i)=>({id:base+i,key,monster,name,need:goals[i],group:'魔物討伐'}));
+      species.set(key,{kind,monster,titles});
+      all.push(...titles);
+    }
+  }
+  add('通常の魔物',[100,1000,10000],[
+    [200,'slime','スライム狩り','翠玉の採り手','千変万化の雫'],
+    [203,'bat','蝙蝠狩り','夜翼の追跡者','常夜の空を征す者'],
+    [206,'goblin','ゴブリン狩り','略奪団の天敵','緑の軍勢を退けし者'],
+    [209,'skeleton','骨砕き','白骨の掃討者','不死の行軍を断つ者'],
+    [212,'wisp','鬼火消し','宵の火守','魂の灯を導く者'],
+    [215,'ghost','亡霊狩り','迷える魂の送り人','黄泉路の渡し守'],
+    [218,'orc','オーク狩り','剛腕殺し','戦場を制す剛傑'],
+    [221,'darkmage','術師狩り','呪文封じ','禁呪を葬る者'],
+    [224,'golem','石割り','巨岩の粉砕者','大地を揺らす拳'],
+    [227,'fiend','悪魔祓い','魔族の天敵','魔界を震わす者']
+  ]);
+  add('取り巻き',[5,25,100],[
+    [230,'reefdrake','幼竜狩り','潮牙を折る者','荒波を鎮めし者'],
+    [233,'emberwing','焔羽の射手','火の鳥を追う者','紅蓮を纏う翼'],
+    [236,'starsentry','星槍崩し','近衛隊の宿敵','星の陣を穿つ者']
+  ]);
+  add('ボス',[1,10,50],[
+    [239,'skelking','骸骨王討ち','墓所の解放者','死王の冠を砕く者'],
+    [242,'slimequeen','女王の天敵','沼地の征服者','翠の王冠を継ぐ者'],
+    [245,'goblinking','頭目狩り','山砦の破壊者','略奪の世を終えし者'],
+    [248,'flamebeast','火獣討ち','業火の踏破者','獄炎を喰らう者'],
+    [251,'colossus','巨人殺し','岩窟の覇者','山脈を割る者'],
+    [254,'frostwyrm','氷竜狩り','氷晶の砕き手','永久凍土の竜殺し'],
+    [257,'abysseye','魔眼封じ','深淵を見返す者','闇を見通す瞳'],
+    [260,'thunderbird','雷鳥狩り','雷雲の切り手','天を翔ける雷光'],
+    [263,'deathknight','首なし卿の宿敵','亡き騎士の弔い手','黒き誓いを解く者'],
+    [266,'demonlord','魔公討ち','魔城を落とす者','魔界の簒奪者'],
+    [269,'hydra','大蛇狩り','毒沼の浄化者','尽きぬ首を断つ者'],
+    [272,'fallen','堕天使討ち','失楽の翼','天の裁きを超えし者'],
+    [275,'warden5','千瞳封じ','封印を解く者','千の視線を逃れし者'],
+    [278,'warden6','毒牙折り','翠毒の踏破者','毒をも喰らう者'],
+    [281,'warden7','巨像崩し','砂都の解放者','時の砂を操る者'],
+    [284,'warden8','獅子狩り','祭火を鎮める者','紅蓮の獅子心'],
+    [287,'warden9','水竜討ち','鏡界の旅人','水鏡を渡る者'],
+    [290,'warden10','禁書の読み手','司祭の秘密を知る者','忘却に抗う者'],
+    [293,'warden11','紫電の追手','尖塔の征服者','稲妻より速き翼'],
+    [296,'warden12','看守討ち','黒鉄の鎖を断つ者','自由の旗手'],
+    [299,'warden13','女帝の挑戦者','月蝕を晴らす者','月光の戴冠者'],
+    [302,'warden14','亡者の船乗り','骨刃の好敵手','白骨海峡の覇者'],
+    [305,'warden15','将軍討ち','戦灰を払う者','終戦の使者'],
+    [308,'warden16','古竜狩り','七彩の竜鱗','極光を纏う者'],
+    [311,'warden17','星門の番人','星喰いの天敵','星空を取り戻す者'],
+    [314,'warden18','審判を退けし者','天秤の傾きを正す者','運命を量る者'],
+    [317,'warden19','皇帝殺し','虚無を斬る者','空位の王座を継ぐ者'],
+    [320,'warden20','深淵の主を討つ者','終焉の星を巡る者','輪廻を断ち切る者']
+  ]);
+  add('深淵の守護者',[1,3,10],[
+    [323,'tidewyrm','海竜討ち','逆巻く潮の征服者','大海を従える者'],
+    [326,'pyrebird','不死鳥狩り','灰から蘇る者','不滅の焔を継ぐ者'],
+    [329,'starregent','砕星王の宿敵','星断ちの剣聖','砕けた星の継承者']
+  ]);
+  return {species,all};
+})();
+
 // Preview state never changes the player's evolution or their saved record.
 const Gallery = (() => {
   const seal='<svg class="sealed-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#sealedMark"/></svg>';
@@ -159,6 +225,20 @@ const Gallery = (() => {
     }
     showMonster(SAVE.bestiary[monster]!=null?monster:monsters.find(id=>SAVE.bestiary[id]!=null)||monsters[0]);
   }
+  function huntPanel(id,count){
+    const {titles}=HuntTitles.species.get(id);
+    const next=titles.find(t=>count<t.need);
+    const canEquip=typeof Ranking!=='undefined'&&!$('openRanking').hidden&&
+      (!$('home').hidden||!$('select').hidden)&&count>=titles[0].need;
+    const equip=SAVE.social?'<button type="button" id="wearHunt">この魔物の称号を選ぶ　›</button>':
+      '<p>ランキングで冒険者名を登録すると称号を装着できます。</p>';
+    const fmt=n=>n.toLocaleString('ja-JP');
+    return '<section class="hunt-panel"><div><b>討伐称号</b><span>'+
+      (next?'次の称号まで あと'+fmt(next.need-count)+'体':'全称号を獲得')+'</span></div>'+
+      '<ol>'+titles.map(t=>'<li class="'+(count>=t.need?'earned':t===next?'next':'')+'">'+
+        '<span>'+fmt(t.need)+'体</span><b>'+t.name+'</b><span>'+(count>=t.need?'✓ 獲得済み':'未獲得')+'</span></li>').join('')+'</ol>'+
+      (canEquip?equip:'')+'</section>';
+  }
   function showMonster(id) {
     monster=id;
     const boss=BOSS_BY_ID[id], d=boss||ENEMIES[id], count=SAVE.bestiary[id];
@@ -166,11 +246,12 @@ const Gallery = (() => {
       <p class="role">${boss?'ボス':'通常敵'}　/　ウェーブ ${firstWave(id)} 〜</p>
       <h3>未遭遇</h3><p>初めて遭遇すると、姿と能力が図鑑に記録されます。</p></div>`:`<canvas id="largeBeast" width="300" height="300"></canvas>
       <div><p class="role">${boss?'ボス ・ '+d.title:d.escort!=null?'取り巻き':'通常敵'}　/　ウェーブ ${firstWave(id)} 〜</p>
-      <h3 style="color:${d.c}">${d.name} <small>${count?'✓ '+count+'体撃破':'◆ 遭遇済み'}</small></h3>
+      <h3 style="color:${d.c}">${d.name} <small>${count?'✓ '+count.toLocaleString('ja-JP')+'体撃破':'◆ 遭遇済み'}</small></h3>
       ${d.guardian!=null?'<p>「'+Abyss.key(d.guardian)+'」所持時に出現</p>':''}
       ${d.escort!=null?'<p>'+Abyss.guardians[d.escort].name+'の固有技ごとに2体出現。守護者が怒ると5体増え、取り巻きも移動と攻撃が速くなる。</p>':''}
       <p>${boss?[...new Set(d.pat)].map(k=>k==='hunt'?d.skill:patterns[k]).join(' ・ '):d.skill||(d.ranged?'遠距離攻撃':'接触攻撃')}　<span class="base-xp">基本経験値 ${d.xp}</span></p>
-      <p>弱点　${d.weak.map(badgeName).join('')}</p><p>耐性　${d.resist.map(badgeName).join('')||'なし'}</p></div>`;
+      <p>弱点　${d.weak.map(badgeName).join('')}</p><p>耐性　${d.resist.map(badgeName).join('')||'なし'}</p></div>`+huntPanel(id,count);
+    if($('wearHunt'))$('wearHunt').onclick=()=>Ranking.openHunt(id);
     for(const b of $('bookGrid').children)b.setAttribute('aria-pressed',b.dataset.monster===id);
   }
   function draw(t){

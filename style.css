@@ -546,7 +546,8 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #leaderboard .honor-open{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin:0 0 10px;border:1px solid #ae905d;background:linear-gradient(110deg,#443621,#182734 82%);color:#ffe1a4;font:700 16px var(--mincho)}
 #leaderboard .honor-open span+span{font:600 13px var(--sans);color:#e9dfc9}
 #lookOptions .honor-tools{grid-template-columns:minmax(0,1fr) auto auto;position:sticky;top:-12px;z-index:1;background:#10202a;padding:8px 0;margin:-8px 0 0}
-#honorFilter{width:100%;min-height:44px;border:1px solid #749999;border-radius:9px;padding:4px 7px;background:#0c1920;color:#aff2e1;font:600 16px var(--sans);cursor:pointer}
+#honorFilter,#huntFilter{width:100%;min-height:44px;border:1px solid #749999;border-radius:9px;padding:4px 7px;background:#0c1920;color:#aff2e1;font:600 16px var(--sans);cursor:pointer}
+#huntFilter{margin:0 0 9px;border-color:#86704c;color:#ffe0a2}
 #lookOptions .honor-tools button{padding-inline:10px}
 #lookOptions .honor-help{color:#b8d0d2;margin:3px 0 10px;font-size:clamp(12px,3.3vw,14px);text-align:center}
 #lookOptions .look-honors{gap:8px}
@@ -557,6 +558,9 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #lookOptions .look-honors button[aria-pressed=true]::after{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;background:#ffda8e;box-shadow:0 0 6px #e39a3f;transform:rotate(45deg)}
 #lookOptions .look-honors button:disabled{background:#0b1721;color:#a5b7bd;border-color:#293f49}
 #lookOptions .look-honors button:disabled small:last-child{color:#9cdac9}
+#lookOptions .hunt-choices{grid-template-columns:1fr}
+#lookOptions .hunt-choices button{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;min-height:52px;padding:9px 12px}
+#lookOptions .hunt-choices small{margin:0}
 #lookCount{font:500 13px var(--sans);color:#c5dedf}
 #lookLine{width:100%;border-radius:8px;border:1px solid #618892;background:#06141f;color:white;font:16px var(--sans);padding:12px 9px;user-select:text;-webkit-user-select:text}
 #lookLine[aria-invalid=true]{border-color:#ff9797}
@@ -1029,6 +1033,10 @@ h1, h2, h3, h4 { color: #edf0e8; }
 .run-metrics strong { font:bold 29px/1.3 var(--sans); display:block; color:#fff2d5; }
 .run-extra { padding:11px 4px; }
 .run-extra b { color:var(--ink); margin-left:3px; }
+.hunt-result { margin:0 0 10px; }
+.hunt-result summary { color:#ffe0a3; font:700 16px var(--mincho); }
+.hunt-result p { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; padding:6px 0; font:13px var(--sans); color:#b4cfda; }
+.hunt-result b { color:#ffdfa7; font:700 15px var(--mincho); }
 #overMastery { padding-bottom:0; }
 .reward-title h3 { font:700 17px var(--sans); }
 .reward-title b { color:var(--gold); font-size:22px; }
@@ -1700,6 +1708,19 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 }
 .bestiary .sealed-art { max-width:118px; }
 #bookPage .sealed-art { max-width:210px; }
+.hunt-panel { grid-column:1/-1; background:linear-gradient(115deg,#152d36,#0b1822); border:1px solid #44585e; border-radius:10px; padding:8px 10px; color:#b7cbd1; font:13px/1.4 var(--sans); }
+.hunt-panel>div,.hunt-panel li { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.hunt-panel>div { color:#97e6d0; margin-bottom:5px; flex-wrap:wrap; }
+.hunt-panel b { font:700 clamp(14px,3.95vw,17px)/1.45 var(--mincho); }
+.hunt-panel>div b,.hunt-panel .earned b { color:#ffe0a1; }
+.hunt-panel ol { margin:0; padding:0; }
+.hunt-panel li { min-height:33px; border-top:1px solid #34464e; padding:4px 0; }
+.hunt-panel li b { flex:1; }
+.hunt-panel li span { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.hunt-panel li span:first-child { min-width:4.9em; }
+.hunt-panel .earned span:last-child { color:#9ae8ce; }
+.hunt-panel .next b { color:#eff6f7; }
+#wearHunt { margin-top:5px; width:100%; min-height:44px; border:1px solid #9b8359; color:#ffe1a4; background:linear-gradient(105deg,#40341f,#1a2831); border-radius:8px; font:700 15px var(--mincho); }
 .branches button:not(.sealed) .sealed-art,.spotlight button:not(.sealed) .sealed-art { display:none; }
 .branches .sealed-art { width:70px; max-width:100%; }
 .spotlight .sealed-art { max-width:174px; }

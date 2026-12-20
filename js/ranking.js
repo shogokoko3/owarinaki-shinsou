@@ -27,6 +27,7 @@ const Ranking=(()=>{
     ]]
   ];
   const honorNames=new Map(collections.flatMap(([,base,names])=>names.map((name,i)=>[base+i,name])));
+  for(const t of HuntTitles.all)honorNames.set(t.id,t.name);
   const jobs=['warrior','summoner','ranger','mage','paladin','assassin','samurai','alchemist'];
   const paths=['kensei','hakai','maken','seirei','shiryou','raiyrei','sogeki','hyouka','arashi',
     'entei','raitei','hyoushou','seija','jousai','kurokishi','shokei','yoru','shinobi',
@@ -36,7 +37,7 @@ const Ranking=(()=>{
     const relics=Relics.count(),town=Town.city().levels.reduce((sum,v)=>sum+v,0);
     const records=Object.assign({},...CLASSES.map(c=>SAVE.journeys[c.id].records));
     const cleared=paths.filter(id=>records[id]>=101).length;
-    return collections.flatMap(([group,base,names,goals])=>names.map((name,i)=>{
+    const baseTitles=collections.flatMap(([group,base,names,goals])=>names.map((name,i)=>{
       let value=0,need=goals?.[i]||0,rule='最初から使用可能';
       if(base===110){value=wave;rule='W'+need+'に到達';}
       if(base===120){value=relics;rule='通常秘宝 '+need+'種類';}
@@ -51,6 +52,10 @@ const Ranking=(()=>{
         value=unlocked(c,ev);need=EVO_MAX;rule=evoName(ev,need)+'に進化';
       }
       return {group,id:base+i,name,value,need,rule,available:value>=need};
+    }));
+    return baseTitles.concat(HuntTitles.all.map(t=>{
+      const count=SAVE.bestiary[t.key];
+      return {...t,value:count||0,available:count>=t.need,unseen:count==null,rule:t.monster+' '+num(t.need)+'体'};
     }));
   }
   const effect=(k,n)=>['攻撃力','獲得経験値','ウェーブ突破G','最大HP'][k]+' +'+grade(n)*[1,2,2,1][k]+'%';
@@ -200,7 +205,7 @@ const Ranking=(()=>{
   ];
   const frames=['黄金','翡翠','紫水晶','紅玉'];
   const initial={hero:0,form:0,stage:0,scene:0,frame:0,honor:0,line:''};
-  let draft,tab=0,honorFilter='獲得済み';
+  let draft,tab=0,honorFilter='獲得済み',huntKey='';
   const unlocked=(c,ev)=>Journey.endlessForm(c.id,ev.id)?EVO_MAX:evoGot(c.id,ev.id);
   function portraitOf(p,look){
     const route=category===4&&p.rank&&!look.hero;
@@ -270,29 +275,54 @@ const Ranking=(()=>{
       '<p>ランキング参加中は他のプレイヤーに公開されます。個人情報は書かないでください。</p>'+
       '<div class="look-auto">'+choice('tab',3,false,'称号を選ぶ　›')+'</div>';
   }
+  function huntPicker(){
+    const groups=new Map();
+    for(const [key,{kind,monster,titles}] of HuntTitles.species){
+      const kills=SAVE.bestiary[key];
+      if(kills==null)continue;
+      if(!huntKey)huntKey=key;
+      const earned=titles.filter(t=>kills>=t.need).length;
+      const option='<option value="'+key+'"'+(key===huntKey?' selected':'')+'>'+monster+'　'+num(kills)+'体撃破　('+earned+'/3)</option>';
+      groups.set(kind,(groups.get(kind)||'')+option);
+    }
+    if(!groups.size)return '';
+    return '<select id="huntFilter" aria-label="討伐対象">'+Array.from(groups,([kind,list])=>
+      '<optgroup label="'+kind+'">'+list+'</optgroup>').join('')+'</select>';
+  }
   function honorChoices(){
     const all=milestones(),owned=all.filter(row=>row.available);
     const ranked=state.board.me.titles.flatMap((rank,k)=>grade(rank)?
       [{id:k+1,name:title(k,rank),rule:labels[k]+' '+rank+'位',available:true,group:'入賞'}]:[]);
-    const groups=['獲得済み',...collections.map(([group])=>group),'入賞','未獲得'];
+    const groups=['獲得済み','魔物討伐',...collections.map(([group])=>group),'入賞','未獲得'];
     const options=groups.map(group=>{
       const list=all.filter(row=>row.group===group);
       const count=group==='獲得済み'?owned.length+ranked.length:group==='未獲得'?all.length-owned.length:
         group==='入賞'?ranked.length:list.filter(row=>row.available).length+' / '+list.length;
       return '<option'+(group===honorFilter?' selected':'')+' value="'+group+'">'+group+'　'+count+'</option>';
     }).join('');
-    const rows=honorFilter==='獲得済み'?[...ranked,...owned]:honorFilter==='入賞'?ranked:
-      all.filter(row=>honorFilter==='未獲得'?!row.available:row.group===honorFilter);
-    const items=rows.map(({id,name,rule,available,value,need,group})=>{
+    const hunting=honorFilter==='魔物討伐',picker=hunting?huntPicker():'';
+    let rows;
+    if(honorFilter==='獲得済み')rows=[...ranked,...owned];
+    else if(honorFilter==='入賞')rows=ranked;
+    else if(hunting)rows=all.filter(row=>!row.unseen&&row.key===huntKey);
+    else if(honorFilter==='未獲得')rows=all.filter(row=>!row.unseen&&!row.available);
+    else rows=all.filter(row=>row.group===honorFilter);
+    const items=rows.map(({id,name,rule,available,value,need})=>{
+      if(hunting){
+        const text='<b>'+name+'</b><small>'+num(need)+'体　'+(available?'✓ 獲得済み':'あと'+num(need-value)+'体')+'</small>';
+        return available?choice('honor',id,draft.honor===id,text):'<button type="button" disabled>'+text+'</button>';
+      }
       const caption='<b>'+name+'</b><small>'+rule+'</small>';
-      if(!available)return '<button type="button" disabled>'+caption+'<small>未獲得　'+value+' / '+need+'</small></button>';
+      if(!available)return '<button type="button" disabled>'+caption+'<small>未獲得　'+num(value)+' / '+num(need)+'</small></button>';
       return choice('honor',id,draft.honor===id,caption);
     }).join('');
+    const hidden=(hunting||honorFilter==='未獲得')&&all.some(row=>row.unseen);
     const empty=honorFilter==='入賞'?'総合4部門で10位以内に入ると、次の2週間だけ選べます。':'常設称号をすべて獲得しました。';
     return '<div class="honor-tools"><select id="honorFilter" aria-label="称号の種類">'+options+'</select>'+
       choice('honor',0,!draft.honor,'自動')+choice('honor',5,draft.honor===5,'非表示')+'</div>'+
       '<p class="honor-help">常設 '+owned.length+' / '+all.length+'　・　入賞 '+ranked.length+'　｜　装着は1つ</p>'+
-      (items?'<div class="look-honors">'+items+'</div>':'<p>'+empty+'</p>')+
+      picker+(items?'<div class="look-honors'+(hunting?' hunt-choices':'')+'">'+items+'</div>':hidden?'':'<p>'+empty+'</p>')+
+      (hidden?'<p>未遭遇の魔物の称号は、初めて出会ったときに表示されます。</p>':'')+
       '<p>自動では入賞称号を優先します。表示を変えても、入賞による能力ボーナスは変わりません。</p>';
   }
   function validLine(){
@@ -314,6 +344,7 @@ const Ranking=(()=>{
     $('lookTabs').innerHTML=['キャラ','背景・枠','自己紹介','称号'].map((s,i)=>choice('tab',i,tab===i,s)).join('');
     panel.innerHTML=[characterChoices,decorationChoices,textChoices,honorChoices][tab]();
     if(tab===3)$('honorFilter').onchange=e=>{honorFilter=e.target.value;editPanel(true);};
+    if($('huntFilter'))$('huntFilter').onchange=e=>{huntKey=e.target.value;editPanel(true);};
     if(tab===0)panel.querySelectorAll('canvas').forEach((el,i)=>paintHero(el,CLASSES[i].id));
     if(tab===2){
       $('lookLine').value=draft.line;
@@ -322,9 +353,11 @@ const Ranking=(()=>{
     }
     panel.scrollTop=top;
   }
-  function editProfile(start=0){
+  function editProfile(start=0,key=''){
     clearTimeout(timer);
-    draft={...initial,...state.board.me.look};tab=start;honorFilter='獲得済み';
+    draft={...initial,...state.board.me.look};tab=start;honorFilter=key?'魔物討伐':'獲得済み';
+    const current=HuntTitles.all.find(t=>t.id===draft.honor);
+    huntKey=key||(current&&SAVE.bestiary[current.key]!=null?current.key:'');
     if(draft.honor>=1&&draft.honor<=4&&!grade(state.board.me.titles[draft.honor-1]))draft.honor=0;
     $('rankHeading').textContent='プロフィール編集';
     $('rankRefresh').hidden=true;$('rankClose').textContent='キャンセル';
@@ -437,15 +470,21 @@ const Ranking=(()=>{
       {request:'申請を送りました。',approve:'フレンドになりました。',decline:'申請を辞退しました。'}[op]);
     return refresh();
   }
+  async function openBoard(key=''){
+    if(busy)return;
+    state=null;category=page=scroll=0;focus='';body().replaceChildren();
+    job=CLS[SAVE.last]||CLASSES[0];form=preferred(job);
+    $('leaderboard').showModal();
+    await refresh();
+    if(key&&state&&$('leaderboard').open){
+      focus=state.id;
+      editProfile(3,key);
+    }
+  }
   function init(){
     const dialog=$('leaderboard');
     $('openRanking').hidden=false;
-    $('openRanking').onclick=()=>{
-      if(busy)return;
-      state=null;category=page=scroll=0;focus='';body().replaceChildren();
-      job=CLS[SAVE.last]||CLASSES[0];form=preferred(job);
-      dialog.showModal();refresh();
-    };
+    $('openRanking').onclick=()=>openBoard();
     function cancelEdit(){
       if(busy)return;
       stopEdit();status();render();
@@ -456,5 +495,5 @@ const Ranking=(()=>{
     dialog.onclose=()=>{clearTimeout(timer);rowObserver?.disconnect();stopEdit();};
     body().onclick=click;
   }
-  return {init,apply,summary};
+  return {init,apply,summary,openHunt:openBoard};
 })();
