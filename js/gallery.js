@@ -1,11 +1,20 @@
 'use strict';
+// 装備と共通のレア度。称号名と枠はゲーム内で定義した組み合わせだけを表示する。
+function honorFrame({name,rarity}){
+  const label=RARITY[rarity].name+'　'+name;
+  return '<b class="honor-plate" role="img" data-rarity="'+rarity+'" title="'+label+'" aria-label="'+label+'">'+
+    '<svg aria-hidden="true" viewBox="0 0 216 48" preserveAspectRatio="none"><use href="#honor'+rarity+'"/></svg>'+
+    '<i style="--letters:'+name.length+'">'+name+'</i></b>';
+}
+
 // 魔物図鑑の累計を唯一の獲得記録とする。先頭の番号は公開プロフィールで使う固定ID。
 const HuntTitles=(()=>{
   const species=new Map(), all=[];
   function add(kind,goals,rows){
     for(const [base,key,...names] of rows){
       const monster=(BOSS_BY_ID[key]||ENEMIES[key]).name;
-      const titles=names.map((name,i)=>({id:base+i,key,monster,name,need:goals[i],group:'魔物討伐'}));
+      const start=BOSS_BY_ID[key]?2:1;
+      const titles=names.map((name,i)=>({id:base+i,key,monster,name,rarity:start+i,need:goals[i],group:'魔物討伐'}));
       species.set(key,{kind,monster,titles});
       all.push(...titles);
     }
@@ -236,7 +245,7 @@ const Gallery = (() => {
     return '<section class="hunt-panel"><div><b>討伐称号</b><span>'+
       (next?'次の称号まで あと'+fmt(next.need-count)+'体':'全称号を獲得')+'</span></div>'+
       '<ol>'+titles.map(t=>'<li class="'+(count>=t.need?'earned':t===next?'next':'')+'">'+
-        '<span>'+fmt(t.need)+'体</span><b>'+t.name+'</b><span>'+(count>=t.need?'✓ 獲得済み':'未獲得')+'</span></li>').join('')+'</ol>'+
+        honorFrame(t)+'<span>'+fmt(t.need)+'体<em>'+(count>=t.need?'✓ 獲得済み':'未獲得')+'</em></span></li>').join('')+'</ol>'+
       (canEquip?equip:'')+'</section>';
   }
   function showMonster(id) {

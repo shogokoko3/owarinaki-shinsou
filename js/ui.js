@@ -40,7 +40,9 @@ function recordMonster(id, defeated = false) {
   if (!prev || earned) writeSave();
   if(earned){
     (S.huntAwards??=[]).push(earned);
-    toast('称号獲得　✦ '+earned.name,'#ffda8e');
+    const notice=toast('称号獲得','#ffda8e');
+    notice.classList.add('honor-toast');
+    notice.insertAdjacentHTML('beforeend',honorFrame(earned));
   }
 }
 addEventListener('pagehide', () => { Voices.stop(); if (P) writeSave(); });
@@ -214,6 +216,7 @@ function toast(msg, c = '#f1ebe1', item) {
   box.appendChild(el);
   while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => el.remove(), 3200);
+  return el;
 }
 
 // ---------- 職業選び ----------
@@ -745,7 +748,7 @@ function showOver(o) {
     <div><span>撃破数</span><strong>${S.kills}</strong></div>
     </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
     ${S.huntAwards?.length?'<details class="fold hunt-result" open><summary>討伐称号を獲得　'+S.huntAwards.length+'種</summary>'+
-      S.huntAwards.map(t=>'<p><b>✦ '+t.name+'</b><span>'+t.monster+' '+t.need.toLocaleString('ja-JP')+'体</span></p>').join('')+'</details>':''}
+      S.huntAwards.map(t=>'<p>'+honorFrame(t)+'<span>'+t.monster+' '+t.need.toLocaleString('ja-JP')+'体</span></p>').join('')+'</details>':''}
     ${S.packed?'<button type="button" class="packed-count btn">宝箱を未開封で保管 '+S.packed+'個　市場を開く</button>':''}`;
   if(S.packed)$('overStats').querySelector('.packed-count').onclick=()=>$('openMarket').click();
   Abyss.result();

@@ -105,7 +105,9 @@ async function run(handle){
     }
     const [x,y]=contestants;
     await x.rank('#rankRefresh');
-    assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),'✦ 深淵の覇者');
+    assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),'深淵の覇者');
+    const frameOf=(u,scope)=>u.page.locator(scope+' .honor-plate').getAttribute('data-rarity');
+    assert.equal(await frameOf(x,'.rank-self'),'4');
     const choose=(u,field,n)=>u.rank('#rankBody [data-field="'+field+'"][data-value="'+n+'"]');
     const motto='月明かりの下で、一緒に秘宝を探そう。';
     await x.rank('.rank-mine');await x.rank('edit');
@@ -128,7 +130,7 @@ async function run(handle){
     await x.rank('edit');await x.rank('resetLook');await x.rank('#rankClose');
     assert.equal(await x.page.locator('.rank-motto').textContent(),motto);
     await x.rank('back');
-    const selected='✦ 黄金の大商人';
+    const selected='黄金の大商人';
     assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),selected);
     assert.equal(await x.page.locator('.rank-self .rank-avatar').getAttribute('aria-label'),'冥王');
     await x.page.waitForFunction(()=>{
@@ -154,6 +156,7 @@ async function run(handle){
     await y.snap('list-hero320');
     await y.rank(peer);await y.snap('rank-profile');
     assert.equal(await y.page.locator('.rank-identity b').innerText(),selected);
+    assert.equal(await frameOf(y,'.rank-identity'),'3');
     assert.equal(await y.page.locator('.rank-motto').textContent(),motto);
     assert.equal(await y.page.locator('.rank-person').getAttribute('data-edge'),'2');
     assert.equal(await y.page.locator('[data-rank="edit"]').count(),0);
@@ -230,6 +233,17 @@ async function run(handle){
       const cards=x.page.locator('.look-honors button');
       assert.equal(await cards.count(),count);
       names.push(...await cards.locator('b').allTextContents());
+      assert(await cards.evaluateAll(buttons=>buttons.every(b=>{
+        const plate=b.querySelector('.honor-plate'),n=plate.dataset.rarity;
+        return plate.querySelector('use').getAttribute('href')==='#honor'+n&&
+          plate.querySelector('use').getBBox().width>0&&b.querySelector('em').textContent===RARITY[n].name;
+      })));
+      if(group==='冒険'){
+        await choose(x,'honor',115);
+        assert.equal(await frameOf(x,'#lookPreview'),'4');
+        assert.deepEqual(await cards.locator('em').allTextContents(),['コモン','アンコモン','アンコモン','レア','エピック','レジェンド']);
+        await x.snap('honor-frames');
+      }
       if(group==='無限編'||group==='冒険')assert.equal(await x.page.locator('.look-honors button:disabled').count(),0);
       if(group==='秘宝')assert.equal(await x.page.locator('.look-honors button:disabled').count(),5);
     }
@@ -244,6 +258,7 @@ async function run(handle){
     for(const key of hunts.ids){
       const needs=hunts.all.filter(t=>t.key===key).map(t=>t.need);
       const i=hunts.ids.indexOf(key);
+      assert.deepEqual(hunts.all.filter(t=>t.key===key).map(t=>t.rarity),i<13?[1,2,3]:[2,3,4]);
       assert.deepEqual(needs,i<10?[100,1000,10000]:i<13?[5,25,100]:i<41?[1,10,50]:[1,3,10]);
     }
     await filter(x,'魔物討伐');
@@ -256,24 +271,27 @@ async function run(handle){
     await filter(x,'最終進化');
     await choose(x,'honor',164);await x.snap('titles-evolution');
     await x.rank('saveLook');
-    assert.equal(await x.page.locator('.rank-identity b').innerText(),'✦ 冥府の統率者');
+    assert.equal(await x.page.locator('.rank-identity b').innerText(),'冥府の統率者');
     await x.rank('back');await x.rank('#rankRefresh');
     assert.deepEqual(await bonuses(),original);
-    assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),'✦ 冥府の統率者');
+    assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),'冥府の統率者');
     await y.rank('#rankRefresh');
-    assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),'✦ 冥府の統率者');
+    assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),'冥府の統率者');
+    assert.equal(await frameOf(y,peer),'2');
     await x.rank('#rankClose');await x.tap('#openBook');await x.tap('[data-monster="slime"]');
     assert.equal(await x.page.locator('.hunt-panel .earned').count(),2);
     assert.match(await x.page.locator('.hunt-panel').innerText(),/あと9,000体/);
+    assert.deepEqual(await x.page.locator('.hunt-panel .honor-plate').evaluateAll(nodes=>nodes.map(b=>b.dataset.rarity)),['1','2','3']);
+    await x.page.waitForFunction(()=>$('largeBeast').getContext('2d').getImageData(0,0,300,300).data.some(v=>v));
     await x.snap('hunt-book');
     await x.tap('[data-monster="starregent"]');
     assert.equal(await x.page.locator('.hunt-panel').count(),0);
     await x.tap('[data-monster="slime"]');await x.rank('#wearHunt');
     assert.equal(await x.page.inputValue('#huntFilter'),'slime');
     await choose(x,'honor',201);await x.snap('hunt-choices');await x.rank('saveLook');
-    assert.equal(await x.page.locator('.rank-identity b').innerText(),'✦ 翠玉の採り手');
+    assert.equal(await x.page.locator('.rank-identity b').innerText(),'翠玉の採り手');
     await y.rank('#rankRefresh');
-    assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),'✦ 翠玉の採り手');
+    assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),'翠玉の採り手');
     assert.deepEqual(await bonuses(),original);
     await x.rank('#rankClose');await x.tap('#closeBook');await x.rank('#openRanking');
     await x.rank('.rank-mine');await x.rank('equip');await choose(x,'honor',164);
@@ -293,7 +311,7 @@ async function run(handle){
     await y.rank('.rank-mine');await y.rank('edit');await choose(y,'tab',2);
     await y.fill('lookLine','まだ非公開です');await choose(y,'tab',3);await choose(y,'honor',100);
     await y.rank('saveLook');
-    assert.equal(await y.page.locator('.rank-identity b').innerText(),'✦ 灯火の旅人');
+    assert.equal(await y.page.locator('.rank-identity b').innerText(),'灯火の旅人');
     assert.equal(await y.page.locator('.rank-motto').textContent(),'まだ非公開です');
     assert.equal(await y.page.evaluate(()=>SAVE.social.enrolled),false);
     await x.rank('.rank-mine');await x.rank('edit');await choose(x,'tab',3);
@@ -317,6 +335,7 @@ async function run(handle){
     assert.deepEqual(run.slice(0,3),[100,1000,[203]]);
     assert.match(run[3],/蝙蝠狩り/);
     await x.page.waitForSelector('.hunt-result');
+    assert.equal(await frameOf(x,'.hunt-result'),'1');
     assert.match(await x.page.locator('.hunt-result').innerText(),/コウモリ 100体/);
     await x.snap('hunt-result');
     console.log('44 species, 132 titles, existing records, hidden species, peer display, elite kill, one notification and results OK');

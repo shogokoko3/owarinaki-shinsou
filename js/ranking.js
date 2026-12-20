@@ -9,7 +9,7 @@ const Ranking=(()=>{
     ['創都の大賢者','都の建築家','復興の功労者']
   ];
   const grade=n=>n===1?3:n>=2&&n<=3?2:n>=4&&n<=10?1:0;
-  const title=(k,n)=>titles[k][3-grade(n)];
+  const title=(k,n)=>({name:titles[k][3-grade(n)],rarity:grade(n)+1});
   // 0〜5 は従来の自動・入賞部門・非表示。100 以上は表示専用で、戦闘補正には使わない。
   // 番号は公開済みのプロフィールと共通。並び替えても同じ職業・進化先に対応させる。
   const collections=[
@@ -26,8 +26,17 @@ const Ranking=(()=>{
       '剣の極致','鳴神の一閃','鬼神の咆哮','星を砕く者','凍土の錬師','賢者の石の主'
     ]]
   ];
-  const honorNames=new Map(collections.flatMap(([,base,names])=>names.map((name,i)=>[base+i,name])));
-  for(const t of HuntTitles.all)honorNames.set(t.id,t.name);
+  // 同じ条件で別職業の称号を得る場合は全職業で同じ枠にする。プロフィールの外枠とは独立。
+  const tiers={
+    100:0,110:[0,1,1,2,3,4],120:[0,1,2,2,3,4],130:[0,1,2,2,3,4],
+    140:[2,3,3,4],150:1,160:2
+  };
+  const honors=new Map();
+  for(const [,base,names] of collections){
+    const tier=tiers[base];
+    names.forEach((name,i)=>honors.set(base+i,{name,rarity:Array.isArray(tier)?tier[i]:tier}));
+  }
+  for(const t of HuntTitles.all)honors.set(t.id,t);
   const jobs=['warrior','summoner','ranger','mage','paladin','assassin','samurai','alchemist'];
   const paths=['kensei','hakai','maken','seirei','shiryou','raiyrei','sogeki','hyouka','arashi',
     'entei','raitei','hyoushou','seija','jousai','kurokishi','shokei','yoru','shinobi',
@@ -71,10 +80,11 @@ const Ranking=(()=>{
     up.honor={until:h.until,atk:attack/100,xp:xp/50,gold:gold*2,plate:hp/100};
     up.atk+=up.honor.atk;up.xp+=up.honor.xp;up.plate+=up.honor.plate;
   }
-  const awards=ranks=>ranks.map((n,k)=>grade(n)?title(k,n)+'　'+effect(k,n):'').filter(Boolean);
+  const awards=ranks=>ranks.map((n,k)=>grade(n)?'<div class="honor-award">'+honorFrame(title(k,n))+
+    '<span>'+effect(k,n)+'</span></div>':'').filter(Boolean);
   function summary(){
     const h=current(),items=h&&awards(h.ranks);
-    return items?.length?'<h4>ランキング称号</h4><p class="train-effects">'+items.join(' ・ ')+'</p>':'';
+    return items?.length?'<h4>ランキング称号</h4>'+items.join(''):'';
   }
   const num=n=>n.toLocaleString('ja-JP');
   const format=(k,v)=>k===4?'W'+num(v):['W'+num(v),v+' / 30',num(v)+' G',v+' / 85'][k];
@@ -119,7 +129,7 @@ const Ranking=(()=>{
     return '<b class="rank-number" data-medal="'+(n<=3?n:0)+'">'+(n?n+'位':'圏外')+'</b>';
   }
   function featuredTitle(p,look){
-    if(honorNames.has(look.honor))return honorNames.get(look.honor);
+    if(honors.has(look.honor))return honors.get(look.honor);
     const k=look.honor?look.honor-1:p.titles.findIndex(grade);
     return grade(p.titles[k])?title(k,p.titles[k]):'';
   }
@@ -127,7 +137,7 @@ const Ranking=(()=>{
     const look=p.look||initial,honor=featuredTitle(p,look);
     const {c,ev,stage}=portraitOf(p,look);
     const avatar=ev?evoName(ev,stage):c.name;
-    const caption=honor?'<small class="rank-honor">✦ '+honor+'</small>':
+    const caption=honor?'<small class="rank-honor">'+honorFrame(honor)+'</small>':
       '<small>'+avatar+(!ev&&c===CLASSES[p.job]?' ・ 熟練 Lv.'+p.lv:'')+'</small>';
     const score=format(category,category===4?p.best:p.stats[category]);
     return '<button type="button" class="rank-line'+(mine?' rank-self':'')+(score.length>9?' rank-long':'')+
@@ -162,7 +172,7 @@ const Ranking=(()=>{
       '<p>進化先別の集計開始前の記録は含みません。ホームに戻るか「更新」で自己ベストを同期します。隔週土曜0時に集計が切り替わり、参加中は次の同期で再掲載されます。同記録は同順位です。</p>'+
       '<p>称号と効果の対象は総合4部門です。30秒以内に同じ一覧を見直すときは「更新」で最新の順位を確認できます。</p></details>';
     return '<details class="rank-guide"><summary>称号と効果・集計方法</summary><p>隔週土曜 0時（日本時間）に締め切り、確定した上位10位に次の14日間、称号と効果を自動付与。複数部門の効果は重なります。</p>'+
-      [1,2,4].map((n,i)=>'<div><small>'+['1位','2〜3位','4〜10位'][i]+'</small><b>'+title(category,n)+'</b><span>'+effect(category,n)+'</span></div>').join('')+
+      [1,2,4].map((n,i)=>'<div><small>'+['1位','2〜3位','4〜10位'][i]+'</small>'+honorFrame(title(category,n))+'<span>'+effect(category,n)+'</span></div>').join('')+
       '<p>期間中に同期した最高到達ウェーブ、通常秘宝の収集種類、所持ゴールド、全17施設の合計Lvを使います。ゴールドは最終同期時の残高です。0は対象外、同点は同順位です。</p>'+
       '<p>ホームに戻るか「更新」で同期します。取得した順位は最長30秒間再利用します。「更新」を押すと最新の順位が表示されます。参加中は次期も同期すると自動参加します。新しい効果は同期後の冒険から有効です。</p></details>';
   }
@@ -188,7 +198,7 @@ const Ranking=(()=>{
       '<div class="rank-label"><strong>'+label+'　'+num(b.total)+'人</strong>'+btn('profile','マイプロフィール ›',state.id,'ghost rank-mine')+'</div>'+
       (rows||'<p class="rank-empty">'+(endless?'まだ記録がありません。<br>'+pathName()+'でW101を突破すると記録されます。':'この部門にはまだ記録がありません。')+'</p>')+
       ((page||b.total>20)?'<div class="rank-pager">'+(page?btn('page','前へ',page-1):'')+'<span>'+(page+1)+' / '+Math.max(1,Math.ceil(b.total/20))+'</span>'+((page+1)*20<b.total?btn('page','次へ',page+1):'')+'</div>':'')+
-      '<section class="rank-awards"><h3>総合4部門の所持称号</h3>'+(owned.length?owned.map(x=>'<b>'+x+'</b>').join('')+'<small>'+until+'まで有効</small>':'<p>前期の入賞称号はありません。</p>')+'</section>'+
+      '<section class="rank-awards"><h3>総合4部門の所持称号</h3>'+(owned.length?owned.join('')+'<small>'+until+'まで有効</small>':'<p>前期の入賞称号はありません。</p>')+'</section>'+
       rules()+settings();
     body().scrollTop=0;
     if(focus)profile(focus);
@@ -221,7 +231,7 @@ const Ranking=(()=>{
     const [,file,pos]=scenes[look.scene],suffix=file.startsWith('town-')?'?v=refuge1':'';
     return '<section class="rank-person" data-edge="'+look.frame+'" style="--scene:url(art/'+file+'.webp'+suffix+');--scene-y:'+pos+'">'+
       '<div class="rank-emblem"><canvas width="240" height="240" aria-hidden="true"></canvas></div>'+
-      '<div class="rank-identity">'+(badge?'<b>✦ '+badge+'</b>':'')+
+      '<div class="rank-identity">'+(badge?honorFrame(badge):'')+
       '<h3>'+p.name+'</h3><span>'+name+'</span><small>ID　'+p.id+'</small></div>'+
       '<div class="rank-motto" dir="auto"></div></section>';
   }
@@ -292,7 +302,7 @@ const Ranking=(()=>{
   function honorChoices(){
     const all=milestones(),owned=all.filter(row=>row.available);
     const ranked=state.board.me.titles.flatMap((rank,k)=>grade(rank)?
-      [{id:k+1,name:title(k,rank),rule:labels[k]+' '+rank+'位',available:true,group:'入賞'}]:[]);
+      [{id:k+1,...title(k,rank),rule:labels[k]+' '+rank+'位',available:true,group:'入賞'}]:[]);
     const groups=['獲得済み','魔物討伐',...collections.map(([group])=>group),'入賞','未獲得'];
     const options=groups.map(group=>{
       const list=all.filter(row=>row.group===group);
@@ -307,13 +317,13 @@ const Ranking=(()=>{
     else if(hunting)rows=all.filter(row=>!row.unseen&&row.key===huntKey);
     else if(honorFilter==='未獲得')rows=all.filter(row=>!row.unseen&&!row.available);
     else rows=all.filter(row=>row.group===honorFilter);
-    const items=rows.map(({id,name,rule,available,value,need})=>{
-      if(hunting){
-        const text='<b>'+name+'</b><small>'+num(need)+'体　'+(available?'✓ 獲得済み':'あと'+num(need-value)+'体')+'</small>';
-        return available?choice('honor',id,draft.honor===id,text):'<button type="button" disabled>'+text+'</button>';
-      }
-      const caption='<b>'+name+'</b><small>'+rule+'</small>';
-      if(!available)return '<button type="button" disabled>'+caption+'<small>未獲得　'+num(value)+' / '+num(need)+'</small></button>';
+    const items=rows.map(row=>{
+      const {id,rule,available,value,need}=row;
+      const item=honors.get(id)||row;
+      const caption=honorFrame(item)+'<small><em data-rarity="'+item.rarity+'">'+RARITY[item.rarity].name+'</em>'+
+        (hunting?num(need)+'体 <span>'+(available?'✓ 獲得済み':'あと'+num(need-value)+'体')+'</span>':rule)+'</small>';
+      if(!available)return '<button type="button" disabled>'+caption+
+        (hunting?'':'<small>未獲得　'+num(value)+' / '+num(need)+'</small>')+'</button>';
       return choice('honor',id,draft.honor===id,caption);
     }).join('');
     const hidden=(hunting||honorFilter==='未獲得')&&all.some(row=>row.unseen);
@@ -397,12 +407,12 @@ const Ranking=(()=>{
       p.closed?'<p>フレンド申請を受け付けていません。</p>':wide('request','フレンド申請を送る');
     body().innerHTML='<div class="rank-actions">'+btn('back','‹ 一覧に戻る','','ghost')+
       (own?btn('edit','プロフィール編集','','primary'):'')+'</div>'+card(p)+
-      (own?btn('equip','<span>✦　称号を選ぶ</span><span>常設 '+milestones().filter(row=>row.available).length+' / '+honorNames.size+'　›</span>','','ghost honor-open'):'')+
+      (own?btn('equip','<span>✦　称号を選ぶ</span><span>常設 '+milestones().filter(row=>row.available).length+' / '+honors.size+'　›</span>','','ghost honor-open'):'')+
       (endless?'<div class="rank-path-result"><span>無限編　'+job.name+' ・ '+pathName()+'</span><b>'+num(p.rank)+'位　'+format(4,p.best)+'</b></div>':'')+
       (own?'':call)+(p.stats?'<dl><div><dt>最高到達の職業</dt><dd>'+CLASSES[p.job].name+'　熟練 Lv.'+p.lv+'</dd></div>'+
         p.stats.map((v,k)=>'<div><dt>'+metrics[k]+'</dt><dd>'+format(k,v)+'</dd></div>').join('')+'</dl>':
         '<p>現在は非公開です。ランキングに参加するとプロフィールと戦績が公開されます。</p>')+
-      '<section class="rank-awards"><h3>入賞称号と効果</h3>'+(awards(p.titles).map(t=>'<b>'+t+'</b>').join('')||'<p>前期の入賞称号はありません。</p>')+'</section>'+(own?call:'');
+      '<section class="rank-awards"><h3>入賞称号と効果</h3>'+(awards(p.titles).join('')||'<p>前期の入賞称号はありません。</p>')+'</section>'+(own?call:'');
     drawCard(p);
     body().scrollTop=0;
   }
