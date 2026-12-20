@@ -10,6 +10,49 @@ const Ranking=(()=>{
   ];
   const grade=n=>n===1?3:n>=2&&n<=3?2:n>=4&&n<=10?1:0;
   const title=(k,n)=>titles[k][3-grade(n)];
+  // 0〜5 は従来の自動・入賞部門・非表示。100 以上は表示専用で、戦闘補正には使わない。
+  // 番号は公開済みのプロフィールと共通。並び替えても同じ職業・進化先に対応させる。
+  const collections=[
+    ['旅立ち',100,['灯火の旅人','宵闇の放浪者','門前の剣客','星を読む者','深夜の探索者','気ままな傭兵']],
+    ['冒険',110,['初陣の勇士','闇を切り拓く者','奈落の案内人','百層の挑戦者','果てなき旅路','深淵の超越者'],[5,20,50,100,150,200]],
+    ['秘宝',120,['最初の輝き','宝物の目利き','遺跡の鑑定士','秘宝の語り部','忘れられた王','万宝の継承者'],[1,5,10,15,20,30]],
+    ['街の復興',130,['街の灯守','星灯りの恩人','月凪の船主','城壁の守り手','王宮の建築師','伝説の都の主'],[5,25,40,55,70,85]],
+    ['無限編',140,['百層を越えし者','八つの道標','境界を渡る者','二十四道の極み'],[1,8,16,24]],
+    ['職業',150,['鋼の先陣','精霊の盟友','森の追跡者','星詠みの賢者','誓いの盾','影を縫う者','一刀の求道者','真理の探究者']],
+    ['最終進化',160,[
+      '天を斬る者','大地を砕く者','煉獄の刃','熾天の御使い','冥府の統率者','天雷の契約者',
+      '星を射る者','白銀の狩人','嵐を駆る者','日輪の化身','雷鳴の指揮者','氷雪の支配者',
+      '救済の光','不滅の城壁','終焉の黒騎士','死を告げる刃','夜を統べる者','紅蓮の影',
+      '剣の極致','鳴神の一閃','鬼神の咆哮','星を砕く者','凍土の錬師','賢者の石の主'
+    ]]
+  ];
+  const honorNames=new Map(collections.flatMap(([,base,names])=>names.map((name,i)=>[base+i,name])));
+  const jobs=['warrior','summoner','ranger','mage','paladin','assassin','samurai','alchemist'];
+  const paths=['kensei','hakai','maken','seirei','shiryou','raiyrei','sogeki','hyouka','arashi',
+    'entei','raitei','hyoushou','seija','jousai','kurokishi','shokei','yoru','shinobi',
+    'kengou','raijin','shura','bakuha','touki','ougon'];
+  function milestones(){
+    const wave=Math.max(...CLASSES.map(c=>SAVE.best[c.id]?.floor||0));
+    const relics=Relics.count(),town=Town.city().levels.reduce((sum,v)=>sum+v,0);
+    const records=Object.assign({},...CLASSES.map(c=>SAVE.journeys[c.id].records));
+    const cleared=paths.filter(id=>records[id]>=101).length;
+    return collections.flatMap(([group,base,names,goals])=>names.map((name,i)=>{
+      let value=0,need=goals?.[i]||0,rule='最初から使用可能';
+      if(base===110){value=wave;rule='W'+need+'に到達';}
+      if(base===120){value=relics;rule='通常秘宝 '+need+'種類';}
+      if(base===130){value=town;rule='施設合計 Lv.'+need;}
+      if(base===140){value=cleared;rule=need+'系統でW101突破';}
+      if(base===150){
+        const c=CLS[jobs[i]];
+        value=masteryLevel(c.id).lv;need=5;rule=c.name+' 熟練Lv.5';
+      }
+      if(base===160){
+        const c=CLS[jobs[Math.floor(i/3)]],ev=EVOS[c.id].find(e=>e.id===paths[i]);
+        value=unlocked(c,ev);need=EVO_MAX;rule=evoName(ev,need)+'に進化';
+      }
+      return {group,id:base+i,name,value,need,rule,available:value>=need};
+    }));
+  }
   const effect=(k,n)=>['攻撃力','獲得経験値','ウェーブ突破G','最大HP'][k]+' +'+grade(n)*[1,2,2,1][k]+'%';
   const current=()=>{
     const h=SAVE.social?.honors;
@@ -71,6 +114,7 @@ const Ranking=(()=>{
     return '<b class="rank-number" data-medal="'+(n<=3?n:0)+'">'+(n?n+'位':'圏外')+'</b>';
   }
   function featuredTitle(p,look){
+    if(honorNames.has(look.honor))return honorNames.get(look.honor);
     const k=look.honor?look.honor-1:p.titles.findIndex(grade);
     return grade(p.titles[k])?title(k,p.titles[k]):'';
   }
@@ -156,7 +200,7 @@ const Ranking=(()=>{
   ];
   const frames=['黄金','翡翠','紫水晶','紅玉'];
   const initial={hero:0,form:0,stage:0,scene:0,frame:0,honor:0,line:''};
-  let draft,tab=0;
+  let draft,tab=0,honorFilter='獲得済み';
   const unlocked=(c,ev)=>Journey.endlessForm(c.id,ev.id)?EVO_MAX:evoGot(c.id,ev.id);
   function portraitOf(p,look){
     const route=category===4&&p.rank&&!look.hero;
@@ -221,14 +265,35 @@ const Ranking=(()=>{
       choice('frame',i,i===draft.frame,'<i data-edge="'+i+'"></i>'+label)).join('')+'</div>';
   }
   function textChoices(){
-    const ranks=state.board.me.titles;
     return '<label for="lookLine">ひとこと <span id="lookCount"></span></label>'+
       '<input id="lookLine" maxlength="64" autocomplete="off" placeholder="例　秘宝を集めています！">'+
       '<p>ランキング参加中は他のプレイヤーに公開されます。個人情報は書かないでください。</p>'+
-      '<h4>名前に添える称号</h4><div class="look-honors">'+choice('honor',0,!draft.honor,'自動')+
-      choice('honor',5,draft.honor===5,'表示しない')+ranks.map((n,i)=>grade(n)?
-        choice('honor',i+1,draft.honor===i+1,title(i,n)):'').join('')+'</div>'+
-      '<p>'+(ranks.some(grade)?'選んだ部門の称号を保有中だけ表示します。':'総合4部門で入賞すると称号を選べます。')+'表示設定は効果に影響しません。</p>';
+      '<div class="look-auto">'+choice('tab',3,false,'称号を選ぶ　›')+'</div>';
+  }
+  function honorChoices(){
+    const all=milestones(),owned=all.filter(row=>row.available);
+    const ranked=state.board.me.titles.flatMap((rank,k)=>grade(rank)?
+      [{id:k+1,name:title(k,rank),rule:labels[k]+' '+rank+'位',available:true,group:'入賞'}]:[]);
+    const groups=['獲得済み',...collections.map(([group])=>group),'入賞','未獲得'];
+    const options=groups.map(group=>{
+      const list=all.filter(row=>row.group===group);
+      const count=group==='獲得済み'?owned.length+ranked.length:group==='未獲得'?all.length-owned.length:
+        group==='入賞'?ranked.length:list.filter(row=>row.available).length+' / '+list.length;
+      return '<option'+(group===honorFilter?' selected':'')+' value="'+group+'">'+group+'　'+count+'</option>';
+    }).join('');
+    const rows=honorFilter==='獲得済み'?[...ranked,...owned]:honorFilter==='入賞'?ranked:
+      all.filter(row=>honorFilter==='未獲得'?!row.available:row.group===honorFilter);
+    const items=rows.map(({id,name,rule,available,value,need,group})=>{
+      const caption='<b>'+name+'</b><small>'+rule+'</small>';
+      if(!available)return '<button type="button" disabled>'+caption+'<small>未獲得　'+value+' / '+need+'</small></button>';
+      return choice('honor',id,draft.honor===id,caption);
+    }).join('');
+    const empty=honorFilter==='入賞'?'総合4部門で10位以内に入ると、次の2週間だけ選べます。':'常設称号をすべて獲得しました。';
+    return '<div class="honor-tools"><select id="honorFilter" aria-label="称号の種類">'+options+'</select>'+
+      choice('honor',0,!draft.honor,'自動')+choice('honor',5,draft.honor===5,'非表示')+'</div>'+
+      '<p class="honor-help">常設 '+owned.length+' / '+all.length+'　・　入賞 '+ranked.length+'　｜　装着は1つ</p>'+
+      (items?'<div class="look-honors">'+items+'</div>':'<p>'+empty+'</p>')+
+      '<p>自動では入賞称号を優先します。表示を変えても、入賞による能力ボーナスは変わりません。</p>';
   }
   function validLine(){
     const text=draft.line.trim().normalize('NFC');
@@ -246,8 +311,9 @@ const Ranking=(()=>{
     const panel=$('lookOptions'),top=resetScroll?0:panel.scrollTop;
     $('lookPreview').innerHTML=card(state.board.me,draft);
     drawCard(state.board.me,draft);
-    $('lookTabs').innerHTML=['キャラ','背景・枠','自己紹介'].map((s,i)=>choice('tab',i,tab===i,s)).join('');
-    panel.innerHTML=[characterChoices,decorationChoices,textChoices][tab]();
+    $('lookTabs').innerHTML=['キャラ','背景・枠','自己紹介','称号'].map((s,i)=>choice('tab',i,tab===i,s)).join('');
+    panel.innerHTML=[characterChoices,decorationChoices,textChoices,honorChoices][tab]();
+    if(tab===3)$('honorFilter').onchange=e=>{honorFilter=e.target.value;editPanel(true);};
     if(tab===0)panel.querySelectorAll('canvas').forEach((el,i)=>paintHero(el,CLASSES[i].id));
     if(tab===2){
       $('lookLine').value=draft.line;
@@ -256,10 +322,10 @@ const Ranking=(()=>{
     }
     panel.scrollTop=top;
   }
-  function editProfile(){
+  function editProfile(start=0){
     clearTimeout(timer);
-    draft={...initial,...state.board.me.look};tab=0;
-    if(draft.honor&&draft.honor!==5&&!grade(state.board.me.titles[draft.honor-1]))draft.honor=0;
+    draft={...initial,...state.board.me.look};tab=start;honorFilter='獲得済み';
+    if(draft.honor>=1&&draft.honor<=4&&!grade(state.board.me.titles[draft.honor-1]))draft.honor=0;
     $('rankHeading').textContent='プロフィール編集';
     $('rankRefresh').hidden=true;$('rankClose').textContent='キャンセル';
     body().innerHTML='<div class="look-editor"><div id="lookPreview"></div>'+
@@ -298,11 +364,12 @@ const Ranking=(()=>{
       p.closed?'<p>フレンド申請を受け付けていません。</p>':wide('request','フレンド申請を送る');
     body().innerHTML='<div class="rank-actions">'+btn('back','‹ 一覧に戻る','','ghost')+
       (own?btn('edit','プロフィール編集','','primary'):'')+'</div>'+card(p)+
+      (own?btn('equip','<span>✦　称号を選ぶ</span><span>常設 '+milestones().filter(row=>row.available).length+' / '+honorNames.size+'　›</span>','','ghost honor-open'):'')+
       (endless?'<div class="rank-path-result"><span>無限編　'+job.name+' ・ '+pathName()+'</span><b>'+num(p.rank)+'位　'+format(4,p.best)+'</b></div>':'')+
       (own?'':call)+(p.stats?'<dl><div><dt>最高到達の職業</dt><dd>'+CLASSES[p.job].name+'　熟練 Lv.'+p.lv+'</dd></div>'+
         p.stats.map((v,k)=>'<div><dt>'+metrics[k]+'</dt><dd>'+format(k,v)+'</dd></div>').join('')+'</dl>':
         '<p>現在は非公開です。ランキングに参加するとプロフィールと戦績が公開されます。</p>')+
-      '<section class="rank-awards"><h3>所持称号</h3>'+(awards(p.titles).map(t=>'<b>'+t+'</b>').join('')||'<p>称号はありません。</p>')+'</section>'+(own?call:'');
+      '<section class="rank-awards"><h3>入賞称号と効果</h3>'+(awards(p.titles).map(t=>'<b>'+t+'</b>').join('')||'<p>前期の入賞称号はありません。</p>')+'</section>'+(own?call:'');
     drawCard(p);
     body().scrollTop=0;
   }
@@ -339,13 +406,17 @@ const Ranking=(()=>{
     const b=e.target.closest('[data-rank]');if(!b||busy)return;
     const {rank:op,value}=b.dataset;status();
     if(op==='edit'&&focus===state.id)return editProfile();
+    if(op==='equip'&&focus===state.id)return editProfile(3);
     if(op==='choose'&&draft)return choose(b.dataset.field,+value);
     if(op==='resetLook'&&draft){draft={...initial};return editPanel(true);}
     if(op==='saveLook'&&draft){
       if(!validLine()){tab=2;editPanel(true);$('lookLine').focus();return;}
       const look={...draft,line:draft.line.trim().normalize('NFC')};
       const reset=Object.keys(initial).every(k=>look[k]===initial[k]);
-      return refresh({op:'profile',look:reset?null:look},'プロフィールを保存しました。');
+      const item=look.honor>=100&&milestones().find(row=>row.id===look.honor);
+      if(item&&!item.available&&look.honor!==state.board.me.look?.honor){status('この称号はまだ獲得していません。');return;}
+      const proof=item&&item.need&&(item.id>=150||!state.enrolled)?{milestone:item.value}:{};
+      return refresh({op:'profile',look:reset?null:look,...proof},'プロフィールを保存しました。');
     }
     if(op==='profile'){scroll=body().scrollTop;profile(value);return;}
     if(op==='back'){focus='';render();body().scrollTop=scroll;return;}

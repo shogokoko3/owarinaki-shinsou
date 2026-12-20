@@ -115,7 +115,7 @@ async function run(handle){
     await choose(x,'tab',1);await choose(x,'scene',5);await choose(x,'frame',2);
     await x.page.waitForFunction(()=>[...document.querySelectorAll('.look-scenes img')].every(i=>i.complete&&i.naturalWidth));
     await x.snap('edit-scene');
-    await choose(x,'tab',2);await choose(x,'honor',3);
+    await choose(x,'tab',3);await choose(x,'honor',3);await choose(x,'tab',2);
     await x.fill('lookLine','<test>');await x.rank('saveLook');
     assert.equal(await x.page.locator('#lookLine').getAttribute('aria-invalid'),'true');
     await x.fill('lookLine',motto);await x.snap('edit-line');
@@ -218,20 +218,50 @@ async function run(handle){
     assert.equal(await y.page.locator('.rank-self strong').innerText(),'9,876,543,210 G');
     assert(await y.page.locator('.rank-self .rank-honor').evaluate(e=>e.scrollWidth<=e.clientWidth));
     await y.snap('list-gold320');
+    const filter=(u,group)=>u.page.selectOption('#honorFilter',group);
+    const bonuses=()=>x.page.evaluate(()=>SAVE.social.honors.ranks);
+    const original=await bonuses();
+    await x.rank('.rank-mine');await x.rank('equip');
+    await x.snap('titles390');
+    const names=[];
+    for(const [group,count] of [['旅立ち',6],['冒険',6],['秘宝',6],['街の復興',6],['無限編',4],['職業',8],['最終進化',24]]){
+      await filter(x,group);
+      const cards=x.page.locator('.look-honors button');
+      assert.equal(await cards.count(),count);
+      names.push(...await cards.locator('b').allTextContents());
+      if(group==='無限編'||group==='冒険')assert.equal(await x.page.locator('.look-honors button:disabled').count(),0);
+      if(group==='秘宝')assert.equal(await x.page.locator('.look-honors button:disabled').count(),5);
+    }
+    assert.equal(new Set(names).size,60);
+    await choose(x,'honor',164);await x.snap('titles-evolution');
+    await x.rank('saveLook');
+    assert.equal(await x.page.locator('.rank-identity b').innerText(),'✦ 冥府の統率者');
+    await x.rank('back');await x.rank('#rankRefresh');
+    assert.deepEqual(await bonuses(),original);
+    assert.equal(await x.page.locator('.rank-self .rank-honor').innerText(),'✦ 冥府の統率者');
+    await y.rank('#rankRefresh');
+    assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),'✦ 冥府の統率者');
+    await y.rank('.rank-mine');await y.rank('equip');await filter(y,'最終進化');
+    assert.equal(await y.page.locator('.look-honors button:disabled').count(),21);
+    await y.snap('titles320');await filter(y,'旅立ち');await choose(y,'honor',101);
+    await y.rank('#rankClose');await y.rank('back');
     await y.rank('leave');assert.equal(await y.page.evaluate(()=>SAVE.social.enrolled),false);
     await x.rank('#rankRefresh');
     await x.rank('.rank-jobs [data-value="warrior"]');await x.rank('.rank-paths [data-value="kensei"]');
     assert.equal(await x.page.locator('.rank-line').count(),1);
     await y.rank('.rank-mine');await y.rank('edit');await choose(y,'tab',2);
-    await y.fill('lookLine','まだ非公開です');await y.rank('saveLook');
+    await y.fill('lookLine','まだ非公開です');await choose(y,'tab',3);await choose(y,'honor',100);
+    await y.rank('saveLook');
+    assert.equal(await y.page.locator('.rank-identity b').innerText(),'✦ 灯火の旅人');
     assert.equal(await y.page.locator('.rank-motto').textContent(),'まだ非公開です');
     assert.equal(await y.page.evaluate(()=>SAVE.social.enrolled),false);
-    await x.rank('.rank-mine');await x.rank('edit');await choose(x,'tab',2);
+    await x.rank('.rank-mine');await x.rank('edit');await choose(x,'tab',3);
+    assert.equal(await x.page.locator('#lookOptions [data-field="honor"][aria-pressed="true"]').getAttribute('data-value'),'164');
     await choose(x,'honor',5);await x.rank('saveLook');await x.rank('back');
     assert.equal(await x.page.locator('.rank-self .rank-honor').count(),0);
     await x.rank('.rank-mine');await x.rank('edit');await x.rank('resetLook');await x.rank('saveLook');
     assert.equal(await x.page.locator('.rank-motto').textContent(),'');
-    console.log('Ranking avatars, selected/automatic/hidden titles, profile previews, private saves and peer display OK');
+    console.log('60 unique titles, thresholds, equipped cosmetic, private saves, peers, ranking effects, previews and reset OK');
     assert(await y.page.evaluate(()=>{
       // 前期の入賞データがあるので、比較用の能力値だけは称号なしで取得する。
       delete SAVE.social.honors;
