@@ -577,6 +577,43 @@ function checkFieldChests(){
       }finally{Math.random=rng;}
     }
   }
+  // 先に開けたボス箱の帰還報酬は、残りの一括保管・一括開封のどちらでも有効。
+  for(const store of [true,false]){
+    fresh(100);drop(true);drop();spawnBoss();kill(S.boss,'slash');
+    const [a,b,boss]=S.chestRound.boxes;
+    assert(!boss.field&&a.field&&b.field);
+    S.mode='paused';assert(!Treasure.openAll()&&!Treasure.packAll());S.mode='play';
+    assert(Treasure.open(boss));assert.equal(S.chest,boss);
+    assert(!Treasure.openAll()&&!Treasure.packAll()&&!Treasure.open(a));
+    confirmLoot();
+    const before=SAVE.gold,extra=boss.returnGold;
+    assert(extra>0&&S.chest===a);
+    if(store){
+      writable=false;assert(!Treasure.packAll());writable=true;
+      assert(!a.packed&&!b.packed&&S.packed===0&&Treasure.entries().length===0);
+      assert(Treasure.packAll());assert.equal(S.packed,2);
+      assert.equal(SAVE.gold,before);assert(a.packed&&b.packed);
+    }else{
+      const roll=Relics.roll;
+      let n=0;
+      Relics.roll=(floor,chest,tier)=>{n++;return at(0,()=>roll(floor,chest,tier));};
+      try{assert(Treasure.openAll());}finally{Relics.roll=roll;}
+      assert.equal(n,2);assert.equal(SAVE.gold,before+a.gold+b.gold);
+      assert(a.relic&&b.relic&&a.done&&!b.done);
+      assert(!Treasure.advance(b));update(600);checkFloor(600);
+      assert.equal(S.mode,'play');assert(Treasure.advance(b));assert(!Treasure.advance(b));
+    }
+    assert(!Treasure.packAll()&&!Treasure.openAll());
+    assert.equal(S.chest,boss);assert.equal(S.gift,boss.power);
+    const total=SAVE.gold;
+    checkFloor(5);assert.equal(S.mode,'gate');$('gateReturn').onclick();
+    assert.equal(SAVE.gold,total+extra);
+  }
+  fresh(4);drop();drop();Treasure.retainDrops();Treasure.retainDrops();
+  assert.equal(S.chestLog[0].floor,4);assert.equal(S.packed,2);
+  assert(S.chestLog[0].boxes.every(b=>b.packed&&!b.opened));
+  assert.equal(Treasure.entries().reduce((sum,[key,n])=>sum+(key.startsWith('5:')?n:0),0),2);
+  console.log('Wave chest list OK: W100 boss first, batch open, 2 relics, single gate payout, save failure, early exit');
   console.log('Field chests OK: normal 100/10000, elite 1000/10000, queue, retention, W100 boss, 42 gold bounds in battle and storage');
 }
 checkFieldChests();

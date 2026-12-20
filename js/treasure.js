@@ -77,17 +77,21 @@ const Treasure = (() => {
     return {key,floor,tier,count,label:labels[tier],coinLow,coinHigh,saleLow,saleHigh,
       low:saleLow+coinLow,high:saleHigh+coinHigh,rate:Number((Relics.chestChance(floor,tier)*100).toFixed(6))+'%'};
   }
-  function pack(box){
-    if(!canChoose(box))return false;
+  function storeBoxes(boxes){
+    if(!boxes.length||!boxes.every(canChoose))return false;
     const next={...SAVE};
-    adjust(next,box.floor+':'+box.tier,1);
+    for(const box of boxes)adjust(next,box.floor+':'+box.tier,1);
     if(!writeSave(next,true))return false;
     SAVE=next;
-    S.packed++;
-    S.lastChest={...box,packed:true};
-    nextBox(true);
+    for(const box of boxes)box.packed=true;
+    S.packed+=boxes.length;
+    S.lastChest=boxes[boxes.length-1];
+    S.chestQueue=S.chestQueue.filter(b=>!b.packed);
+    if(S.chest.packed)nextBox(true);
     return true;
   }
+  const pack=box=>storeBoxes([box]);
+  const packAll=()=>storeBoxes([S.chest,...S.chestQueue]);
   function unpack(key){
     const {floor,tier}=info(key);
     const next={...SAVE,relics:{...SAVE.relics}};
@@ -112,7 +116,7 @@ const Treasure = (() => {
   function fieldDrop(e){
     if(Math.random()>=fieldRate(e.elite))return false;
     const tier=grade(Math.random()),floor=Math.ceil(S.floor/5)*5;
-    S.chestQueue.push({field:true,sourceFloor:S.floor,floor,tier,boss:e.def.name,
+    S.chestQueue.push({field:true,elite:!!e.elite,sourceFloor:S.floor,floor,tier,boss:e.def.name,
       x:e.x,y:e.y,opened:false,wait:0,loot:[]});
     S.fx.push({k:'boxDrop',x:e.x,y:e.y,tier,t:0,dur:1.1});
     toast(labels[tier]+'の宝箱を回収　突破後に開封・保管','#ffe4a4');
@@ -120,26 +124,41 @@ const Treasure = (() => {
     return true;
   }
   function offerDrops(coins,mastery){
-    // 門での帰還報酬を判定できるように、ボスの箱が必ず最後になる。
+    // 一覧は入手順を保つ。操作中の箱と残りの待ち行列は同じ箱を参照する。
     if(S.chest)S.chestQueue.push(S.chest);
+    S.chestRound={floor:S.floor,boxes:S.chestQueue.slice(),coins,mastery};
+    S.chestLog.push(S.chestRound);
     Object.assign(S.chestQueue[S.chestQueue.length-1],{coins,mastery});
     S.chest=S.chestQueue.shift();
   }
   function nextBox(packed){
     if(S.chestQueue.length)S.chest=S.chestQueue.shift();
-    else if(packed){S.chest=null;S.breakT=1.25;}
-    else S.breakT=.14;
+    else {
+      // W100でボス箱を先に開けても、門で帰還ボーナスを受け取れるようにする。
+      S.chest=S.chestRound?.boxes.find(b=>b.returnGold) || (packed?null:S.chest);
+      S.breakT=packed?1.25:.14;
+    }
   }
   // 突破前に冒険を終えても回収済みの箱は未開封のまま保管する。
   function retainDrops(){
     if(S.chest&&!S.chest.opened){S.chestQueue.push(S.chest);S.chest=null;}
-    for(const b of S.chestQueue)adjust(SAVE,b.floor+':'+b.tier,1);
+    if(!S.chestRound&&S.chestQueue.length)S.chestLog.push({floor:S.floor,boxes:S.chestQueue.slice()});
+    for(const b of S.chestQueue){
+      adjust(SAVE,b.floor+':'+b.tier,1);
+      b.packed=true;
+    }
     S.packed+=S.chestQueue.length;
     S.chestQueue.length=0;
   }
-  const canChoose=box=>box&&S.chest===box&&!box.opened&&S.mode==='play'&&S.breakT>0;
+  const canChoose=box=>!!(S.mode==='play'&&S.breakT>0&&S.chest&&!S.chest.opened&&
+    box&&!box.opened&&!box.packed&&(S.chest===box||S.chestQueue.includes(box)));
   function open(box) {
     if (!canChoose(box)) return false;
+    if(box!==S.chest){
+      S.chestQueue.splice(S.chestQueue.indexOf(box),1);
+      S.chestQueue.unshift(S.chest);
+      S.chest=box;
+    }
     box.opened=true;
     const {floor,tier}=box;
     // 開封演出は戦闘・休憩から独立した時計で進める。
@@ -175,16 +194,29 @@ const Treasure = (() => {
     const returnGold=!box.field && floor===Descent.end && !S.rank && !S.realm ? Training.salePrice({rar:3,fl:floor}) : 0;
     const bonus=sub ? SUBS[sub.id].name+'  Lv.'+(sub.lv-1)+' → '+sub.lv :
       power ? power.name+'　W'+(floor+1)+'〜'+power.until : '得意属性の武器　'+loot.find(r=>r.item.dtype && isAff(r.item.dtype)).item.name;
-    S.lastChest=Object.assign(box,{relic,bonus,returnGold});
+    S.lastChest=Object.assign(box,{relic,bonus,returnGold,power});
+    return true;
+  }
+  // 個別と同じ抽選・装備選別・回復を、未開封分だけ入手順に適用する。
+  // 最後の箱で進行を止め、結果一覧の確認を待つ。
+  function openAll(){
+    if(!S.chestRound||!canChoose(S.chest)||!S.chestQueue.length)return false;
+    const boxes=[S.chest,...S.chestQueue];
+    for(const box of boxes){
+      open(box);
+      if(S.chestQueue.length){box.done=true;S.chest=S.chestQueue.shift();}
+    }
+    const lead=boxes.reduce((a,b)=>a.tier>=b.tier?a:b);
+    S.chestRound.batch={boxes,lead};
     return true;
   }
   // 装備と秘宝は別々に確認する。各ページの演出が終わるまでは連打を無視する。
   const revealAt=2.76;
   const ready=box=>box&&box.opened&&!box.done&&
-    box.wait>=(box.revealing?revealAt+.4:box.openAt+.42+.075*(box.loot.length-1));
+    box.wait>=(S.chestRound?.batch ? box.openAt+1.25 : box.revealing?revealAt+.4:box.openAt+.42+.075*(box.loot.length-1));
   function advance(box){
     if(S.mode!=='play'||S.chest!==box||!ready(box))return false;
-    if(box.relic&&!box.revealing){
+    if(box.relic&&!box.revealing&&!S.chestRound?.batch){
       box.revealing=true;box.wait=revealAt-.36;
     }else{
       box.done=true;
@@ -254,5 +286,5 @@ const Treasure = (() => {
     }
   }
   return {drop,fieldDrop,fieldRate,offerDrops,retainDrops,goldRange,open,ready,advance,revealAt,tick,
-    grade,appearance,pack,unpack,entries,adjust,info,validKey,labels};
+    grade,appearance,pack,packAll,openAll,unpack,entries,adjust,info,validKey,labels};
 })();

@@ -2607,6 +2607,63 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
     linear-gradient(#03081766,#050917f2 18%,#060c18f7 62%,#07131ff5 82%,#03081899);
 }
 #treasure canvas { position:absolute; inset:0; width:100%; height:100%; }
+/* 突破時の宝箱。箱の数が多いときも、見出しと一括操作は画面内に残す。 */
+#waveChests{
+  --wave-top:calc(var(--play-top,16px) + 78px);
+  position:absolute;inset:var(--wave-top) 0 calc(var(--sb) + 12px);margin:auto;
+  display:flex;flex-direction:column;width:min(94%,438px);height:fit-content;
+  max-height:calc(100% - var(--wave-top) - var(--sb) - 12px);
+  border:1px solid #a68a59;border-radius:16px;background:linear-gradient(145deg,#182e38,#091720 65%);
+  box-shadow:0 14px 35px #01050ac9,inset 0 0 0 3px #0c1820;pointer-events:auto;overflow:hidden;
+}
+#waveChests header,#waveChests footer{flex:none;padding:12px 14px}
+#waveChests header{background:radial-gradient(ellipse at top,#24505288,transparent 75%);border-bottom:1px solid #786949}
+#waveChests header span{font:700 13px/1.35 var(--sans);letter-spacing:.1em;color:#90ddcf}
+#waveChests header span::before,#waveChests header span::after{content:"";display:inline-block;width:34px;height:1px;vertical-align:middle;background:#ba985b;margin:0 10px}
+#waveChestTitle{margin:3px 0;color:#ffe7ac;font:800 clamp(20px,5.8vw,25px)/1.35 var(--mincho)}
+#waveChests p{font:500 13px/1.5 var(--sans);margin:0;color:#c0d0d7}
+#waveChests header p{font-size:14px;color:#ffe4ab}
+#waveChests footer{border-top:1px solid #38515a;background:#091823}
+.wave-list{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:10px}
+.wave-list article{padding:9px 10px;border:1px solid color-mix(in srgb,var(--jewel) 42%,#101f29);border-radius:11px;
+  background:linear-gradient(108deg,color-mix(in srgb,var(--jewel) 10%,#091523),#09141eba 62%);text-align:left}
+.wave-list article+article{margin-top:8px}
+.wave-box-info{display:flex;align-items:center;gap:9px}
+.wave-box-info .box-art{width:52px}
+.wave-box-info div{flex:1}
+.wave-box-info b{font:800 17px/1.45 var(--mincho);color:var(--jewel)}
+.wave-box-info span,.wave-record span{display:block;color:#c5d2d7;font:500 13px/1.4 var(--sans)}
+.wave-box-info strong{color:#ffe4a6;font:700 14px/1.3 var(--sans);max-width:37%;text-align:right;overflow-wrap:anywhere}
+.wave-actions{display:flex;gap:8px;margin-top:7px}
+.wave-actions :is(button,label){
+  display:grid;place-items:center;position:relative;
+  flex:1;border:1px solid #4d727b;border-radius:8px;color:#dcf1f0;background:linear-gradient(#213c45,#122731);
+  font:700 14px/1.3 var(--sans);min-height:44px;padding:6px 1px;touch-action:manipulation;
+}
+.wave-actions input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+.wave-actions :is(button,label):last-child{color:#b6f5e6;background:linear-gradient(#255052,#153939);border-color:#619f98}
+#waveChests footer :is(button,label):last-child{flex:1.45;color:#311f0d;background:linear-gradient(#fff0bc,#e8b86e);border-color:#ffde90;min-height:48px;font-size:16px}
+.wave-actions :is(button,label):active{filter:brightness(1.25)}
+.wave-gear{font:600 13px/1.5 var(--sans);color:#d3e8f2;text-align:left}
+.wave-gear summary,.wave-history summary{cursor:pointer;padding:10px 0;min-height:40px}
+.wave-gear div{display:flex;justify-content:space-between;align-items:center;gap:4px;margin:4px 0}
+.wave-gear small{flex:none;font-size:12px}
+.wave-relic{display:flex;align-items:center;gap:10px;margin-top:6px;padding:6px;border:1px solid #927849;border-radius:7px;background:#392e26;color:#ffdf96;font-size:13px}
+.wave-relic .relic-art{width:48px;flex:none}
+.wave-relic b{display:block;color:#ffe7ac;font:800 17px/1.4 var(--mincho)}
+.wave-history{margin:8px 0;color:#dde7eb;text-align:left;font:600 14px/1.45 var(--sans)}
+.wave-history>summary{padding:11px;background:#132e36;border:1px solid #536868;border-radius:8px;color:#f4d898}
+.wave-history>details{border-bottom:1px solid #39505b}
+.wave-record{margin:0 0 6px;padding:9px;background:#08161e;border-radius:8px}
+.wave-record p{margin:0;color:#becfd4}
+@media(max-height:680px),(max-width:355px){
+  #waveChests header,#waveChests footer,.wave-list,.wave-list article{padding:7px}
+  .wave-box-info{gap:6px}
+  .wave-box-info .box-art{width:42px}
+  .wave-box-info b,#waveChests footer :is(button,label):last-child{font-size:15px}
+  .wave-box-info strong,#waveChests p{font-size:12px}
+  .wave-actions{margin-top:4px}
+}
 .chest-stage { position:absolute; left:50%; top:50%; width:380px; margin-left:-190px; transform:scale(var(--zoom)); }
 #chestTap {
   position:absolute; left:50%; top:50%; margin:-128px 0 0 -90px; width:180px; height:218px;

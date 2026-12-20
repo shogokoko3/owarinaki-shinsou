@@ -38,7 +38,7 @@ function freshState(mode) {
   return {
     mode, t: 0, floor: 1, floorT: 0, kills: 0, floorKills: 0, affKills: 0, quota: 0,
     isBoss: false, boss: null, bossSpawned: false, breakT: 0, breakMax: 1, flash: 0,
-    chestQueue: [], chestGold: 0, packed: 0,
+    chestQueue: [], chestLog: [], chestRound: null, chestGold: 0, packed: 0,
     enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], allies: [], decor: [], hz: [], bossSeen: [],
     theme: THEMES[0], cam: { x: ROOM / 2, y: ROOM / 2 }, shake: 0, spawnT: 1, pending: 0,
     relicDrops: [], reward: null, gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
@@ -268,6 +268,7 @@ function startFloor() { // 冒険の最初だけ：部屋を作り、真ん中�
 function beginWave(F) {
   S.path = null;
   S.chest = null;
+  S.chestRound = null;
   if (S.gift && F > S.gift.until) S.gift = null;
   S.floor = F; S.floorT = 0; S.floorKills = 0; S.breakT = 0;
   S.boss = null; S.bossSpawned = false;
@@ -1565,10 +1566,12 @@ function gotItem(it, quiet = false) {
     const xp = salvageXp(removed);
     gainXp(xp);
     S.salvN = (S.salvN || 0) + 1;
-    // 同じ箱の後続品や、撃破後に集まる落とし物で入れ替わった場合も記録する。
+    // 一括開封で先に出た品が後の箱で入れ替わった場合も、入手元に分解を記録。
     if (slot >= 0 && S.chest) {
-      const row = S.chest.loot.find(r => r.item === removed);
-      if (row) row.salvage = reason;
+      for (const box of S.chestRound?.boxes || [S.chest]) {
+        const row = box.loot.find(r => r.item === removed);
+        if (row) { row.salvage = reason; break; }
+      }
     }
     if (!quiet) {
       const msg = slot < 0 ? `${reason}　${RARITY[it.rar].name}　${it.name}` :
