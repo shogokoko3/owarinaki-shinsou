@@ -577,6 +577,21 @@ function checkFieldChests(){
       }finally{Math.random=rng;}
     }
   }
+  // 同時開封の端数と所要時間。通常箱が5個までは同じ長さで、6個目から次の列。
+  for(const count of [2,3,4,5,6,9,10,11,12,15]){
+    fresh(6);
+    for(let i=0;i<count;i++){drop();S.chestQueue[i].tier=0;}
+    clearWave();
+    const order=S.chestRound.boxes;
+    assert(at(.9,()=>Treasure.openAll()));
+    const {rows,duration}=S.chestRound.batch;
+    assert.equal(rows.length,Math.ceil(count/5));
+    assert(rows.every((r,i)=>r.boxes.length===Math.min(5,count-i*5)));
+    assert(rows.flatMap(r=>r.boxes).every((box,i)=>box===order[i]));
+    assert(Math.abs(duration-rows.length*1.17)<1e-6);
+    update(duration-.01);assert(!Treasure.advance(S.chest));
+    update(.02);assert(Treasure.advance(S.chest));
+  }
   // 先に開けたボス箱の帰還報酬は、残りの一括保管・一括開封のどちらでも有効。
   for(const store of [true,false]){
     fresh(100);drop(true);drop();spawnBoss();kill(S.boss,'slash');
@@ -600,6 +615,7 @@ function checkFieldChests(){
       try{assert(Treasure.openAll());}finally{Relics.roll=roll;}
       assert.equal(n,2);assert.equal(SAVE.gold,before+a.gold+b.gold);
       assert(a.relic&&b.relic&&a.done&&!b.done);
+      assert.equal(S.chestRound.batch.rows.length,1);assert(S.chestRound.batch.rows[0].secret>0);
       assert(!Treasure.advance(b));update(600);checkFloor(600);
       assert.equal(S.mode,'play');assert(Treasure.advance(b));assert(!Treasure.advance(b));
     }

@@ -44,7 +44,7 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
           }finally{Math.random=rng;}
           clearWave();S.pending=0;
         };
-        testChests(6,[0,1,2,0,0,1,0,0,0,0,1,0]);
+        testChests(6,[0,1,2,0,0,1,0,0,0,0,1,0,0]);
         window.coinsBefore=SAVE.gold;window.timeBefore=S.t;
         Relics.roll=()=>undefined;
       });
@@ -58,7 +58,7 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
           rows[y]=(rows[y]||0)+1;
         }
         return Object.values(rows);
-      }),[5,5,2]);
+      }),[5,5,3]);
       assert(await fits());
       await shot('list');
       await tap('#btnPause');await tap('#btnResume');
@@ -73,7 +73,7 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
       assert.equal(await page.locator('#waveChests .wave-gear>div').count(),3);
       await action('finish');
       await page.waitForSelector('#waveChests:visible');
-      assert.equal(await page.locator('[data-wave-action="select"]').count(),10);
+      assert.equal(await page.locator('[data-wave-action="select"]').count(),11);
       await shot('mixed');
       await action('report');await action('back');
       await page.evaluate(()=>{
@@ -82,10 +82,15 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
         window.scenes=[];
         const stage=document.querySelector('.chest-stage');
         const observer=new MutationObserver(()=>{
-          const title=stage.querySelector('.chest-head span')?.textContent;
-          if(title&&title!==scenes.at(-1))scenes.push(title);
+          const row=stage.querySelector('.chest-row');
+          if(!row)return;
+          const phase=row.dataset.phase,arts=[...row.querySelectorAll('.box-art')];
+          const rects=arts.map(art=>art.getBoundingClientRect());
+          const aligned=rects.every((r,i)=>r.left>=0&&r.right<=innerWidth&&r.width>0&&
+            (!i||r.left>=rects[i-1].right-.1&&Math.abs(r.top-rects[0].top)<.1));
+          scenes.push([phase,arts.length,arts.filter(a=>a.viewBox.baseVal.y===490).length,aligned]);
         });
-        observer.observe(stage,{childList:true});
+        observer.observe(stage,{childList:true,subtree:true,attributes:true,attributeFilter:['data-phase']});
         window.stopScenes=()=>observer.disconnect();
         window.sfx=(name,tier)=>{if(name==='treasure'||name==='unseal')cues.push([name,tier]);};
         Relics.roll=(wave,box,tier)=>{
@@ -96,26 +101,27 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
       });
       await action('all');
       await page.waitForFunction(()=>cues.length===1);
-      await page.waitForTimeout(350);await shot('batch');
+      await page.waitForTimeout(400);await shot('batch');
       await tap('#btnPause');
       const paused=await page.evaluate(()=>S.chest.wait);
       await page.waitForTimeout(160);assert.equal(await page.evaluate(()=>S.chest.wait),paused);
       await tap('#btnResume');
-      await page.waitForSelector('[data-wave-action="finish"]',{timeout:35000});
-      assert(await page.evaluate(()=>{
-        stopScenes();
-        return scenes.length===10&&scenes.every((title,i)=>title.startsWith((i+1)+' / 10　W6'));
-      }));
+      await page.waitForSelector('.chest-row[data-phase="revealed"]');
+      await page.waitForTimeout(350);await shot('relics');
+      await page.waitForSelector('[data-wave-action="finish"]');
+      assert.deepEqual(await page.evaluate(()=>{stopScenes();return scenes;}),[
+        ['sealed',5,0,true],['opened',5,5,true],['unsealing',5,3,true],['revealed',5,5,true],
+        ['sealed',5,0,true],['opened',5,5,true],['sealed',1,0,true],['opened',1,1,true]
+      ]);
       assert.deepEqual(await page.evaluate(()=>cues),[
-        ['treasure',2],['unseal',1],['treasure',0],['unseal',0],
-        ...[0,1,0,0,0,0,1,0].map(t=>['treasure',t])
+        ['treasure',2],['unseal',1],['treasure',1],['treasure',0]
       ]);
       assert(await fits());assert.equal(await page.locator('#waveChests .wave-relic').count(),2);
       assert(await page.evaluate(()=>{
         const boxes=S.chestRound.boxes;
         const gold=boxes.reduce((s,b)=>s+(b.gold||0),0);
         update(600);TreasureView.frame();
-        return boxes[0].packed&&!boxes[0].opened&&S.chestRound.batch.steps.length===10&&S.t===timeBefore&&
+        return boxes[0].packed&&!boxes[0].opened&&S.chestRound.batch.rows.length===3&&S.t===timeBefore&&
           SAVE.gold===coinsBefore+gold&&S.chestGold===SAVE.gold-coinsBefore&&
           document.querySelector('#waveChests .wave-gold b').textContent==='+'+gold.toLocaleString('ja-JP')+' G'&&
           document.querySelectorAll('#waveChests .wave-gear>div').length===boxes.flatMap(b=>b.loot).length&&
@@ -135,14 +141,14 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
       assert.equal(await page.locator('#pauseEvo .wave-history>details').count(),2);
       await tap('#pauseEvo .wave-history>details:last-child>summary');
       await page.waitForSelector('#pauseEvo .wave-history .wave-gear');
-      assert.equal(await page.locator('#pauseEvo .wave-history .wave-icon').count(),12);
+      assert.equal(await page.locator('#pauseEvo .wave-history .wave-icon').count(),13);
       await shot('history');
       await tap('#btnResume');await page.evaluate(()=>onDeath(true));
       await page.waitForSelector('#overStats .wave-history:visible');
       assert.equal(await page.locator('#overStats .wave-history>details').count(),2);
       await tap('#overStats .wave-history>summary');await shot('end');
       assert.deepEqual(errors,[]);
-      console.log(live?'Public':'Local',width,'wave chests: 5 columns, mixed storage, 10 reveals, 2 relics, rewards, wait and history OK');
+      console.log(live?'Public':'Local',width,'wave chests: mixed storage, simultaneous 5+5+1 reveals, 2 relics, rewards, wait and history OK');
       await ctx.close();
     }
   }finally{await browser.close();}

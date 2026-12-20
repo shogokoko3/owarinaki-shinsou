@@ -207,17 +207,20 @@ const Treasure = (() => {
       open(box);
       if(S.chestQueue.length){box.done=true;S.chest=S.chestQueue.shift();}
     }
-    // 最後の箱の時計で入手順に再生。秘宝はその箱の直後に封印を解く。
+    // 未開封分を入手順に5箱ずつまとめる。開封と秘宝の封印解放は列ごとに同時。
     let duration=0;
-    const steps=boxes.map((box,index)=>{
-      const burst=duration+[.24,.32,.44][box.tier];
-      const end=burst+[.8,1,1.3][box.tier];
-      const secret=box.relic?end+.30:0;
-      duration=secret?secret+1.24:end;
-      return {box,index,burst,secret,end:duration};
-    });
+    const rows=[];
+    for(let index=0;index<boxes.length;index+=5){
+      const group=boxes.slice(index,index+5);
+      const tier=Math.max(...group.map(b=>b.tier));
+      const burst=duration+[.32,.35,.42][tier];
+      const end=burst+[.85,.95,1.15][tier];
+      const secret=group.some(b=>b.relic)?end+.24:0;
+      duration=secret?secret+1.18:end;
+      rows.push({boxes:group,index,tier,burst,secret,end:duration});
+    }
     S.chest.wait=S.chest.openAt;
-    S.chestRound.batch={steps,duration};
+    S.chestRound.batch={rows,duration,count:boxes.length};
     return true;
   }
   // 装備と秘宝は別々に確認する。各ページの演出が終わるまでは連打を無視する。

@@ -91,7 +91,7 @@ const TreasureView = (() => {
   }
   const money=n=>n.toLocaleString('ja-JP')+' G';
   const source=b=>(!b.field?'ボス　':b.elite?'精鋭　':'')+b.boss;
-  const boxArt=b=>'<svg class="box-art" aria-hidden="true" viewBox="'+b.tier*512+' '+(b.opened?490:0)+' 512 480">'+
+  const boxArt=(b,opened=b.opened)=>'<svg class="box-art" aria-hidden="true" viewBox="'+b.tier*512+' '+(opened?490:0)+' 512 480">'+
     '<image href="art/chests.webp" width="1536" height="1024" preserveAspectRatio="none"/></svg>';
   const pending=b=>!b.opened&&!b.packed;
   function grid(boxes,selected=-1){
@@ -210,7 +210,7 @@ const TreasureView = (() => {
       panel.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest'});
     }
   }
-  function setup(b,progress) {
+  function setup(b) {
     stage.hidden=false;
     const g=b.power, mystic=b.relic?.id>=Relics.normalTotal;
     const cards=b.loot.map(({item})=>{
@@ -219,7 +219,7 @@ const TreasureView = (() => {
         '<b>'+RARITY[item.rar].name+'</b><small hidden>分解</small></div>';
     }).join('');
     const perk=g?g.desc:b.tier===2?'得意武器を含むレジェンド装備2点以上':b.tier?'レジェンド装備確定':'';
-    stage.innerHTML='<div class="chest-head"><span>'+progress+'W'+(b.sourceFloor||b.floor)+'　'+b.boss+' 撃破</span><strong>'+titles[b.tier]+'</strong></div>'+
+    stage.innerHTML='<div class="chest-head"><span>W'+(b.sourceFloor||b.floor)+'　'+b.boss+' 撃破</span><strong>'+titles[b.tier]+'</strong></div>'+
       '<div class="chest-result"><div class="chest-loot">'+cards+'</div>'+
       '<div class="chest-bonus"><b>'+b.bonus+'</b>'+(perk?'<span>'+perk+'</span>':'')+'</div>'+
       '<div class="chest-sum"><b>宝箱 +'+b.gold.toLocaleString('ja-JP')+' G</b>　<span>HP大回復</span>'+
@@ -227,7 +227,7 @@ const TreasureView = (() => {
     if (b.relic) {
       const {id,first,saved,bonus}=b.relic;
       const info=!saved?'端末に保存できません':first?(bonus||'秘宝図鑑に登録'):'再入手　所持 '+SAVE.relics[id].owned+' 個';
-      stage.insertAdjacentHTML('beforeend','<div class="chest-secret" hidden><div class="chest-head"><span>'+progress+'封印解放</span><strong>'+
+      stage.insertAdjacentHTML('beforeend','<div class="chest-secret" hidden><div class="chest-head"><span>封印解放</span><strong>'+
         Relics.rarity(id)+'</strong></div>'+Relics.icon(id)+'<div class="chest-bonus"><b>'+Relics.label(id)+'</b><span>'+
         (first && !mystic && bonus?'次の冒険から　':'')+info+'</span></div></div>');
     }
@@ -386,6 +386,87 @@ const TreasureView = (() => {
     }
     c.restore();
   }
+  function prepareCanvas(){
+    const w=layer.clientWidth, h=layer.clientHeight, zoom=Math.min(w/380,h/670,1.36);
+    const ratio=Math.min(2,window.devicePixelRatio||1);
+    if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
+      canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+      layer.style.setProperty('--zoom',zoom);
+    }
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.setTransform(ratio*zoom,0,0,ratio*zoom,canvas.width/2,canvas.height/2-44*ratio*zoom);
+  }
+  // 箱の画像と獲得品を同じ列に置き、全箱の蓋を同じフレームで開く。
+  function setupRow(row,count){
+    const {boxes,index,tier}=row;
+    const progress=(index+1)+(boxes.length>1?'〜'+(index+boxes.length):'')+' / '+count+'箱';
+    const gold=boxes.reduce((n,b)=>n+b.gold,0), gear=boxes.reduce((n,b)=>n+b.loot.length,0);
+    const slots=boxes.map(b=>{
+      const item=b.loot[0].item;
+      return '<div class="row-slot'+(b.relic?' has-relic':'')+'" style="--jewel:'+colors[b.tier]+';--rar:'+RARITY[item.rar].c+'">'+
+        '<div class="row-prize">'+equipmentIcon(item)+(b.relic?Relics.icon(b.relic.id):'')+'</div>'+
+        boxArt(b,false)+'<b>'+Treasure.labels[b.tier]+'</b></div>';
+    }).join('');
+    const names=boxes.filter(b=>b.relic).map(b=>'<span>'+Relics.label(b.relic.id)+'</span>').join('');
+    stage.hidden=false;
+    stage.innerHTML='<div class="chest-head"><span>W'+S.chestRound.floor+'　'+progress+'</span><strong>一括開封</strong></div>'+
+      '<div class="chest-row" data-phase="sealed">'+slots+'</div>'+
+      '<div class="chest-bonus row-bonus" hidden><b>装備 '+gear+'点　＋'+money(gold)+'</b>'+
+      '<div class="row-relics" hidden>'+names+'</div></div>';
+    heading=stage.querySelector('.chest-head strong');
+    tiles=stage.querySelector('.chest-row');
+    details=stage.querySelector('.row-bonus');
+    seal=details.querySelector('.row-relics');
+    layer.dataset.tier=tier;
+    layer.style.setProperty('--flare',colors[tier]);
+    renderSubIcons();
+  }
+  function rowFrame(batch,elapsed){
+    const row=batch.rows.find(r=>elapsed<r.end)||batch.rows.at(-1);
+    const {tier,burst,secret,boxes}=row;
+    if(current!==row){
+      current=row;cue=0;
+      tap.hidden=choice.hidden=grade.hidden=next.hidden=rewards.hidden=true;
+      setupRow(row,batch.count);
+    }
+    const dt=elapsed-burst, released=secret>0&&elapsed>=secret;
+    const age=released?elapsed-secret:dt;
+    const time=1+dt, idle=still.matches;
+    if(!cue&&dt>=0){
+      cue=1;
+      tiles.dataset.phase='opened';
+      for(const art of tiles.querySelectorAll('.box-art'))art.viewBox.baseVal.y=490;
+      details.hidden=false;
+      if(tier)heading.textContent=titles[tier];
+      // 同じ音を重ねず、この列で最も高い等級の音と振動を一度だけ鳴らす。
+      sfx('treasure',tier);pulse(rhythms[tier]);
+    }
+    if(secret&&cue===1&&elapsed>=secret-.24){
+      cue=2;
+      tiles.dataset.phase='unsealing';
+      for(const art of tiles.querySelectorAll('.has-relic .box-art'))art.viewBox.baseVal.y=0;
+    }
+    if(released&&cue===2){
+      cue=3;
+      const mystic=boxes.some(b=>b.relic?.id>=Relics.normalTotal);
+      tiles.dataset.phase='revealed';
+      for(const art of tiles.querySelectorAll('.has-relic .box-art'))art.viewBox.baseVal.y=490;
+      heading.textContent='封印解放';
+      seal.hidden=false;
+      sfx('unseal',mystic?1:0);pulse(mystic?[65,65,125]:[85]);
+    }
+    // 一時停止中にCSSの時間だけ進まないよう、全ての動きに開封時計を使う。
+    const lift=idle?1:ease(age*3.4);
+    tiles.style.setProperty('--rise',(1-lift)*68+'px');
+    tiles.style.setProperty('--lift',lift);
+    tiles.style.setProperty('--shake',idle?0:Math.sin(time*78)*2+'px');
+    tiles.style.setProperty('--flash',idle||age<0?0:Math.exp(-age*6));
+    const bounce=idle||dt<0?0:Math.sin(dt*13)*Math.exp(-dt*5);
+    tiles.style.transform='translateY('+(-15*bounce)+'px)';
+    details.style.opacity=idle?1:ease(dt*4);
+    aura(tier,idle?1:time,age,colors[tier],released);
+    motes(tier,time,age,colors[tier],released);
+  }
   function frame() {
     const active=S.chest;
     if (!active || active.done || S.mode!=='play' || S.breakT<=.15) {
@@ -402,13 +483,13 @@ const TreasureView = (() => {
     }
     panel.hidden=true;
     canvas.hidden=false;
+    layer.hidden=false;
+    prepareCanvas();
     const elapsed=active.opened?active.wait-active.openAt:-.4;
-    const step=batch?.steps.find(s=>elapsed<s.end);
-    const b=step?.box||active;
-    const dt=step?elapsed-step.burst:elapsed;
-    const t=step?b.openAt+dt:b.wait;
-    const secretAge=step?elapsed-step.secret:t-reveal;
-    const revealing=step?step.secret>0&&secretAge>=-.30:b.revealing;
+    if(batch)return rowFrame(batch,elapsed);
+    const b=active,dt=elapsed,t=b.wait;
+    const secretAge=t-reveal;
+    const revealing=b.revealing;
     const secret=revealing&&secretAge>=0, mystic=secret&&b.relic.id>=Relics.normalTotal;
     const age=secret?secretAge:dt, tier=mystic?2:secret?1:b.tier;
     if (current!==b) {
@@ -430,10 +511,9 @@ const TreasureView = (() => {
       layer.dataset.tier=b.tier;
       layer.style.setProperty('--flare',colors[b.tier]);
     }
-    if (b.opened && dt>=0 && stage.hidden) setup(b,step?(step.index+1)+' / '+batch.steps.length+'　':'');
-    layer.hidden=false;
+    if (b.opened && dt>=0 && stage.hidden) setup(b);
     tap.hidden=choice.hidden=grade.hidden=b.opened || t<.34;
-    next.hidden=!!batch||!Treasure.ready(active);
+    next.hidden=!Treasure.ready(active);
     rewards.hidden=next.hidden||!round||!!(b.relic&&!b.revealing);
     if (cue===0 && t>=.34) {if(!b.opened)sfx('lock',b.tier);cue=1;}
     if (cue===1 && b.opened && dt>=0) {
@@ -446,14 +526,6 @@ const TreasureView = (() => {
       pulse(mystic?[65,65,125]:[85]);
       cue=3;
     }
-    const w=layer.clientWidth, h=layer.clientHeight, zoom=Math.min(w/380,h/670,1.36);
-    const ratio=Math.min(2,window.devicePixelRatio||1);
-    if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
-      canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
-      layer.style.setProperty('--zoom',zoom);
-    }
-    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
-    ctx.setTransform(ratio*zoom,0,0,ratio*zoom,canvas.width/2,canvas.height/2-44*ratio*zoom);
     const idle=still.matches;
     layer.style.opacity=fade(t*8)*fade((S.breakT-.15)*4);
     layer.style.setProperty('--veil',fade((t-.08)*2.4));
