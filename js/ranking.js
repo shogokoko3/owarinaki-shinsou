@@ -219,8 +219,9 @@ const Ranking=(()=>{
   function emblem(frame,kind,avatar){
     const size=avatar?112:kind==='rank-emblem'?240:144;
     const role=avatar?'class="rank-avatar" role="img" aria-label="'+avatar+'"':'aria-hidden="true"';
-    return '<span class="avatar-art '+kind+'" data-edge="'+frame+'">'+
-      '<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#crest'+frame+'"/></svg>'+
+    // 4列×4段の装飾画を、保存済みの枠番号のまま参照する。
+    const x=frame%4*100/3,y=Math.floor(frame/4)*100/3;
+    return '<span class="avatar-art '+kind+'" data-edge="'+frame+'" style="background-position:'+x+'% '+y+'%">'+
       '<canvas '+role+' width="'+size+'" height="'+size+'"></canvas></span>';
   }
   // 2列×3段の原画。隣の景色が映らないよう境界の数ピクセルを除く。

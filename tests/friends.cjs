@@ -119,8 +119,15 @@ async function run(handle){
     assert.equal(await x.page.locator('.look-frames button').count(),16);
     await x.page.waitForFunction(()=>[...document.querySelectorAll('.look-frames canvas')].every(el=>
       el.getContext('2d').getImageData(0,0,el.width,el.height).data.some(v=>v)));
-    assert(await x.page.locator('.look-frames use').evaluateAll(nodes=>nodes.length===16&&nodes.every((use,i)=>
-      use.getAttribute('href')==='#crest'+i&&use.getBBox().width>=72&&use.getBBox().height>=72)));
+    const frameArt=await x.page.locator('.look-frames .avatar-art').evaluateAll(async nodes=>{
+      const styles=nodes.map(el=>getComputedStyle(el));
+      const img=new Image();img.src=styles[0].backgroundImage.split('"')[1];await img.decode();
+      return {width:img.naturalWidth,height:img.naturalHeight,tiles:styles.map(s=>
+        [s.backgroundPositionX,s.backgroundPositionY].map(v=>Math.round(parseFloat(v)*3/100)))};
+    });
+    assert.equal(frameArt.width,frameArt.height);
+    assert(frameArt.width>=4*224);
+    assert.deepEqual(frameArt.tiles,Array.from({length:16},(_,i)=>[i%4,Math.floor(i/4)]));
     await choose(x,'frame',4);await x.snap('crests-top');
     await choose(x,'frame',15);await x.snap('crests-bottom');
     await choose(x,'decor',1);await choose(x,'scene',5);
@@ -173,7 +180,12 @@ async function run(handle){
     // 相手の選んだ称号・フレームを反映。未解放の進化姿は初期の姿にする。
     assert.equal(await y.page.locator(peer+' .rank-avatar').getAttribute('aria-label'),'召喚士');
     assert.equal(await y.page.locator(peer).getAttribute('data-edge'),'15');
-    assert.equal(await y.page.locator(peer+' .rank-icon use').getAttribute('href'),'#crest15');
+    const peerFrame=await y.page.locator(peer+' .rank-icon').evaluate(async el=>{
+      const style=getComputedStyle(el),img=new Image();
+      img.src=style.backgroundImage.split('"')[1];await img.decode();
+      return {pos:style.backgroundPosition,width:img.naturalWidth,height:img.naturalHeight};
+    });
+    assert.deepEqual(peerFrame,{pos:'100% 100%',width:640,height:640});
     assert.equal(await y.page.locator(peer+' .rank-honor').innerText(),selected);
     await y.snap('list-hero320');
     await y.rank(peer);await y.snap('rank-profile');
@@ -181,7 +193,7 @@ async function run(handle){
     assert.equal(await frameOf(y,'.rank-identity'),'3');
     assert.equal(await y.page.locator('.rank-motto').textContent(),motto);
     assert.equal(await y.page.locator('.rank-person').getAttribute('data-edge'),'15');
-    assert.equal(await y.page.locator('.rank-emblem use').getAttribute('href'),'#crest15');
+    assert.equal(await y.page.locator('.rank-emblem').evaluate(el=>getComputedStyle(el).backgroundPosition),'100% 100%');
     assert.equal(await y.page.locator('.rank-person .vista').getAttribute('viewBox'),'771 686 762 334');
     console.log('16 crests, 12 backgrounds, frame previews, save and peer compatibility OK');
     assert.equal(await y.page.locator('[data-rank="edit"]').count(),0);
