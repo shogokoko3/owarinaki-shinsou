@@ -645,8 +645,8 @@
     ['js/inventory.js?v=endless101a', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
     ['js/market.js?v=fieldloot1', () => typeof Market !== 'undefined'],
-    ['js/ranking.js?v=rankpaths1', () => typeof Ranking !== 'undefined', true],
-    ['js/friends.js?v=rankpaths1', () => typeof Friends !== 'undefined', true],
+    ['js/ranking.js?v=rankfast1', () => typeof Ranking !== 'undefined', true],
+    ['js/friends.js?v=rankfast1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
     ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
@@ -657,15 +657,15 @@
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@bf84f8a716170fd2e10a71a130653b5c27e7f1f5/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@f60611887f97a9115c9948902beb70dde8573fe3/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
     'js/pathart.js?v=paths1': 'sha256-qbUnRCXBaR59CConMeahckQqEyMgbAu60XCWX9NlN+A=',
-    'js/ranking.js?v=rankpaths1': 'sha256-CDjI5ha/BrAG8TQezumuvL1iZggOHZpR2QECN6V46VU=',
+    'js/ranking.js?v=rankfast1': 'sha256-jZEa5Pz16+SP+lHPmXZyTN4feYzyb5DMI83EhC5Mps0=',
     'js/market.js?v=fieldloot1': 'sha256-AE5fCAKorAuQMcvLp082Sp5KUBzDaqeE4y6GCwQZY7k=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
-    'js/friends.js?v=rankpaths1': 'sha256-ksBYZzhb2pDsarVjP4x7vDtNwgzqFIiAgwjZMaiVatM=',
+    'js/friends.js?v=rankfast1': 'sha256-dXkVdPdjRDkg4zeCgkpSlmhW0AQnKhP00gAkOzpmwzY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/abyss.js?v=duel1': 'sha256-VVjWqwYT0iZVJtpt+lINNTiZBB4u0cmPOjWNM/nsEpQ=',
