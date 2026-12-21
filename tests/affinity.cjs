@@ -52,11 +52,14 @@ const live=!!process.env.AFFINITY_LIVE,root=path.resolve(__dirname,'..');
           if(ty==='slash')e.hp=100;
           spawn(85,-156,1);spawn(-14,-74,1);spawn(122,-94,240);
           spawn(-100,120,20);spawn(136,94,20);spawn(-73,-185,20);
+          if(ty==='thunder'){
+            spawn(-99,-105,240);spawn(-52,-8,240);spawn(83,32,240);spawn(30,-218,240);
+          }
           for(const t of uses)hitEnemy(e,12,t);
           castAffinitySkills();updateFx(.19);S.t+=.19;S.mode='paused';draw();updateHUD();
           if(!trio&&!S.texts.some(tx=>tx.aff===ty&&tx.s.includes(' + ')))throw Error('Missing follow-up damage: '+ty);
           const sub=$('subIcons');
-          const suffix={slash:' 威力2倍',pierce:' 2体貫通',blunt:' 破甲'};
+          const suffix={slash:' 威力2倍',pierce:' 2体貫通',blunt:' 破甲',thunder:' 9体命中'};
           return {name:$('affCast').innerText,expected:uses.map(t=>AFF_SKILLS[t].name).join('・')+(suffix[ty]||''),
             fits:sub.scrollWidth<=sub.clientWidth+1,charges:sub.querySelectorAll('.cooling').length};
         },ty);

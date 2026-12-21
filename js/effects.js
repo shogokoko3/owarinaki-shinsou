@@ -642,35 +642,38 @@ function createElementFx(g) {
   }
   function chain(atlas,f,p,quiet){
     const {pts,x,y}=f;
-    // 天からの落雷と、実際の命中順をたどる放電を分ける。
+    // 着弾点から一斉に分岐。密集時も全員に放電し、光量と火花の数だけ抑える。
     const top=y-239,lead=x+39*cos(f.a);
+    const intensity=sqrt(min(1,8/max(1,pts.length)));
     function arcTo(x0,y0,x1,y1,index){
       const dx=x1-x0,dy=y1-y0,d=Math.hypot(dx,dy);
       if(d<1)return;
-      const t=quiet?p:p-.057*index;
+      const t=quiet||!index?p:p-.04-.18*sat(d/f.R);
       if(t<0)return;
       const k=quiet?1:out(t*11),fade=sat((.9-t)*1.94)*sat((1-p)*4);
       const width=index===0?121:min(82,28+d*.39);
       const du=quiet?0:sin(PI*sat(t*2.1));
       g.save();g.translate(x0,y0);g.rotate(Math.atan2(dy,dx));
+      if(index)g.globalAlpha*=intensity;
       if(index%2)g.scale(1,-1);
       if(k<1){g.beginPath();g.rect(0,-width,d*k,2*width);g.clip();}
       stamp(atlas,index%2?'boltB':'boltA',d/2,0,d,width*(.62+.38*du),0,fade);
       if(!quiet){
-        stamp(atlas,index%2?'boltA':'boltB',d/2,0,d,width*.81,0,fade*du*.81);
+        if(!index||pts.length<=12)stamp(atlas,index%2?'boltA':'boltB',d/2,0,d,width*.81,0,fade*du*.81);
         bloom(d*k,0,45,27,'#ffc126',fade);
       }
       g.restore();
       if(quiet||t<.036)return;
       g.save();g.translate(x1,y1);
+      if(index)g.globalAlpha*=intensity;
       const s=fade*(index?11:26);
       bloom(0,0,s*3,s*3,'#ffa212',fade*.7);
       gleam(0,0,s*1.6,s,'#fffcc0');
-      sparks(23+index,index?10:23,t*1.52,index?47:94,'#ffdb43');
+      sparks(23+index,index?Math.round(10*intensity):23,t*1.52,index?47:94,'#ffdb43');
       g.restore();
     }
     arcTo(lead,top,x,y,0);
-    for(let i=1;i<pts.length;i++)arcTo(...pts[i-1],...pts[i],i);
+    for(let i=0;i<pts.length;i++)arcTo(x,y,...pts[i],i+1);
   }
   function radiantSeal(atlas,r,p){
     const open=out(p*4.2),fade=sat((.85-p)*2.64),size=r*(.28+.84*open);
@@ -749,7 +752,10 @@ function createElementFx(g) {
     if(!atlas){
       // 読み込み中も実際の射程と命中先は残す。
       g.globalAlpha*=sat((1-p)*2);
-      if(ty==='thunder'){discharge(x,y-180,x,y,f.a,p);bolt(f,p);}
+      if(ty==='thunder'){
+        discharge(x,y-180,x,y,f.a,p);
+        for(const [tx,tyPos] of f.pts)discharge(x,y,tx,tyPos,tx+tyPos,p,true);
+      }
       else{g.translate(x,y);bloom(0,0,R,R,colors[ty],.63);arc(R,0,TAU,1.5,DT[ty].c);}
     }else if(ty==='thunder')chain(atlas,f,p,quiet);
     else{

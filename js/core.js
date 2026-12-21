@@ -744,21 +744,14 @@ function castAffinitySkills() {
         fx.hits.push((e.x-P.x)*ux+(e.y-P.y)*uy);
       }
       if(fx.hits.length)stat.detail=fx.hits.length+'体貫通';
-    }else if(ty==='thunder'){
-      const hit=new Set();
-      fx.pts=[[x,y]];
-      let e=target.dead?nearest(x,y,R):target;
-      while(e&&hit.size<5){
-        hit.add(e);
-        if(e!==target)fx.pts.push([e.x,e.y]);
-        strike(e);
-        e=nearest(e.x,e.y,R,hit);
-      }
     }else{
+      // 天雷鎖も黒星渦と同じく、最初の着弾点からの距離だけで判定する。
+      if(ty==='thunder')fx.pts=[];
       if(ty==='holy')S.wardUntil=S.t+4;
       if(ty==='fire')S.zones.push({k:'area',ty,x,y,r:R,life:2,tick:.5,tt:.25,dmg:dmg*.32,lotus:true});
       for(const e of S.enemies){
         if(e.dead||d2(e.x,e.y,x,y)>(R+e.r)**2)continue;
+        if(ty==='thunder')fx.pts.push([e.x,e.y]);
         if(!e.boss&&ty==='ice')e.frozenUntil=S.t+1.4;
         if(!e.boss&&ty==='dark'){
           e.kx=(x-e.x)*8;e.ky=(y-e.y)*8;
@@ -771,6 +764,7 @@ function castAffinitySkills() {
           stat.detail='破甲';
         }
       }
+      if(ty==='thunder'&&fx.pts.length)stat.detail=fx.pts.length+'体命中';
     }
     S.fx.push(fx);
   }

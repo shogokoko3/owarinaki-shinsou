@@ -887,7 +887,12 @@ function checkAffinity(){
       assert.equal(S.zones.length,0);
     }
     if(ty==='ice'){assert.equal(near.frozenUntil,1.4);assert(!boss.frozenUntil);}
-    if(ty==='thunder')assert.equal(S.enemies.filter(v=>v.hp<1e6).length,5);
+    if(ty==='thunder'){
+      // 7体目はちょうど外周に接する。そこから隣にいる圏外の敵へは伝わらない。
+      assert.equal(line[2].x-e.x,AFF_SKILLS.thunder.radius+line[2].r);
+      assert.deepEqual(S.enemies.filter(v=>v.hp<1e6),[e,near,off,boss,...line.slice(0,3)]);
+      assert.equal(stat.detail,'7体命中');
+    }
     if(ty==='dark')assert(near.kx<0&&off.ky<0&&!boss.kx);
     if(ty==='holy'){
       P.inv=P.st.armor=P.up.ward=0;
@@ -897,6 +902,19 @@ function checkAffinity(){
     }
     S.t=5.99;hit(e,ty,4);castAffinitySkills();assert.equal(stat.charge,0);assert.equal(stat.casts,1);
     S.t=6;hit(e,ty,3);castAffinitySkills();assert.equal(stat.casts,2);
+  }
+  // 発動の契機となった敵が倒れても、中心を移さず密集した全員に一度ずつ命中する。
+  {
+    newRun('mage');S.enemies=[];P.need=1e9;P.st.crit=0;
+    const origin=spawn(),crowd=Array.from({length:40},(_,i)=>spawn(80+i*4,0));
+    const outside=spawn(276);
+    hit(origin,'thunder',2);
+    origin.hp=1;hit(origin,'thunder',1);assert(origin.dead);
+    castAffinitySkills();
+    const fx=S.fx.find(f=>f.k==='affinity'&&f.ty==='thunder');
+    assert.deepEqual(fx.pts,crowd.map(e=>[e.x,e.y]));
+    assert(crowd.every(e=>e.hp<1e6));
+    assert.equal(outside.hp,1e6);
   }
   // 武器の威力とダメージ乱数を固定して、物理3技の境界と重複を検証。
   const random=Math.random;

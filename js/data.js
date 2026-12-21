@@ -32,7 +32,7 @@ const AFF_SKILLS = {
   blunt:   {name:'砕岩震', radius:140, power:1.5, breakTime:3, breakBonus:.2, desc:'周囲を吹き飛ばし、ボスも破甲状態にする。3秒間、本人と味方の直接攻撃が20%強くなる。'},
   fire:    {name:'紅蓮華', radius:87, power:.65, desc:'炎の花が炸裂し、2秒間、地面を焼く。'},
   ice:     {name:'氷晶牢', radius:104, power:.7, desc:'氷晶で周囲を攻撃。ボス以外の移動を1.4秒止める。'},
-  thunder: {name:'天雷鎖', radius:182, power:.85, desc:'落雷が近くの敵を伝い、最大5体に命中。'},
+  thunder: {name:'天雷鎖', radius:182, power:.85, desc:'着弾点から雷が枝分かれし、範囲内の敵すべてに命中。'},
   holy:    {name:'光の護封', radius:96, power:.7, desc:'光の柱で攻撃。4秒以内に自分が受ける次の一撃を35%軽減。'},
   dark:    {name:'黒星渦', radius:132, power:.7, desc:'闇の渦で攻撃し、ボス以外の敵を中心へ引き寄せる。'}
 };
