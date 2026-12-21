@@ -716,6 +716,8 @@ function enemiesInView() {
 function affinityStat(ty) {
   return S.affinity[ty]??={charge:0,ready:0,target:null,casts:0,xp:0,hitAt:-1};
 }
+// 演出の長さだけを指定。ダメージ・状態異常・再発動の時間はそれぞれ独立。
+const AFF_FX_DURATION={slash:.74,pierce:.62,blunt:.92,fire:.91,ice:1.04,thunder:.69,holy:1.02,dark:.94};
 // 多段攻撃の途中で別の敵を倒してしまわないよう、判定を終えてから得意技を放つ。
 function castAffinitySkills() {
   for(const ty of P.aff){
@@ -724,7 +726,7 @@ function castAffinitySkills() {
     const target=stat.target;
     stat.target=null;stat.charge=0;stat.casts++;stat.ready=S.t+AFF_WAIT;
     const {x,y}=target, skill=AFF_SKILLS[ty], R=skill.radius;
-    const fx={k:'affinity',ty,x,y,R,t:0,dur:ty==='blunt'?.92:ty==='slash'?.74:.62,a:Math.atan2(y-P.y,x-P.x)};
+    const fx={k:'affinity',ty,x,y,R,t:0,dur:AFF_FX_DURATION[ty],a:Math.atan2(y-P.y,x-P.x)};
     const dmg=W().dmg*sk()*skill.power;
     const strike=(e,power=1,kb=0)=>hitEnemy(e,dmg*power,ty,{from:ty==='blunt'&&e===target?P:fx,kb,affinitySkill:true});
     stat.detail='';
@@ -754,7 +756,7 @@ function castAffinitySkills() {
       }
     }else{
       if(ty==='holy')S.wardUntil=S.t+4;
-      if(ty==='fire')S.zones.push({k:'area',ty,x,y,r:R,life:2,tick:.5,tt:.25,dmg:dmg*.32});
+      if(ty==='fire')S.zones.push({k:'area',ty,x,y,r:R,life:2,tick:.5,tt:.25,dmg:dmg*.32,lotus:true});
       for(const e of S.enemies){
         if(e.dead||d2(e.x,e.y,x,y)>(R+e.r)**2)continue;
         if(!e.boss&&ty==='ice')e.frozenUntil=S.t+1.4;
@@ -830,8 +832,8 @@ function hitEnemy(e, base, dtype, o = {}) {
     tx=e.affHit;
     tx.s+=' + '+amount;
   }else tx=addText(labelX,labelY,amount,col,crit?20:tag>0?16:aff?14:12);
-  if(tx&&o.affinitySkill&&(dtype==='slash'||dtype==='pierce'||dtype==='blunt')){
-    tx.physical=true;
+  if(tx&&o.affinitySkill){
+    tx.technique=true;
     // 縦に貫く射線の上にダメージ表示が並ぶのを避ける。
     if(dtype==='pierce'&&Math.abs(e.x-P.x)<Math.abs(e.y-P.y)*.75)tx.side=e.x>=P.x?-1:1;
   }

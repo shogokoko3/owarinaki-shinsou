@@ -336,6 +336,8 @@ function createElementFx(g) {
     const age=z.t||0, still=calm();
     if (z.k==='area') {
       const fade=min(1,age/.18,(z.life-age)/.42);
+      const atlas=z.lotus&&Art.sheet('arcana');
+      if(atlas)return firebed(atlas,z,age,fade);
       field(z.ty,z.x,z.y,z.r,t,fade*(z.fog ? .69:.8),z.follow||z.fog);
       return;
     }
@@ -368,8 +370,11 @@ function createElementFx(g) {
       if(e.frozenUntil>S.t){
         g.globalAlpha*=sat((e.frozenUntil-S.t)*5);
         bloom(0,-r,r*1.9,r*1.8,colors.ice,.68);
-        for(const side of [-1,1])crystal(side*r*.96,0,side*.2,r*2.2,5);
-        crystal(0,-.36*r,0,r*2.4,6);
+        const atlas=Art.sheet('arcana');
+        for(const side of [-1,1]){
+          if(atlas)stamp(atlas,'spire',side*r,-r*.88,r,2.6*r,side*.24,.92,false);
+          else crystal(side*r*.96,0,side*.2,r*2.2,5);
+        }
       }
       g.restore();
     }
@@ -410,6 +415,10 @@ function createElementFx(g) {
   }
   // WebP の各領域は tools/render-physical.cjs で生成。発光と不透明な岩片を別々に重ねる。
   const tiles={
+    lotus:[0,0,512,512],rime:[512,0,512,512],nebula:[1024,0,512,512],
+    seal:[0,512,512,512],wing:[512,512,384,384],feather:[512,896,384,128],
+    sunbeam:[896,512,192,512],flame:[1088,512,192,512],spire:[1280,512,256,512],
+    eclipse:[0,1024,512,512],boltA:[512,1024,1024,256],boltB:[512,1280,1024,256],
     blade:[0,0,768,768],floor:[768,0,768,768],point:[0,768,1024,256],
     silk:[0,1024,1024,256],flare:[0,1280,1024,256],wave:[1024,768,512,512],
     dust:[1024,1280,256,256],
@@ -567,44 +576,191 @@ function createElementFx(g) {
     stamp(atlas,'flare',0,0,78,21,.43,sqFade(p));
     g.restore();
   }
-  // 床とキャラクターの間で描く。魔法属性は従来の属性演出を使う。
+  // 火床は攻撃判定を持つ領域そのものから描く。2秒間、花弁が炭火に変わる。
+  function firebed(atlas,z,age,fade){
+    const r=z.r,t=calm()?0:age;
+    g.save();g.translate(z.x,z.y);g.globalAlpha*=fade;
+    stamp(atlas,'lotus',0,0,r*2.36,r*2.12,.17,.72+.12*sin(t*8),false);
+    if(!calm())for(let i=0;i<12;i++){
+      const a=i*TAU/12+.2,u=phase(noise(i+7)+t*(1.3+noise(i))),d=r*(.36+.42*noise(50+i));
+      stamp(atlas,'flame',d*cos(a),d*sin(a)-u*25,23+10*sin(PI*u),31+28*u,.28*sin(i+t*4),.83*sin(PI*u));
+    }
+    g.restore();
+  }
+  function lotus(atlas,r,p){
+    const k=out(p*3.9),fade=sat((.84-p)*2.1);
+    const w=r*(.65+1.97*k+.21*p);
+    stamp(atlas,'lotus',0,0,w,w*.89,-.6+.73*k,fade*.86);
+    // 外側の炎が地面を走ってから、中心の花芯が天へ抜ける。
+    for(let i=0;i<16;i++){
+      const a=i*TAU/16+.12,pair=i%2,t=(p-.1*pair-.052*noise(i))*1.4;
+      if(t<=0||t>=1)continue;
+      const n=noise(13*i),d=r*(.59+.37*pair)*out(t*2.6);
+      const h=r*(1.14+.65*n-.25*pair)*out(t*4)*(1-t*.51);
+      const x=d*cos(a)*.61,y=d*sin(a)*.53;
+      stamp(atlas,'flame',x+h*.39*cos(a),y+h*.29*sin(a)-h*.16,h*.46,h,
+        Math.atan2(cos(a),.69-sin(a))+.15*sin(a+6*p),sat(t*7)*sat((1-t)*2.2)*.73);
+    }
+    stamp(atlas,'flame',0,-r*(.48+p),r,2.36*r,.06,fade*.81);
+    bloom(0,0,r,r*.69,'#ff961c',sqFade(p*1.9));
+    for(let i=0;i<36;i++){
+      const t=(p-.17*noise(i))*(.96+noise(i+8)*.44);
+      if(t<=0||t>=1)continue;
+      const a=TAU*noise(31*i),d=r*(.4+.91*noise(i+51))*out(2*t);
+      const x=d*cos(a)+11*sin(t*6+i),y=d*sin(a)*.61-r*(t*.86+t*t*.64);
+      const s=sin(PI*t)*(.8+2.6*noise(i));
+      bloom(x,y,4*s,4*s,'#ff4806',.74);
+      facet('#ffda65',x,y-s*2,x+s,y+s,x-s,y+2*s);
+    }
+  }
+  function icePrison(atlas,r,p){
+    const k=out(p*4.2),fade=sat((1-p)*3.4);
+    const w=r*(.59+1.76*k);
+    stamp(atlas,'rime',0,0,w,w*.91,.36,fade*.94);
+    bloom(0,0,r,r*.8,'#77dbff',sqFade(p*2));
+    // 手前の柱を後に描き、根元を固定したまま結晶を伸ばす。
+    for(let i=0;i<14;i++){
+      const a=-PI/2+(i%2?-1:1)*Math.ceil(i/2)*PI/7,n=noise(i*7);
+      const t=sat((p-.035-.092*n)*1.17),h=r*(.53+.64*noise(i+4))*out(t*6);
+      if(!t||t===1)continue;
+      const x=r*.64*cos(a),y=r*.55*sin(a);
+      const split=out((t-.69)*3.4),angle=cos(a)*(.55+.24*n+.45*split);
+      g.save();g.translate(x,y);g.rotate(angle);
+      stamp(atlas,'spire',0,-h*(.41+.25*split),h*(.31+.19*n)*(1-split*.66),h,0,sat((1-t)*4.1),false);
+      if(i%2===0){
+        const size=sin(PI*sat(t*1.9))*9;
+        bloom(0,-h*.9,18,18,'#7cefff',size*.08);
+        gleam(0,-h*.9,size,size*1.62,'#eeffff');
+      }
+      g.restore();
+    }
+    for(let i=0;i<26;i++){
+      const n=noise(4*i+12),t=sat((p-(i%2?.52:.09)-n*.14)*2.2),a=i*2.4;
+      const d=r*(.53+(.4+n*.41)*out(t)),h=r*(.09+.23*n);
+      stamp(atlas,'spire',d*cos(a),d*.78*sin(a)-45*sin(t*PI),h*.39,h,a+6*t,sin(PI*t));
+    }
+  }
+  function chain(atlas,f,p,quiet){
+    const {pts,x,y}=f;
+    // 天からの落雷と、実際の命中順をたどる放電を分ける。
+    const top=y-239,lead=x+39*cos(f.a);
+    function arcTo(x0,y0,x1,y1,index){
+      const dx=x1-x0,dy=y1-y0,d=Math.hypot(dx,dy);
+      if(d<1)return;
+      const t=quiet?p:p-.057*index;
+      if(t<0)return;
+      const k=quiet?1:out(t*11),fade=sat((.9-t)*1.94)*sat((1-p)*4);
+      const width=index===0?121:min(82,28+d*.39);
+      const du=quiet?0:sin(PI*sat(t*2.1));
+      g.save();g.translate(x0,y0);g.rotate(Math.atan2(dy,dx));
+      if(index%2)g.scale(1,-1);
+      if(k<1){g.beginPath();g.rect(0,-width,d*k,2*width);g.clip();}
+      stamp(atlas,index%2?'boltB':'boltA',d/2,0,d,width*(.62+.38*du),0,fade);
+      if(!quiet){
+        stamp(atlas,index%2?'boltA':'boltB',d/2,0,d,width*.81,0,fade*du*.81);
+        bloom(d*k,0,45,27,'#ffc126',fade);
+      }
+      g.restore();
+      if(quiet||t<.036)return;
+      g.save();g.translate(x1,y1);
+      const s=fade*(index?11:26);
+      bloom(0,0,s*3,s*3,'#ffa212',fade*.7);
+      gleam(0,0,s*1.6,s,'#fffcc0');
+      sparks(23+index,index?10:23,t*1.52,index?47:94,'#ffdb43');
+      g.restore();
+    }
+    arcTo(lead,top,x,y,0);
+    for(let i=1;i<pts.length;i++)arcTo(...pts[i-1],...pts[i],i);
+  }
+  function radiantSeal(atlas,r,p){
+    const open=out(p*4.2),fade=sat((.85-p)*2.64),size=r*(.28+.84*open);
+    g.save();g.scale(1,.58);
+    stamp(atlas,'seal',0,0,size*2.3,size*2.3,.43*p,fade);
+    g.restore();
+    const h=r*2.72;
+    stamp(atlas,'sunbeam',0,-h*.46,r*(1.25-.92*p),h,.03,fade);
+    for(const sign of [-1,1]){
+      g.save();g.scale(sign,1);g.translate(0,-r*.14);
+      g.rotate(-.76+.9*open-.27*p);
+      stamp(atlas,'wing',size*.53,-size*.32,size*1.21,size*1.23,0,fade,false);
+      g.restore();
+    }
+    bloom(0,-r*.09,r*.65,r*.92,'#ffea84',fade);
+    const star=fade*r*.32;
+    gleam(0,0,star,star*1.86,'#fffee6');
+    for(let i=0;i<21;i++){
+      const t=sat((p-noise(i*7)*.22)*1.26),k=sin(t*PI);
+      if(t===0||t===1)continue;
+      const side=i%2?-1:1,n=noise(i+23);
+      const x=side*r*(.42+n*.82)*out(3*t)+8*sin(t*PI*2+i);
+      const y=-r*(.15+noise(i+42)*.9)*out(t*3)+t*t*r;
+      if(i%3===0)stamp(atlas,'feather',x,y,28*k,12*k,side*(2.9*t+n),.91*k);
+      else gleam(x,y,3*k,7*k,'#fff3af');
+    }
+  }
+  // 光の柱が消えた後も、護封が有効な間はプレイヤーの周囲に金の縁を残す。
+  function ward(left){
+    const atlas=Art.sheet('arcana');
+    if(!atlas)return false;
+    const a=calm()?0:(4-left)*.52;
+    stamp(atlas,'seal',0,0,85,85,a,.96);
+    bloom(0,22,43,14,'#ffad2c',.62);
+    if(!calm())for(let i=0;i<4;i++){
+      const t=a+i*PI*.5,x=34*cos(t),y=34*sin(t);
+      gleam(x,y,3.2,5.6,'#ffface');
+    }
+    return true;
+  }
+  function singularity(atlas,r,p){
+    // 外周の渦と、奥から手前へ回り込む細い円盤。中心だけは加算合成しない。
+    const pull=p*p*p,open=out(5*p),k=(.32+.68*open)*(1-.93*pull),scale=k*r;
+    const fade=sat((1-p)*6),spin=1.5*p+3*pull;
+    g.save();g.rotate(-.37);g.scale(1,.72);
+    stamp(atlas,'nebula',0,0,scale*2.66,scale*2.66,spin,fade,false);
+    stamp(atlas,'nebula',0,0,scale*2.22,scale*2.22,spin*1.34+1,.58*fade);
+    g.restore();
+    stamp(atlas,'eclipse',0,0,scale*1.76,scale*1.76,-spin*.76,fade,false);
+    g.save();g.rotate(-.37);g.scale(1,.26);
+    stamp(atlas,'nebula',0,.21*scale,2.51*scale,scale*2.12,spin*1.84,.82*fade);
+    g.restore();
+    for(let i=0;i<36;i++){
+      const t=phase(p*1.4+noise(i*7)),a=i*2.4+2*t+3*t*t;
+      const d=scale*(1.33-.96*t),x=cos(a)*d,y=sin(a)*d*.75-x*.21;
+      const s=sin(t*PI)*fade*(.84+noise(i+9)*2.3);
+      if(i%4===0){
+        bloom(x,y,s*6,s*6,'#ce70ff',.74);
+        gleam(x,y,s,s*1.72,'#fff1ff');
+      }else{
+        g.save();g.translate(x,y);g.rotate(a+.26);
+        facet('#cf9dff',s,0,-s,0,s*1.5,-s*4);g.restore();
+      }
+    }
+    if(p>.72){
+      const k=sin((p-.72)*PI/.28);
+      bloom(0,0,k*r,k*17,'#dd59ff',.85);
+      gleam(0,0,k*r*.77,k*6,'#ffe7ff');
+    }
+  }
+  // 床とキャラクターの間で描き、敵の予告範囲は常にこの上に重ねる。
   function affinity(f,p){
     if(!has(f.ty))return physical(f,p);
-    const {ty,x,y,R}=f, c=DT[ty].c, quiet=calm();
-    const k=quiet ? .6 : out(p*2.3), fade=sat((1-p)*1.75);
+    const {ty,x,y,R}=f,atlas=Art.sheet('arcana'),quiet=calm();
     g.save();
-    g.globalAlpha*=fade;
-    if(ty==='thunder'){
-      discharge(x+28,y-170,x,y,f.a,p);
-      bolt(f,p);bloom(x,y,60,55,colors.thunder,.93);
-      gleam(x,y,35*fade,48*fade,'#fffabc');
-    }else{
+    if(!atlas){
+      // 読み込み中も実際の射程と命中先は残す。
+      g.globalAlpha*=sat((1-p)*2);
+      if(ty==='thunder'){discharge(x,y-180,x,y,f.a,p);bolt(f,p);}
+      else{g.translate(x,y);bloom(0,0,R,R,colors[ty],.63);arc(R,0,TAU,1.5,DT[ty].c);}
+    }else if(ty==='thunder')chain(atlas,f,p,quiet);
+    else{
       g.translate(x,y);
-      const r=R*(.32+.68*k), spin=quiet?0:p*PI;
-      if(!quiet){
-        if(ty==='fire'){
-          for(let i=0;i<7;i++){
-            const a=i*TAU/7+spin*.21;
-            plume(cos(a)*r*.78,sin(a)*r*.6,9*fade,48*fade,12*cos(a));
-          }
-          inferno(R*.74,p,f.a,true);
-        }else if(ty==='ice'){
-          freeze(R*.86,p,f.a);
-          for(let i=0;i<6;i++){
-            const a=i*TAU/6+f.a;
-            crystal(cos(a)*r,sin(a)*r,a-PI/2,42*fade,8*fade);
-          }
-        }else if(ty==='holy'){
-          radiance(R*.82,p,f.a);
-          g.scale(1,.48);
-          for(let i=0;i<6;i++){g.rotate(TAU/6);arc(r,0,.94,2,'#ffda78');gleam(r,0,6,15,'#fffadd');}
-        }else if(ty==='dark'){
-          vortex(R*.84,p,f.a);
-          for(let i=0;i<9;i++){g.rotate(TAU/9);arc(R*(1-.8*p),spin,spin+.34,2,'#e08cff');}
-        }
-      }else{
-        bloom(0,0,R,R,c,.5);arc(R*.78,0,TAU,2,c);
-      }
+      if(quiet){
+        const tile={fire:'lotus',ice:'rime',holy:'seal',dark:'nebula'}[ty];
+        stamp(atlas,tile,0,0,2.2*R,1.78*R,0,sqFade(p),ty!=='dark');
+      }else if(ty==='fire')lotus(atlas,R,p);
+      else if(ty==='ice')icePrison(atlas,R,p);
+      else if(ty==='holy')radiantSeal(atlas,R,p);
+      else singularity(atlas,R,p);
     }
     g.restore();
   }
@@ -709,7 +865,7 @@ function createElementFx(g) {
     }
     g.restore();
   }
-  return { has, burst, bolt, field, zone, hit, projectile, dash, status, plume, affinity, broken, physicalHit };
+  return { has, burst, bolt, field, zone, hit, projectile, dash, status, plume, affinity, ward, broken, physicalHit };
 }
 
 const ElementFx = createElementFx(g);

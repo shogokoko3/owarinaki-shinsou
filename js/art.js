@@ -34,6 +34,7 @@ const Art = (() => {
   }
   function prepare(id) {
     sheet('impact-forge');
+    sheet('arcana');
     sheet(id);
     sheet(id + '-strike');
     sheet(jobs.indexOf(id) < 4 ? 'motionA' : 'motionB');

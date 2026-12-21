@@ -24,6 +24,7 @@ const live=!!process.env.AFFINITY_LIVE,root=path.resolve(__dirname,'..');
       assert.equal(await page.locator('#typeChart .tc-skill').count(),8);
       await page.tap('#btnGo');
       await page.waitForFunction(()=>Art.sheet('impact-forge')?.naturalWidth===1536);
+      await page.waitForFunction(()=>Art.sheet('arcana')?.naturalWidth===1536);
       const types=await page.evaluate(()=>DT_KEYS);
       assert.equal(types.length,8);
       for(const ty of [...types,'trio']){
@@ -62,9 +63,32 @@ const live=!!process.env.AFFINITY_LIVE,root=path.resolve(__dirname,'..');
         assert.equal(status.name,status.expected);assert(status.fits,ty);assert.equal(status.charges,ty==='trio'?3:1);
         await page.waitForTimeout(140);
         await shot(ty);
-        if(['slash','pierce','blunt'].includes(ty))await page.evaluate(()=>{
+        // 初動・中盤・消え際のすべてで新しい素材が描かれ、描画状態が戻ることを確認。
+        if(ty!=='trio')await page.evaluate(ty=>{
+          const fx=S.fx.find(f=>f.k==='affinity'&&f.ty===ty);
+          const atlas=Art.sheet(ElementFx.has(ty)?'arcana':'impact-forge');
+          const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+          const renderer=createElementFx(ctx),paint=ctx.drawImage;
+          let stamps=0;
+          ctx.drawImage=function(img,...args){
+            if(img===atlas)stamps++;
+            return paint.call(this,img,...args);
+          };
+          for(const phase of [.12,.31,.68]){
+            stamps=0;
+            renderer.affinity(fx,phase);
+            if(!stamps||!ctx.getTransform().isIdentity||ctx.globalAlpha!==1||ctx.globalCompositeOperation!=='source-over')
+              throw Error('Effect draw failed: '+ty+' '+phase);
+          }
+          if(ty==='fire'){
+            stamps=0;
+            renderer.zone({...S.zones.find(z=>z.lotus),t:1.6},S.t);
+            if(!stamps)throw Error('Missing firebed');
+          }
+        },ty);
+        await page.evaluate(()=>{
           const sheet=Art.sheet;
-          try{Art.sheet=id=>id==='impact-forge'?null:sheet(id);draw();}
+          try{Art.sheet=id=>id==='impact-forge'||id==='arcana'?null:sheet(id);draw();}
           finally{Art.sheet=sheet;}
         });
         await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>draw());
