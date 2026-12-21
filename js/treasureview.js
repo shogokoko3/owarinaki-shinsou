@@ -108,6 +108,7 @@ const TreasureView = (() => {
   function report(opened){
     const gold=opened.reduce((sum,b)=>sum+b.gold,0);
     const gear=opened.flatMap(b=>b.loot).sort((a,b)=>b.item.rar-a.item.rar);
+    const materials=Forge.earned(Forge.yieldFor(gear.filter(row=>row.salvage).map(row=>row.item)));
     const relics=opened.filter(b=>b.relic);
     const bonuses=opened.filter(b=>!b.field).map(b=>'<p>'+b.bonus+(b.power?' ・ '+b.power.desc:'')+'</p>').join('');
     const drops=relics.map(({relic:r})=>'<div class="wave-relic">'+Relics.icon(r.id)+'<span>'+Relics.rarity(r.id)+' ・ '+(r.first?'初入手':'再入手')+
@@ -116,6 +117,7 @@ const TreasureView = (() => {
       '<span>'+item.name+'</span><small>'+(salvage||RARITY[item.rar].name)+'</small></div>').join('');
     return '<div class="wave-report"><div class="wave-gold"><span>宝箱ゴールド</span><b>+'+money(gold)+'</b></div>'+
       '<p>HP大回復 × '+opened.length+'　・　秘宝 '+relics.length+'個　・　装備 '+gear.length+'点</p>'+bonuses+drops+
+      (materials?'<p class="smith-result">宝箱の装備を分解　'+materials+'</p>':'')+
       '<h3>獲得装備　'+gear.length+'点</h3><div class="wave-gear">'+items+'</div></div>';
   }
   // 長い冒険では、詳細を開いたウェーブのアイコンと報酬だけを描画する。

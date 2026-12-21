@@ -408,7 +408,7 @@ const Journey = (() => {
         const id=P.cls.id;
         const {gold}=grantMastery(SAVE,id,S.gain);
         const sale=Training.settle(false);
-        writeSave();startGame(id,{...S.trial,rank:S.rank+1});
+        writeSave();startGame(id,{...S.trial,rank:S.rank+1},S.carried||{});
         if(sale.total)toast('前の試練の装備　+'+amount(sale.total),'#f5ce78');
         if(gold)toast('熟練度報酬　+'+amount(gold),'#f5ce78');
       } else {S.mode='play';beginWave(S.floor+1);}

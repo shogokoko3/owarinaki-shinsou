@@ -1,0 +1,109 @@
+'use strict';
+// 月凪の港の鍛冶屋から帰還・戦闘不能まで。一時セーブと消音のブラウザーで検証。
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
+  try{
+    for(const [width,height] of [[320,568],[390,844]]){
+      const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
+      const page=await context.newPage(),errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      page.setDefaultTimeout(live?30000:7000);
+      if(!live)await page.route('**/*',r=>{
+        const u=new URL(r.request().url()),file=path.resolve(root,u.pathname.slice(1)||'index.html');
+        if(u.hostname!=='forge.test'||!file.startsWith(root+path.sep)||!fs.existsSync(file))return r.abort();
+        return r.fulfill({path:file});
+      });
+      const shot=async name=>{
+        if(process.env.FRIEND_SHOTS)await page.screenshot({path:path.join(process.env.FRIEND_SHOTS,'forge-'+width+'-'+name+'.png')});
+      };
+      const tap=sel=>page.tap(sel);
+      page.on('pageerror',e=>console.error(e.message));
+      await page.goto((live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://forge.test/')+'?mute=1',{waitUntil:'domcontentloaded'});
+      await tap('#btnStart:enabled');
+      await page.evaluate(()=>{
+        SAVE=Training.load({...SAVE,town:{inn:5,smith:5,market:5,stars:5,clock:5},gold:25000});
+        SAVE.smithy.iron=36;SAVE.smithy.stone=16;
+        writeSave();
+      });
+      await tap('#openTown');
+      await tap('#pin-portForge');
+      assert(await page.isHidden('#townForge'));
+      for(let i=1;i<=2;i++){
+        await tap('#townBuild');await tap('#townPay');
+        assert.equal(await page.evaluate(()=>SAVE.town.portForge),i);
+        if(i===1){
+          await tap('#townForge');
+          await page.selectOption('#smithJob','mage');
+          await page.selectOption('#smithJob','warrior');
+          for(const slot of ['weapon','armor']){
+            await tap('[data-work='+slot+']');
+            await tap('#smithMake');
+          }
+          assert.equal(await page.locator('.smith-limit').count(),2);
+          await tap('#smithClose');
+        }
+      }
+      await shot('port');
+      await tap('#townForge');
+      await tap('[data-work=weapon]');await tap('#smithBack');
+      await tap('[data-work=weapon]');await tap('#smithMake');
+      assert.deepEqual(await page.evaluate(()=>[SAVE.gold,SAVE.smithy.iron,SAVE.smithy.stone,Forge.stock('warrior')]),[5000,4,12,{weapon:1,armor:0}]);
+      assert(await page.evaluate(()=>$('smithBody').scrollWidth<=$('smithBody').clientWidth));
+      await page.evaluate(()=>$('smithBody').scrollTop=0);
+      await page.waitForTimeout(750);await shot('shop');
+      await tap('#smithClose');await tap('#closeTown');
+      await page.reload({waitUntil:'domcontentloaded'});await tap('#btnStart:enabled');await tap('#btnDungeon');await tap('#btnGo');
+      await shot('trip');
+      await tap('#tripGo');
+      assert.deepEqual(await page.evaluate(()=>{
+        const stats=[P.weapon.name,P.armor.name,Forge.stock('warrior')];
+        openBag('play');
+        P.bag=[makeItem('weapon',3,1,P.cls),makeItem('armor',3,0,P.cls),makeItem('acc',1,1,P.cls)];
+        bagSel='bag:0';equipSel();
+        $('bulkSalv').value='4';SAVE.keepUp=false;
+        reviewSalvage(bulkList());
+        return [...stats,bulkList().length];
+      }),['潮断ちの大剣 +1','黒潮の鎧',{},2]);
+      assert.match(await page.innerText('#confirmValue'),/鍛鉄 \+1/);
+      await tap('#doSalvage');
+      assert.deepEqual(await page.evaluate(()=>{
+        const before=P.bag.length;
+        P.bag.push(makeItem('weapon',1,1,P.cls));reviewSalvage([P.bag[1]]);commitSalvage();
+        SAVE.autoSalv=1;gotItem(makeItem('armor',1,0,P.cls),true);SAVE.autoSalv=-1;
+        while(P.bag.length<bagCapacity())P.bag.push(makeItem('weapon',40,4,P.cls));
+        gotItem(makeItem('armor',1,0,P.cls),true);
+        const ok=P.bag[0].forged;
+        closeBag();openPause();
+        return [before,ok,SAVE.smithy.iron,SAVE.smithy.stone];
+      }),[1,true,9,16]);
+      await tap('#btnGiveUp');await tap('#btnGiveUp');
+      await page.waitForSelector('#overStats .smith-result');
+      assert.match(await page.innerText('#overStats'),/持ち帰った鍛冶装備/);
+      await tap('#btnRetry');await tap('#tripList input[value=armor]');await tap('#tripGo');
+      await page.evaluate(()=>onDeath(false));
+      await page.waitForFunction(()=>!$('over').hidden&&$('overStats').textContent.includes('失った鍛冶装備'));
+      assert.deepEqual(await page.evaluate(()=>[Forge.stock('warrior'),JSON.parse(localStorage.getItem(SAVE_KEY)).smithy.gear.warrior]),[{armor:0},{armor:0}]);
+      await tap('#btnRetry');await tap('#tripGo');
+      await page.evaluate(()=>{S.mode='gate';$('gateReturn').click();});
+      assert.deepEqual(await page.evaluate(()=>Forge.stock('warrior')),{armor:0});
+      await page.waitForSelector('#over:not([hidden]) .smith-result');
+      assert.deepEqual(errors,[]);
+      console.log(live?'Live':'Local',width,'OK: restoration, upgrade, materials, manual return, loss, vault, gate and reload');
+      await page.evaluate(()=>{
+        const town=Object.fromEntries('inn smith market stars clock beacon shipyard garden gate range armory palace library opera tree roost skyport'.split(' ').map(k=>[k,5]));
+        SAVE=Training.load({...SAVE,town});
+        showScreen('home');
+      });
+      await tap('#openTown');await tap('#townAtlas');await tap('[data-stage="1"]');
+      await tap('#pin-portForge');
+      assert.equal(await page.innerText('#townPopulation'),'総人口 90人');
+      await shot('complete');await tap('#townForge');
+      assert.match(await page.innerText('#smithLevel'),/＋8/);
+      assert.deepEqual(errors,[]);
+      await context.close();
+    }
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

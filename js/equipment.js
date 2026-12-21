@@ -217,7 +217,10 @@ const equipmentIcon = (() => {
   document.body.insertAdjacentHTML('beforeend',
     '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + metals + defs + '</defs></svg>');
 
-  const kindOf = it => keys.find(kind => it.name.endsWith(kind)) || fallback[it.slot];
+  const kindOf = it => {
+    const name=it.name.replace(/ \+\d+$/,'');
+    return keys.find(kind => name.endsWith(kind)) || fallback[it.slot];
+  };
   const gemColor = it => DT[it.dtype]?.c || '#ff4b5c';
   function icon(it) {
     return '<svg class="gear-art" viewBox="0 0 64 64" width="48" height="48" aria-hidden="true" focusable="false" ' +

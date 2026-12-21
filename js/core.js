@@ -111,11 +111,15 @@ function makeItem(slot, F, rar, cls, forcedType) {
   addMods(it, R.mods + (slot === 'acc' ? 1 : 0), cls, F);
   return it;
 }
-function startItems(cls, mlv) {
-  const s = cls.start, rar = mlv >= 5 ? 2 : 0;
+function startItems(cls, mlv, carried) {
+  const s = carried ? Forge.outfit(cls,carried) : cls.start, rar = mlv >= 5 ? 2 : 0;
   const w = { uid: ++UID, slot: 'weapon', rar, name: s.weapon.name, dtype: s.weapon.dtype, dmg: s.weapon.dmg, cd: s.weapon.cd, mods: [], fl: 1 };
   const a = { uid: ++UID, slot: 'armor', rar, name: s.armor.name, hp: s.armor.hp, arm: s.armor.arm, mods: [], fl: 1 };
   const c = { uid: ++UID, slot: 'acc', rar: Math.max(1, rar), name: s.acc.name, mods: s.acc.mods.map(m => ({ ...m })), fl: 1 };
+  for(const it of [w,a]){
+    it.starter=true;
+    if(s[it.slot].forged)it.issued=it.forged=true;
+  }
   if (rar) { addMods(w, 2, cls, 1); addMods(a, 2, cls, 1); addMods(c, 1, cls, 1); }
   return [w, a, c];
 }
@@ -151,7 +155,7 @@ function upPercent(it) {
 
 // ---------- 新しい冒険 ----------
 // 無限編も通常編と同じ初期状態。選んだ系統は最初の進化で適用する。
-function newRun(clsId, trial=null) {
+function newRun(clsId, trial=null, carried=null) {
   const cls = CLS[clsId];
   const mlv = masteryLevel(clsId).lv;
   S = freshState('play');
@@ -160,7 +164,8 @@ function newRun(clsId, trial=null) {
   S.bounty=0; S.firstPrize=0; S.cleared=0;
   const ev=!S.realm && !S.trial && trial?.endless && Journey.endlessForm(clsId,trial.endless);
   S.endless=ev?.id||null;
-  const [w, a, c] = startItems(cls, mlv);
+  S.carried=carried && typeof carried==='object'?carried:null;
+  const [w, a, c] = startItems(cls, mlv, S.carried);
   P = {
     cls, x: ROOM / 2, y: ROOM / 2, r: 14, face: { x: 1, y: 0 }, moving: false, aim: 0, swing: 0,
     lv: 1, xp: 0, need: xpNeed(1), weapon: w, armor: a, acc: c, bag: [],
@@ -1621,6 +1626,7 @@ function bagSlotFor(it) {
   if (P.bag.length < bagCapacity()) return P.bag.length;
   let slot = -1, lowest = upRatio(it);
   for (let i = P.bag.length - 1; i >= 0; i--) {
+    if(P.bag[i].forged)continue;
     const ratio = upRatio(P.bag[i]);
     if (ratio < lowest) { lowest = ratio; slot = i; }
   }
@@ -1638,6 +1644,7 @@ function gotItem(it, quiet = false) {
   const reason = auto ? '自動分解' : '満杯で分解';
   if (removed) {
     const xp = salvageXp(removed);
+    const materials=typeof Forge!=='undefined'?Forge.recover([removed]):'';
     gainXp(xp);
     S.salvN = (S.salvN || 0) + 1;
     // 一括開封で先に出た品が後の箱で入れ替わった場合も、入手元に分解を記録。
@@ -1650,7 +1657,7 @@ function gotItem(it, quiet = false) {
     if (!quiet) {
       const msg = slot < 0 ? `${reason}　${RARITY[it.rar].name}　${it.name}` :
         `${it.name} ${upPercent(it)} を収納　${removed.name} ${upPercent(removed)} を分解`;
-      toast(`${msg}（経験値 +${xp}）`, RARITY[it.rar].c, it);
+      toast(`${msg}（経験値 +${xp}）${materials}`, RARITY[it.rar].c, it);
     }
   } else if (!quiet) {
     toast(`${SLOT_NAME[it.slot]}・${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c, it);

@@ -12,13 +12,14 @@ function tile(it,key) {
   const change=eq?'':(up?'▲ ':'')+upPercent(it);
   return `<button type="button" class="tile" data-k="${key}" aria-controls="itemDetail" aria-pressed="${bagSel===key}" style="--r:${quality.c}">
     <span class="item-art">${bagIcon(it)}</span>
-    <span class="tile-name"><small>${SLOT_NAME[it.slot]}${it.issued?' ・ 支給品':eq?'':' ・ '+quality.name}</small><b>${it.name}</b></span>
+    <span class="tile-name"><small>${SLOT_NAME[it.slot]}${it.forged?' ・ 鍛冶':it.issued?' ・ 支給品':eq?'':' ・ '+quality.name}</small><b>${it.name}</b></span>
     ${eq?'':`<span class="tile-diff ${up?'better':''}">${it.isNew?'<em>新</em>':''}${change}</span><span aria-hidden="true">›</span>`}
   </button>`;
 }
 function itemLines(it) {
   const list=[];
-  if(it.issued)list.push('支給品（換金・分解報酬なし）');
+  if(it.forged)list.push('鍛冶装備（帰還で保持・戦闘不能で喪失）');
+  else if(it.issued)list.push('支給品（換金・分解報酬なし）');
   if(it.slot==='weapon') list.push(badgeName(it.dtype)+(isAff(it.dtype)?' 得意':''),'威力 '+it.dmg,'攻撃間隔 '+it.cd+'秒');
   if(it.slot==='armor') list.push('最大HP +'+it.hp,'防御 +'+it.arm);
   return list.concat(it.mods.map(fmtMod)).map(t=>'<li>'+t+'</li>').join('');
@@ -64,7 +65,7 @@ function renderItemDetail() {
     ${compare?`<span class="${diff>0?'better':''}">強さの目安 ${diff>0?'+':''}${diff}%</span>`:''}
     <button type="button" id="closeDetail" aria-label="詳細を閉じる">×</button></div>
     <div class="compare-stats">${compare?side(P[item.slot],'装備中'):''}${side(item,compare?'候補':'装備中')}</div>
-    ${compare?`<div class="button-pair"><button type="button" class="btn" id="btnSalvage">分解</button><button type="button" class="btn primary" id="btnEquip">装備する</button></div>`:''}`;
+    ${compare?`<div class="button-pair"><button type="button" class="btn" id="btnSalvage" ${item.forged?'disabled':''}>${item.forged?'保護中':'分解'}</button><button type="button" class="btn primary" id="btnEquip">装備する</button></div>`:''}`;
   placeItemDetail();
 }
 function renderStats() {
@@ -139,22 +140,24 @@ function equipSel(){
 }
 
 // Automatic and manual thresholds are independent. Both respect the protection setting.
-const bulkList=()=>P.bag.filter(it=>it.rar<=Number($('bulkSalv').value) && !(SAVE.keepUp && isUpgrade(it)));
+const bulkList=()=>P.bag.filter(it=>!it.forged && it.rar<=Number($('bulkSalv').value) && !(SAVE.keepUp && isUpgrade(it)));
 const salvXpTotal=items=>items.reduce((n,it)=>n+salvageXp(it),0);
 function renderSalvage(){
   $('autoSalv').value=String(SAVE.autoSalv);
   $('keepUp').checked=!!SAVE.keepUp;
+  $('bagMaterials').textContent='所持素材　'+Forge.total(SAVE.smithy);
   const items=bulkList();
-  $('bulkPreview').innerHTML=items.length?`<span>対象 <b>${items.length}個</b></span><span>経験値 <b>+${salvXpTotal(items)}</b></span>`:'対象の品はありません';
+  $('bulkPreview').innerHTML=items.length?`<span>対象 <b>${items.length}個</b></span><span>経験値 <b>+${salvXpTotal(items)}</b></span><small>${Forge.earned(Forge.yieldFor(items))}</small>`:'対象の品はありません';
   $('bulkCheck').disabled=!items.length;
 }
 function reviewSalvage(items){
+  items=items.filter(it=>!it.forged);
   if(!items.length)return;
   lastTap=null;
   confirmList=items;
   $('confirmHeading').textContent=items.length+'個を分解しますか？';
   $('confirmItems').innerHTML=items.map(it=>`<div>${bagIcon(it)}<span style="color:${RARITY[it.rar].c}">${isUpgrade(it)?'▲ ':''}${it.name}</span><span>+${salvageXp(it)} XP</span></div>`).join('');
-  $('confirmValue').textContent='経験値 +'+salvXpTotal(items)+'　換金見込み −'+Training.estimate(items);
+  $('confirmValue').textContent='経験値 +'+salvXpTotal(items)+'　換金見込み −'+Training.estimate(items)+'　'+Forge.earned(Forge.yieldFor(items));
   $('salvageDialog').showModal();$('confirmItems').scrollTop=0;
   $('cancelSalvage').focus();
 }
@@ -162,10 +165,10 @@ function commitSalvage(){
   const items=P.bag.filter(it=>confirmList.includes(it));
   $('salvageDialog').close();confirmList=[];
   if(!items.length || S.mode!=='bag')return;
-  const xp=salvXpTotal(items);
+  const xp=salvXpTotal(items), materials=Forge.recover(items);
   P.bag=P.bag.filter(it=>!items.includes(it));gainXp(xp);
   bagSel=null;lastTap=null;renderBag();markBag();sfx('salvage');
-  sayBag(items.length+'個を分解しました　経験値 +'+xp);
+  sayBag(items.length+'個を分解しました　経験値 +'+xp+'　'+materials);
 }
 function initInventory(){
   const options=levels=>levels.map(r=>`<option value="${r}">${r<0?'しない':r===4?'すべての品質':RARITY[r].name+(r?'以下':'のみ')}</option>`).join('');

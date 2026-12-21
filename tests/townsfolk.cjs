@@ -7,7 +7,7 @@ let seed=109;
 const random=()=>(seed=seed*16807%2147483647)/2147483647;
 const commons=new Set(),locals=new Set();
 for(const name of ['square','harbor','fortress','palace','legend']){
-  const count=name==='square'?5:3, limit=name==='square'?10:9;
+  const count=name==='square'?5:name==='harbor'?4:3, limit=name==='square'?10:9;
   const s=new Street(name,random);
   // 少数回の抽選で全員揃うとは限らないため、選択候補も直接確認。
   for(const id of s.locals)locals.add(id);

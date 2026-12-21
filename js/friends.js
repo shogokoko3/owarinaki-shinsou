@@ -41,7 +41,7 @@ const Friends = (() => {
     if(id===state.id)return myCard();
     const c=state.links[id]?.status==='friend'&&state.directory?.[id]?.card;
     if(!c||![c.job,c.lv,c.floor,c.normal,c.mystic].every(n=>Number.isSafeInteger(n)&&n>=0)||
-       !CLASSES[c.job]||!Array.isArray(c.city?.levels)||c.city.levels.length!==17||
+       !CLASSES[c.job]||!Array.isArray(c.city?.levels)||![17,18].includes(c.city.levels.length)||
        !c.city.levels.every(n=>Number.isInteger(n)&&n>=0&&n<=5))return null;
     return {...c,city:Town.identity(c.city.levels,c.city)};
   }

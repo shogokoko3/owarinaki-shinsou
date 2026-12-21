@@ -21,12 +21,16 @@ const Town = (() => {
       {id:'beacon',name:'灯台',budget:280000,stat:'area',effect:'攻撃範囲',step:1,unit:'%',x:50,y:38,
         role:'灯台守',npc:'ニナ',stories:['霧の夜も船が戻れるよう、岬に明かりをともそう。',
           '灯りが見えた？　よかった。今夜から私が番をするね。','レンズを磨くとね、海の底の石畳まで見えるの。','青い灯りを二回。これは港に帰っていい合図だよ。','北の山に小さな火が見える。誰かが返事をしてる！','どんなに深く潜っても、帰り道は私が照らすよ。']},
-      {id:'shipyard',name:'造船所',budget:310000,stat:'spd',effect:'移動速度',step:1,unit:'%',x:22,y:73,
+      {id:'shipyard',name:'造船所',budget:310000,stat:'spd',effect:'移動速度',step:1,unit:'%',x:18,y:73,
         role:'船大工',npc:'ダン',stories:['水門のそばに船台を組み、大工を呼び寄せよう。',
           'おう、立派な船台だ。まずは小舟を一隻、任せとけ。','この竜骨、昔は宿屋の太い梁だったんだぜ。','風を逃がさねえ帆の縫い方を、漁師に習ったよ。','北へ渡るなら氷を割る船首がいる。鋼を打つぞ。','進水式だ！　あんたが最初の客だ、さあ乗った。']},
-      {id:'garden',name:'温室',budget:363600,stat:'regen',effect:'HP再生',step:0.1,unit:'/秒',x:78,y:73,
+      {id:'garden',name:'温室',budget:363600,stat:'regen',effect:'HP再生',step:0.1,unit:'/秒',x:82,y:73,
         role:'庭師',npc:'リゼ',stories:['潮風を防ぐガラスの屋根の下で、薬草を育てよう。',
-          '土を少し分けてくれる？　旅の種を植えたいの。','芽が出たわ。星の形のふた葉、初めて見るでしょう。','温室の窓に、雪山から渡ってきた蝶がとまったの。','この花の蜜を一さじ。凍えた指先も温まるわ。','金色の種がひとつ実ったの。いつか空に植えてね。']}
+          '土を少し分けてくれる？　旅の種を植えたいの。','芽が出たわ。星の形のふた葉、初めて見るでしょう。','温室の窓に、雪山から渡ってきた蝶がとまったの。','この花の蜜を一さじ。凍えた指先も温まるわ。','金色の種がひとつ実ったの。いつか空に植えてね。']},
+      {id:'portForge',name:'港の鍛冶屋',budget:100000,effect:'鍛冶',x:50,y:65,
+        stories:['波止場の炉に火をともすと、分解で集めた素材で武器と防具を作れます。',
+          '炉に火が戻った。鍛鉄を持ち込んで、職業に合う武器と防具を作ろう。','水車の槌が動き出した。強化石で装備を鍛えられる。',
+          '海水で焼き入れた鋼が、月明かりに青く光る。','大炉の熱で、硬い鋼も思いのままに打ち延ばせる。','月凪の炉が完成した。鋼の奥に宿る星の光まで引き出せる。']}
     ]},
     {name:'雪嶺の砦',title:'城塞都市',map:'fortress',ending:'北門が開きました。雪解けの街道の先に、王都の旗が見えます。',sites:[
       {id:'gate',name:'城門',budget:280000,stat:'ward',effect:'被ダメージ軽減',step:0.4,unit:'%',x:50,y:40,
@@ -91,7 +95,7 @@ const Town = (() => {
     const active=blessing.active;
     return '<section class="town-blessing'+(active?' active':'')+'">'+
       '<strong>✦　'+blessing.name+'　✦</strong><small>'+
-      (active?'全職業で発動中':'全17施設をLv.5にすると発動')+'</small>'+
+      (active?'全職業で発動中':'全18施設をLv.5にすると発動')+'</small>'+
       '<b>通常・神秘の秘宝ドロップ率 <em>×'+blessing.relic+'</em></b>'+
       '<b>ウェーブ突破ゴールド <em>+'+blessing.gold+'%</em></b>'+
       '<small>初回ボーナスと装備換金は対象外</small></section>';
@@ -102,7 +106,10 @@ const Town = (() => {
     save.town={};
     for(const d of districts){
       for(const b of d.sites){
-        const n=old?.[b.id];
+        // 旧版で港を完成済みなら、開放した地区とその先の建設記録を維持する。
+        const inherited=b.id==='portForge' && old && !Object.hasOwn(old,b.id) &&
+          ['beacon','shipyard','garden'].every(id=>old[id]===max);
+        const n=inherited?max:old?.[b.id];
         save.town[b.id]=Number.isSafeInteger(n)?Math.min(max,Math.max(0,n)):0;
       }
       if(d.sites.some(b=>save.town[b.id]<max))break;
@@ -113,7 +120,7 @@ const Town = (() => {
       stats[b.stat]=(stats[b.stat]||0)+level(b)*b.step/(b.unit==='%'?100:1);
     }
   }
-  const value=(b,n)=>'+'+Number((b.step*n).toFixed(2))+b.unit;
+  const value=(b,n)=>b.id==='portForge' ? (n>1?'強化 +'+Forge.cap(n):n?'装備作成':'未復興') : '+'+Number((b.step*n).toFixed(2))+b.unit;
   function summary() {
     const active=sites.filter(level).map(b=>b.effect+' '+value(b,level(b)));
     if(!active.length)return '';
@@ -176,6 +183,7 @@ const Town = (() => {
     beacon:  ['24,-2 102,-2 102,31 70,39 57,45 43,45 27,38',51,8],
     shipyard:['-2,38 30,38 45,46 49,65 41,81 -2,82',27,52],
     garden:  ['57,51 71,38 102,36 102,81 58,81 53,73',78,52],
+    portForge:['38,39 49,34 62,40 63,52 52,60 40,54',51,47],
     gate:    ['-2,-2 102,-2 102,38 79,38 56,45 44,45 20,38 -2,38',50,16],
     range:   ['-2,38 25,39 44,52 44,82 -2,86',24,57],
     armory:  ['56,52 76,38 102,38 102,84 55,80',78,52],
@@ -193,6 +201,7 @@ const Town = (() => {
       '<filter id="edge"><feGaussianBlur stdDeviation=".9"/></filter>'+
       '<polygon points="'+outline+'" fill="white" filter="url(#edge)"/></svg>';
     const layer=document.createElement(thumb?'em':'i');
+    if(b.id==='portForge')layer.className='port-smith';
     layer.style.setProperty('--plot','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
     if(thumb)return layer;
     layer.id='site-'+b.id;
@@ -218,6 +227,8 @@ const Town = (() => {
   ];
   const safeName=s=>typeof s==='string'&&/^[\p{L}\p{N}ー・_-]{0,10}$/u.test(s);
   function identity(levels,style){
+    // 旧版で共有された17施設のカードも、港の後の地区をずらさずに表示。
+    if(levels.length===17)levels=[...levels.slice(0,8),levels.slice(5,8).every(n=>n===max)?max:0,...levels.slice(8)];
     const canEdit=levels.slice(0,5).every(Boolean);
     const rank=districts.filter(d=>d.sites.every(b=>levels[sites.indexOf(b)]===max)).length;
     const pick=(k,n)=>canEdit&&Number.isInteger(style?.[k])&&style[k]>=0&&style[k]<=n?style[k]:0;
@@ -251,9 +262,9 @@ const Town = (() => {
     const base=scenery(d,Math.min(...d.sites.map(lv)));
     const layers=d.sites.map(b=>{
       const image=scenery(d,lv(b));
-      if(image===base)return '';
+      if(b.id==='portForge'?!lv(b):image===base)return '';
       const el=makePlot(b,true);
-      el.style.backgroundImage='url("'+image+'")';
+      if(b.id!=='portForge')el.style.backgroundImage='url("'+image+'")';
       return el.outerHTML;
     }).join('');
     return '<section class="city-card"><section class="city-scene" style="background-image:url('+base+')">'+layers+'</section>'+decor(c)+'</section>';
@@ -318,7 +329,7 @@ const Town = (() => {
       btn.querySelector('small').textContent=lv?'Lv.'+lv:'';
       if(place.npc)btn.querySelector('i').hidden=!lv;
       layer.dataset.level=lv;
-      layer.style.backgroundImage=lv && !finished?'url("'+scenery(d,lv)+'")':'none';
+      if(place.id!=='portForge')layer.style.backgroundImage=lv && !finished?'url("'+scenery(d,lv)+'")':'none';
     }
     $('townMap').classList.toggle('celebrate',finished);
     const look=city(), key=JSON.stringify(look);
@@ -343,12 +354,17 @@ const Town = (() => {
     $('townStory').textContent=b.stories[n];
     $('townResident').hidden=!$('townStory').hidden;
     if(n && b.npc)$('townResident').innerHTML=portrait(b)+'<span><b>'+b.role+'　'+b.npc+'</b><small>会話の記録 ›</small><br>'+b.stories[n]+'</span>';
-    $('townBonus').innerHTML='<span>全職業</span>'+b.effect+' <strong>'+value(b,n)+(done?'':' → '+value(b,n+1))+'</strong>';
+    const workshop=b.id==='portForge';
+    $('townBonus').innerHTML=(workshop?'<span>武器・防具</span>':'<span>全職業</span>'+b.effect)+
+      '<strong>'+value(b,n)+(done?'':' → '+value(b,n+1))+'</strong>';
+    $('townForge').hidden=!workshop || !n;
+    if(workshop)$('townForge').textContent=n===1?'装備を作る':'作成・強化';
     const buy=$('townBuild');
     buy.disabled=!done && fee>SAVE.gold;
     if(finished)buy.textContent=districts[b.district+1]?'次の地区へ　'+districts[b.district+1].name+' ›':'伝説の都　完成の記録 ›';
     else if(done)buy.textContent='残りの施設を選ぶ ›';
-    else buy.textContent=(n?'改修する':d.map?'開設する':'復興する')+'　'+gold(fee)+(fee>SAVE.gold?'（あと '+gold(fee-SAVE.gold)+'）':'');
+    else if(workshop && fee>SAVE.gold)buy.textContent=(n?'改修':'復興')+'まで あと '+gold(fee-SAVE.gold);
+    else buy.textContent=(n?'改修する':d.map&&!workshop?'開設する':'復興する')+'　'+gold(fee)+(fee>SAVE.gold?'（あと '+gold(fee-SAVE.gold)+'）':'');
   }
   function focusSite(b) {
     selected=b;
@@ -378,7 +394,7 @@ const Town = (() => {
       btn.type='button';
       btn.id='pin-'+b.id;
       btn.style.left=b.x+'%';btn.style.top=b.y+'%';
-      btn.innerHTML=(b.npc?portrait(b):'')+'<span>'+b.name+'<small></small></span>';
+      btn.innerHTML=(b.npc?portrait(b):'')+'<span>'+(b.id==='portForge'?'鍛冶屋':b.name)+'<small></small></span>';
       btn.onclick=()=>focusSite(b);
       $('townPins').append(btn);
     }
@@ -412,7 +428,7 @@ const Town = (() => {
       const status=complete(d)?'完成':unlocked(i)?'残り '+gold(remaining):districts[i-1].name+'の完成で開放';
       const pic=unlocked(i)?'<i aria-hidden="true"></i>':'<i>◆</i>';
       return '<button type="button" class="town-route" data-stage="'+i+'" '+(unlocked(i)?'':'disabled ')+
-        (district()===d?'aria-current="true"':'')+'>'+pic+'<span><b>'+d.title+'　'+d.name+'</b><br>'+status+'</span>'+
+        (district()===d?'aria-current="true"':'')+'>'+pic+'<span><b>'+d.title+'　'+d.name+'</b><br>'+(i===1&&unlocked(i)?'鍛冶屋 '+value(d.sites[3],level(d.sites[3]))+' ・ ':'')+status+'</span>'+
         (unlocked(i)?'›':'')+'</button>';
     });
     sheet('発展地図','<p>地区の全施設をLv.5にすると次の地区へ進めます。</p>'+rows.join('')+
@@ -426,9 +442,9 @@ const Town = (() => {
       pic.style.backgroundImage='url("'+base+'")';
       for(const b of d.sites){
         const image=scenery(d,level(b));
-        if(image===base)continue;
+        if(b.id==='portForge'?!level(b):image===base)continue;
         const layer=makePlot(b,true);
-        layer.style.backgroundImage='url("'+image+'")';
+        if(b.id!=='portForge')layer.style.backgroundImage='url("'+image+'")';
         pic.append(layer);
       }
       btn.onclick=()=>{
@@ -446,7 +462,7 @@ const Town = (() => {
   function finale() {
     sheet('伝説の都、完成',blessingPanel()+'<p>'+district().ending+'</p><section class="town-album">'+
       residents.map(b=>'<span>'+portrait(b)+b.npc+'</span>').join('')+'</section>'+
-      '<p><strong>全17施設 Lv.5　総人口 '+population()+'人</strong></p><p>最初に宿屋に灯した火は、今も雲の上から見えます。発展地図から、いつでも皆に会いに行けます。</p>');
+      '<p><strong>全18施設 Lv.5　総人口 '+population()+'人</strong></p><p>最初に宿屋に灯した火は、今も雲の上から見えます。発展地図から、いつでも皆に会いに行けます。</p>');
   }
   function action() {
     const b=selected,d=district(),n=level(b);
@@ -458,7 +474,9 @@ const Town = (() => {
       const remaining=d.sites.filter(site=>level(site)<max);
       focusSite(remaining.sort((a,c)=>cost(a)-cost(c))[0]);
     }else if(cost(b)<=SAVE.gold){
-      sheet(b.name+'　Lv.'+(n+1)+' へ','<p>全職業に永続効果が付きます。工事は必ず成功します。</p>'+
+      sheet(b.name+'　Lv.'+(n+1)+' へ',(b.id==='portForge'?
+        '<p>Lv.1で武器と防具を作成できます。Lv.2から強化でき、Lv.5で最大＋8になります。</p>':
+        '<p>全職業に永続効果が付きます。工事は必ず成功します。</p>')+
         (!n && b.npc?'<p>'+b.role+'の'+b.npc+'が街に加わります。</p>':'')+
         '<p><strong>'+b.effect+'　'+value(b,n)+' → '+value(b,n+1)+'</strong></p>'+
         (population()===sites.length*max-1?'<p>この改修で「'+blessing.name+'」が発動します。</p>':'')+
@@ -529,6 +547,7 @@ const Town = (() => {
     $('townEffects').onclick=effects;
     $('townCancel').onclick=()=>$('townSheet').close();
     $('townBuild').onclick=action;
+    $('townForge').onclick=()=>Forge.open();
     $('townPay').onclick=buy;
   }
   return {load,apply,summary,capacity,saleBonus,population,blessing,restore,refresh,init,city,crest,postcard,describe,identity,decor};

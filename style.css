@@ -2170,7 +2170,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 .friend-record dd { font-size:19px; font-weight:bold; }
 .friend-record nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:10px; gap:6px; }
 #friends .friend-record nav .btn { padding:5px 2px; }
-#town,#townSheet,#courtyard {
+#town,#townSheet,#courtyard,#smithDialog,#forgeTrip {
   --rim:#967b52; --pale:#fff1c9;
   position:fixed; inset:var(--play-top,14px) 0 calc(var(--sb) + 8px); margin:auto;
   width:min(510px,calc(var(--game-width) - 12px)); max-width:none;
@@ -2180,7 +2180,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   box-shadow:0 15px 58px #010715b8; touch-action:pan-y; overscroll-behavior:contain;
 }
 #town[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden; }
-#town::backdrop,#townSheet::backdrop,#courtyard::backdrop { background:#020917d9; backdrop-filter:blur(5px); }
+#town::backdrop,#townSheet::backdrop,#courtyard::backdrop,#smithDialog::backdrop,#forgeTrip::backdrop { background:#020917d9; backdrop-filter:blur(5px); }
 .town-head,.town-row,.town-actions,.town-strip,.town-strip>div,#townBonus,#townSheetBody div {
   display:flex; align-items:center; justify-content:space-between; gap:8px;
 }
@@ -2296,7 +2296,67 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #townBonus strong { margin-left:auto; color:#87eed5; }
 #townNews { margin-top:6px; font:700 13px/1.45 var(--sans); color:#ffde95; }
 @media(min-height:721px) { #townNews { min-height:1.45em; } }
-#town footer { padding:10px 16px 15px; }
+#town footer { display:flex; gap:7px; padding:10px 16px 15px; }
+#townForge { flex:none; padding:4px 11px; color:#fff1c9; border-color:#efa554; background:linear-gradient(#8b422c,#451e23); }
+#town footer:has(#townForge:not([hidden])) #townBuild { font-size:clamp(13px,3.7vw,17px); text-wrap:balance; }
+#townMap[data-district=harbor] #townPins button { height:17%; width:34%; }
+#townMap[data-district=harbor] #townPins #pin-portForge { width:30%; }
+#townMap[data-district=harbor] #townPins button:not(:first-child) { width:28%; }
+#townMap[data-district=harbor] #townPins :is(#pin-garden,#pin-shipyard) .town-face { position:absolute; bottom:75%; margin:0; }
+#townPins #pin-portForge span { border-color:#ffba6f; }
+#townLayers i.port-smith,.town-route i em.port-smith,.city-scene em.port-smith {
+  -webkit-mask:none; mask:none;
+  background: url("art/harbor-smith.svg?v=1") center 48% / 21% auto no-repeat;
+  filter:drop-shadow(0 3px 4px #071021);
+}
+#townLayers i.port-smith[data-level="5"] { filter:drop-shadow(0 0 6px #ffab42); }
+#smithDialog[open] { display:flex; flex-direction:column; overflow:hidden; }
+#smithDialog,#forgeTrip { width:min(432px,calc(var(--game-width) - 20px)); font:500 15px/1.55 var(--sans); }
+.smith-top { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px;
+  background:linear-gradient(100deg,#331b21 5%,#452331c4 48%,#14223980),url("art/town-harbor.webp?v=refuge1") center 57%/cover;
+  border-bottom:1px solid #ca9151; text-shadow:0 1px 4px #090b1a; }
+.smith-top h2,#tripTitle { font:800 23px/1.4 var(--mincho); letter-spacing:.06em; color:#ffedc6; }
+.smith-top small { font-size:14px; color:#ffe0a3; }
+.smith-top .btn { background:#0a182adc; }
+#smithBody { padding:12px 15px 16px; overflow:auto; touch-action:pan-y; overscroll-behavior:contain; }
+.smith-select { display:flex; align-items:center; gap:15px; font-weight:700; }
+#smithJob { flex:1; min-width:0; min-height:44px; font:700 17px var(--sans); padding:6px 14px; color:#f5f4e8; background:#0a1926; border-radius:8px; border:1px solid #547687; }
+#smithMaterials,#bagMaterials,#bulkPreview small,.smith-result { color:#95e8d5; font-weight:700; }
+#smithMaterials { padding:10px 0 0; text-align:center; font-size:17px; }
+#smithNotice { color:#ffda90; text-align:center; }
+.smith-piece { position:relative; padding:12px; margin:10px 0; background:linear-gradient(115deg,#2a3945,#101d2c 70%); border:1px solid #706347; border-radius:12px; }
+.smith-piece header,#tripList label { display:flex; align-items:center; gap:12px; }
+.smith-art { display:grid; place-items:center; flex:none; width:58px; height:58px; border-radius:10px; border:1px solid #ddaa5e;
+  background:radial-gradient(#844e39,#281d28 70%); box-shadow:inset 0 0 0 3px #0f1325,0 0 10px #e7873d33; }
+.smith-art .gear-art { width:47px; height:47px; }
+.smith-piece small,#tripList small { display:block; font-size:14px; color:#b7cbd6; }
+.smith-piece h3 { font:800 20px/1.5 var(--mincho); color:#ffe2a1; }
+.smith-piece>p { font-size:clamp(13px,3.65vw,16px); margin:9px 0; }
+.smith-piece p b { color:#94edce; }
+.smith-piece>button { width:100%; min-height:44px; padding:7px 3px; }
+.smith-piece button:disabled { background:#1a2b3c; opacity:1; color:#c4c9cd; border-color:#4b6173; }
+.smith-limit { color:#efc78e; text-align:center; }
+.smith-help,#forgeTrip p { margin-top:10px; color:#cbd8df; font-size:14px; }
+#smithConfirm { padding:9px 0 0; border-top:1px solid #856e50; color:#ffe0a9; }
+#smithConfirm .button-pair,#forgeTrip .button-pair { margin-top:12px; }
+#forgeTrip { padding:16px; overflow:auto; }
+#forgeTrip strong,#tripError { color:#ffac88; }
+#tripList label { background:#081622b8; border:1px solid #587584; border-radius:10px; min-height:72px; margin-top:10px; padding:9px; font-weight:bold; }
+#tripList input { accent-color:#ffcd78; width:22px; height:22px; flex:none; }
+#bulkPreview { flex-wrap:wrap; }
+#bulkPreview small { width:100%; font-size:14px; }
+.smith-result { font-size:14px; line-height:1.5; margin:7px 0; }
+@media(prefers-reduced-motion:no-preference) {
+  .smith-piece.temper .smith-art { animation:temper .68s ease-out; }
+  @keyframes temper { 20% { filter:brightness(2); transform:scale(1.12); box-shadow:0 0 25px #ffab45; } }
+}
+@media(max-width:360px) {
+  #smithBody { padding:8px 10px 14px; }
+  .smith-piece { padding:9px; }
+  .smith-piece h3 { font-size:18px; }
+  #townPins #pin-portForge span { padding:5px; }
+  #townForge { font-size:13px; padding:3px 6px; }
+}
 #townBuild { width:100%; min-height:54px; padding:8px 3px; font:800 clamp(15px,4.6vw,20px)/1.45 var(--mincho); }
 #townBuild:disabled { background:#172c3d; border-color:#526275; color:#c0d1de; opacity:1; font:700 clamp(12px,3.6vw,16px) var(--sans); cursor:default; }
 #townSheet { width:min(396px,calc(var(--game-width) - 32px)); padding:18px; }

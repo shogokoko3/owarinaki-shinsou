@@ -1,7 +1,7 @@
 'use strict';
 // node tests/descent.cjs [--battle]  ブラウザのセーブを使わず、ゲーム本体と同じ戦闘関数を検証する。
 const fs=require('node:fs'),path=require('node:path');
-const source=['data','abyss','descent','relics','core','pathattacks','treasure','town','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
+const source=['data','abyss','descent','relics','core','pathattacks','treasure','town','forge','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
 const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
 const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function choiceHtml'));
 const test=fs.readFileSync(__filename,'utf8').replaceAll('\r','').split('// BODY\n').pop();

@@ -52,7 +52,8 @@ function writeSave(next=SAVE, checkCurrent=false) {
     const current=localStorage.getItem(SAVE_KEY);
     if(current!==savedCopy){
       const other=JSON.parse(current||'null');
-      if(checkCurrent || SAVE.social || other?.social || SAVE.chests || other?.chests || SAVE.abyss?.secured || other?.abyss?.secured)return false;
+      const otherForge=JSON.stringify(other?.smithy)!==JSON.stringify(SAVE.smithy);
+      if(checkCurrent || otherForge || SAVE.social || other?.social || SAVE.chests || other?.chests || SAVE.abyss?.secured || other?.abyss?.secured)return false;
     }
     const json=JSON.stringify(next);
     localStorage.setItem(SAVE_KEY,json);
@@ -323,7 +324,7 @@ function allyInfo(cls, inRun = false, level = Allies.unlock, selected = 0) {
     <p>レベルはあなたと共通です。HPが尽きると${Allies.cooldown}秒間退場し、${rule}</p></div>`;
 }
 function renderDetail(reset) {
-  const c=CLS[selCls], m=masteryLevel(c.id), b=SAVE.best[c.id], s=c.start;
+  const c=CLS[selCls], m=masteryLevel(c.id), b=SAVE.best[c.id], s=Forge.outfit(c);
   const aff=Number(((m.lv>=3?AFF_DMG_M:AFF_DMG)+Training.bonuses(c.id).affdmg).toFixed(2));
   const stats=[['体力',c.base.hp,180],['防御',c.base.armor,7],['速さ',c.base.spd,175],['会心率',Math.round(c.base.crit*100),16]];
   $('classDetail').innerHTML=`
@@ -339,6 +340,7 @@ function renderDetail(reset) {
       <div class="stat-bars">${stats.map(([n,v,mx])=>`<div class="stat"><span>${n}</span><i><b style="width:${Math.min(100,v/mx*100)}%"></b></i><em>${v}${n==='会心率'?'%':''}</em></div>`).join('')}</div>
       ${Training.summary(c.id)}
       <h4>初期装備</h4>
+      ${s.weapon.forged||s.armor.forged?'<p class="small gold">鍛冶装備は出発時に選べます。戦闘不能で失います。</p>':''}
       <ul class="gear">
         <li>${bagIcon(s.weapon)}<div><span class="slot">武器</span><b>${s.weapon.name}</b> ${badge(s.weapon.dtype)}<small>威力 ${s.weapon.dmg}・攻撃間隔 ${s.weapon.cd}秒</small></div></li>
         <li>${bagIcon(s.armor)}<div><span class="slot">防具</span><b>${s.armor.name}</b><small>最大HP +${s.armor.hp}・防御 +${s.armor.arm}</small></div></li>
@@ -437,7 +439,7 @@ function openEndless(id,preferred) {
       go.textContent=legacy.length?'登録する進化先を選択':'進化先が未解放です';
       return;
     }
-    const gear=[cls.start.weapon,cls.start.armor,cls.start.acc],record=SAVE.journeys[id].records[ev.id];
+    const kit=Forge.outfit(cls),gear=[kit.weapon,kit.armor,kit.acc],record=SAVE.journeys[id].records[ev.id];
     $('endlessBuild').innerHTML=`<h3>W1　Lv.1　${cls.name} <span>${record?'最高突破 W'+record:'記録なし'}</span></h3>
       <p>初期装備で出発し、選んだ系統に進化します。</p>
       <div class="issued-gear">${gear.map(it=>`<div>${bagIcon(it)}<span>${it.name}</span></div>`).join('')}</div>
@@ -467,7 +469,8 @@ function drawEndless(time){
     if(ev)paintHero(canvas,selCls,time,ev,EVO_MAX);
   }
 }
-function startGame(id,trial=null) {
+function startGame(id,trial=null,carried=null) {
+  if(!carried && Forge.prepare(id,trial))return;
   Art.prepare(id);
   Art.sheet('companions');
   Art.sheet('companions-strike');
@@ -477,7 +480,7 @@ function startGame(id,trial=null) {
   $('hud').inert = false;
   hudCache = {};
   $('moveHint').hidden = movedByTouch;
-  newRun(id,trial);
+  newRun(id,trial,carried);
   Voices.prepare(id);
   $('skillName').textContent = P.cls.skill.name;
   $('btnSkill').classList.toggle('long-name', P.cls.skill.name.length > 4);
@@ -795,6 +798,7 @@ function openPause() {
     ['職業', P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}・進化${EVO_ROMAN[P.evoS]}）` : P.cls.name], [S.endless?'無限編':'ウェーブ', `${S.floor}`], ['レベル', P.lv], ['撃破', S.kills + '体'],
     ['区域', Descent.subtitle()],['今回の突破報酬',S.bounty.toLocaleString('ja-JP')+' G'],
     ['宝箱のゴールド',S.chestGold.toLocaleString('ja-JP')+' G'],
+    ...(Object.keys(S.carried||{}).length?[['鍛冶装備','帰還で保持・戦闘不能で喪失']]:[]),
     ...(unopened ? [['開封待ちの宝箱',unopened+'個']] : []),
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
     ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
@@ -802,7 +806,7 @@ function openPause() {
   $('pauseEvo').innerHTML = (S.clue?'<p>「'+Abyss.key(S.clue.id)+'」は未確保です。W'+S.clue.target+'のボスを倒す前に冒険を終えると失います。</p>':'') +
     affinityReport(true)+TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
-  giveUpArm = false; $('btnGiveUp').textContent = '冒険をあきらめる';
+  giveUpArm = false; $('btnGiveUp').textContent = '途中帰還する（換金なし）';
   Relics.link($('pauseRelics'));
   $('pause').hidden = false;
   $('pauseBody').scrollTop = 0;
@@ -827,6 +831,7 @@ function onDeath(gaveUp) {
   if(S.endless)SAVE.journeys[id].reached=Math.max(SAVE.journeys[id].reached,S.floor);
   else if (rec) SAVE.best[id] = { floor: Math.min(S.floor,Descent.end), time: Math.round(S.t), lv: P.lv, kills: S.kills };
   // 戦闘不能が確定した時点で一度だけ換金。結果の再表示では加算しない。
+  Forge.settle(gaveUp || !!S.victory);
   const sale=Training.settle(gaveUp);
   Treasure.retainDrops();
   const saved=writeSave();
@@ -850,6 +855,7 @@ function showOver(o) {
     <div><span>撃破数</span><strong>${S.kills}</strong></div>
     </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
     ${affinityReport()}
+    ${Forge.result()}
     ${S.huntAwards?.length?'<details class="fold hunt-result" open><summary>討伐称号を獲得　'+S.huntAwards.length+'種</summary>'+
       S.huntAwards.map(t=>'<p>'+honorFrame(t)+'<span>'+t.monster+' '+t.need.toLocaleString('ja-JP')+'体</span></p>').join('')+'</details>':''}
     ${TreasureView.history()}
@@ -918,7 +924,7 @@ function syncOrientation() {
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
   if ($('abyssDoors').open || $('endlessDialog').open || $('leaderboard').open || S?.mode==='clue') return;
-  if (!S || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
+  if (!S || $('forgeTrip').open || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
   if (S.mode === 'title') {
@@ -1076,7 +1082,7 @@ function init() {
     audioChanged();
   };
   $('btnGiveUp').onclick = () => {
-    if (!giveUpArm) { giveUpArm = true; $('btnGiveUp').textContent = 'もう一度押すと冒険を終える'; return; }
+    if (!giveUpArm) { giveUpArm = true; $('btnGiveUp').textContent = 'もう一度押して帰還する'; return; }
     onDeath(true);
   };
   $('luCards').onclick = e => { const b = e.target.closest('.card'); if (b) selectChoice(+b.dataset.i); };

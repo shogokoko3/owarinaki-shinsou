@@ -3,7 +3,7 @@
 const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
 const assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(__dirname,'../js',f+'.js'),'utf8');
-const source=['data','abyss','descent','core','pathattacks','relics','town','training','allies'].map(read).join('\n');
+const source=['data','abyss','descent','core','pathattacks','relics','town','forge','training','allies'].map(read).join('\n');
 const ui=read('ui');
 const write=ui.slice(ui.indexOf('function writeSave('),ui.indexOf('// ---------- BGM'));
 const test=fs.readFileSync(__filename,'utf8').split('// BODY').pop();
@@ -85,10 +85,10 @@ assert.equal(SAVE.gold,sold.total);
 console.log('Town OK: legacy save, storage errors, stale quotes, 25 levels, 8 jobs, bag and sales');
 
 // 復興済みの旧セーブから新しい4地区を順に建設する。
-const harbor=['beacon','shipyard','garden'],fort=['gate','range','armory'];
+const harbor=['beacon','shipyard','garden','portForge'],fort=['gate','range','armory'];
 const royal=['palace','library','opera'],legend=['tree','roost','skyport'];
 const districts=[harbor,fort,royal,legend];
-const amounts=[953600,900000,900000,450000];
+const amounts=[1053600,900000,900000,450000];
 const plaza=Object.fromEntries(ids.map(k=>[k,5]));
 SAVE=Training.load({town:{...plaza,inn:4,beacon:5,skyport:5},gold:4000000});
 assert(Town.restore('beacon',0));
@@ -99,11 +99,11 @@ assert.equal(SAVE.gold,4000000);
 SAVE=Training.load({...old,town:{...plaza},gold:22399});
 assert(Town.restore('beacon',0));
 assert.equal(SAVE.gold,22399);
-SAVE.gold=4050000-846400;
+SAVE.gold=4150000-846400;
 fail=true;
 assert(Town.restore('beacon',0));
 fail=false;
-assert.equal(SAVE.gold,3203600);
+assert.equal(SAVE.gold,3303600);
 assert.equal(SAVE.town.beacon,0);
 assert(Town.restore('beacon',1));
 let population=25;
@@ -114,18 +114,18 @@ for(const [i,group] of districts.entries()){
       if(i<3)assert(Town.restore(districts[i+1][0],0));
       const balance=SAVE.gold;
       assert(!Town.blessing.active);
-      if(population===84){
+      if(population===89){
         fail=true;
         assert(Town.restore(id,lv));
         fail=false;
-        assert.equal(Town.population(),84);
+        assert.equal(Town.population(),89);
         assert(!Town.blessing.active);
         assert.equal(Journey.payout(100,0),155);
         assert.equal(Relics.chance(100),.0000298);
       }
       assert.equal(Town.restore(id,lv),'');
       assert.equal(Town.population(),++population);
-      assert.equal(Town.blessing.active,population===85);
+      assert.equal(Town.blessing.active,population===90);
       assert(SAVE.gold<balance);
       assert(Town.restore(id,lv));
       SAVE=Training.load(JSON.parse(raw));
@@ -138,8 +138,8 @@ for(const [i,group] of districts.entries()){
   assert.equal(start-SAVE.gold,amounts[i]);
 }
 assert.equal(SAVE.gold,0);
-assert.equal(Object.keys(SAVE.town).length,17);
-assert.equal(Object.values(SAVE.town).reduce((a,n)=>a+n),85);
+assert.equal(Object.keys(SAVE.town).length,18);
+assert.equal(Object.values(SAVE.town).reduce((a,n)=>a+n),90);
 const final={area:.05,spd:.05,regen:.5,ward:.02,crit:.03,armor:5,bond:.1,affdmg:.05,aspd:.05,plate:.05,hunt:.1,edge:.05};
 for(const c of CLASSES){
   newRun(c.id);
@@ -153,10 +153,19 @@ for(const c of CLASSES){
 }
 SAVE.training.forge.bond=5;
 assert.equal(Training.bonuses('warrior').bond,.2);
-console.log('City OK: four districts, prerequisites, costs, 60 upgrades and all 12 new bonuses');
+console.log('City OK: four districts, prerequisites, costs, 65 upgrades and all 12 new bonuses');
 
 // 完成済みの旧セーブでも自動適用。どの施設が最後でも全施設が必要。
 const finished=JSON.parse(raw);
+const legacyTown={...finished.town};
+delete legacyTown.portForge;
+SAVE=Training.load({...finished,town:legacyTown});
+assert.equal(SAVE.town.portForge,5);
+assert(Town.blessing.active);
+assert.equal(Town.describe(Town.city()).done,5);
+SAVE=Training.load({town:{...legacyTown,garden:4}});
+assert.equal(SAVE.town.portForge,0);
+assert(Town.restore('gate',0));
 for(const id of Object.keys(finished.town)){
   SAVE=Training.load({...finished,town:{...finished.town,[id]:4}});
   assert(!Town.blessing.active);
@@ -164,7 +173,7 @@ for(const id of Object.keys(finished.town)){
   assert.equal(Relics.chance(1),.00001);
 }
 SAVE=Training.load(JSON.parse(raw));
-assert.equal(Town.population(),85);
+assert.equal(Town.population(),90);
 assert(Town.blessing.active);
 assert(Town.summary().includes('星冠の祝福'));
 for(const c of CLASSES) {
@@ -204,4 +213,67 @@ try {
 SAVE=Training.load(JSON.parse(raw));
 assert.equal(Relics.chance(100),.0000298*1.5);
 assert.equal(SAVE.relics[35].n,5);
-console.log('Blessing OK: population 0–85, saved completion, trials, infinite rewards and both relic tiers');
+console.log('Blessing OK: population 0–90, saved completion, trials, infinite rewards and both relic tiers');
+
+// 開港前の素材集めと、初期装備の分解を繰り返しても素材を得られないこと。
+SAVE=Training.load({...old,town:{},gold:100000,smithy:undefined});
+newRun('warrior');
+assert(Forge.craft('warrior','weapon',-1));
+assert.equal(Forge.recover([P.weapon,P.armor,P.acc]),'');
+assert.equal(Forge.recover([{slot:'armor',issued:true,rar:4}]),'');
+for(const slot of ['weapon','armor'])for(let rar=0;rar<5;rar++)
+  Forge.recover([makeItem(slot,1,rar,P.cls)]);
+assert.deepEqual(SAVE.smithy,{iron:38,stone:24,gear:{}});
+SAVE=Training.load({...SAVE,town:plaza});
+assert.equal(Town.restore('portForge',0),'');
+const initial=JSON.stringify(SAVE.smithy);
+fail=true;
+assert(Forge.craft('warrior','weapon',-1));
+assert.equal(JSON.stringify(SAVE.smithy),initial);
+fail=false;
+assert.equal(Forge.craft('warrior','weapon',-1),'');
+assert(Forge.craft('warrior','weapon',-1));
+assert(Forge.craft('warrior','weapon',0));
+assert.equal(Forge.craft('warrior','armor',-1),'');
+assert.equal(SAVE.smithy.iron,6);
+assert(Forge.craft('mage','armor',-1));
+fail=true;
+assert.equal(Forge.depart('warrior',['weapon']),null);
+assert.equal(Forge.stock('warrior').weapon,0);
+fail=false;
+for(let lv=1;lv<5;lv++){
+  assert.equal(Town.restore('portForge',lv),'');
+  assert.equal(Forge.cap(lv+1),2*lv);
+}
+SAVE.smithy.iron=1000; SAVE.smithy.stone=3000;
+for(const c of CLASSES){
+  for(const slot of ['weapon','armor']){
+    if(c.id!=='warrior')assert.equal(Forge.craft(c.id,slot,-1),'');
+    const start=SAVE.smithy.stone;
+    for(let i=0;i<8;i++){
+      assert.equal(Forge.craft(c.id,slot,i),'');
+      assert(Forge.craft(c.id,slot,i));
+    }
+    assert.equal(start-SAVE.smithy.stone,88);
+    assert(Forge.craft(c.id,slot,8));
+  }
+  const both=Forge.depart(c.id,['weapon','armor']);
+  assert.deepEqual(JSON.parse(raw).smithy.gear[c.id],{});
+  newRun(c.id,null,both);
+  assert(P.weapon.dmg>c.start.weapon.dmg && P.armor.hp>c.start.armor.hp);
+  assert.equal(P.weapon.dtype,c.start.weapon.dtype);
+  assert.equal(P.weapon.cd,c.start.weapon.cd);
+  assert.equal(Training.salePrice(P.weapon)+salvageXp(P.armor),0);
+  assert.equal(Forge.recover([P.weapon,P.armor]),'');
+  Forge.settle(true);
+  assert.deepEqual(Forge.stock(c.id),{weapon:8,armor:8});
+  const single=Forge.depart(c.id,['weapon']);
+  newRun(c.id,null,single);
+  assert.equal(P.armor.name,c.start.armor.name);
+  Forge.settle(false);Forge.settle(true);
+  assert.deepEqual(Forge.stock(c.id),{armor:8});
+}
+assert(writeSave());
+SAVE=Training.load(JSON.parse(raw));
+assert.deepEqual(Forge.stock('mage'),{armor:8});
+console.log('Forge OK: materials, failures, Lv.1–5, +0–8, all jobs, selective bring/return, defeat and reload');

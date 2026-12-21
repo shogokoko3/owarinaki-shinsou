@@ -85,6 +85,7 @@ const Training = (() => {
     Relics.load(save);
     Journey.load(save);
     Town.load(save);
+    if(typeof Forge!=='undefined')Forge.load(save);
     return save;
   }
   // 冒険開始時に一度だけ取り込む。装備変更による再計算で重複しない。
