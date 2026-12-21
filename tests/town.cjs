@@ -223,7 +223,7 @@ assert.equal(Forge.recover([P.weapon,P.armor,P.acc]),'');
 assert.equal(Forge.recover([{slot:'armor',issued:true,rar:4}]),'');
 for(const slot of ['weapon','armor'])for(let rar=0;rar<5;rar++)
   Forge.recover([makeItem(slot,1,rar,P.cls)]);
-assert.deepEqual(SAVE.smithy,{iron:38,stone:24,gear:{}});
+assert.deepEqual(SAVE.smithy,{iron:38,stone:24,gear:{},marks:{},exhibits:[null,null,null,null]});
 SAVE=Training.load({...SAVE,town:plaza});
 assert.equal(Town.restore('portForge',0),'');
 const initial=JSON.stringify(SAVE.smithy);
@@ -246,34 +246,111 @@ for(let lv=1;lv<5;lv++){
   assert.equal(Forge.cap(lv+1),2*lv);
 }
 SAVE.smithy.iron=1000; SAVE.smithy.stone=3000;
+const rollAt=(v,action)=>{
+  const previous=Math.random;
+  try{ Math.random=()=>v;return action(); }finally{ Math.random=previous; }
+};
+assert.deepEqual(Forge.odds,[100,90,80,70,60,50,40,30,20]);
+const unchanged=JSON.stringify(SAVE.smithy);
+fail=true;
+assert.match(rollAt(.99,()=>Forge.craft('warrior','weapon',0)),/保存/);
+assert.match(rollAt(.01,()=>Forge.craft('warrior','weapon',0)),/保存/);
+assert.equal(Forge.display(0,'warrior/weapon'),false);
+assert.equal(JSON.stringify(SAVE.smithy),unchanged);
+fail=false;
+assert.equal(Forge.display(0,'mage/weapon'),false);
+assert.equal(Forge.display(0,'warrior/weapon'),true);
+assert.equal(Forge.display(1,'warrior/armor'),true);
+assert.equal(Forge.display(1,'warrior/weapon'),true);
+SAVE=Training.load(JSON.parse(raw));
+assert.deepEqual(SAVE.smithy.exhibits,['warrior/armor','warrior/weapon',null,null]);
+assert.deepEqual(Forge.depart('warrior',['armor','weapon']),{});
+assert.deepEqual(Forge.ready('warrior'),{});
+assert(Forge.display(0,null)&&Forge.display(1,null));
 for(const c of CLASSES){
   for(const slot of ['weapon','armor']){
     if(c.id!=='warrior')assert.equal(Forge.craft(c.id,slot,-1),'');
     const start=SAVE.smithy.stone;
+    assert(!Forge.engrave(c.id,slot,1));
     for(let i=0;i<8;i++){
-      assert.equal(Forge.craft(c.id,slot,i),'');
+      const limit=Forge.odds[i+1]/100,attempt=()=>Forge.craft(c.id,slot,i);
+      assert.match(rollAt(limit,attempt),/失敗/);
+      assert.equal(Forge.stock(c.id)[slot],i);
+      assert.equal(rollAt(limit-1e-6,attempt),'');
       assert(Forge.craft(c.id,slot,i));
+      if(i===3)assert(Forge.engrave(c.id,slot,1));
     }
-    assert.equal(start-SAVE.smithy.stone,88);
+    assert.equal(start-SAVE.smithy.stone,176);
     assert(Forge.craft(c.id,slot,8));
   }
+  SAVE=Training.load(JSON.parse(raw));
   const both=Forge.depart(c.id,['weapon','armor']);
   assert.deepEqual(JSON.parse(raw).smithy.gear[c.id],{});
   newRun(c.id,null,both);
   assert(P.weapon.dmg>c.start.weapon.dmg && P.armor.hp>c.start.armor.hp);
   assert.equal(P.weapon.dtype,c.start.weapon.dtype);
   assert.equal(P.weapon.cd,c.start.weapon.cd);
+  assert.equal(Forge.grade(P.weapon.plus).name,'神鋳');
+  assert.equal(P.weapon.seal,2);
+  assert.equal(P.armor.seal,2);
+  assert.equal(P.weapon.mods.length,3);
+  assert(P.st.atk>=.22&&P.st.aspd>=.2&&P.st.cdr>=.18);
+  // 実際に攻撃・被弾した数値に刻印が反映されるか。同一の乱数と敵で比べる。
+  const target=S.enemies[0];
+  target.maxHp=100000;target.hp=50000;
+  const attack=()=>rollAt(.95,()=>hitEnemy(target,100,P.weapon.dtype,{dot:true}));
+  const enhanced=attack();
+  P.weapon.seal=0;
+  assert(Math.abs(enhanced-attack()*1.36)<1.3);
+  P.weapon.seal=2;
+  const hurt=()=>{
+    P.inv=0;P.hp=P.st.maxHp/2;
+    const start=P.hp;hurtPlayer(35);return start-P.hp;
+  };
+  const blocked=hurt();
+  P.armor.seal=0;
+  assert(Math.abs(blocked-hurt()*.68)<1);
+  P.armor.seal=2;
+  for(const k of ['weapon','armor']){
+    for(let i=0;i<3;i++){
+      const it={...P[k],seal:i+1};
+      const f=(hp,elite=false)=>Forge.factor(it,{hp,st:{maxHp:100}},{hp,maxHp:100,elite});
+      if(k==='weapon'){
+        assert.equal(f(65,true),i===0?1.24:1);
+        assert.equal(f(50),i===1?1+.36:1);
+        assert.equal(f(80),i===2?1.2:1);
+      }else{
+        assert.equal(f(50),[.88,1-.32,1][i]);
+        assert.equal(f(80),[.88,1,.76][i]);
+      }
+    }
+  }
+  const first=P.weapon.dmg,defense=P.armor.arm;
+  beginWave(100);
+  assert.equal(P.weapon.dmg,Math.round(c.start.weapon.dmg*2305/100));
+  assert.equal(P.armor.hp,c.start.armor.hp+747);
+  assert.equal(P.armor.arm,defense+50);
+  const scaled=P.weapon.dmg;
+  Forge.attune(P,100);assert.equal(P.weapon.dmg,scaled);
+  P.bag.push(P.weapon);P.weapon=makeItem('weapon',100,2,c);
+  const ordinary=P.weapon.dmg;
+  beginWave(101);
+  assert.equal(P.weapon.dmg,ordinary);
+  assert(P.bag[0].dmg>scaled);
+  P.weapon=P.bag.pop();
   assert.equal(Training.salePrice(P.weapon)+salvageXp(P.armor),0);
   assert.equal(Forge.recover([P.weapon,P.armor]),'');
   Forge.settle(true);
   assert.deepEqual(Forge.stock(c.id),{weapon:8,armor:8});
   const single=Forge.depart(c.id,['weapon']);
   newRun(c.id,null,single);
+  assert.equal(P.weapon.dmg,first);
   assert.equal(P.armor.name,c.start.armor.name);
   Forge.settle(false);Forge.settle(true);
   assert.deepEqual(Forge.stock(c.id),{armor:8});
+  assert.equal(SAVE.smithy.marks[c.id+'/weapon'],undefined);
 }
 assert(writeSave());
 SAVE=Training.load(JSON.parse(raw));
 assert.deepEqual(Forge.stock('mage'),{armor:8});
-console.log('Forge OK: materials, failures, Lv.1–5, +0–8, all jobs, selective bring/return, defeat and reload');
+console.log('Forge OK: odds, failures, seals in combat, display, all jobs +0–8, W100 growth, return, loss and reload');

@@ -118,7 +118,7 @@ function startItems(cls, mlv, carried) {
   const c = { uid: ++UID, slot: 'acc', rar: Math.max(1, rar), name: s.acc.name, mods: s.acc.mods.map(m => ({ ...m })), fl: 1 };
   for(const it of [w,a]){
     it.starter=true;
-    if(s[it.slot].forged)it.issued=it.forged=true;
+    if(s[it.slot].forged)Object.assign(it,s[it.slot]);
   }
   if (rar) { addMods(w, 2, cls, 1); addMods(a, 2, cls, 1); addMods(c, 1, cls, 1); }
   return [w, a, c];
@@ -263,6 +263,7 @@ function beginWave(F) {
   S.chestRound = null;
   if (S.gift && F > S.gift.until) S.gift = null;
   S.floor = F; S.floorT = 0; S.floorKills = 0; S.breakT = 0;
+  if(F>1 && S.carried && Forge.attune(P,F))recalc();
   S.boss = null; S.bossSpawned = false;
   Descent.setup(F);
   const th = S.phase.z.theme;
@@ -784,6 +785,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   let d = base * (1 + st.atk + (o.ninjutsu ? 0 : st.dt[dtype]));
   d *= (1+P.up.edge) * (1+Math.max(0,P.lv-90)*.005);
   if (e.boss||e.elite) d *= 1+P.up.hunt;
+  if(P.weapon.seal)d*=Forge.factor(P.weapon,P,e);
   if (e.boss && P.evo) d *= PathAttacks.bossFactor(P.evo.id, P.evoS, e.def.guardian!=null);
   if (aff) d *= st.affMult;
   if (!o.dot && e.brokenUntil>S.t) d *= 1+AFF_SKILLS.blunt.breakBonus;
@@ -941,6 +943,7 @@ function hurtPlayer(d) {
     return;
   }
   const red = P.st.armor / (P.st.armor + 25);
+  if(P.armor.seal)d*=Forge.factor(P.armor,P);
   d = incomingDamage(d * (1 - red) * (1-P.up.ward), P.st.maxHp);
   if(S.wardUntil>S.t){
     S.wardUntil=0;

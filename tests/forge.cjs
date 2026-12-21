@@ -49,11 +49,29 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       await shot('port');
       await tap('#townForge');
       await tap('[data-work=weapon]');await tap('#smithBack');
-      await tap('[data-work=weapon]');await tap('#smithMake');
-      assert.deepEqual(await page.evaluate(()=>[SAVE.gold,SAVE.smithy.iron,SAVE.smithy.stone,Forge.stock('warrior')]),[5000,4,12,{weapon:1,armor:0}]);
+      const roll=async value=>page.evaluate(v=>{
+        const old=Math.random;
+        try{Math.random=()=>v;$('smithMake').click();}finally{Math.random=old;}
+      },value);
+      await tap('[data-work=weapon]');
+      assert.match(await page.innerText('#smithCost'),/90%/);
+      await roll(.91);
+      assert.match(await page.innerText('#smithNotice'),/失敗/);
+      assert.equal(await page.evaluate(()=>Forge.stock('warrior').weapon),0);
+      await tap('[data-work=weapon]');await roll(.01);
+      assert.deepEqual(await page.evaluate(()=>[SAVE.gold,SAVE.smithy.iron,SAVE.smithy.stone,Forge.stock('warrior')]),[5000,4,8,{weapon:1,armor:0}]);
       assert(await page.evaluate(()=>$('smithBody').scrollWidth<=$('smithBody').clientWidth));
       await page.evaluate(()=>$('smithBody').scrollTop=0);
       await page.waitForTimeout(750);await shot('shop');
+      await tap('[data-forge-tab=guide]');
+      assert.equal(await page.locator('#smithGuide article').count(),8);
+      await shot('guide');await page.selectOption('#smithWave','100');
+      assert.match(await page.innerText('#smithGuide article:first-of-type'),/461/);
+      assert.equal(await page.locator('.smith-odds span').count(),8);
+      await tap('[data-forge-tab=hall]');
+      await tap('[data-pos="0"]');await tap('[data-piece="warrior/weapon"]');
+      assert.deepEqual(await page.evaluate(()=>Forge.ready('warrior')),{armor:0});
+      await tap('[data-pos="0"]');await tap('#unmount');
       await tap('#smithClose');await tap('#closeTown');
       await page.reload({waitUntil:'domcontentloaded'});await tap('#btnStart:enabled');await tap('#btnDungeon');await tap('#btnGo');
       await shot('trip');
@@ -78,7 +96,7 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
         const ok=P.bag[0].forged;
         closeBag();openPause();
         return [before,ok,SAVE.smithy.iron,SAVE.smithy.stone];
-      }),[1,true,9,16]);
+      }),[1,true,9,12]);
       await tap('#btnGiveUp');await tap('#btnGiveUp');
       await page.waitForSelector('#overStats .smith-result');
       assert.match(await page.innerText('#overStats'),/持ち帰った鍛冶装備/);
@@ -91,7 +109,6 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       assert.deepEqual(await page.evaluate(()=>Forge.stock('warrior')),{armor:0});
       await page.waitForSelector('#over:not([hidden]) .smith-result');
       assert.deepEqual(errors,[]);
-      console.log(live?'Live':'Local',width,'OK: restoration, upgrade, materials, manual return, loss, vault, gate and reload');
       await page.evaluate(()=>{
         const town=Object.fromEntries('inn smith market stars clock beacon shipyard garden gate range armory palace library opera tree roost skyport'.split(' ').map(k=>[k,5]));
         SAVE=Training.load({...SAVE,town});
@@ -102,7 +119,31 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       assert.equal(await page.innerText('#townPopulation'),'総人口 90人');
       await shot('complete');await tap('#townForge');
       assert.match(await page.innerText('#smithLevel'),/＋8/);
+      await page.evaluate(()=>{
+        SAVE.smithy.gear={warrior:{weapon:8,armor:8},mage:{weapon:4},ranger:{weapon:7},paladin:{armor:6}};
+        SAVE.smithy.stone=50;writeSave();
+        $('smithJob').value='warrior';$('smithJob').onchange();
+      });
+      await tap('.smith-piece:first-child summary');
+      await tap('[data-slot="weapon"][data-seal="1"]');
+      assert.equal(await page.evaluate(()=>Forge.outfit(CLS.warrior).weapon.seal),2);
+      await page.waitForTimeout(780);await shot('masterwork');
+      await tap('[data-forge-tab=hall]');
+      for(const [i,k] of ['warrior/weapon','mage/weapon','ranger/weapon','paladin/armor'].entries()){
+        await tap('[data-pos="'+i+'"]');await tap('[data-piece="'+k+'"]');
+      }
+      assert.equal(await page.locator('.smith-case .gear-art').count(),4);
+      assert(await page.evaluate(()=>$('smithBody').scrollWidth<=$('smithBody').clientWidth));
+      await shot('hall');
+      await tap('#smithClose');await tap('#closeTown');await tap('#btnDungeon');await tap('#btnGo');
+      assert.equal(await page.locator('#tripList input').count(),1);
+      assert.equal(await page.locator('#tripList input').getAttribute('value'),'armor');
+      await tap('#tripGo');
+      assert(await page.evaluate(()=>P.armor.plus===8&&!P.weapon.forged));
+      await page.evaluate(()=>onDeath(false));
+      assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem(SAVE_KEY)).smithy.gear.warrior),{weapon:8});
       assert.deepEqual(errors,[]);
+      console.log(live?'Live':'Local',width,'OK: restoration, failure, success, materials, guide, seals, four exhibits, vault, return and defeat');
       await context.close();
     }
   }finally{await browser.close();}

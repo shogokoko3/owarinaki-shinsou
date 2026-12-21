@@ -358,7 +358,7 @@ const Town = (() => {
     $('townBonus').innerHTML=(workshop?'<span>武器・防具</span>':'<span>全職業</span>'+b.effect)+
       '<strong>'+value(b,n)+(done?'':' → '+value(b,n+1))+'</strong>';
     $('townForge').hidden=!workshop || !n;
-    if(workshop)$('townForge').textContent=n===1?'装備を作る':'作成・強化';
+    if(workshop)$('townForge').textContent='鍛冶・展示';
     const buy=$('townBuild');
     buy.disabled=!done && fee>SAVE.gold;
     if(finished)buy.textContent=districts[b.district+1]?'次の地区へ　'+districts[b.district+1].name+' ›':'伝説の都　完成の記録 ›';
@@ -547,7 +547,7 @@ const Town = (() => {
     $('townEffects').onclick=effects;
     $('townCancel').onclick=()=>$('townSheet').close();
     $('townBuild').onclick=action;
-    $('townForge').onclick=()=>Forge.open();
+    $('townForge').onclick=()=>ForgeView.open();
     $('townPay').onclick=buy;
   }
   return {load,apply,summary,capacity,saleBonus,population,blessing,restore,refresh,init,city,crest,postcard,describe,identity,decor};

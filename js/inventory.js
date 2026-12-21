@@ -8,7 +8,7 @@ function bagIcon(it) {
 }
 function tile(it,key) {
   const eq=key.startsWith('eq:'), up=!eq && isUpgrade(it);
-  const quality=RARITY[it.rar];
+  const quality=it.forged?Forge.grade(it.plus):RARITY[it.rar];
   const change=eq?'':(up?'▲ ':'')+upPercent(it);
   return `<button type="button" class="tile" data-k="${key}" aria-controls="itemDetail" aria-pressed="${bagSel===key}" style="--r:${quality.c}">
     <span class="item-art">${bagIcon(it)}</span>
@@ -18,7 +18,11 @@ function tile(it,key) {
 }
 function itemLines(it) {
   const list=[];
-  if(it.forged)list.push('鍛冶装備（帰還で保持・戦闘不能で喪失）');
+  if(it.forged){
+    list.push('鍛冶装備（帰還で保持・戦闘不能で喪失）');
+    if(it.seal)list.push(Forge.sealText(it.slot,it.plus,it.seal-1));
+    if(it.plus>=6)list.push('深度同調 ・ W'+S.floor);
+  }
   else if(it.issued)list.push('支給品（換金・分解報酬なし）');
   if(it.slot==='weapon') list.push(badgeName(it.dtype)+(isAff(it.dtype)?' 得意':''),'威力 '+it.dmg,'攻撃間隔 '+it.cd+'秒');
   if(it.slot==='armor') list.push('最大HP +'+it.hp,'防御 +'+it.arm);
@@ -57,8 +61,8 @@ function renderItemDetail() {
     return;
   }
   const compare=bagSel.startsWith('bag:');
-  const side=(it,label)=>`<section style="--r:${RARITY[it.rar].c}">
-    <div class="compare-item">${bagIcon(it)}<small>${label}<span>${RARITY[it.rar].name}</span></small></div>
+  const side=(it,label,quality=it.forged?Forge.grade(it.plus):RARITY[it.rar])=>`<section style="--r:${quality.c}">
+    <div class="compare-item">${bagIcon(it)}<small>${label}<span>${quality.name}</span></small></div>
     <h4>${it.name}</h4><ul>${itemLines(it)}</ul></section>`;
   const diff=Math.round(upRatio(item)*100);
   box.innerHTML=`<div class="compare-head"><h3>${compare?'装備の比較':SLOT_NAME[item.slot]+'の詳細'}</h3>

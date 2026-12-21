@@ -346,7 +346,7 @@ function renderDetail(reset) {
         <li>${bagIcon(s.armor)}<div><span class="slot">防具</span><b>${s.armor.name}</b><small>最大HP +${s.armor.hp}・防御 +${s.armor.arm}</small></div></li>
         <li>${bagIcon(s.acc)}<div><span class="slot">装飾品</span><b>${s.acc.name}</b><small>${s.acc.mods.map(fmtMod).join('・')}</small></div></li>
       </ul>
-      ${m.lv>=5?'<p class="small gold">熟練Lv.5の特典でレア品質の初期装備になります。</p>':''}
+      ${m.lv>=5?'<p class="small gold">熟練Lv.5の特典で初期装備はレア以上になり、鍛冶装備にも追加効果が2つ付きます。</p>':''}
       <details class="fold"><summary>属性と相性</summary><aside id="typeChart" class="typechart"></aside></details>
     </div>
     <div class="profile-page" data-pages="mastery" hidden>
@@ -470,7 +470,7 @@ function drawEndless(time){
   }
 }
 function startGame(id,trial=null,carried=null) {
-  if(!carried && Forge.prepare(id,trial))return;
+  if(!carried && ForgeView.prepare(id,trial))return;
   Art.prepare(id);
   Art.sheet('companions');
   Art.sheet('companions-strike');
