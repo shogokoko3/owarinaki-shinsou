@@ -33,6 +33,7 @@ const Art = (() => {
     return img.complete && img.naturalWidth ? img : null;
   }
   function prepare(id) {
+    sheet('impact-forge');
     sheet(id);
     sheet(id + '-strike');
     sheet(jobs.indexOf(id) < 4 ? 'motionA' : 'motionB');

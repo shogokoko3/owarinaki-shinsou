@@ -392,101 +392,196 @@ function createElementFx(g) {
     g.scale(s,s);
     g.globalAlpha*=sat((e.brokenUntil-S.t)*4);
     g.lineJoin='round';
-    g.beginPath();g.moveTo(-8,-6);g.lineTo(0,-9);g.lineTo(8,-6);
-    g.quadraticCurveTo(9,4,0,10);g.quadraticCurveTo(-9,4,-8,-6);
-    g.fillStyle='#391f1a';g.fill();
-    g.strokeStyle='#1a1014';g.lineWidth=4;g.stroke();
-    g.strokeStyle='#ffbe59';g.lineWidth=1.8;g.stroke();
-    facet('#fff9be',1,-10,5,-10,-4,2);
-    facet('#fff9be',-4,2,4,-2,-4,11);
+    // 破甲の瞬間に盾が二つに割れ、効果中は欠けたまま残る。
+    const split=calm()?1.25:1.25+sqFade((S.t-e.brokenUntil+AFF_SKILLS.blunt.breakTime)*4)*3;
+    for(const side of [-1,1]){
+      g.save();g.translate(side*split,side*.8);g.rotate(side*.1);
+      g.beginPath();g.moveTo(0,-9);g.lineTo(8*side,-6);
+      g.quadraticCurveTo(9*side,3,0,10);
+      g.lineTo(1.6,1);g.lineTo(-1.6,-1);g.closePath();
+      g.strokeStyle='#1a1014';g.lineWidth=4;g.stroke();
+      g.fillStyle=side<0?'#814123':'#40232a';g.fill();
+      g.strokeStyle=side<0?'#ffe8a1':'#e49940';g.lineWidth=1.55;g.stroke();
+      facet('#d17c31',side*3,-5,side*6,-4,side*5,2);
+      facet('#fff5ce',0,-9,side*8,-6,side*4,-6);
+      g.restore();
+    }
     g.restore();
   }
-  // 得意技の軌跡は敵の背後、危険予告より下に描く。ゲームの抽選用乱数は使わない。
+  // WebP の各領域は tools/render-physical.cjs で生成。発光と不透明な岩片を別々に重ねる。
+  const tiles={
+    blade:[0,0,768,768],floor:[768,0,768,768],point:[0,768,1024,256],
+    silk:[0,1024,1024,256],flare:[0,1280,1024,256],wave:[1024,768,512,512],
+    dust:[1024,1280,256,256],
+  };
+  for(let i=0;i<4;i++)tiles[i]=[1280+i%2*128,1280+Math.floor(i/2)*128,128,128];
+  function stamp(atlas,id,x,y,w,h,angle,alpha,lit=true){
+    if(alpha<.012||!w||!h)return;
+    const [left,top,width,height]=tiles[id];
+    g.save();g.translate(x,y);g.rotate(angle);
+    if(lit)g.globalCompositeOperation='lighter';
+    g.globalAlpha*=sat(alpha);
+    g.drawImage(atlas,left,top,width,height,-w*.5,-h*.5,w,h);
+    g.restore();
+  }
+  // 描画専用の乱数で長さ・速度・寿命を分散。停止時は火花も同じ位置で止まる。
+  function sparks(seed,n,t,r,color,spread=TAU){
+    const opacity=g.globalAlpha;
+    g.save();g.globalCompositeOperation='lighter';
+    for(let i=0;i<n;i++){
+      const j=i*11+seed,p=t/(.55+noise(j)*.56);
+      if(p<=0||p>=1)continue;
+      const turn=(noise(j+1)-.5)*spread,d=r*(.25+noise(j+2)*.87);
+      const x=cos(turn),y=sin(turn),len=d*(1-(1-p)*(1-p));
+      const tail=(1-p)*(.04+.19*noise(j+3))*d;
+      g.globalAlpha=opacity*(1-p*p)*(.6+.4*noise(j+5));
+      g.strokeStyle=i%4?color:'#fff9dd';g.lineWidth=.7+noise(j+4)*1.5;
+      g.beginPath();g.moveTo(x*len,y*len);g.lineTo(x*(len-tail),y*(len-tail));g.stroke();
+      if(i%6===0)gleam(x*len,y*len,2,5*(1-p),'#fffdd5');
+    }
+    g.restore();
+  }
+  function moonBlade(atlas,f,p){
+    const r=f.R, a=f.a+.64, sweep=out(p*2.45),tail=sat((.86-p)*2.5);
+    const width=r*(1.82+.74*sweep+.18*p);
+    // 初太刀が走り切る前に、傾きと速度の違う返しの刃が追いつく。
+    const turn=a-2.8+3.9*sweep+.68*p;
+    stamp(atlas,'blade',0,0,width,width*.88,turn,tail);
+    stamp(atlas,'blade',0,0,width*.95,width*.81,turn-.23,.54*tail);
+    const q=sat((p-.115)*1.4);
+    if(q>0){
+      const back=r*(1.24+1.18*out(q*2.9));
+      stamp(atlas,'blade',0,0,back,back*.73,a+4.7-2.4*out(q*2.8)-q*.91,.85*sat((1-q)*1.8)*sat(q*7));
+    }
+    // 刃の抜け際に斬線と細かな銀片を残す。倍撃だけ二筋の金色の光が交差する。
+    if(f.finisher){
+      for(let i=0;i<2;i++){
+        const u=(p-.025-i*.10)*2;
+        if(u>0&&u<1)stamp(atlas,'flare',0,0,r*(1+2.2*out(u*2.5)),r*(1-u),a+i*1.34,sin(u*PI));
+      }
+    }
+    bloom(0,0,r*.93,r*.8,'#4689fb',.68*sqFade(p*2));
+    for(let i=0;i<25;i++){
+      const j=13*i+5,t=(p-noise(j)*.29)*1.38;
+      if(t<=0||t>=1)continue;
+      const angle=a+noise(j+1)*TAU+.54*t,d=r*(.56+.29*noise(j+2)+t*.45);
+      const x=d*cos(angle),y=.88*d*sin(angle);
+      g.save();g.translate(x,y);g.rotate(angle+t*1.35);
+      g.globalAlpha*=sin(t*PI);
+      const h=(3+noise(j+3)*9)*(1-t);
+      facet(i%5||!f.finisher?'#91dfff':'#ffdc84',-1,0,1,h*.35,0,-h);
+      if(i%6===0){bloom(0,0,12,12,'#76c8ff',.86);gleam(0,0,3,7,'#f4ffff');}
+      g.restore();
+    }
+  }
+  function sqFade(p){const x=1-sat(p);return x*x;}
+  function starLance(atlas,f,p){
+    const r=f.R,head=24+p*1360,reach=min(f.len,head),fade=sat((.94-p)*2.4);
+    // 突き抜けた位置から先には残光を置かない。
+    const wake=sat((p-.57)*2.55)**2*reach, span=reach-wake;
+    stamp(atlas,'silk',wake+span*.5,0,span,r*(5.6+1.22*sin(10*p))*(1.24-.6*p),0,.98*fade);
+    stamp(atlas,'silk',wake+span*.46,0,span*.92,r*(2.6+1.36*sin(12*p)),0,.88*fade);
+    if(head<f.len+130){
+      const size=min(300,head*1.32);
+      stamp(atlas,'point',head-size*.42,0,size,r*3.8,0,1);
+      bloom(head,0,68,34,'#8dffce',.95);
+      stamp(atlas,'flare',head,0,120,24,PI*.45,.94);
+    }
+    // 隣り合う敵では衝撃波だけを間引き、命中自体は全員に描画。
+    let last=-100;
+    for(const d of f.hits){
+      const u=(head-d)/790;
+      if(u<0||u>=1||d-last<38)continue;
+      last=d;
+      const width=r*(.8+2.6*out(u)),k=(1-u)*fade;
+      stamp(atlas,'blade',d,0,width*.39,width,PI,.95*k);
+      stamp(atlas,'flare',d,0,width*1.4,width*.33,PI/2+.16,.93*k);
+      g.save();g.translate(d,0);
+      sparks(d,10,u,95,'#afff98',1.95);
+      g.restore();
+    }
+    for(let i=0;i<22;i++){
+      const j=3*i,x=reach*noise(j+7)+p*89,w=noise(j+1);
+      if(x>reach)continue;
+      const y=(i%2?1:-1)*r*(.3+w*1.14)*sin(p*PI);
+      facet(hexA('#cbffac',fade*w),x,y,x-10,y+1.5,x-30-w*41,y*1.16);
+    }
+  }
+  function rupture(atlas,f,p){
+    const r=f.R,angle=f.x*.37+f.y*.19,wave=r*out(p*3.35);
+    // 裂け目は地面に固定し、衝撃波と土煙だけが外側へ進む。
+    const rock=r*2.54;
+    g.save();g.scale(1,.86);
+    if(p<.2){
+      g.beginPath();g.arc(0,0,rock*.53*out(p*5),0,TAU);g.clip();
+    }
+    stamp(atlas,'floor',0,0,rock,rock,angle,sat(10*p)*sat((1-p)*1.9),false);
+    stamp(atlas,'wave',0,0,wave*2.58,wave*2.58,angle,sat((.58-p)*3.9));
+    g.restore();
+    bloom(0,0,r*1.23,r*.97,'#ff8122',sqFade(p*3.4));
+    stamp(atlas,'flare',0,0,2.1*r,r*.7,-.13,sqFade(p*3.7));
+    for(let i=0;i<12;i++){
+      const j=4*i+angle,a=i*TAU/12+noise(j)*.29,t=sat((p-.045-noise(j+1)*.13)*1.28);
+      const d=r*(.56+.49*out(t*2.2)),w=(.28+noise(j+2)*.44)*r*sqrt(t);
+      stamp(atlas,'dust',d*cos(a),d*.79*sin(a)-20*t,w*1.34,w,a+t,.72*sin(t*PI),false);
+    }
+    for(let i=0;i<22;i++){
+      const j=angle+7*i,t=(p-noise(j)*.095)*(.99+.74*noise(j+1));
+      if(t<=0||t>=1)continue;
+      const a=j*2.4,d=(.18+noise(j+2)*.92)*r*(.33+.73*out(t));
+      const x=d*cos(a),y=d*sin(a)*.84,h=(.14+.57*noise(j+3))*r*4*t*(1-t);
+      const w=(6+noise(j+4)*17)*(1-t*.35), alpha=sat((1-t)*5);
+      g.save();g.globalAlpha*=alpha*.48;g.fillStyle='#170e0c';
+      g.beginPath();g.ellipse(x,y,w*.52,w*.2,0,0,TAU);g.fill();g.restore();
+      stamp(atlas,i%4,x,y-h,w,w*(.63+.37*noise(j+5)),a+t*(i%2?6:-6),alpha,false);
+    }
+    sparks(angle,38,p*1.26,r*1.21,'#ffb84a');
+  }
+  function physical(f,p){
+    const atlas=Art.sheet('impact-forge'),r=f.R,ray=f.ty==='pierce';
+    g.save();g.translate(ray?f.x0:f.x,ray?f.y0:f.y);
+    if(ray)g.rotate(f.a);
+    if(calm()||!atlas){
+      g.globalAlpha*=sqFade(p);
+      if(ray){
+        const len=f.len;
+        if(atlas)stamp(atlas,'silk',len/2,0,len,62,0,.8);
+        else {g.strokeStyle=DT.pierce.c;g.lineWidth=4;g.beginPath();g.moveTo(0,0);g.lineTo(len,0);g.stroke();}
+      }else if(atlas){
+        const blunt=f.ty==='blunt';
+        stamp(atlas,blunt?'floor':'blade',0,0,2.4*r,2*r,blunt?0:f.a,.86,!blunt);
+      }else{bloom(0,0,r,r,DT[f.ty].c,.68);arc(r,0,TAU,2,DT[f.ty].c);}
+    }else if(ray)starLance(atlas,f,p);
+    else if(f.ty==='slash')moonBlade(atlas,f,p);
+    else rupture(atlas,f,p);
+    g.restore();
+  }
+  // 直撃の火花だけを敵の前に置く。攻撃予告を隠す大きな発光は床側に限定する。
+  function physicalHit(f,p,busy){
+    const atlas=Art.sheet('impact-forge');
+    if(calm()||!atlas)return;
+    const flash=f.ty==='blunt'?'#ff932b':f.ty==='pierce'?'#83ffc1':'#80cbff';
+    g.save();g.translate(f.x,f.y);g.rotate(f.a);
+    bloom(0,0,33,25,flash,.78*sqFade(p));
+    if(!busy)sparks(f.x+f.y,9,p,42,flash,3.6);
+    stamp(atlas,'flare',0,0,78,21,.43,sqFade(p));
+    g.restore();
+  }
+  // 床とキャラクターの間で描く。魔法属性は従来の属性演出を使う。
   function affinity(f,p){
+    if(!has(f.ty))return physical(f,p);
     const {ty,x,y,R}=f, c=DT[ty].c, quiet=calm();
     const k=quiet ? .6 : out(p*2.3), fade=sat((1-p)*1.75);
     g.save();
     g.globalAlpha*=fade;
-    if(ty==='pierce'){
-      g.translate(f.x0,f.y0);g.rotate(f.a);
-      const len=f.len,w=R*(1-.78*p);
-      const light=g.createLinearGradient(0,-w,0,w);
-      light.addColorStop(0,'#26dcaf00');light.addColorStop(.32,'#44efb589');
-      light.addColorStop(.5,'#eaffafec');light.addColorStop(.68,'#65ed7794');light.addColorStop(1,'#91ff6b00');
-      g.fillStyle=light;g.fillRect(0,-w,len,2*w);
-      facet('#fffedf',0,-w*.21,len,0,0,w*.21);
-      for(const d of f.hits){
-        bloom(d,0,44,44,'#78ef77',.6);
-        gleam(d,0,44*fade,29*fade,'#faffdf');
-      }
-      if(!quiet){
-        // 槍先と風切りの筋は遠くまで伸びる光の芯に沿って走る。
-        const tip=min(len,48+len*p*1.2);
-        for(const sign of [-1,1]){
-          facet('#90ffe3',tip-94,sign*w,tip+8,0,tip-51,0);
-          facet('#fcffe0',tip-75,sign*w*.6,tip+8,0,tip-37,0);
-          for(let i=0;i<9;i++){
-            const d=(i+.3)*len/9+p*92,side=sign*w*(.57+noise(i)*.8);
-            facet('#ccffab',d-52,side,d+32,side*.86,d-10,side+sign*2);
-          }
-        }
-      }
-    }else if(ty==='thunder'){
+    if(ty==='thunder'){
       discharge(x+28,y-170,x,y,f.a,p);
       bolt(f,p);bloom(x,y,60,55,colors.thunder,.93);
       gleam(x,y,35*fade,48*fade,'#fffabc');
     }else{
       g.translate(x,y);
       const r=R*(.32+.68*k), spin=quiet?0:p*PI;
-      if(ty==='slash'){
-        const edge=f.finisher?'#ffd875':'#83ebff';
-        bloom(0,0,r*1.25,r*1.25,'#3e8fed',.42);
-        g.rotate(f.a-.68+spin*.72);
-        for(let i=0;i<2;i++){
-          g.rotate(PI);
-          const blade=g.createLinearGradient(-r,0,r,0);
-          blade.addColorStop(0,'#69bdff00');blade.addColorStop(.65,'#6cb9ffac');blade.addColorStop(1,'#fcfeff');
-          g.fillStyle=blade;g.beginPath();g.arc(0,0,r,-PI,0);
-          g.bezierCurveTo(r*.3,-r*.94,-r*.72,-r*.92,-r,0);g.fill();
-          arc(r,-2.18,0,2.5,'#f5fcff');arc(r*.91,-1.5,.19,1.6,edge);
-          bloom(r,0,22,33,edge,.9);gleam(r,0,9,27,'#ffffff');
-        }
-        if(!quiet){
-          for(let i=0;i<16;i++){
-            const a=i*TAU/16,d=r*(.86+.25*noise(i));
-            arc(d,a,a+.025+.13*noise(i+3),1.5,edge);
-          }
-          if(f.finisher){
-            g.rotate(-spin+.7);
-            for(let i=0;i<2;i++){
-              g.rotate(PI/2);
-              facet('#ffbd48aa',-r,-4,r,0,-r,4);
-              gleam(0,0,r*1.08,4,'#fffbd4');
-            }
-          }
-        }
-      }else if(ty==='blunt'){
-        g.scale(1,.88);
-        bloom(0,0,r,r,'#ff7728',.83);
-        arc(r*.95,0,TAU,6*fade,'#f27b284d');
-        arc(r*.71,0,TAU,2*fade,'#ffe293a6');
-        for(let i=0;i<10;i++){
-          g.rotate(TAU/10);
-          const d=r*(.52+.46*noise(i)), a=8+7*noise(i+4);
-          arc(r,.02,.53,4*fade,'#ffc777');
-          if(quiet)continue;
-          g.beginPath();g.moveTo(0,0);g.lineTo(d*.43,4);g.lineTo(d*.55,-8);g.lineTo(d,1);
-          g.moveTo(d*.55,-8);g.lineTo(d*.6,-17);g.lineTo(d*.78,-20);
-          g.strokeStyle='#48241d';g.lineWidth=6;g.stroke();
-          g.strokeStyle='#ff8136';g.lineWidth=3;g.stroke();
-          g.strokeStyle='#fff5ad';g.lineWidth=1;g.stroke();
-          const h=-sin(p*PI)*a;
-          facet('#62372d',d,h+6,d-a,h-9,d+a*.42,h-6);
-          facet('#ffcb71',d-a,h-9,d-2,h-14,d+a*.42,h-6);
-          facet('#ab5e32',d,h+6,d-4,h-7,d+a*.42,h-6);
-          gleam(d+8,h-11,3,7,'#fff0ac');
-        }
-      }else if(!quiet){
+      if(!quiet){
         if(ty==='fire'){
           for(let i=0;i<7;i++){
             const a=i*TAU/7+spin*.21;
@@ -614,7 +709,7 @@ function createElementFx(g) {
     }
     g.restore();
   }
-  return { has, burst, bolt, field, zone, hit, projectile, dash, status, plume, affinity, broken };
+  return { has, burst, bolt, field, zone, hit, projectile, dash, status, plume, affinity, broken, physicalHit };
 }
 
 const ElementFx = createElementFx(g);

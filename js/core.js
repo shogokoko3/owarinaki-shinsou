@@ -724,7 +724,7 @@ function castAffinitySkills() {
     const target=stat.target;
     stat.target=null;stat.charge=0;stat.casts++;stat.ready=S.t+AFF_WAIT;
     const {x,y}=target, skill=AFF_SKILLS[ty], R=skill.radius;
-    const fx={k:'affinity',ty,x,y,R,t:0,dur:.62,a:Math.atan2(y-P.y,x-P.x)};
+    const fx={k:'affinity',ty,x,y,R,t:0,dur:ty==='blunt'?.92:ty==='slash'?.74:.62,a:Math.atan2(y-P.y,x-P.x)};
     const dmg=W().dmg*sk()*skill.power;
     const strike=(e,power=1,kb=0)=>hitEnemy(e,dmg*power,ty,{from:ty==='blunt'&&e===target?P:fx,kb,affinitySkill:true});
     stat.detail='';
@@ -801,7 +801,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   if (!o.dot && S.fx.length < 95) {
     const origin = o.from || P;
     S.fx.push({ k:'impact', x:e.x, y:e.y, ty:dtype, c:DT[dtype].c, a:Math.atan2(e.y-origin.y,e.x-origin.x), through:o.through,
-      t:0, dur:crit ? 0.31 : (dtype==='ice'||dtype==='dark') ? 0.26 : 0.18, crit, r:e.r });
+      t:0, dur:crit ? 0.31 : (dtype==='ice'||dtype==='dark') ? 0.26 : 0.18, crit, r:e.r, affinitySkill:o.affinitySkill });
   }
   if (!o.ninjutsu && dtype === 'ice') e.slow = Math.max(e.slow, 2);
   if (!o.ninjutsu && dtype === 'fire' && !o.dot) { e.burnDps = e.burn > 0 ? Math.max(e.burnDps, d * 0.2) : d * 0.2; e.burn = 2.5; }
@@ -826,8 +826,15 @@ function hitEnemy(e, base, dtype, o = {}) {
   // 同じフレームに発動した得意技の数字で、もとの命中ダメージを隠さない。
   const amount=crit?d+'!':String(d);
   let tx;
-  if(o.affinitySkill&&e.affHit?.frame===S.t&&e.affHit.ty===dtype)e.affHit.s+=' + '+amount;
-  else tx=addText(labelX,labelY,amount,col,crit?20:tag>0?16:aff?14:12);
+  if(o.affinitySkill&&e.affHit?.frame===S.t&&e.affHit.ty===dtype){
+    tx=e.affHit;
+    tx.s+=' + '+amount;
+  }else tx=addText(labelX,labelY,amount,col,crit?20:tag>0?16:aff?14:12);
+  if(tx&&o.affinitySkill&&(dtype==='slash'||dtype==='pierce'||dtype==='blunt')){
+    tx.physical=true;
+    // 縦に貫く射線の上にダメージ表示が並ぶのを避ける。
+    if(dtype==='pierce'&&Math.abs(e.x-P.x)<Math.abs(e.y-P.y)*.75)tx.side=e.x>=P.x?-1:1;
+  }
   if(aff&&!o.dot&&!o.affinitySkill&&S.mode==='play'&&S.breakT<=0){
     const stat=affinityStat(dtype);
     stat.hitAt=S.t;

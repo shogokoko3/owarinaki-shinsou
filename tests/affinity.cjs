@@ -23,6 +23,7 @@ const live=!!process.env.AFFINITY_LIVE,root=path.resolve(__dirname,'..');
       await page.tap('#btnStart:enabled');await page.tap('#btnDungeon');
       assert.equal(await page.locator('#typeChart .tc-skill').count(),8);
       await page.tap('#btnGo');
+      await page.waitForFunction(()=>Art.sheet('impact-forge')?.naturalWidth===1536);
       const types=await page.evaluate(()=>DT_KEYS);
       assert.equal(types.length,8);
       for(const ty of [...types,'trio']){
@@ -61,6 +62,11 @@ const live=!!process.env.AFFINITY_LIVE,root=path.resolve(__dirname,'..');
         assert.equal(status.name,status.expected);assert(status.fits,ty);assert.equal(status.charges,ty==='trio'?3:1);
         await page.waitForTimeout(140);
         await shot(ty);
+        if(['slash','pierce','blunt'].includes(ty))await page.evaluate(()=>{
+          const sheet=Art.sheet;
+          try{Art.sheet=id=>id==='impact-forge'?null:sheet(id);draw();}
+          finally{Art.sheet=sheet;}
+        });
         await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>draw());
         await page.emulateMedia({reducedMotion:'no-preference'});
       }

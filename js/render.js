@@ -413,6 +413,7 @@ function impactFx(f,p) {
   if (f.k==='impact' && ElementFx.has(f.ty)) {
     return ElementFx.hit(f,p,S.fx.length>42);
   }
+  if (f.k==='impact' && f.affinitySkill) return ElementFx.physicalHit(f,p,S.fx.length>42);
   g.save(); g.translate(f.x,f.y);
   if(f.k==='impact'){
     const mag = f.crit?1.48:1;
@@ -581,11 +582,18 @@ function showCombatText(tx) {
     else x=P.x+(dx<0?-1:1)*width;
   }
   g.globalAlpha=Math.min(1,(tx.life/tx.max)*2.2);
+  if(tx.physical){
+    const age=tx.max-tx.life;
+    if(!Art.reduced.matches)g.globalAlpha*=clamp((age-.065)/.12,0,1);
+    y-=tx.aff?21:12;
+    if(tx.side&&!tx.aff)x+=tx.side*32;
+  }
   if(tx.aff){
     const unit=Math.max(12/scale,12), tone=DT[tx.aff];
     const label=tone.k+' ×'+tx.mult+(tx.tag>0?' 弱点':tx.tag<0?' 耐性':'');
     g.font='bold '+unit+'px system-ui,sans-serif';
     const a=g.measureText(label).width,b=g.measureText(tx.s).width,w=a+b+unit*2,h=unit*1.58;
+    if(tx.side)x+=tx.side*(w*.5+31);
     x=clamp(x,S.cam.x-S.viewW/2+w/2+4,S.cam.x+S.viewW/2-w/2-4);
     // 進化や仲間の参加で上部が増えたときも、倍率を体力ゲージの裏に流さない。
     const limit=S.cam.y-S.viewH/2+indicatorInsets.top/scale;
@@ -898,7 +906,12 @@ function draw() {
   const t = S.t, th = S.clue?crimson:S.theme;
   const shake = Art.reduced.matches ? 0 : Math.min(11,S.shake);
   const sx = shake ? rand(-shake, shake) * 0.6 : 0, sy = shake ? rand(-shake, shake) * 0.6 : 0;
-  const cx = S.cam.x + sx, cy = S.cam.y + sy;
+  const quake=S.fx.find(f=>f.k==='affinity'&&f.ty==='blunt');
+  // 砕岩震の着地だけ、ごく短く縦に沈めて戻す。既存の揺れには重ねない。
+  const kick=quake&&quake.t<.16&&!Art.reduced.matches&&!shake&&
+    Math.abs(quake.x-S.cam.x)<S.viewW/2&&Math.abs(quake.y-S.cam.y)<S.viewH/2
+    ? 3.5*Math.cos(quake.t*59)*(1-quake.t/.16)**2 : 0;
+  const cx = S.cam.x + sx, cy = S.cam.y + sy + kick;
   g.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, DPR * (VW / 2 - cx * SCALE), DPR * (VH / 2 - cy * SCALE));
   const x0 = cx - S.viewW / 2 - 90, x1 = cx + S.viewW / 2 + 90, y0 = cy - S.viewH / 2 - 90, y1 = cy + S.viewH / 2 + 90;
   const inV = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
@@ -914,8 +927,28 @@ function draw() {
   for (const z of S.zones) if (inV(z.x, z.y)) drawZone(z, t);
   PathArt.ground(t);
   // 味方の範囲演出は危険予告、魔物、プレイヤーを覆わない。
+  // 亀裂を刃の下に敷き、同じ場所で発動する複数の得意技の白飛びを抑える。
+  if(quake){
+    let overlap=0;
+    for(const f of S.fx){
+      if(f!==quake&&f.k==='affinity'&&d2(f.x,f.y,quake.x,quake.y)<quake.R**2)
+        overlap=Math.max(overlap,Math.min(1,(f.dur-f.t)*4));
+    }
+    g.save();
+    g.globalAlpha*=1-.46*overlap;
+    ElementFx.affinity(quake,quake.t/quake.dur);
+    g.restore();
+  }
   for (const f of S.fx) {
-    if (f.k==='affinity') { ElementFx.affinity(f,f.t/f.dur); continue; }
+    if (f===quake) continue;
+    if (f.k==='affinity') {
+      g.save();
+      if(quake&&ElementFx.has(f.ty)&&d2(f.x,f.y,quake.x,quake.y)<quake.R**2)
+        g.globalAlpha*=1-.42*Math.min(1,(quake.dur-quake.t)*4);
+      ElementFx.affinity(f,f.t/f.dur);
+      g.restore();
+      continue;
+    }
     if (!groundFx(f)) continue;
     const r = f.R;
     if (f.x+r<x0 || f.x-r>x1 || f.y+r<y0 || f.y-r*2.6>y1) continue;
