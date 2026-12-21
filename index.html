@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=fix1">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=slime1">
 <link rel="manifest" href="manifest.webmanifest?v=abyss1">
-<meta name="claude:search" content="8つの職業から1人を選び、魔物が押し寄せる地下迷宮で何ウェーブ生き残れるかを競う、見下ろし型のハクスラ・サバイバルゲーム。決められた数の敵を倒すとウェーブ突破で、落とし物が手元に集まり、少し休んでから次のウェーブが来る。敵を倒して経験値を稼ぎ、レベルアップで能力やサブ武器を選び、落ちた装備で強くなる。職業ごとに得意な属性があり、得意属性で戦うとダメージと経験値が増える。Lv10で、それまでに選んだ強化とサブ武器に応じて職業ごとに3つの道のどれかへ進化し、Lv50まで5段階に姿が変わる。装備はかばんでダブルタップするとすぐ装備でき、拾った装備は品質ごとに自動で分解したり、まとめて分解したりできる。5ウェーブごとに、段に応じた12種類のボスから1体が現れ、落下物・光線・跳びかかり・瞬間移動などの攻撃を予告つきで仕掛けてくる。ボスごとに専用の曲が流れ、怒ると曲も速くなる。進んだウェーブに応じて職業の熟練度がたまる。">
+<meta name="claude:search" content="8つの職業から1人を選び、魔物が押し寄せる地下迷宮で何ウェーブ生き残れるかを競う、見下ろし型のハクスラ・サバイバルゲーム。決められた数の敵を倒すとウェーブ突破で、落とし物が手元に集まり、少し休んでから次のウェーブが来る。敵を倒して経験値を稼ぎ、レベルアップで能力やサブ武器を選び、落ちた装備で強くなる。職業ごとに得意な属性があり、得意属性で戦うとダメージが増える。Lv10で、それまでに選んだ強化とサブ武器に応じて職業ごとに3つの道のどれかへ進化し、Lv50まで5段階に姿が変わる。装備はかばんでダブルタップするとすぐ装備でき、拾った装備は品質ごとに自動で分解したり、まとめて分解したりできる。5ウェーブごとに、段に応じた12種類のボスから1体が現れ、落下物・光線・跳びかかり・瞬間移動などの攻撃を予告つきで仕掛けてくる。ボスごとに専用の曲が流れ、怒ると曲も速くなる。進んだウェーブに応じて職業の熟練度がたまる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
@@ -627,15 +627,15 @@
   const start = document.getElementById('btnStart');
   const label = start.querySelector('span');
   const scripts = [
-    ['js/data.js?v=storm1a', () => typeof CLS !== 'undefined'],
+    ['js/data.js?v=pace1a', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=mastery100a', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=storm1a', () => typeof update === 'function'],
+    ['js/core.js?v=pace1a', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=endlessw1a', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=wavechests3', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=arcana1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=arcana1', () => typeof draw === 'function'],
+    ['js/render.js?v=pace1a', () => typeof draw === 'function'],
     ['js/effects.js?v=storm1a', () => typeof ElementFx !== 'undefined'],
     ['js/pathart.js?v=paths1', () => typeof PathArt !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
@@ -644,7 +644,7 @@
     ['js/sfx.js?v=chest1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=sigils1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=mastery100a', () => typeof initInventory === 'function'],
+    ['js/inventory.js?v=pace1a', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
     ['js/market.js?v=fieldloot1', () => typeof Market !== 'undefined'],
     ['js/ranking.js?v=mastery100a', () => typeof Ranking !== 'undefined', true],
@@ -655,11 +655,11 @@
     ['js/training.js?v=mastery100a', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=freeauto1', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=physical1a', () => typeof init === 'function']
+    ['js/ui.js?v=pace1a', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@6135d517270d079671a7c231af3fed1e4b49d694/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@87d652008603d3e374209af9260f4b4b1764797c/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
@@ -676,21 +676,21 @@
     'style.css?v=affinity1a': 'sha256-MQK5rl6Rh5rTtYjSjWY1d1qiRkgF8DWEAx5534LVwio=',
     'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=storm1a': 'sha256-ycUoHFQKtAI7+2GQBS3dF89MxU6/wPENZbs9USIxXck=',
+    'js/core.js?v=pace1a': 'sha256-NmGJRm2lEXKaOvaw4Ra0zBRMDyC5JVg8tJDzmD8loa4=',
     'js/treasure.js?v=endlessw1a': 'sha256-7cI29iZgkT8Eu2HCRxxzmdqSv0ijLPAuCFtntF7iOpY=',
     'js/treasureview.js?v=wavechests3': 'sha256-VGqkTImRs/rzfchS+E3D9CFTVUJ1AzRb+fcHMZucv7o=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
-    'js/data.js?v=storm1a': 'sha256-J+/T5haF1Ed82h0fbUvDqDcMRVcW8NxOxcUwxFkGpHk=',
+    'js/data.js?v=pace1a': 'sha256-frhTg828VFO+ghxrwmUq4bUAJFcOtGAPHnLy1Nm+j1Q=',
     'js/gallery.js?v=sigils1': 'sha256-kBZEc1yVDRls/Hc4aLtmQ8iv34jmSvVnx8e/Woc8Be0=',
-    'js/inventory.js?v=mastery100a': 'sha256-j7PNte4Ss3gNDxa3iT9tVzGuw+o4+ZNcFdFf2v3n3Wc=',
+    'js/inventory.js?v=pace1a': 'sha256-W3x+CKHTlKQrBhbUNW8d52tX79Gu6q+YaH23pIeoVgw=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
-    'js/render.js?v=arcana1': 'sha256-o4ELHgjpls3bHPnOF7OIsHSoaL0j+72e4Rbh+ZVMCLU=',
+    'js/render.js?v=pace1a': 'sha256-JCce4R2fxZ+65toFrpK7cFRknsnwKkc8YHtAu/6dqOc=',
     'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
     'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
     'js/training.js?v=mastery100a': 'sha256-ThO1cwua8zMmFOLNKopiUu8pFAudriNuhF2/uwQMLZw=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=physical1a': 'sha256-55L0ekURt5XkSWs7bvEHgUhf6jEKmVTytj5ru4H1IM0='
+    'js/ui.js?v=pace1a': 'sha256-UNmD31pdefZwpuXBLC3RYYplP4uC/BhrKnvcWsQLmKk='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
