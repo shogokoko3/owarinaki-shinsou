@@ -571,13 +571,32 @@ function showCombatText(tx) {
   const scale=Math.max(SCALE,.7), size=Math.max(tx.size,12/scale);
   const dx=tx.x-P.x, dy=tx.y-P.y;
   const gap=32+size*.5;
-  const width=(S.reward && dy>0 ? 63:28)+size*tx.s.length*.33;
+  const width=(S.reward && dy>0 ? (S.reward.bonus?88:53)/scale:28)+size*tx.s.length*.33;
   let x=tx.x,y=tx.y;
   if(Math.abs(dx)<width && dy>-gap-8 && dy<gap+(S.reward?24:0)) {
     if (dy<0) y=P.y-gap-17;
     else x=P.x+(dx<0?-1:1)*width;
   }
   g.globalAlpha=Math.min(1,(tx.life/tx.max)*2.2);
+  if(tx.aff){
+    const unit=Math.max(12/scale,12), tone=DT[tx.aff];
+    const label=tone.k+' ×'+tx.mult+(tx.tag>0?' 弱点':tx.tag<0?' 耐性':'');
+    g.font='bold '+unit+'px system-ui,sans-serif';
+    const a=g.measureText(label).width,b=g.measureText(tx.s).width,w=a+b+unit*2,h=unit*1.58;
+    x=clamp(x,S.cam.x-S.viewW/2+w/2+4,S.cam.x+S.viewW/2-w/2-4);
+    // 進化や仲間の参加で上部が増えたときも、倍率を体力ゲージの裏に流さない。
+    const limit=S.cam.y-S.viewH/2+indicatorInsets.top/scale;
+    y=Math.max(y,Math.min(P.y-58,limit));
+    if(Math.abs(x-P.x)<w*.5+30&&y>P.y-50&&y<P.y+72+h)y=P.y-58;
+    const top=y-h*.72;
+    rr(g,x-w/2,top,w,h,h*.27);
+    g.fillStyle='#07131ff2';g.fill();g.lineWidth=1.3;g.strokeStyle=tone.c;g.stroke();
+    g.fillStyle=tx.tag===1?'#ffdf80':tx.tag===-1?'#c0c8d8':tone.c;
+    g.fillText(label,x-(b+unit)/2,top+h/2);
+    g.fillStyle='#ffffff55';g.fillRect(x+(a-b)/2,top+h*.17,1,h*.66);
+    g.fillStyle='#fff';g.fillText(tx.s,x+(a+unit)/2,top+h/2);
+    return;
+  }
   g.font='bold '+size+'px "Noto Sans JP",system-ui,sans-serif';
   g.lineWidth=3;g.strokeStyle='#070e19';g.strokeText(tx.s,x,y);
   g.fillStyle=tx.c;g.fillText(tx.s,x,y);
@@ -589,13 +608,19 @@ function groundFx(f) {
 
 function drawReward(reward) {
   const size=Math.max(13,12/SCALE);
-  const text=(reward.kills>1 ? reward.kills+'体  ':'')+(reward.aff?'★':'')+'+'+reward.xp+' XP';
+  const text=(reward.kills>1 ? reward.kills+'体  ':'')+'+'+reward.xp+' XP';
+  const extra=reward.bonus?'うち得意 +'+reward.bonus:'';
   g.save();g.translate(P.x,P.y+30+size*.65);
   g.globalAlpha=Math.min(1,reward.life*4);
   g.font='bold '+size+'px system-ui,sans-serif';
-  const width=g.measureText(text).width+14;
-  g.fillStyle='#08111fce';rr(g,-width/2,-size*.81,width,size*1.62,6);g.fill();
-  g.fillStyle=reward.aff?'#ffda75':'#edf4e9';g.fillText(text,0,0);
+  const main=g.measureText(text).width, bonus=extra?g.measureText(extra).width+size:0;
+  const width=main+bonus+16;
+  g.fillStyle='#07121eed';rr(g,-width/2,-size*.86,width,size*1.72,6);g.fill();
+  g.fillStyle='#c9fff0';g.fillText(text,-bonus/2,0);
+  if(extra){
+    g.fillStyle='#f7d38878';g.fillRect((main-bonus+size)*.5,-size*.55,1,size*1.1);
+    g.fillStyle='#ffda75';g.fillText(extra,(main+size)/2,0);
+  }
   g.restore();
 }
 
@@ -697,6 +722,18 @@ function drawAuras(t) {
   }
 }
 function drawPlayerExtras(t) {
+  if(S.wardUntil>S.t){
+    g.save();g.translate(P.x,P.y);
+    const a=Art.reduced.matches?0:t*.76;
+    g.globalAlpha=Math.min(.88,(S.wardUntil-S.t)*2);
+    g.strokeStyle='#ffe495';g.lineWidth=1.9;
+    g.beginPath();g.arc(0,0,32,0,TAU);g.stroke();
+    for(let i=0;i<4;i++){
+      const x=Math.cos(a+i*TAU/4)*32,y=Math.sin(a+i*TAU/4)*32;
+      glow(g,x,y,14,'#fbd470',.72);Art.spark(g,x,y,6,'#fff8c4');
+    }
+    g.restore();
+  }
   for (const s of P.subs) {
     if (s.id === 'blades') {
       for (const [x, y, a] of s.pos) {
@@ -816,18 +853,18 @@ function drawMinion(m,t) {
 let indicatorInsets = { side:40, top:110, bottom:120 };
 function observeHUD() {
   const top = document.querySelector('.hud-top'), icons = document.getElementById('subIcons');
-  const allies = document.getElementById('allyHUD');
+  const allies = document.getElementById('allyHUD'), clue = document.getElementById('clueHUD');
   const skill = document.getElementById('btnSkill');
   const observer = new ResizeObserver(() => {
     const bounds = top.getBoundingClientRect();
     if (!bounds.width) return;
     indicatorInsets = {
       side: Math.max(40, bounds.left - canvasLeft + 21, VW + canvasLeft - bounds.right + 21),
-      top: Math.max(bounds.bottom, icons.getBoundingClientRect().bottom, allies.getBoundingClientRect().bottom) + 21,
+      top: Math.max(bounds.bottom, icons.getBoundingClientRect().bottom, allies.getBoundingClientRect().bottom, clue.getBoundingClientRect().bottom) + 21,
       bottom: VH - skill.getBoundingClientRect().top + 21,
     };
   });
-  for (const el of [top, icons, allies, skill, document.getElementById('hud')]) observer.observe(el);
+  for (const el of [top, icons, allies, clue, skill, document.getElementById('hud')]) observer.observe(el);
 }
 function indicator(wx, wy, col, label) {
   const sx = VW / 2 + (wx - S.cam.x) * SCALE, sy = VH / 2 + (wy - S.cam.y) * SCALE;
@@ -875,6 +912,7 @@ function draw() {
   PathArt.ground(t);
   // 味方の範囲演出は危険予告、魔物、プレイヤーを覆わない。
   for (const f of S.fx) {
+    if (f.k==='affinity') { ElementFx.affinity(f,f.t/f.dur); continue; }
     if (!groundFx(f)) continue;
     const r = f.R;
     if (f.x+r<x0 || f.x-r>x1 || f.y+r<y0 || f.y-r*2.6>y1) continue;
@@ -909,7 +947,7 @@ function draw() {
   }
   for (const s of S.shots) if (s.pierce === Infinity || s.k==='guided' || inV(s.x, s.y)) drawShot(s, t);
   for (const f of S.fx) {
-    if (groundFx(f) || (f.k==='impact' && !inV(f.x,f.y))) continue;
+    if (f.k==='affinity' || groundFx(f) || (f.k==='impact' && !inV(f.x,f.y))) continue;
     drawFx(f, t);
   }
   for (const s of S.eshots) {
@@ -948,7 +986,8 @@ function draw() {
 
   // ダメージ数字など
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  for (const tx of S.texts) showCombatText(tx);
+  for (const tx of S.texts) if(!tx.aff)showCombatText(tx);
+  for (const tx of S.texts) if(tx.aff)showCombatText(tx);
   if (S.reward) drawReward(S.reward);
   g.globalAlpha = 1;
 

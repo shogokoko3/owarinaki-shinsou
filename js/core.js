@@ -37,6 +37,7 @@ let P = null; // プレイヤー
 function freshState(mode) {
   return {
     mode, t: 0, floor: 1, floorT: 0, kills: 0, floorKills: 0, affKills: 0, quota: 0,
+    affinity:{}, affBonusXp:0, affLabelAt:-1, wardUntil:0,
     isBoss: false, boss: null, bossSpawned: false, breakT: 0, breakMax: 1, flash: 0,
     chestQueue: [], chestLog: [], chestRound: null, chestGold: 0, packed: 0,
     enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], allies: [], decor: [], hz: [], bossSeen: [],
@@ -246,6 +247,9 @@ function startFloor() { // 冒険の最初だけ：部屋を作り、真ん中�
   beginWave(first);
 }
 function beginWave(F) {
+  for(const stat of Object.values(S.affinity)){
+    if(stat.target){stat.charge=AFF_HITS-1;stat.target=null;}
+  }
   S.path = null;
   S.chest = null;
   S.chestRound = null;
@@ -645,7 +649,7 @@ function updateEnemies(dt) {
     let dx = P.x - e.x, dy = P.y - e.y;
     const dd = Math.hypot(dx, dy) || 1;
     dx /= dd; dy /= dd;
-    const sp = e.spd * (e.slow > 0 ? 0.5 : 1) * (S.clue?1.15:1);
+    const sp = e.frozenUntil>S.t ? 0 : e.spd * (e.slow > 0 ? 0.5 : 1) * (S.clue?1.15:1);
     if (e.boss) {
       if (e.id==='warden20' && !e.lastPhase && e.hp<=.33*e.maxHp) {
         e.lastPhase=true; e.spd*=1.16;
@@ -709,6 +713,50 @@ function enemiesInView() {
   const hw = S.viewW / 2 - 20, hh = S.viewH / 2 - 20;
   return S.enemies.filter(e => !e.dead && Math.abs(e.x - P.x) < hw && Math.abs(e.y - P.y) < hh);
 }
+function affinityStat(ty) {
+  return S.affinity[ty]??={charge:0,ready:0,target:null,casts:0,xp:0,hitAt:-1};
+}
+// 多段攻撃の途中で別の敵を倒してしまわないよう、判定を終えてから得意技を放つ。
+function castAffinitySkills() {
+  for(const ty of P.aff){
+    const stat=S.affinity[ty];
+    if(!stat?.target||S.breakT>0||S.mode!=='play')continue;
+    const target=stat.target;
+    stat.target=null;stat.charge=0;stat.casts++;stat.ready=S.t+AFF_WAIT;
+    const {x,y}=target, skill=AFF_SKILLS[ty], R=skill.radius;
+    const fx={k:'affinity',ty,x,y,R,t:0,dur:.62,a:Math.atan2(y-P.y,x-P.x)};
+    const dmg=W().dmg*sk()*skill.power;
+    const strike=(e,power=1,kb=0)=>hitEnemy(e,dmg*power,ty,{from:ty==='blunt'&&e===target?P:fx,kb,affinitySkill:true});
+    if(ty==='pierce'){
+      fx.x0=P.x;fx.y0=P.y;fx.dist=Math.hypot(x-P.x,y-P.y);
+      fx.x2=x+Math.cos(fx.a)*460;fx.y2=y+Math.sin(fx.a)*460;
+      for(const e of S.enemies)if(!e.dead&&segDist(P.x,P.y,fx.x2,fx.y2,e.x,e.y)<=e.r+R)strike(e);
+    }else if(ty==='thunder'){
+      const hit=new Set();
+      fx.pts=[[x,y]];
+      let e=target.dead?nearest(x,y,R):target;
+      while(e&&hit.size<5){
+        hit.add(e);
+        if(e!==target)fx.pts.push([e.x,e.y]);
+        strike(e);
+        e=nearest(e.x,e.y,R,hit);
+      }
+    }else{
+      if(ty==='holy')S.wardUntil=S.t+4;
+      if(ty==='fire')S.zones.push({k:'area',ty,x,y,r:R,life:2,tick:.5,tt:.25,dmg:dmg*.32});
+      for(const e of S.enemies){
+        if(e.dead||d2(e.x,e.y,x,y)>(R+e.r)**2)continue;
+        if(!e.boss&&ty==='ice')e.frozenUntil=S.t+1.4;
+        if(!e.boss&&ty==='dark'){
+          e.kx=(x-e.x)*8;e.ky=(y-e.y)*8;
+        }
+        const power=ty==='slash'&&e.hp<=.3*e.maxHp?2:1;
+        strike(e,power,ty==='blunt'?530:0);
+      }
+    }
+    S.fx.push(fx);
+  }
+}
 function hitEnemy(e, base, dtype, o = {}) {
   if (e.dead) return 0;
   // 忍びは5属性とも同じ威力。属性差は敵の弱点・耐性にだけ反映する。
@@ -758,7 +806,23 @@ function hitEnemy(e, base, dtype, o = {}) {
     if (Math.abs(dy) > Math.abs(dx)) labelX += (dx * dy < 0 ? -24 : 24) * (o.storm ? -1 : 1);
     else if (o.storm) labelY -= 24;
   }
-  addText(labelX, labelY, crit ? d + '!' : '' + d, col, crit ? 20 : tag > 0 ? 16 : aff ? 14 : 12);
+  // 同じフレームに発動した得意技の数字で、もとの命中ダメージを隠さない。
+  const amount=crit?d+'!':String(d);
+  let tx;
+  if(o.affinitySkill&&e.affHit?.frame===S.t&&e.affHit.ty===dtype)e.affHit.s+=' + '+amount;
+  else tx=addText(labelX,labelY,amount,col,crit?20:tag>0?16:aff?14:12);
+  if(aff&&!o.dot&&!o.affinitySkill&&S.mode==='play'&&S.breakT<=0){
+    const stat=affinityStat(dtype);
+    stat.hitAt=S.t;
+    if(!stat.target&&S.t>=stat.ready&&++stat.charge>=AFF_HITS)stat.target=e;
+    if(tx){
+      e.affHit=tx;tx.frame=S.t;tx.ty=dtype;
+      if(S.t-S.affLabelAt>=.6&&Math.abs(labelX-S.cam.x)<S.viewW/2&&Math.abs(labelY-S.cam.y)<S.viewH/2){
+        S.affLabelAt=S.t;
+        tx.aff=dtype;tx.tag=tag;tx.mult=Number(st.affMult.toFixed(2));
+      }
+    }
+  }
   if (!o.dot) sfx(crit ? 'critical' : 'hit', dtype, e);
   if (e.hp <= 0) kill(e, dtype);
   return d;
@@ -775,12 +839,18 @@ function kill(e, dtype) {
   }
   const aff = isAff(dtype);
   const xp = Math.max(1, Math.round(e.xp * (aff ? P.st.affXp : 1) * (1 + P.st.xp)));
+  // 倍率を外した場合との差を敵ごとに丸めて集計。レベル上昇前の能力値で比較する。
+  const bonus=aff?xp-Math.max(1,Math.round(e.xp*(1+P.st.xp))):0;
+  if(aff){
+    const stat=affinityStat(dtype);
+    stat.xp+=bonus;S.affBonusXp+=bonus;
+  }
   gainXp(xp);
   // Group only the feedback. Every kill has already granted its own XP.
   const last = S.reward;
   S.reward = last && last.life > .48
-    ? { kills: last.kills+1, xp: last.xp+xp, aff: last.aff||aff, life: .85 }
-    : { kills: 1, xp, aff, life: .85 };
+    ? { kills:last.kills+1, xp:last.xp+xp, bonus:last.bonus+bonus, life:.85 }
+    : { kills:1, xp, bonus, life:.85 };
   S.kills++;
   if (!e.boss && !e.minion) { S.floorKills++; if(e.elite)S.hunted++; }
   if (aff) S.affKills++;
@@ -850,6 +920,11 @@ function hurtPlayer(d) {
   }
   const red = P.st.armor / (P.st.armor + 25);
   d = incomingDamage(d * (1 - red) * (1-P.up.ward), P.st.maxHp);
+  if(S.wardUntil>S.t){
+    S.wardUntil=0;
+    d=Math.max(1,Math.round(d*.65));
+    addText(P.x,P.y-55,'護封',DT.holy.c,17);
+  }
   P.hp -= d; P.inv = 0.55; P.hurt = 0.3;
   S.shake = Math.min(12, S.shake + 6);
   addText(P.x, P.y - 28, '-' + d, '#ff5a4a', 17);
@@ -1570,7 +1645,9 @@ function gotItem(it, quiet = false) {
 // ---------- 演出 ----------
 function addText(x, y, s, c, size = 13) {
   if (S.texts.length > 110 && size < 15) return;
-  S.texts.push({ x: x + rand(-7, 7), y, s, c, size, life: 0.85, max: 0.85, vy: -55 });
+  const tx={ x: x + rand(-7, 7), y, s, c, size, life: 0.85, max: 0.85, vy: -55 };
+  S.texts.push(tx);
+  return tx;
 }
 function burst(x, y, c, n) {
   for (let i = 0; i < n && S.parts.length < 450; i++) {
@@ -1626,6 +1703,7 @@ function update(dt) {
   updateEShots(dt);
   updateHazards(dt);
   updateZones(dt);
+  castAffinitySkills();
   updatePickups(dt);
   updateFx(dt);
   S.enemies = S.enemies.filter(e => !e.dead);

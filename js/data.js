@@ -24,6 +24,18 @@ const DT_PREFIX = {
 // 得意属性のボーナス（熟練度で伸びる）
 const AFF_DMG = 1.3, AFF_DMG_M = 1.4;   // ダメージ倍率（熟練度3で1.4）
 const AFF_XP = 1.5, AFF_XP_M = 1.8;     // 経験値倍率（熟練度8で1.8）
+const AFF_HITS = 3, AFF_WAIT = 6;
+// 得意技は職業ではなくダメージ属性に対応。進化で習得した属性にも同じ技が付く。
+const AFF_SKILLS = {
+  slash:   {name:'月輪斬', radius:95, power:.8, desc:'円を描いて斬る。残りHPが30%以下の敵にはこの技の威力が2倍。'},
+  pierce:  {name:'星穿ち', radius:17, power:1, desc:'狙った敵の先まで一直線に貫く。命中数に上限なし。'},
+  blunt:   {name:'砕岩震', radius:112, power:.85, desc:'衝撃波で周囲の敵を強く押し返す。'},
+  fire:    {name:'紅蓮華', radius:87, power:.65, desc:'炎の花が炸裂し、2秒間、地面を焼く。'},
+  ice:     {name:'氷晶牢', radius:104, power:.7, desc:'氷晶で周囲を攻撃。ボス以外の移動を1.4秒止める。'},
+  thunder: {name:'天雷鎖', radius:182, power:.85, desc:'落雷が近くの敵を伝い、最大5体に命中。'},
+  holy:    {name:'光の護封', radius:96, power:.7, desc:'光の柱で攻撃。4秒以内に自分が受ける次の一撃を35%軽減。'},
+  dark:    {name:'黒星渦', radius:132, power:.7, desc:'闇の渦で攻撃し、ボス以外の敵を中心へ引き寄せる。'}
+};
 // 敵の弱点・耐性
 const WEAK_MULT = 1.5, RESIST_MULT = 0.5;
 

@@ -854,6 +854,79 @@ function checkMastery(){
   console.log('Mastery OK: all 100 levels, 8 skills, thresholds, retroactive gold, reload, overflow and W100 pace');
 }
 checkMastery();
+function checkAffinity(){
+  const previous=SAVE, rng=seed;
+  SAVE=empty();
+  const spawn=(x=80,y=0)=>{
+    const e=spawnEnemy('slime',{pos:{x:P.x+x,y:P.y+y},elite:false});
+    e.hp=e.maxHp=1e6;
+    return e;
+  };
+  const hit=(e,ty,n)=>{for(let i=0;i<n;i++)hitEnemy(e,1,ty,{kb:0});};
+  for(const ty of DT_KEYS){
+    newRun(CLASSES.find(c=>c.aff.includes(ty)).id);
+    S.enemies=[];P.need=1e9;P.st.crit=0;
+    const e=spawn(),near=spawn(140),off=spawn(80,64),boss=spawn(120,50);
+    boss.boss=true;
+    const line=Array.from({length:6},(_,i)=>spawn(185+45*i));
+    hitEnemy(e,1,ty,{dot:true});hitEnemy(e,1,ty,{ninjutsu:true});
+    hit(e,DT_KEYS.find(t=>!P.aff.includes(t)),5);
+    hit(e,ty,2);castAffinitySkills();
+    const stat=S.affinity[ty];
+    assert.equal(stat.charge,2);assert.equal(stat.casts,0);
+    if(ty==='slash')near.hp=3e5;
+    hit(e,ty,2);castAffinitySkills();
+    assert.equal(stat.casts,1);assert.equal(stat.charge,0);assert.equal(stat.target,null);
+    assert.equal(S.fx.filter(f=>f.k==='affinity'&&f.ty===ty).length,1);
+    if(ty==='slash')assert(3e5-near.hp>1e6-off.hp);
+    if(ty==='pierce')assert(line.every(v=>v.hp<1e6)&&off.hp===1e6);
+    if(ty==='blunt')assert(near.kx>500);
+    if(ty==='fire'){
+      const hp=near.hp;updateZones(.25);assert(near.hp<hp);
+      for(let n=0;n<7;n++)updateZones(.25);
+      assert.equal(S.zones.length,0);
+    }
+    if(ty==='ice'){assert.equal(near.frozenUntil,1.4);assert(!boss.frozenUntil);}
+    if(ty==='thunder')assert.equal(S.enemies.filter(v=>v.hp<1e6).length,5);
+    if(ty==='dark')assert(near.kx<0&&off.ky<0&&!boss.kx);
+    if(ty==='holy'){
+      P.inv=P.st.armor=P.up.ward=0;
+      const hp=P.hp;
+      hurtPlayer(20);assert.equal(P.hp,hp-13);assert.equal(S.wardUntil,0);
+      P.inv=0;hurtPlayer(20);assert.equal(P.hp,hp-33);
+    }
+    S.t=5.99;hit(e,ty,4);castAffinitySkills();assert.equal(stat.charge,0);assert.equal(stat.casts,1);
+    S.t=6;hit(e,ty,3);castAffinitySkills();assert.equal(stat.casts,2);
+  }
+  for(const {id} of CLASSES){
+    newRun(id);S.enemies=[];
+    // 実際の初期武器でも、ボタンや進化なしに得意技を使える。
+    P.inv=100;S.spawnT=100;
+    const dummy=spawn(50);
+    for(let i=0;i<30*12&&!S.fx.some(f=>f.k==='affinity');i++){
+      dummy.x=P.x+50;dummy.y=P.y;update(1/30);
+    }
+    assert(S.fx.some(f=>f.k==='affinity'&&P.aff.includes(f.ty)),id);
+    newRun(id);S.enemies=[];
+    P.evoI=EVOS[id].findIndex(ev=>ev.gain);
+    if(P.evoI>=0){P.evo=EVOS[id][P.evoI];evolve();assert.equal(P.aff.length,3);}
+    const e=spawn();
+    for(const ty of P.aff)hit(e,ty,3);
+    castAffinitySkills();
+    for(const ty of P.aff)assert.equal(S.affinity[ty].casts,1);
+  }
+  newRun('warrior');P.need=1e9;P.st.xp=.1;P.st.affXp=1.5;
+  for(const ty of ['slash','ice','blunt']){
+    const e=spawn();e.xp=10;kill(e,ty);
+  }
+  assert.deepEqual(S.reward,{kills:3,xp:45,bonus:12,life:.85});
+  assert.equal(P.xp,45);assert.equal(S.affBonusXp,12);assert.equal(S.affinity.slash.xp,6);
+  assert.equal(S.affinity.ice,undefined);
+  newRun('mage');assert.equal(S.affBonusXp,0);assert.deepEqual(S.affinity,{});
+  SAVE=previous;seed=rng;
+  console.log('Affinity OK: 8 skills, distinct effects, separate cooldowns, evolution, mixed bonus XP and reset');
+}
+checkAffinity();
 function checkEscorts(){
   const live=()=>S.enemies.filter(e=>e.def.escort!=null&&!e.dead);
   for(const [id,name] of ['reefdrake','emberwing','starsentry'].entries()){

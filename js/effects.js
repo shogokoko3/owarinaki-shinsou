@@ -365,6 +365,12 @@ function createElementFx(g) {
       g.strokeStyle='#a2edff'; g.lineWidth=1.2;
       g.beginPath(); g.ellipse(0,0,r,.33*r,0,0,TAU); g.stroke();
       for (const side of [-1,1]) crystal(side*r*.8,1,side*.39,min(r,13),3);
+      if(e.frozenUntil>S.t){
+        g.globalAlpha*=sat((e.frozenUntil-S.t)*5);
+        bloom(0,-r,r*1.9,r*1.8,colors.ice,.68);
+        for(const side of [-1,1])crystal(side*r*.96,0,side*.2,r*2.2,5);
+        crystal(0,-.36*r,0,r*2.4,6);
+      }
       g.restore();
     }
     if (e.burn>0) {
@@ -378,6 +384,82 @@ function createElementFx(g) {
     }
   }
 
+  // 得意技の軌跡は敵の背後、危険予告より下に描く。ゲームの抽選用乱数は使わない。
+  function affinity(f,p){
+    const {ty,x,y,R}=f, c=DT[ty].c, quiet=calm();
+    const k=quiet ? .6 : out(p*2.3), fade=sat((1-p)*1.75);
+    g.save();
+    g.globalAlpha*=fade;
+    if(ty==='pierce'){
+      g.translate(f.x0,f.y0);g.rotate(f.a);
+      const len=Math.hypot(f.x2-f.x0,f.y2-f.y0),w=R*(1-.78*p);
+      const light=g.createLinearGradient(0,0,len,0);
+      light.addColorStop(0,'#26dcaf00');light.addColorStop(.16,'#44efb589');
+      light.addColorStop(.55,'#acff92a8');light.addColorStop(1,'#91ff6b00');
+      g.fillStyle=light;g.fillRect(0,-w,len,2*w);
+      facet('#deffaf',0,-w*.32,len,0,0,w*.32);
+      for(let i=0;i<3;i++){
+        const d=(.14+i*.28+(quiet?0:p*.23))*len;
+        for(const sign of [-1,1])facet('#c9ffa4',d-34,sign*w,d+14,0,d-12,sign*w);
+      }
+      gleam(f.dist,0,65*fade,30*fade,'#faffdf');
+    }else if(ty==='thunder'){
+      discharge(x+28,y-170,x,y,f.a,p);
+      bolt(f,p);bloom(x,y,60,55,colors.thunder,.93);
+      gleam(x,y,35*fade,48*fade,'#fffabc');
+    }else{
+      g.translate(x,y);
+      const r=R*(.32+.68*k), spin=quiet?0:p*PI;
+      if(ty==='slash'){
+        g.rotate(f.a-.68+spin*.72);
+        for(let i=0;i<2;i++){
+          g.rotate(PI);
+          const blade=g.createLinearGradient(-r,0,r,0);
+          blade.addColorStop(0,'#69bdff00');blade.addColorStop(.65,'#6cb9ffac');blade.addColorStop(1,'#fcfeff');
+          g.fillStyle=blade;g.beginPath();g.arc(0,0,r,-PI,0);
+          g.bezierCurveTo(r*.3,-r*.94,-r*.72,-r*.92,-r,0);g.fill();
+          arc(r,-2.18,0,2.5,'#f5fcff');arc(r*.91,-1.5,.19,1,'#7eefff');
+          gleam(r,0,7,20,'#ffffff');
+        }
+      }else if(ty==='blunt'){
+        g.scale(1,.75);
+        bloom(0,0,r,r,'#ff7728',.83);
+        for(let i=0;i<10;i++){
+          g.rotate(TAU/10);
+          const d=r*(.52+.46*noise(i)), a=8+7*noise(i+4);
+          arc(r,.02,.53,4*fade,'#ffc777');
+          facet('#f56d1b',0,0,d*.52,-5,d*.82,0);
+          facet('#fff1b0',d*.51,1,d*.44,-5,d+6,4);
+          facet('#804327',d,0,d-a,-9,d-a*.48,7);
+          facet('#ffcb71',d,0,d-a,-9,d+4,-6);
+        }
+      }else if(!quiet){
+        if(ty==='fire'){
+          for(let i=0;i<7;i++){
+            const a=i*TAU/7+spin*.21;
+            plume(cos(a)*r*.78,sin(a)*r*.6,9*fade,48*fade,12*cos(a));
+          }
+          inferno(R*.74,p,f.a,true);
+        }else if(ty==='ice'){
+          freeze(R*.86,p,f.a);
+          for(let i=0;i<6;i++){
+            const a=i*TAU/6+f.a;
+            crystal(cos(a)*r,sin(a)*r,a-PI/2,42*fade,8*fade);
+          }
+        }else if(ty==='holy'){
+          radiance(R*.82,p,f.a);
+          g.scale(1,.48);
+          for(let i=0;i<6;i++){g.rotate(TAU/6);arc(r,0,.94,2,'#ffda78');gleam(r,0,6,15,'#fffadd');}
+        }else if(ty==='dark'){
+          vortex(R*.84,p,f.a);
+          for(let i=0;i<9;i++){g.rotate(TAU/9);arc(R*(1-.8*p),spin,spin+.34,2,'#e08cff');}
+        }
+      }else{
+        bloom(0,0,R,R,c,.5);arc(R*.78,0,TAU,2,c);
+      }
+    }
+    g.restore();
+  }
   // 短い命中演出。範囲攻撃で多数に当たったときは小さな火花だけ残す。
   function hit(f,p,busy) {
     const fade=1-p, k=f.crit?1.36:1, d=out(p)*k;
@@ -479,7 +561,7 @@ function createElementFx(g) {
     }
     g.restore();
   }
-  return { has, burst, bolt, field, zone, hit, projectile, dash, status, plume };
+  return { has, burst, bolt, field, zone, hit, projectile, dash, status, plume, affinity };
 }
 
 const ElementFx = createElementFx(g);

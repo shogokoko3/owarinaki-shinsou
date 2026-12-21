@@ -169,10 +169,12 @@ function renderTypeChart() {
     .concat(BOSSES.filter(b => (b.guardian==null||SAVE.bestiary[b.id]!=null)&&b[key].includes(k)).map(b => b.name));
   $('typeChart').innerHTML = `<h3>属性と相性</h3>
     <p class="small">得意属性で攻撃するとダメージが増え、得意属性でとどめを刺すと経験値が増える。敵の弱点を突くと1.5倍、耐性があると半分。</p>
+    <p class="small">同じ得意属性を${AFF_HITS}回当てると得意技が自動で発動します。再使用は属性ごとに${AFF_WAIT}秒です。</p>
     <div class="tc">${DT_KEYS.map(k => `<div class="tcr">${badgeName(k)}
       <span class="tcc">得意：${CLASSES.filter(c => c.aff.includes(k)).map(c => c.name).join('・')}</span>
       <span class="tcw">弱点：${foes(k, 'weak').join('・') || 'なし'}</span>
-      <span class="tcs">耐性：${foes(k, 'resist').join('・') || 'なし'}</span></div>`).join('')}</div>`;
+      <span class="tcs">耐性：${foes(k, 'resist').join('・') || 'なし'}</span>
+      <span class="tc-skill"><b>${AFF_SKILLS[k].name}</b>　${AFF_SKILLS[k].desc}</span></div>`).join('')}</div>`;
 }
 function fmtMod(m) {
   const d = MODS[m.s];
@@ -520,6 +522,7 @@ function updateAllyHUD() {
 }
 function updateHUD() {
   updateAllyHUD();
+  updateAffinityHUD();
   if(!hudCache.clueAtlas&&Abyss.isClueWave(S.floor+1)){
     Abyss.prepare();hudCache.clueAtlas=true;
   }
@@ -569,15 +572,54 @@ function updateHUD() {
     $('btnSkill').setAttribute('aria-disabled', String(!!remaining));
   }
 }
+// 得意技の印は通常のゲージと同じゲーム内時刻で更新。画面を開いたままでも点滅させない。
+function updateAffinityHUD(){
+  const icons=hudCache.affIcons;
+  if(!icons)return;
+  let active='',tone='';
+  for(const icon of icons){
+    const ty=icon.dataset.aff, stat=S.affinity[ty];
+    const wait=stat?Math.max(0,stat.ready-S.t):0;
+    const progress=wait?1-wait/AFF_WAIT:(stat?.charge||0)/AFF_HITS;
+    const pct=Math.floor(progress*30);
+    if(icon.fill!==pct){
+      icon.fill=pct;
+      icon.style.setProperty('--fill',(pct/30*100)+'%');
+    }
+    icon.classList.toggle('cooling',!!wait);
+    icon.classList.toggle('lit',!!stat&&S.t-stat.hitAt<.25);
+    if(wait>AFF_WAIT-1.4){
+      active+=(active?'・':'')+AFF_SKILLS[ty].name;
+      tone=DT[ty].c;
+    }
+  }
+  if(hudCache.affName!==active){
+    hudCache.affName=active;
+    const title=$('affCast');
+    title.hidden=!active;
+    title.textContent=active;
+    title.style.setProperty('--tone',tone);
+    $('affRates').hidden=!!active;
+  }
+  if(hudCache.affPower!==P.st.affMult||hudCache.affExp!==P.st.affXp){
+    hudCache.affPower=P.st.affMult;hudCache.affExp=P.st.affXp;
+    $('affRates').innerHTML='威力 ×'+Number(P.st.affMult.toFixed(2))+' <b>XP ×'+P.st.affXp+'</b>';
+  }
+}
 function renderSubIcons() {
   let evo = '';
   if (P.evo) evo = `<span class="evohud" style="--c:${P.evo.look.aura}">${evoName(P.evo, P.evoS)}<small>${EVO_ROMAN[P.evoS]}</small></span>`;
   else if (S.endless||evoScores().some(v => v > 0)) { const ev = EVOS[P.cls.id][evoLead()]; evo = `<span class="evohud pre" style="--c:${ev.look.aura}">進化→${ev.names[0]}</span>`; }
-  const aff = `<span class="affhud">得意 ${P.aff.map(badge).join('')}</span>`;
-  $('subIcons').innerHTML = evo + aff + P.subs.map(s => {
+  const aff = '<span class="affhud">得意'+P.aff.map(ty=>
+    '<i data-aff="'+ty+'" style="--c:'+DT[ty].c+'" aria-label="'+DT[ty].name+'・'+AFF_SKILLS[ty].name+'">'+DT[ty].k+'</i>'
+  ).join('')+'<span id="affRates"></span><strong id="affCast" hidden></strong></span>';
+  $('subIcons').innerHTML = aff + evo + P.subs.map(s => {
     const k = SUBS[s.id].dtype;
     return `<span class="si${isAff(k) ? ' aff' : ''}" style="--c:${DT[k].c}" title="${SUBS[s.id].name}">${DT[k].k}<small>${s.lv}</small></span>`;
   }).join('');
+  hudCache.affIcons=$('subIcons').querySelectorAll('[data-aff]');
+  hudCache.affName=hudCache.affPower=null;
+  updateAffinityHUD();
 }
 function markBag() { if (P) $('bagDot').hidden = !P.bag.some(it => it.isNew); }
 
@@ -729,6 +771,14 @@ function closeEvolve() {
   if (S.pending > 0) openLevelUp(); else S.mode = 'play';
 }
 
+function affinityReport(open=false){
+  return '<details class="aff-report"'+(open?' open':'')+'><summary>得意属性の効果 <b>追加XP ＋'+S.affBonusXp.toLocaleString('ja-JP')+'</b></summary>'+
+    '<p>威力 ×'+Number(P.st.affMult.toFixed(2))+'　撃破XP ×'+P.st.affXp+'<br>同じ得意属性で'+AFF_HITS+'回命中すると自動発動。再使用は属性ごとに'+AFF_WAIT+'秒。継続ダメージと得意技の追撃は回数に含みません。</p>'+
+    P.aff.map(ty=>{
+      const stat=S.affinity[ty], skill=AFF_SKILLS[ty];
+      return '<div>'+badge(ty)+'<strong>'+skill.name+'</strong><small>発動 '+(stat?.casts||0)+'回　XP ＋'+(stat?.xp||0).toLocaleString('ja-JP')+'</small><p>'+skill.desc+'</p></div>';
+    }).join('')+'</details>';
+}
 // ---------- 一時停止 ----------
 let giveUpArm = false;
 function openPause() {
@@ -747,7 +797,7 @@ function openPause() {
     ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('pauseEvo').innerHTML = (S.clue?'<p>「'+Abyss.key(S.clue.id)+'」は未確保です。W'+S.clue.target+'のボスを倒す前に冒険を終えると失います。</p>':'') +
-    TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
+    affinityReport(true)+TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
   giveUpArm = false; $('btnGiveUp').textContent = '冒険をあきらめる';
   Relics.link($('pauseRelics'));
@@ -796,6 +846,7 @@ function showOver(o) {
     <div><span>生存時間</span><strong>${fmtTime(S.t)}</strong></div>
     <div><span>撃破数</span><strong>${S.kills}</strong></div>
     </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
+    ${affinityReport()}
     ${S.huntAwards?.length?'<details class="fold hunt-result" open><summary>討伐称号を獲得　'+S.huntAwards.length+'種</summary>'+
       S.huntAwards.map(t=>'<p>'+honorFrame(t)+'<span>'+t.monster+' '+t.need.toLocaleString('ja-JP')+'体</span></p>').join('')+'</details>':''}
     ${TreasureView.history()}
