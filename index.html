@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=affinity1a" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=harbor1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -182,7 +182,36 @@
       <p id="townNews" role="status"></p>
     </article>
   </div>
-  <footer><button class="btn primary" type="button" id="townBuild" aria-haspopup="dialog"></button></footer>
+  <footer>
+    <button class="btn" type="button" id="townForge" aria-haspopup="dialog" hidden>作成・強化</button>
+    <button class="btn primary" type="button" id="townBuild" aria-haspopup="dialog"></button>
+  </footer>
+</dialog>
+<dialog id="smithDialog" aria-labelledby="smithTitle">
+  <header class="smith-top">
+    <div><h2 id="smithTitle">港の鍛冶屋</h2><small id="smithLevel"></small></div>
+    <button class="btn" id="smithClose" type="button">閉じる</button>
+  </header>
+  <div id="smithBody">
+    <div class="smith-select"><label for="smithJob">職業</label><select id="smithJob"></select></div>
+    <p id="smithMaterials"></p>
+    <p id="smithNotice" role="status"></p>
+    <div id="smithItems"></div>
+    <section id="smithConfirm" hidden>
+      <b id="smithOrder"></b><p id="smithCost"></p>
+      <div class="button-pair"><button class="btn" type="button" id="smithBack">やめる</button><button class="btn primary" type="button" id="smithMake">決定</button></div>
+    </section>
+    <p class="smith-help">拾った武器・防具を分解すると、作成に使う鍛鉄と強化に使う強化石が手に入ります。鍛冶は必ず成功します。</p>
+    <p class="smith-help">出発時に持ち込む装備を選べます。帰還すれば再使用でき、戦闘不能になると持ち込んだ分を失います。</p>
+  </div>
+</dialog>
+<dialog id="forgeTrip" aria-labelledby="tripTitle">
+  <h3 id="tripTitle">鍛冶装備の持ち込み</h3>
+  <p>チェックした装備で出発します。外した装備は街に残ります。</p>
+  <div id="tripList"></div>
+  <p>途中帰還・踏破で持ち帰れます。<strong>戦闘不能やゲームの再読み込みで、持ち込んだ装備を失います。</strong></p>
+  <p id="tripError" role="alert"></p>
+  <div class="button-pair"><button id="tripCancel" class="btn" type="button">戻る</button><button id="tripGo" class="btn primary" type="button">出発する</button></div>
 </dialog>
 <dialog id="courtyard" aria-labelledby="yardTitle">
   <header>
@@ -362,7 +391,7 @@
   <div id="clueWarning">
     <p>魔物が活発化した</p>
     <strong id="clueGoal"></strong>
-    <p>撃破前に倒れるか、冒険をあきらめると<br>この手がかりを失います。</p>
+    <p>撃破前に倒れるか、途中帰還すると<br>この手がかりを失います。</p>
   </div>
   <button type="button" class="btn primary" id="clueContinue">戦闘に戻る</button>
 </dialog>
@@ -517,7 +546,8 @@
       <div class="salv">
         <section>
           <h3>自動分解</h3>
-          <p>拾ったときに経験値に変えます。分解した品は換金されません。設定は次の冒険にも引き継がれます。</p>
+          <p>拾った品を経験値に変えます。武器・防具の分解で港の鍛冶屋の素材も獲得します。初期装備・装飾品は素材の対象外です。鍛冶装備は分解・換金されません。</p>
+          <p id="bagMaterials"></p>
           <label class="quality">対象の品質<select id="autoSalv"></select></label>
         </section>
         <label class="protect"><input type="checkbox" id="keepUp"><span>強化候補（▲）を保護<small>品質による自動分解と一括分解の対象から外します。満杯時は▲の中でも強化率が高い品を優先します。</small></span></label>
@@ -553,7 +583,7 @@
         <button class="btn" id="btnMusic" type="button">BGM：オン</button>
         <button class="btn" id="btnSound" type="button">効果音：オン</button>
         <button class="btn" id="btnVoice" type="button">ボイス：オン</button>
-        <button class="btn danger" id="btnGiveUp" type="button">冒険をあきらめる</button>
+        <button class="btn danger" id="btnGiveUp" type="button">途中帰還する（換金なし）</button>
       </div>
       <p class="retire-note">途中であきらめると、装備は換金されません。</p>
     </div>
@@ -629,11 +659,11 @@
   const scripts = [
     ['js/data.js?v=pace1a', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
-    ['js/descent.js?v=mastery100a', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=pace1a', () => typeof update === 'function'],
+    ['js/descent.js?v=harbor1', () => typeof Journey !== 'undefined'],
+    ['js/core.js?v=harbor1', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=endlessw1a', () => typeof Treasure !== 'undefined'],
-    ['js/treasureview.js?v=wavechests3', () => typeof TreasureView !== 'undefined'],
+    ['js/treasureview.js?v=harbor1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=arcana1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=pace1a', () => typeof draw === 'function'],
     ['js/effects.js?v=storm1a', () => typeof ElementFx !== 'undefined'],
@@ -643,54 +673,56 @@
     ['js/playback.js?v=opening1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
     ['js/sfx.js?v=chest1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=sigils1', () => typeof Gallery !== 'undefined'],
-    ['js/equipment.js?v=launch1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=pace1a', () => typeof initInventory === 'function'],
+    ['js/equipment.js?v=harbor1', () => typeof equipmentIcon === 'function', true],
+    ['js/inventory.js?v=harbor1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
     ['js/market.js?v=fieldloot1', () => typeof Market !== 'undefined'],
-    ['js/ranking.js?v=mastery100a', () => typeof Ranking !== 'undefined', true],
-    ['js/friends.js?v=endlessw1a', () => typeof Friends !== 'undefined', true],
+    ['js/ranking.js?v=harbor1', () => typeof Ranking !== 'undefined', true],
+    ['js/friends.js?v=harbor1', () => typeof Friends !== 'undefined', true],
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
-    ['js/town.js?v=garden1', () => typeof Town !== 'undefined'],
-    ['js/training.js?v=mastery100a', () => typeof Training !== 'undefined'],
+    ['js/town.js?v=harbor1', () => typeof Town !== 'undefined'],
+    ['js/forge.js?v=harbor1', () => typeof Forge !== 'undefined'],
+    ['js/training.js?v=harbor1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=freeauto1', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=pace1a', () => typeof init === 'function']
+    ['js/ui.js?v=harbor1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@87d652008603d3e374209af9260f4b4b1764797c/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@de5ade402809853bb23cccbf237eb4ed7979931c/';
   const integrity = {
     'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
     'js/pathart.js?v=paths1': 'sha256-qbUnRCXBaR59CConMeahckQqEyMgbAu60XCWX9NlN+A=',
-    'js/ranking.js?v=mastery100a': 'sha256-iTSxY75Hofm5/qC2uO5USvjcY8khd2VhfbXgZgzW9As=',
+    'js/ranking.js?v=harbor1': 'sha256-l+nr56HLFzNQAQgV3fqhT6x/y69h7FV9VwkCpuyZ4fY=',
     'js/market.js?v=fieldloot1': 'sha256-AE5fCAKorAuQMcvLp082Sp5KUBzDaqeE4y6GCwQZY7k=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
-    'js/friends.js?v=endlessw1a': 'sha256-e93guqDcdkz9RUnooFl2QAqXxw+FOJKQp5TvU9zvs/g=',
+    'js/friends.js?v=harbor1': 'sha256-GlY5ni/cs3jmcnznqSd95osFFnx3BT4kGneWUXvTkg4=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
-    'js/descent.js?v=mastery100a': 'sha256-zeZFlS44xddrsnYPpxr0esg4iyrsOmqBGHO3e2Bs35A=',
+    'js/descent.js?v=harbor1': 'sha256-3hpMfxltNl5LhJFpndwafBcQdTEnUitFuxvcA6E+1uI=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=affinity1a': 'sha256-MQK5rl6Rh5rTtYjSjWY1d1qiRkgF8DWEAx5534LVwio=',
-    'js/equipment.js?v=launch1': 'sha256-x/V6I0J/j70eofYK73VWzt9CedIxYkjHa9f7erBOYJA=',
+    'style.css?v=harbor1': 'sha256-o+WbSuYeGuRXpzytng6szaq7mBzR9xu8hqv5dzgwlHg=',
+    'js/equipment.js?v=harbor1': 'sha256-aRlw+Uw3PUDdU+ttkY0tEu3w7GuMexKqvhe6mPy68hM=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=pace1a': 'sha256-NmGJRm2lEXKaOvaw4Ra0zBRMDyC5JVg8tJDzmD8loa4=',
+    'js/core.js?v=harbor1': 'sha256-NPYlmJBytwmicUE68/OVmFhX34CT+CTyRACkKbBaEXA=',
     'js/treasure.js?v=endlessw1a': 'sha256-7cI29iZgkT8Eu2HCRxxzmdqSv0ijLPAuCFtntF7iOpY=',
-    'js/treasureview.js?v=wavechests3': 'sha256-VGqkTImRs/rzfchS+E3D9CFTVUJ1AzRb+fcHMZucv7o=',
+    'js/treasureview.js?v=harbor1': 'sha256-TTbj2YVKitc/4MfkKLH6mZBp5bqrHcavPN+2kJlxwdc=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
     'js/data.js?v=pace1a': 'sha256-frhTg828VFO+ghxrwmUq4bUAJFcOtGAPHnLy1Nm+j1Q=',
     'js/gallery.js?v=sigils1': 'sha256-kBZEc1yVDRls/Hc4aLtmQ8iv34jmSvVnx8e/Woc8Be0=',
-    'js/inventory.js?v=pace1a': 'sha256-W3x+CKHTlKQrBhbUNW8d52tX79Gu6q+YaH23pIeoVgw=',
+    'js/inventory.js?v=harbor1': 'sha256-glXrKFxcuKHo32S3HhbRFOi/G3/m609BsCbXSEneSx0=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=pace1a': 'sha256-JCce4R2fxZ+65toFrpK7cFRknsnwKkc8YHtAu/6dqOc=',
     'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
-    'js/town.js?v=garden1': 'sha256-XJpVnA/s5aEDUdSpMKKgOo4PXol7LZ+EBJhQVL687/Q=',
-    'js/training.js?v=mastery100a': 'sha256-ThO1cwua8zMmFOLNKopiUu8pFAudriNuhF2/uwQMLZw=',
+    'js/town.js?v=harbor1': 'sha256-zhdMFEJfM71+bh9gmqmQh+toW5TiIMwU+vFMFfrZiU4=',
+    'js/forge.js?v=harbor1': 'sha256-CFOzHgUQx19aofzcKttYAGnmKnqc3TLwD785knd1PKc=',
+    'js/training.js?v=harbor1': 'sha256-Je2rVc7/YldxT3Klwoj7JiqVNyj7mbBiaTeT24CLiOc=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=pace1a': 'sha256-UNmD31pdefZwpuXBLC3RYYplP4uC/BhrKnvcWsQLmKk='
+    'js/ui.js?v=harbor1': 'sha256-m7Toa/8cP6TBRixovIl9kxxeUq+6l9fErUvdmyaTNhQ='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
