@@ -77,9 +77,9 @@ function modPool(cls, dtype) {
     return true;
   });
 }
-function rollMod(s, F, rar) {
+function rollMod(s, F, rar, roll = rand(...MODS[s].r)) {
   const m = MODS[s];
-  let v = rand(m.r[0], m.r[1]) * (1 + 0.15 * rar);
+  let v = roll * (1 + 0.15 * rar);
   if (m.pct) return Math.round(v * 100) / 100;
   if (s === 'summon') return 1;
   v *= 1 + 0.08 * (F - 1);
@@ -92,13 +92,19 @@ function addMods(it, n, cls, F) {
     it.mods.push({ s, v: rollMod(s, F, it.rar) });
   }
 }
+// 宝箱・通常ドロップと神鋳の下限計算で、抽選幅と整数丸めを共有する。
+const WEAPON_ROLL_MAX = 1.1;
+function dropWeaponDamage(cls, F, rar, roll = rand(0.9, WEAPON_ROLL_MAX)) {
+  return Math.max(1, Math.round(cls.start.weapon.dmg * (1 + 0.14 * (F - 1)) * RARITY[rar].mult * roll));
+}
+const legendWeaponMax = (cls, F) => dropWeaponDamage(cls, F, 4, WEAPON_ROLL_MAX);
 function makeItem(slot, F, rar, cls, forcedType) {
-  const R = RARITY[rar], fs = 1 + 0.14 * (F - 1);
+  const R = RARITY[rar];
   const it = { uid: ++UID, slot, rar, mods: [], fl: F };
   if (slot === 'weapon') {
     const w = cls.start.weapon;
     it.dtype = forcedType || (Math.random() < 0.55 ? pick(cls.aff) : pick(DT_KEYS));
-    it.dmg = Math.max(1, Math.round(w.dmg * fs * R.mult * rand(0.9, 1.1)));
+    it.dmg = dropWeaponDamage(cls, F, rar);
     it.cd = Math.round(w.cd * rand(0.9, 1.08) * 100) / 100;
     it.name = DT_PREFIX[it.dtype] + cls.wkind;
   } else if (slot === 'armor') {
@@ -135,9 +141,19 @@ function dropItem(x, y, rar) {
   S.pickups.push({ type: 'item', item: makeItem(slot, S.floor, rar, P.cls), x, y, t: 0 });
 }
 const salvageXp = it => it.issued ? 0 : Math.round(4 * Math.pow(it.rar + 1, 1.5) * (1 + 0.15 * ((it.fl || 1) - 1)));
-function modScore(m) { const d = MODS[m.s]; return d ? m.v / d.r[1] : 0.5; }
+function modScore(m, it) {
+  const d = MODS[m.s];
+  if (!d) return 0.5;
+  // 拾った武器のHP・防御・再生は威力と同様に深度で伸びる。
+  // W1の値で割ると深い階層で二重に加点されるため、入手時の抽選上限を使う。
+  if (it.slot === 'weapon' && !it.forged && !d.pct && m.s !== 'summon') {
+    const max = rollMod(m.s, it.fl, it.rar, d.r[1]);
+    return m.v / max * (1 + 0.15 * it.rar);
+  }
+  return m.v / d.r[1];
+}
 function itemPower(it) {
-  const ms = it.mods.reduce((a, m) => a + modScore(m), 0);
+  const ms = it.mods.reduce((a, m) => a + modScore(m, it), 0);
   if (it.slot === 'weapon') return it.dmg / it.cd * (isAff(it.dtype) ? P.st.affMult : 1) * (1 + 0.08 * ms);
   if (it.slot === 'armor') return (it.hp + it.arm * 6) * (1 + 0.08 * ms);
   return ms;

@@ -3,6 +3,7 @@
 const ForgeView=(()=>{
   const {slots,level,cap,equipment,stock,recipe}=Forge;
   const grade=it=>'<b style="color:'+Forge.grade(it.plus).c+'">'+Forge.grade(it.plus).name+'</b>';
+  const divineWeapon='威力は同じ職業・ウェーブで拾えるレジェンド武器の最高値より'+Forge.weaponEdge+'％以上高くなります。';
   const mods=it=>it.mods.map(m=>'<span class="smith-stat">'+fmtMod(m)+'</span>').join(' ');
   const traits=it=>(it.seal?'<small>'+Forge.sealText(it.slot,it.plus,it.seal-1)+'</small>':'')+
     (it.plus>=6?'<small>深度同調 ・ ウェーブごとに成長</small>':'');
@@ -52,7 +53,8 @@ const ForgeView=(()=>{
       '<header>'+badge(it)+'<div><small>'+SLOT_NAME[slot]+'　'+grade(it)+'　'+state+'</small><h3>'+it.name+'</h3></div></header>'+
       '<p>'+stats(before)+(next?' → <b>'+stats(next)+'</b>':'')+'</p>'+
       '<p class="smith-mods">'+mods(it)+'</p>'+engravings(it)+
-      (it.plus>=6?'<p class="smith-sync">深度同調　W100で'+stats(equipment(cls,slot,current,100))+'</p>':'')+
+      (it.plus>=6?'<p class="smith-sync">深度同調　W100で'+stats(equipment(cls,slot,current,100))+
+        (slot==='weapon'&&current===8?'<br>'+divineWeapon:'')+'</p>':'')+
       (r?'<button type="button" class="btn primary" data-work="'+slot+'" '+(need>0?'disabled':'')+'>'+
         (current<0?'作成':'強化 ＋'+(current+1)+' ・ '+r.chance+'%')+'　'+price+(need>0?'（あと'+need+'）':'')+'</button>':
         '<p class="smith-limit">'+limit+'</p>')+'</article>';
@@ -98,7 +100,9 @@ const ForgeView=(()=>{
   function guide(wave=1){
     $('smithGuide').innerHTML='<div class="smith-select"><label for="smithWave">性能の比較</label>'+
       '<select id="smithWave">'+[1,20,50,100].map(w=>'<option value="'+w+'" '+(w===wave?'selected':'')+'>W'+w+'</option>').join('')+
-      '</select></div><p class="smith-help">武器は威力、防具はHP / 防御。熟練度の追加効果は含みません。</p>'+
+      '</select></div><p class="smith-help"><b>神鋳の武器</b>　'+divineWeapon+'<br>'+
+      '<b>神鋳の防具</b>　HPと防御は控えめ。専用刻印で受けるダメージを軽減します。</p>'+
+      '<p class="smith-help">武器は威力、防具はHP / 防御。熟練度の追加効果は含みません。</p>'+
       '<div class="smith-columns"><b>装備</b><b>作成時</b><b>最大＋8</b></div>'+
       CLASSES.map(c=>{
         const lines=slots.map(slot=>{
@@ -106,7 +110,8 @@ const ForgeView=(()=>{
           const value=it=>slot==='weapon'?it.dmg:it.hp+' / '+it.arm;
           return '<div class="smith-columns"><span>'+bagIcon(start)+start.name+'</span><span>'+value(start)+'</span><b>'+value(max)+'</b></div>';
         });
-        return '<article><h4>'+c.name+'<small>'+fmtMod(equipment(c,'weapon',8).mods[2])+'</small></h4>'+lines.join('')+'</article>';
+        return '<article><h4>'+c.name+'<small>'+fmtMod(equipment(c,'weapon',8).mods[2])+'</small></h4>'+lines.join('')+
+          '<small>レジェンド武器の最高威力　'+legendWeaponMax(c,wave)+'</small></article>';
       }).join('')+
       '<p class="smith-help">＋2で武器に各職業の効果、防具にスキル短縮が付きます。＋4で選べる刻印、＋6で深度同調、＋8で最高品質「神鋳」を獲得します。</p>'+
       slots.map(slot=>'<p class="smith-help"><b>'+SLOT_NAME[slot]+'共通</b><br>'+mods(equipment(CLS.warrior,slot,0))+'<br>→ '+

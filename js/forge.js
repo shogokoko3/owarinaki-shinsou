@@ -104,6 +104,7 @@ const Forge = (() => {
     return earned(m);
   }
   const grade=n=>n===8?{name:'神鋳',c:'#82ffeb'}:RARITY[rarity(n)];
+  const weaponEdge=15;
   const rarity=n=>n>=4?4:n>=2?3:2;
   function effects(id,slot,n){
     const percent=(s,v)=>({s,v:v/100});
@@ -122,8 +123,18 @@ const Forge = (() => {
   // +6からは各ウェーブの番号で再計算。持ち替えや再挑戦で補正が累積しない。
   function scaled(cls,slot,n,wave){
     const base=cls.start[slot],depth=n>=6?wave-1:0;
-    if(slot==='weapon')return {dmg:Math.round(base.dmg*(130+n*12+depth*(15+3*(n-6)))/100)};
-    return {hp:base.hp+14+n*5+depth*(n-1),arm:base.arm+1+Math.floor(n/2)+Math.round(depth*(34+8*(n-6))/100)};
+    if(slot==='weapon'){
+      const dmg=Math.round(base.dmg*(130+n*12+depth*(15+3*(n-6)))/100);
+      if(n!==8)return {dmg};
+      // 序盤の威力を維持しつつ、無限編でも同職のレジェンド最高値を上回る。
+      const min=Math.ceil(legendWeaponMax(cls,wave)*(100+weaponEdge)/100);
+      return {dmg:Math.max(dmg,min)};
+    }
+    // 防具は刻印を生かす設計。＋6～8はHP・防御とも段階ごとに成長幅が上がる。
+    return {
+      hp:base.hp+6+n*2+Math.round(depth*(n===8?6.75:n-1)),
+      arm:base.arm+1+Math.floor(n/4)+Math.round(depth*(34+6*(n-6))/100)
+    };
   }
   function attune(p,wave){
     let worn=false;
@@ -185,5 +196,5 @@ const Forge = (() => {
   }
 
   return {load,slots,key,level,stock,ready,cap,recipe,odds,stones,craft,depart,settle,result,outfit,attune,equipment,grade,
-    seals,sealText,engrave,factor,display,onDisplay,recover,yieldFor,earned,total};
+    weaponEdge,seals,sealText,engrave,factor,display,onDisplay,recover,yieldFor,earned,total};
 })();

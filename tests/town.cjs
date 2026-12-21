@@ -326,10 +326,28 @@ for(const c of CLASSES){
     }
   }
   const first=P.weapon.dmg,defense=P.armor.arm;
+  // 同職、得意属性、最高威力、最短間隔、最大評価の4効果を同時に持つドロップと比較する。
+  const dtype=c.start.weapon.dtype;
+  const bestRoll=1-Number.EPSILON;
+  const fastest=rollAt(0,()=>makeItem('weapon',1,4,c,dtype)).cd;
+  for(const wave of [...Array.from({length:1000},(_,i)=>i+1),10000,1000000]){
+    Forge.attune(P,wave);
+    const top=rollAt(bestRoll,()=>makeItem('weapon',wave,4,c,dtype));
+    top.cd=fastest;
+    const rolls=modPool(c,dtype).map(s=>({s,v:rollAt(bestRoll,()=>rollMod(s,wave,4))}));
+    top.mods=rolls.sort((a,b)=>modScore(b,top)-modScore(a,top)).slice(0,4);
+    assert(P.weapon.dmg*100>=top.dmg*115);
+    assert(P.weapon.dmg/P.weapon.cd>top.dmg/top.cd);
+    assert(upRatio(top)<0 && !isUpgrade(top),c.id+' W'+wave);
+    const prev=Forge.equipment(c,'armor',7,wave);
+    assert(P.armor.hp>prev.hp && P.armor.arm>=prev.arm);
+  }
   beginWave(100);
-  assert.equal(P.weapon.dmg,Math.round(c.start.weapon.dmg*2305/100));
-  assert.equal(P.armor.hp,c.start.armor.hp+747);
-  assert.equal(P.armor.arm,defense+50);
+  assert.equal(P.weapon.dmg,Math.ceil(Math.round(c.start.weapon.dmg*14.86*1.45*1.1)*115/100));
+  assert.equal(P.armor.hp,c.start.armor.hp+690);
+  assert.equal(P.armor.arm,defense+46);
+  const high=rollAt(bestRoll,()=>makeItem('armor',100,4,c));
+  assert(P.armor.hp<high.hp && P.armor.arm<high.arm);
   const scaled=P.weapon.dmg;
   Forge.attune(P,100);assert.equal(P.weapon.dmg,scaled);
   P.bag.push(P.weapon);P.weapon=makeItem('weapon',100,2,c);
