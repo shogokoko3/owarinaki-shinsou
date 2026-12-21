@@ -88,6 +88,9 @@ function drawEnemy(e, t) {
   g.scale(left !== (d.guardian!=null||d.escort!=null) ? -1 : 1,1);
   Art.monster(g,e,t,e.r*(e.boss ? 3.03 : 2.55));
   g.restore();
+  if(e.brokenUntil>S.t&&e.alpha!==0){
+    g.save();g.translate(e.x,e.y-lift);ElementFx.broken(e);g.restore();
+  }
   if (!e.boss && e.hp < e.maxHp) {
     const w = e.r * 2;
     g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(e.x - w / 2, e.y - e.r * 1.45 - 9, w, 4);

@@ -874,13 +874,13 @@ function checkAffinity(){
     hit(e,ty,2);castAffinitySkills();
     const stat=S.affinity[ty];
     assert.equal(stat.charge,2);assert.equal(stat.casts,0);
-    if(ty==='slash')near.hp=3e5;
+    if(ty==='slash')near.hp=4e5;
     hit(e,ty,2);castAffinitySkills();
     assert.equal(stat.casts,1);assert.equal(stat.charge,0);assert.equal(stat.target,null);
     assert.equal(S.fx.filter(f=>f.k==='affinity'&&f.ty===ty).length,1);
-    if(ty==='slash')assert(3e5-near.hp>1e6-off.hp);
+    if(ty==='slash')assert(4e5-near.hp>1e6-off.hp);
     if(ty==='pierce')assert(line.every(v=>v.hp<1e6)&&off.hp===1e6);
-    if(ty==='blunt')assert(near.kx>500);
+    if(ty==='blunt')assert(near.kx>600);
     if(ty==='fire'){
       const hp=near.hp;updateZones(.25);assert(near.hp<hp);
       for(let n=0;n<7;n++)updateZones(.25);
@@ -898,6 +898,38 @@ function checkAffinity(){
     S.t=5.99;hit(e,ty,4);castAffinitySkills();assert.equal(stat.charge,0);assert.equal(stat.casts,1);
     S.t=6;hit(e,ty,3);castAffinitySkills();assert.equal(stat.casts,2);
   }
+  // 武器の威力とダメージ乱数を固定して、物理3技の境界と重複を検証。
+  const random=Math.random;
+  try{
+    Math.random=()=>.5;
+    for(const [id,ty] of [['warrior','slash'],['ranger','pierce'],['paladin','blunt']]){
+      newRun(id);S.enemies=[];P.need=1e9;
+      W().dmg=100;P.st.crit=P.st.atk=P.st.skill=0;P.st.affMult=1;
+      const e=spawn();
+      if(ty==='slash'){
+        const low=spawn(200),above=spawn(190),out=spawn(225);
+        low.boss=true;low.hp=400000;above.hp=400001;
+        hit(e,ty,3);castAffinitySkills();
+        assert.equal(low.hp,400000-220);assert.equal(above.hp,400001-110);
+        assert.equal(out.hp,1e6);assert.equal(S.affinity.slash.detail,'威力2倍');
+      }else if(ty==='pierce'){
+        const line=[730,300,220,160,110].map(x=>spawn(x,35));
+        const miss=spawn(190,50),past=spawn(860);
+        hit(e,ty,3);const hp=e.hp;castAffinitySkills();
+        assert.equal(hp-e.hp,180);
+        assert.deepEqual(line.map(v=>1e6-v.hp),[360,360,315,270,225]);
+        assert.equal(miss.hp,1e6);assert.equal(past.hp,1e6);
+        assert.equal(S.affinity.pierce.detail,'6体貫通');
+      }else{
+        const boss=spawn(220);boss.boss=true;
+        hit(e,ty,3);castAffinitySkills();
+        assert.equal(boss.hp,1e6-150);assert.equal(boss.brokenUntil,3);
+        assert.equal(hitEnemy(boss,100,'slash',{dot:true}),100);
+        S.t=2.99;assert.equal(hitEnemy(boss,100,'slash'),120);
+        S.t=3;assert.equal(hitEnemy(boss,100,'slash'),100);
+      }
+    }
+  }finally{Math.random=random;}
   for(const {id} of CLASSES){
     newRun(id);S.enemies=[];
     // 実際の初期武器でも、ボタンや進化なしに得意技を使える。

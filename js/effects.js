@@ -384,6 +384,23 @@ function createElementFx(g) {
     }
   }
 
+  // 破甲中は敵の横に割れた盾を残す。退場・時間切れと同時に消える。
+  function broken(e){
+    g.save();
+    g.translate(e.r*.95,-e.r*.76);
+    const s=e.boss?1.48:1;
+    g.scale(s,s);
+    g.globalAlpha*=sat((e.brokenUntil-S.t)*4);
+    g.lineJoin='round';
+    g.beginPath();g.moveTo(-8,-6);g.lineTo(0,-9);g.lineTo(8,-6);
+    g.quadraticCurveTo(9,4,0,10);g.quadraticCurveTo(-9,4,-8,-6);
+    g.fillStyle='#391f1a';g.fill();
+    g.strokeStyle='#1a1014';g.lineWidth=4;g.stroke();
+    g.strokeStyle='#ffbe59';g.lineWidth=1.8;g.stroke();
+    facet('#fff9be',1,-10,5,-10,-4,2);
+    facet('#fff9be',-4,2,4,-2,-4,11);
+    g.restore();
+  }
   // 得意技の軌跡は敵の背後、危険予告より下に描く。ゲームの抽選用乱数は使わない。
   function affinity(f,p){
     const {ty,x,y,R}=f, c=DT[ty].c, quiet=calm();
@@ -392,17 +409,28 @@ function createElementFx(g) {
     g.globalAlpha*=fade;
     if(ty==='pierce'){
       g.translate(f.x0,f.y0);g.rotate(f.a);
-      const len=Math.hypot(f.x2-f.x0,f.y2-f.y0),w=R*(1-.78*p);
-      const light=g.createLinearGradient(0,0,len,0);
-      light.addColorStop(0,'#26dcaf00');light.addColorStop(.16,'#44efb589');
-      light.addColorStop(.55,'#acff92a8');light.addColorStop(1,'#91ff6b00');
+      const len=f.len,w=R*(1-.78*p);
+      const light=g.createLinearGradient(0,-w,0,w);
+      light.addColorStop(0,'#26dcaf00');light.addColorStop(.32,'#44efb589');
+      light.addColorStop(.5,'#eaffafec');light.addColorStop(.68,'#65ed7794');light.addColorStop(1,'#91ff6b00');
       g.fillStyle=light;g.fillRect(0,-w,len,2*w);
-      facet('#deffaf',0,-w*.32,len,0,0,w*.32);
-      for(let i=0;i<3;i++){
-        const d=(.14+i*.28+(quiet?0:p*.23))*len;
-        for(const sign of [-1,1])facet('#c9ffa4',d-34,sign*w,d+14,0,d-12,sign*w);
+      facet('#fffedf',0,-w*.21,len,0,0,w*.21);
+      for(const d of f.hits){
+        bloom(d,0,44,44,'#78ef77',.6);
+        gleam(d,0,44*fade,29*fade,'#faffdf');
       }
-      gleam(f.dist,0,65*fade,30*fade,'#faffdf');
+      if(!quiet){
+        // 槍先と風切りの筋は遠くまで伸びる光の芯に沿って走る。
+        const tip=min(len,48+len*p*1.2);
+        for(const sign of [-1,1]){
+          facet('#90ffe3',tip-94,sign*w,tip+8,0,tip-51,0);
+          facet('#fcffe0',tip-75,sign*w*.6,tip+8,0,tip-37,0);
+          for(let i=0;i<9;i++){
+            const d=(i+.3)*len/9+p*92,side=sign*w*(.57+noise(i)*.8);
+            facet('#ccffab',d-52,side,d+32,side*.86,d-10,side+sign*2);
+          }
+        }
+      }
     }else if(ty==='thunder'){
       discharge(x+28,y-170,x,y,f.a,p);
       bolt(f,p);bloom(x,y,60,55,colors.thunder,.93);
@@ -411,6 +439,8 @@ function createElementFx(g) {
       g.translate(x,y);
       const r=R*(.32+.68*k), spin=quiet?0:p*PI;
       if(ty==='slash'){
+        const edge=f.finisher?'#ffd875':'#83ebff';
+        bloom(0,0,r*1.25,r*1.25,'#3e8fed',.42);
         g.rotate(f.a-.68+spin*.72);
         for(let i=0;i<2;i++){
           g.rotate(PI);
@@ -418,20 +448,43 @@ function createElementFx(g) {
           blade.addColorStop(0,'#69bdff00');blade.addColorStop(.65,'#6cb9ffac');blade.addColorStop(1,'#fcfeff');
           g.fillStyle=blade;g.beginPath();g.arc(0,0,r,-PI,0);
           g.bezierCurveTo(r*.3,-r*.94,-r*.72,-r*.92,-r,0);g.fill();
-          arc(r,-2.18,0,2.5,'#f5fcff');arc(r*.91,-1.5,.19,1,'#7eefff');
-          gleam(r,0,7,20,'#ffffff');
+          arc(r,-2.18,0,2.5,'#f5fcff');arc(r*.91,-1.5,.19,1.6,edge);
+          bloom(r,0,22,33,edge,.9);gleam(r,0,9,27,'#ffffff');
+        }
+        if(!quiet){
+          for(let i=0;i<16;i++){
+            const a=i*TAU/16,d=r*(.86+.25*noise(i));
+            arc(d,a,a+.025+.13*noise(i+3),1.5,edge);
+          }
+          if(f.finisher){
+            g.rotate(-spin+.7);
+            for(let i=0;i<2;i++){
+              g.rotate(PI/2);
+              facet('#ffbd48aa',-r,-4,r,0,-r,4);
+              gleam(0,0,r*1.08,4,'#fffbd4');
+            }
+          }
         }
       }else if(ty==='blunt'){
-        g.scale(1,.75);
+        g.scale(1,.88);
         bloom(0,0,r,r,'#ff7728',.83);
+        arc(r*.95,0,TAU,6*fade,'#f27b284d');
+        arc(r*.71,0,TAU,2*fade,'#ffe293a6');
         for(let i=0;i<10;i++){
           g.rotate(TAU/10);
           const d=r*(.52+.46*noise(i)), a=8+7*noise(i+4);
           arc(r,.02,.53,4*fade,'#ffc777');
-          facet('#f56d1b',0,0,d*.52,-5,d*.82,0);
-          facet('#fff1b0',d*.51,1,d*.44,-5,d+6,4);
-          facet('#804327',d,0,d-a,-9,d-a*.48,7);
-          facet('#ffcb71',d,0,d-a,-9,d+4,-6);
+          if(quiet)continue;
+          g.beginPath();g.moveTo(0,0);g.lineTo(d*.43,4);g.lineTo(d*.55,-8);g.lineTo(d,1);
+          g.moveTo(d*.55,-8);g.lineTo(d*.6,-17);g.lineTo(d*.78,-20);
+          g.strokeStyle='#48241d';g.lineWidth=6;g.stroke();
+          g.strokeStyle='#ff8136';g.lineWidth=3;g.stroke();
+          g.strokeStyle='#fff5ad';g.lineWidth=1;g.stroke();
+          const h=-sin(p*PI)*a;
+          facet('#62372d',d,h+6,d-a,h-9,d+a*.42,h-6);
+          facet('#ffcb71',d-a,h-9,d-2,h-14,d+a*.42,h-6);
+          facet('#ab5e32',d,h+6,d-4,h-7,d+a*.42,h-6);
+          gleam(d+8,h-11,3,7,'#fff0ac');
         }
       }else if(!quiet){
         if(ty==='fire'){
@@ -561,7 +614,7 @@ function createElementFx(g) {
     }
     g.restore();
   }
-  return { has, burst, bolt, field, zone, hit, projectile, dash, status, plume, affinity };
+  return { has, burst, bolt, field, zone, hit, projectile, dash, status, plume, affinity, broken };
 }
 
 const ElementFx = createElementFx(g);

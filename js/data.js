@@ -27,9 +27,9 @@ const AFF_XP = 1.5, AFF_XP_M = 1.8;     // 経験値倍率（熟練度8で1.8）
 const AFF_HITS = 3, AFF_WAIT = 6;
 // 得意技は職業ではなくダメージ属性に対応。進化で習得した属性にも同じ技が付く。
 const AFF_SKILLS = {
-  slash:   {name:'月輪斬', radius:95, power:.8, desc:'円を描いて斬る。残りHPが30%以下の敵にはこの技の威力が2倍。'},
-  pierce:  {name:'星穿ち', radius:17, power:1, desc:'狙った敵の先まで一直線に貫く。命中数に上限なし。'},
-  blunt:   {name:'砕岩震', radius:112, power:.85, desc:'衝撃波で周囲の敵を強く押し返す。'},
+  slash:   {name:'月輪斬', radius:120, power:1.1, execute:.4, desc:'広い円を描いて斬る。残りHPが40%以下の敵にはボスも含めて威力2倍。'},
+  pierce:  {name:'星穿ち', radius:26, power:1.8, reach:700, desc:'一直線に何体でも貫く。貫くたびに次の敵への威力が25%ずつ上がり、5体目以降は2倍。'},
+  blunt:   {name:'砕岩震', radius:140, power:1.5, breakTime:3, breakBonus:.2, desc:'周囲を吹き飛ばし、ボスも破甲状態にする。3秒間、本人と味方の直接攻撃が20%強くなる。'},
   fire:    {name:'紅蓮華', radius:87, power:.65, desc:'炎の花が炸裂し、2秒間、地面を焼く。'},
   ice:     {name:'氷晶牢', radius:104, power:.7, desc:'氷晶で周囲を攻撃。ボス以外の移動を1.4秒止める。'},
   thunder: {name:'天雷鎖', radius:182, power:.85, desc:'落雷が近くの敵を伝い、最大5体に命中。'},

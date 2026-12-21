@@ -727,10 +727,21 @@ function castAffinitySkills() {
     const fx={k:'affinity',ty,x,y,R,t:0,dur:.62,a:Math.atan2(y-P.y,x-P.x)};
     const dmg=W().dmg*sk()*skill.power;
     const strike=(e,power=1,kb=0)=>hitEnemy(e,dmg*power,ty,{from:ty==='blunt'&&e===target?P:fx,kb,affinitySkill:true});
+    stat.detail='';
     if(ty==='pierce'){
-      fx.x0=P.x;fx.y0=P.y;fx.dist=Math.hypot(x-P.x,y-P.y);
-      fx.x2=x+Math.cos(fx.a)*460;fx.y2=y+Math.sin(fx.a)*460;
-      for(const e of S.enemies)if(!e.dead&&segDist(P.x,P.y,fx.x2,fx.y2,e.x,e.y)<=e.r+R)strike(e);
+      const ux=Math.cos(fx.a),uy=Math.sin(fx.a);
+      fx.x0=P.x;fx.y0=P.y;fx.len=Math.hypot(x-P.x,y-P.y)+skill.reach;
+      const endX=x+ux*skill.reach,endY=y+uy*skill.reach;
+      // 出現順に依存させず、射線の手前から順番に威力を上げる。
+      const line=S.enemies.filter(e=>!e.dead&&segDist(P.x,P.y,endX,endY,e.x,e.y)<=e.r+R);
+      line.sort((a,b)=>(a.x-b.x)*ux+(a.y-b.y)*uy);
+      fx.hits=[];
+      for(const e of line){
+        if(e.dead)continue;
+        strike(e,1+Math.min(4,fx.hits.length)*.25);
+        fx.hits.push((e.x-P.x)*ux+(e.y-P.y)*uy);
+      }
+      if(fx.hits.length)stat.detail=fx.hits.length+'体貫通';
     }else if(ty==='thunder'){
       const hit=new Set();
       fx.pts=[[x,y]];
@@ -750,8 +761,13 @@ function castAffinitySkills() {
         if(!e.boss&&ty==='dark'){
           e.kx=(x-e.x)*8;e.ky=(y-e.y)*8;
         }
-        const power=ty==='slash'&&e.hp<=.3*e.maxHp?2:1;
-        strike(e,power,ty==='blunt'?530:0);
+        const finisher=ty==='slash'&&e.hp<=skill.execute*e.maxHp;
+        if(finisher){fx.finisher=true;stat.detail='威力2倍';}
+        strike(e,finisher?2:1,ty==='blunt'?660:0);
+        if(ty==='blunt'&&!e.dead){
+          e.brokenUntil=S.t+skill.breakTime;
+          stat.detail='破甲';
+        }
       }
     }
     S.fx.push(fx);
@@ -766,6 +782,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   if (e.boss||e.elite) d *= 1+P.up.hunt;
   if (e.boss && P.evo) d *= PathAttacks.bossFactor(P.evo.id, P.evoS, e.def.guardian!=null);
   if (aff) d *= st.affMult;
+  if (!o.dot && e.brokenUntil>S.t) d *= 1+AFF_SKILLS.blunt.breakBonus;
   for (const tr of P.trs) {
     if (tr.k === 'execute' && e.hp < e.maxHp * tr.th) d *= tr.mult;
     else if (tr.k === 'rage') d *= 1 + tr.max * (1 - P.hp / st.maxHp);

@@ -576,7 +576,7 @@ function updateHUD() {
 function updateAffinityHUD(){
   const icons=hudCache.affIcons;
   if(!icons)return;
-  let active='',tone='';
+  let active='',tone='',detail='';
   for(const icon of icons){
     const ty=icon.dataset.aff, stat=S.affinity[ty];
     const wait=stat?Math.max(0,stat.ready-S.t):0;
@@ -589,10 +589,12 @@ function updateAffinityHUD(){
     icon.classList.toggle('cooling',!!wait);
     icon.classList.toggle('lit',!!stat&&S.t-stat.hitAt<.25);
     if(wait>AFF_WAIT-1.4){
+      detail=active?'':stat.detail;
       active+=(active?'・':'')+AFF_SKILLS[ty].name;
       tone=DT[ty].c;
     }
   }
+  if(detail)active+=' '+detail;
   if(hudCache.affName!==active){
     hudCache.affName=active;
     const title=$('affCast');

@@ -47,13 +47,15 @@ const live=!!process.env.AFFINITY_LIVE,root=path.resolve(__dirname,'..');
           const e=spawn(58,-105,250),uses=trio?P.aff:[ty];
           for(const t of uses){hitEnemy(e,1,t);hitEnemy(e,1,t);}
           S.t+=1;updateFx(1);
+          if(ty==='slash')e.hp=100;
           spawn(85,-156,1);spawn(-14,-74,1);spawn(122,-94,240);
           spawn(-100,120,20);spawn(136,94,20);spawn(-73,-185,20);
           for(const t of uses)hitEnemy(e,12,t);
           castAffinitySkills();updateFx(.19);S.t+=.19;S.mode='paused';draw();updateHUD();
           if(!trio&&!S.texts.some(tx=>tx.aff===ty&&tx.s.includes(' + ')))throw Error('Missing follow-up damage: '+ty);
           const sub=$('subIcons');
-          return {name:$('affCast').innerText,expected:uses.map(t=>AFF_SKILLS[t].name).join('・'),
+          const suffix={slash:' 威力2倍',pierce:' 2体貫通',blunt:' 破甲'};
+          return {name:$('affCast').innerText,expected:uses.map(t=>AFF_SKILLS[t].name).join('・')+(suffix[ty]||''),
             fits:sub.scrollWidth<=sub.clientWidth+1,charges:sub.querySelectorAll('.cooling').length};
         },ty);
         assert.equal(status.name,status.expected);assert(status.fits,ty);assert.equal(status.charges,ty==='trio'?3:1);
