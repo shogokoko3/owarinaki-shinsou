@@ -575,7 +575,7 @@ function showCombatText(tx) {
   const scale=Math.max(SCALE,.7), size=Math.max(tx.size,12/scale);
   const dx=tx.x-P.x, dy=tx.y-P.y;
   const gap=32+size*.5;
-  const width=(S.reward && dy>0 ? (S.reward.bonus?88:53)/scale:28)+size*tx.s.length*.33;
+  const width=(S.reward && dy>0 ? 53/scale:28)+size*tx.s.length*.33;
   let x=tx.x,y=tx.y;
   if(Math.abs(dx)<width && dy>-gap-8 && dy<gap+(S.reward?24:0)) {
     if (dy<0) y=P.y-gap-17;
@@ -620,18 +620,12 @@ function groundFx(f) {
 function drawReward(reward) {
   const size=Math.max(13,12/SCALE);
   const text=(reward.kills>1 ? reward.kills+'体  ':'')+'+'+reward.xp+' XP';
-  const extra=reward.bonus?'うち得意 +'+reward.bonus:'';
   g.save();g.translate(P.x,P.y+30+size*.65);
   g.globalAlpha=Math.min(1,reward.life*4);
   g.font='bold '+size+'px system-ui,sans-serif';
-  const main=g.measureText(text).width, bonus=extra?g.measureText(extra).width+size:0;
-  const width=main+bonus+16;
+  const width=g.measureText(text).width+16;
   g.fillStyle='#07121eed';rr(g,-width/2,-size*.86,width,size*1.72,6);g.fill();
-  g.fillStyle='#c9fff0';g.fillText(text,-bonus/2,0);
-  if(extra){
-    g.fillStyle='#f7d38878';g.fillRect((main-bonus+size)*.5,-size*.55,1,size*1.1);
-    g.fillStyle='#ffda75';g.fillText(extra,(main+size)/2,0);
-  }
+  g.fillStyle='#c9fff0';g.fillText(text,0,0);
   g.restore();
 }
 

@@ -37,7 +37,7 @@ let P = null; // プレイヤー
 function freshState(mode) {
   return {
     mode, t: 0, floor: 1, floorT: 0, kills: 0, floorKills: 0, affKills: 0, quota: 0,
-    affinity:{}, affBonusXp:0, affLabelAt:-1, wardUntil:0,
+    affinity:{}, affLabelAt:-1, wardUntil:0,
     isBoss: false, boss: null, bossSpawned: false, breakT: 0, breakMax: 1, flash: 0,
     chestQueue: [], chestLog: [], chestRound: null, chestGold: 0, packed: 0,
     enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], allies: [], decor: [], hz: [], bossSeen: [],
@@ -178,7 +178,11 @@ function newRun(clsId, trial=null) {
   }
   startFloor();
 }
-const xpNeed = lv => Math.floor(6 + 6 * lv + 0.5 * lv * lv + 0.012 * lv * lv * lv);
+function xpNeed(lv) {
+  // 序盤だけ選択の間隔を広げる。Lv.1で+12、以降は2ずつ減らしLv.7から従来の必要量。
+  const opening = Math.max(0, 12 - 2 * (lv - 1));
+  return Math.floor(6 + 6 * lv + 0.5 * lv * lv + 0.012 * lv * lv * lv) + opening;
+}
 
 function recalc() {
   const c = P.cls, u = P.up, m = P.mastery;
@@ -218,7 +222,6 @@ function recalc() {
   st.maxHp = Math.round(hp * (1 + growth) * (peak ? 1 + EVO_PEAK.hp : 1) * (1+u.plate) * (1+Math.max(0,P.lv-90)*.005));
   st.spd = c.base.spd * (1 + spd + u.spd);
   st.affMult = (m >= 3 ? AFF_DMG_M : AFF_DMG) + st.affdmg;
-  st.affXp = m >= 8 ? AFF_XP_M : AFF_XP;
   st.cdr = Math.min(0.6, st.cdr);
   st.crit = Math.min(0.75, st.crit);
   const old = P.st ? P.st.maxHp : st.maxHp;
@@ -714,7 +717,7 @@ function enemiesInView() {
   return S.enemies.filter(e => !e.dead && Math.abs(e.x - P.x) < hw && Math.abs(e.y - P.y) < hh);
 }
 function affinityStat(ty) {
-  return S.affinity[ty]??={charge:0,ready:0,target:null,casts:0,xp:0,hitAt:-1};
+  return S.affinity[ty]??={charge:0,ready:0,target:null,casts:0,hitAt:-1};
 }
 // 演出の長さだけを指定。ダメージ・状態異常・再発動の時間はそれぞれ独立。
 const AFF_FX_DURATION={slash:.74,pierce:.62,blunt:.92,fire:.91,ice:1.04,thunder:.69,holy:1.02,dark:.94};
@@ -727,7 +730,7 @@ function castAffinitySkills() {
     stat.target=null;stat.charge=0;stat.casts++;stat.ready=S.t+AFF_WAIT;
     const {x,y}=target, skill=AFF_SKILLS[ty], R=skill.radius;
     const fx={k:'affinity',ty,x,y,R,t:0,dur:AFF_FX_DURATION[ty],a:Math.atan2(y-P.y,x-P.x)};
-    const dmg=W().dmg*sk()*skill.power;
+    const dmg=W().dmg*sk()*skill.power*(P.mastery>=8?1.05:1);
     const strike=(e,power=1,kb=0)=>hitEnemy(e,dmg*power,ty,{from:ty==='blunt'&&e===target?P:fx,kb,affinitySkill:true});
     stat.detail='';
     if(ty==='pierce'){
@@ -858,19 +861,13 @@ function kill(e, dtype) {
       t:0, dur:e.boss ? .8 : .29 });
   }
   const aff = isAff(dtype);
-  const xp = Math.max(1, Math.round(e.xp * (aff ? P.st.affXp : 1) * (1 + P.st.xp)));
-  // 倍率を外した場合との差を敵ごとに丸めて集計。レベル上昇前の能力値で比較する。
-  const bonus=aff?xp-Math.max(1,Math.round(e.xp*(1+P.st.xp))):0;
-  if(aff){
-    const stat=affinityStat(dtype);
-    stat.xp+=bonus;S.affBonusXp+=bonus;
-  }
+  const xp = Math.max(1, Math.round(e.xp * (1 + P.st.xp)));
   gainXp(xp);
   // Group only the feedback. Every kill has already granted its own XP.
   const last = S.reward;
   S.reward = last && last.life > .48
-    ? { kills:last.kills+1, xp:last.xp+xp, bonus:last.bonus+bonus, life:.85 }
-    : { kills:1, xp, bonus, life:.85 };
+    ? { kills:last.kills+1, xp:last.xp+xp, life:.85 }
+    : { kills:1, xp, life:.85 };
   S.kills++;
   if (!e.boss && !e.minion) { S.floorKills++; if(e.elite)S.hunted++; }
   if (aff) S.affKills++;

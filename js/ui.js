@@ -168,7 +168,7 @@ function renderTypeChart() {
   const foes = (k, key) => Object.values(ENEMIES).filter(e => (e.escort==null||SAVE.bestiary[e.id]!=null)&&e[key].includes(k)).map(e => e.name)
     .concat(BOSSES.filter(b => (b.guardian==null||SAVE.bestiary[b.id]!=null)&&b[key].includes(k)).map(b => b.name));
   $('typeChart').innerHTML = `<h3>属性と相性</h3>
-    <p class="small">得意属性で攻撃するとダメージが増え、得意属性でとどめを刺すと経験値が増える。敵の弱点を突くと1.5倍、耐性があると半分。</p>
+    <p class="small">得意属性で攻撃するとダメージが増える。敵の弱点を突くと1.5倍、耐性があると半分。</p>
     <p class="small">同じ得意属性を${AFF_HITS}回当てると得意技が自動で発動します。再使用は属性ごとに${AFF_WAIT}秒です。</p>
     <div class="tc">${DT_KEYS.map(k => `<div class="tcr">${badgeName(k)}
       <span class="tcc">得意：${CLASSES.filter(c => c.aff.includes(k)).map(c => c.name).join('・')}</span>
@@ -324,12 +324,12 @@ function allyInfo(cls, inRun = false, level = Allies.unlock, selected = 0) {
 }
 function renderDetail(reset) {
   const c=CLS[selCls], m=masteryLevel(c.id), b=SAVE.best[c.id], s=c.start;
-  const aff=Number(((m.lv>=3?AFF_DMG_M:AFF_DMG)+Training.bonuses(c.id).affdmg).toFixed(2)), axp=m.lv>=8?AFF_XP_M:AFF_XP;
+  const aff=Number(((m.lv>=3?AFF_DMG_M:AFF_DMG)+Training.bonuses(c.id).affdmg).toFixed(2));
   const stats=[['体力',c.base.hp,180],['防御',c.base.armor,7],['速さ',c.base.spd,175],['会心率',Math.round(c.base.crit*100),16]];
   $('classDetail').innerHTML=`
     ${Gallery.panel(c)}
     <div class="profile-page" data-pages="overview">
-      <div class="aff-bonus"><span>得意属性</span><b>ダメージ ×${aff}</b><b>撃破経験値 ×${axp}</b></div>
+      <div class="aff-bonus"><span>得意属性</span><b>ダメージ ×${aff}</b>${m.lv>=8?'<b>得意技の威力 +5%</b>':''}</div>
       <div class="move"><div><span>自動攻撃</span><strong>${c.attack.name}</strong></div><p>${c.attack.desc}</p></div>
       <div class="move"><div><span>スキル</span><strong>${c.skill.name}</strong> ${badge(c.skill.dtype)}<small>再使用 ${c.skill.cd}秒</small></div><p>${classSkillText(c,m.lv)}</p></div>
       <div id="allyDetails">${allyInfo(c)}</div>
@@ -603,9 +603,9 @@ function updateAffinityHUD(){
     title.style.setProperty('--tone',tone);
     $('affRates').hidden=!!active;
   }
-  if(hudCache.affPower!==P.st.affMult||hudCache.affExp!==P.st.affXp){
-    hudCache.affPower=P.st.affMult;hudCache.affExp=P.st.affXp;
-    $('affRates').innerHTML='威力 ×'+Number(P.st.affMult.toFixed(2))+' <b>XP ×'+P.st.affXp+'</b>';
+  if(hudCache.affPower!==P.st.affMult){
+    hudCache.affPower=P.st.affMult;
+    $('affRates').textContent='威力 ×'+Number(P.st.affMult.toFixed(2));
   }
 }
 function renderSubIcons() {
@@ -774,11 +774,12 @@ function closeEvolve() {
 }
 
 function affinityReport(open=false){
-  return '<details class="aff-report"'+(open?' open':'')+'><summary>得意属性の効果 <b>追加XP ＋'+S.affBonusXp.toLocaleString('ja-JP')+'</b></summary>'+
-    '<p>威力 ×'+Number(P.st.affMult.toFixed(2))+'　撃破XP ×'+P.st.affXp+'<br>同じ得意属性で'+AFF_HITS+'回命中すると自動発動。再使用は属性ごとに'+AFF_WAIT+'秒。継続ダメージと得意技の追撃は回数に含みません。</p>'+
+  const total=P.aff.reduce((n,ty)=>n+(S.affinity[ty]?.casts||0),0);
+  return '<details class="aff-report"'+(open?' open':'')+'><summary>得意属性の効果 <b>得意技 '+total.toLocaleString('ja-JP')+'回</b></summary>'+
+    '<p>得意属性のダメージ ×'+Number(P.st.affMult.toFixed(2))+(P.mastery>=8?'　得意技の威力 +5%':'')+'<br>同じ得意属性で'+AFF_HITS+'回命中すると自動発動。再使用は属性ごとに'+AFF_WAIT+'秒。継続ダメージと得意技の追撃は回数に含みません。</p>'+
     P.aff.map(ty=>{
       const stat=S.affinity[ty], skill=AFF_SKILLS[ty];
-      return '<div>'+badge(ty)+'<strong>'+skill.name+'</strong><small>発動 '+(stat?.casts||0)+'回　XP ＋'+(stat?.xp||0).toLocaleString('ja-JP')+'</small><p>'+skill.desc+'</p></div>';
+      return '<div>'+badge(ty)+'<strong>'+skill.name+'</strong><small>発動 '+(stat?.casts||0)+'回</small><p>'+skill.desc+'</p></div>';
     }).join('')+'</details>';
 }
 // ---------- 一時停止 ----------

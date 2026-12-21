@@ -920,6 +920,13 @@ function checkAffinity(){
   const random=Math.random;
   try{
     Math.random=()=>.5;
+    for(const lv of [7,8]){
+      newRun('warrior');S.enemies=[];P.mastery=lv;
+      W().dmg=200;P.st.crit=P.st.atk=P.st.skill=0;P.st.affMult=1;
+      const e=spawn(),near=spawn(130);
+      hit(e,'slash',3);castAffinitySkills();
+      assert.equal(1e6-near.hp,lv===7?220:231);
+    }
     for(const [id,ty] of [['warrior','slash'],['ranger','pierce'],['paladin','blunt']]){
       newRun(id);S.enemies=[];P.need=1e9;
       W().dmg=100;P.st.crit=P.st.atk=P.st.skill=0;P.st.affMult=1;
@@ -965,16 +972,25 @@ function checkAffinity(){
     castAffinitySkills();
     for(const ty of P.aff)assert.equal(S.affinity[ty].casts,1);
   }
-  newRun('warrior');P.need=1e9;P.st.xp=.1;P.st.affXp=1.5;
-  for(const ty of ['slash','ice','blunt']){
-    const e=spawn();e.xp=10;kill(e,ty);
+  for(const m of [1,8,100]){
+    newRun('warrior');P.mastery=m;recalc();P.need=1e9;
+    P.st.xp=.1;
+    for(const ty of ['slash','ice','blunt']){
+      const e=spawn(),before=P.xp;e.xp=10;kill(e,ty);
+      assert.equal(P.xp-before,11);
+    }
+    assert.deepEqual(S.reward,{kills:3,xp:33,life:.85});
+    assert.equal(S.affKills,2);
   }
-  assert.deepEqual(S.reward,{kills:3,xp:45,bonus:12,life:.85});
-  assert.equal(P.xp,45);assert.equal(S.affBonusXp,12);assert.equal(S.affinity.slash.xp,6);
-  assert.equal(S.affinity.ice,undefined);
-  newRun('mage');assert.equal(S.affBonusXp,0);assert.deepEqual(S.affinity,{});
+  newRun('mage');assert.deepEqual(S.affinity,{});
+  assert.equal(P.need,24);gainXp(23);assert.equal(P.lv,1);
+  gainXp(1);assert.equal(P.lv,2);assert.equal(S.pending,1);assert.equal(P.need,30);
+  for(let lv=1;lv<=100;lv++){
+    const previous=Math.floor(6+6*lv+.5*lv**2+.012*lv*lv*lv);
+    assert.equal(xpNeed(lv)-previous,[12,10,8,6,4,2][lv-1]||0);
+  }
   SAVE=previous;seed=rng;
-  console.log('Affinity OK: 8 skills, distinct effects, separate cooldowns, evolution, mixed bonus XP and reset');
+  console.log('Affinity OK: 8 skills, cooldowns, evolution, mastery 8, attribute-independent XP and opening pace');
 }
 checkAffinity();
 function checkEscorts(){
