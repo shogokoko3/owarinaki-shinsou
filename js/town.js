@@ -77,6 +77,7 @@ const Town = (() => {
   const residents=sites.filter(b=>b.npc);
   const gold=n=>n.toLocaleString('ja-JP')+' G';
   const level=b=>SAVE.town[b.id]||0;
+  const portForge=sites.find(b=>b.id==='portForge');
   const cost=b=>b.fees[level(b)]||0;
   const total=d=>d.sites.reduce((sum,b)=>sum+level(b),0);
   const complete=d=>total(d)===max*d.sites.length;
@@ -143,6 +144,14 @@ const Town = (() => {
   let selected=buildings[0], quote=null;
   const district=()=>districts[selected.district];
   const newest=()=>districts.find(d=>!complete(d))||districts.at(-1);
+  function refreshHomeSmith() {
+    const lv=level(portForge);
+    $('homeSmith').dataset.phase=lv===0?'ruins':lv<3?'early':'full';
+    $('homeSmithLevel').textContent=lv?'Lv.'+lv:'作成・強化・展示';
+    $('homeSmithAction').textContent=lv?(lv===1?'装備作成':'作成・強化'):
+      unlocked(portForge.district)?'港で復興する　'+gold(cost(portForge)):'星灯りの街を完成させて港へ';
+    $('openSmithGuide').hidden=$('openSmithHall').hidden=!lv;
+  }
   // 発展地図で見ている地区と切り離し、セーブから最新の街の姿を決める。
   function refreshIcon() {
     const d=newest(), built=opened(), current=total(d), limit=max*d.sites.length;
@@ -319,6 +328,7 @@ const Town = (() => {
   }
   function refresh() {
     refreshIcon();
+    refreshHomeSmith();
     if(!$('town')?.open)return;
     const b=selected,d=district(),n=level(b),fee=cost(b),done=n===max,finished=complete(d);
     const levels=d.sites.map(level);
@@ -533,6 +543,19 @@ const Town = (() => {
       $('town').showModal();
       visit(newest());
     };
+    $('openSmith').onclick=()=>{
+      if(level(portForge))return ForgeView.open('work',selCls);
+      $('town').showModal();
+      if(unlocked(portForge.district)){
+        visit(districts[portForge.district]);
+        focusSite(portForge);
+      }else{
+        visit(districts[0]);
+        $('townNews').textContent='全5施設をLv.5にすると、月凪の港で鍛冶屋を復興できます。';
+      }
+    };
+    $('openSmithGuide').onclick=()=>ForgeView.open('guide',selCls);
+    $('openSmithHall').onclick=()=>ForgeView.open('hall',selCls);
     $('closeTown').onclick=()=>$('town').close();
     $('townAtlas').onclick=atlas;
     $('townDress').onclick=decorate;

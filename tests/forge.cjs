@@ -23,19 +23,29 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       page.on('pageerror',e=>console.error(e.message));
       await page.goto((live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://forge.test/')+'?mute=1&gold=normal',{waitUntil:'domcontentloaded'});
       await tap('#btnStart:enabled');
+      assert.match(await page.innerText('#homeSmithAction'),/星灯りの街/);
+      assert.equal(await page.locator('#homeSmith button:visible').count(),1);
+      await tap('#openSmith');
+      assert.equal(await page.innerText('#townDistrict'),'星灯りの街');
+      assert.match(await page.innerText('#townNews'),/月凪の港/);
+      await tap('#closeTown');
       await page.evaluate(()=>{
         SAVE=Training.load({...SAVE,town:{inn:5,smith:5,market:5,stars:5,clock:5},gold:25000});
         SAVE.smithy.iron=36;SAVE.smithy.stone=16;
-        writeSave();
+        writeSave();Town.refresh();
       });
-      await tap('#openTown');
-      await tap('#pin-portForge');
+      assert.match(await page.innerText('#homeSmithAction'),/8,000 G/);
+      await tap('#openSmith');
+      assert.equal(await page.getAttribute('#pin-portForge','aria-pressed'),'true');
+      assert.equal(await page.evaluate(()=>SAVE.gold),25000);
       assert(await page.isHidden('#townForge'));
       assert(await page.isHidden('#site-portForge'));
       assert.match(await page.locator('#townMap').evaluate(el=>el.style.backgroundImage),/town-harbor-ruins\.webp/);
       for(let i=1;i<=2;i++){
         await tap('#townBuild');await tap('#townPay');
         assert.equal(await page.evaluate(()=>SAVE.town.portForge),i);
+        assert.equal(await page.textContent('#homeSmithLevel'),'Lv.'+i);
+        assert.equal(await page.textContent('#homeSmithAction'),i===1?'装備作成':'作成・強化');
         if(i===1){
           await tap('#townForge');
           await page.selectOption('#smithJob','mage');
@@ -89,6 +99,19 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       assert.deepEqual(await page.evaluate(()=>Forge.ready('warrior')),{armor:0});
       await tap('[data-pos="0"]');await tap('#unmount');
       await tap('#smithClose');await tap('#closeTown');
+      // ホームの選択職で各タブに直接入り、閉じると街を挟まずホームへ戻る。
+      await page.evaluate(()=>{selCls='summoner';showScreen('home');});
+      await shot('home');
+      assert(await page.evaluate(()=>$('home').scrollHeight<=$('home').clientHeight &&
+        [...$('homeSmith').querySelectorAll('button')].every(b=>b.offsetHeight>=44&&b.scrollWidth<=b.clientWidth+1)));
+      for(const [button,panel] of [['openSmithHall','smithHall'],['openSmithGuide','smithGuide'],['openSmith','smithWork']]){
+        await tap('#'+button);
+        assert(await page.isVisible('#'+panel));
+        assert.equal(await page.inputValue('#smithJob'),'summoner');
+        await tap('#smithClose');
+        assert(await page.isHidden('#town'));
+        assert(await page.isVisible('#home'));
+      }
       await page.reload({waitUntil:'domcontentloaded'});await tap('#btnStart:enabled');await tap('#btnDungeon');await tap('#btnGo');
       await shot('trip');
       await tap('#tripGo');

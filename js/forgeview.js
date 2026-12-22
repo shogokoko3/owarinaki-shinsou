@@ -171,16 +171,16 @@ const ForgeView=(()=>{
     else draw();
     $('smithBody').scrollTop=0;
   }
-  function open(){
+  function open(page='work',job=SAVE.last){
     if(!level())return;
     if(GoldWallet.unlimited)$('smithHelp').textContent='開発用では鍛鉄と強化石を消費しません。作成は必ず成功し、強化は表示された成功率で抽選します。';
     $('smithLevel').textContent='Lv.'+level()+'　'+(cap(level())?'強化上限 ＋'+cap(level()):'Lv.2で強化解放');
     $('smithJob').innerHTML=CLASSES.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('');
-    $('smithJob').value=CLS[SAVE.last]?SAVE.last:'warrior';
+    $('smithJob').value=CLS[job]?job:'warrior';
     $('smithJob').onchange=()=>draw();
     $('smithClose').onclick=()=>$('smithDialog').close();
     for(const b of $('smithTabs').children)b.onclick=()=>tab(b.dataset.forgeTab);
-    tab('work');
+    tab(page);
     $('smithDialog').showModal();
     $('smithBody').scrollTop=0;
   }

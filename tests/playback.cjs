@@ -64,8 +64,9 @@ const shots=process.env.BGM_SHOTS;
       assert(await page.evaluate(()=>!SND.ctx));
       await tap('#btnStart');await check('#home');
       assert(await page.evaluate(()=>$('home').scrollHeight<=$('home').clientHeight));
-      assert.deepEqual(await page.locator('.home-menu button:visible').allTextContents().then(a=>a.map(t=>t.trim())),
-        ['戦いの準備をする','育成','街の復興','魔物図鑑','秘宝図鑑','ランキング','市場','フレンド','開発版へ','設定']);
+      assert.deepEqual(await page.locator('.home-menu button:visible').evaluateAll(buttons=>
+        buttons.map(b=>b.id==='openSmith'?b.querySelector('strong').firstChild.textContent:b.textContent.trim())),
+        ['戦いの準備をする','港の鍛冶屋','育成','街の復興','魔物図鑑','秘宝図鑑','ランキング','市場','フレンド','開発版へ','設定']);
       assert.equal(await page.textContent('#home [data-balance]'),'1,234 G');
       await snap('home');
       await tap('#openTown');await page.waitForSelector('#town[open]');
