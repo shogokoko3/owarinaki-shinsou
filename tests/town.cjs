@@ -56,6 +56,11 @@ for(let n=0;n<5;n++){
   }
   assert.equal(Town.saleBonus(),n===4?20:10);
   assert.equal(Town.capacity(),13+n);
+  // 星灯りの街の旧施設は、セーブ再読込後も同じ攻撃力補正を持つ。
+  const stats={};
+  Town.apply(stats);
+  assert.equal(stats.atk,(n+1)/100);
+  assert.equal(Forge.level(),0);
 }
 assert.equal(SAVE.gold,0);
 assert.equal(SAVE.best.mage.floor,40);

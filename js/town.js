@@ -4,8 +4,9 @@ const Town = (() => {
   const buildings = [
     {id:'inn',name:'宿屋',price:300,stat:'hp',effect:'最大HP',step:5,unit:'',x:19,y:48,
       stories:['暖炉に火を入れて、旅人を迎えよう。','一階の食堂に、温かなスープの香りが戻った。','二階の客室に、洗いたてのシーツが並ぶ。','旅人のための浴場から白い湯気が立ちのぼる。','食堂に集う冒険者が、深淵の地図を持ち寄った。','満室の夜も、君のための一部屋は空けてある。']},
-    {id:'smith',name:'鍛冶屋',price:500,stat:'atk',effect:'攻撃力',step:1,unit:'%',x:22,y:79,
-      stories:['崩れた煙突を積み直せば、もう一度、炉に火を入れられる。','火床に赤い炎が舞い、街に槌の音が響いた。','大きなふいごが、硬い鉄を真紅に染めていく。','職人のもとに、初めての弟子がやって来た。','深淵の鉱石を鍛えられる炉が完成した。','師匠と弟子の二つの槌音が、街の朝を告げる。']},
+    // 旧セーブと街の共有データを引き継ぐため、訓練所の保存キーは smith のまま。
+    {id:'smith',name:'訓練所',price:500,stat:'atk',effect:'攻撃力',step:1,unit:'%',x:22,y:79,
+      stories:['がれきを片付けて、冒険者が腕を磨ける場所を取り戻そう。','木剣が並び、朝一番の鐘とともに稽古が始まった。','的の赤い輪の内側に、少しずつ矢の跡が増えてきた。','深淵から帰った冒険者が、新人に踏み込みのこつを教えている。','夜の稽古にも灯りがともり、広場まで木剣の音が響く。','かつての新人が師範になり、初めて木剣を握る子に手を添えた。']},
     {id:'market',name:'交易所',price:800,effect:'かばんの容量',step:1,unit:'枠',x:78,y:79,
       stories:['破れた天幕を張り替えて、行商人たちを呼び戻そう。','橋を渡る荷馬車が、新しい革のかばんを届けた。','朝市に並ぶ品が増え、露店の列が広場まで延びた。','倉庫が完成し、遠い港からの荷も預かれるようになった。','革職人が、軽くて丈夫な旅袋を縫い上げた。','深淵の縁に、王都にも負けない市が立つ。']},
     {id:'stars',name:'天文台',price:1200,stat:'skill',effect:'スキル威力',step:2,unit:'%',x:81,y:45,
@@ -190,7 +191,7 @@ const Town = (() => {
   // 敷地の輪郭、完成時に輝く場所の座標（原画に対する%）。道や隣の建物は含めない。
   const plots={
     inn:     ['-2,16 32,16 33,34 42,44 41,51 26,52 0,51 -2,51',35,39],
-    smith:   ['-2,51 30,52 38,57 47,65 46,85 -2,85',24,72],
+    smith:   ['-2,51 30,52 38,57 47,65 46,85 -2,85',29,72],
     market:  ['54,65 65,54 87,51 102,51 102,84 55,84',81,54],
     stars:   ['69,13 102,13 102,50 86,51 63,52 60,41 69,34',89,24],
     clock:   ['33,-2 68,-2 69,33 58,41 44,41 33,33',51.5,15],
@@ -225,6 +226,22 @@ const Town = (() => {
     layer.style.setProperty('--entrance',b.x+'% '+(b.y-4)+'%');
     layer.style.setProperty('--offset',-(b.x%7)*.6+'s');
     return layer;
+  }
+  // 広場の建物に、砦と同じ訓練用の的や武器棚を配置する。
+  function paintPlot(el,b,lv,image) {
+    el.style.backgroundImage=image?'url("'+image+'")':'none';
+    if(b.id==='smith')el.dataset.practice=lv===0?'ruins':lv<3?'early':'full';
+  }
+  function miniPlots(d,lv,base) {
+    const layers=[];
+    for(const b of d.sites){
+      const n=lv(b),image=scenery(d,n);
+      if(image===base && b.id!=='smith')continue;
+      const layer=makePlot(b,true);
+      paintPlot(layer,b,n,image===base?null:image);
+      layers.push(layer);
+    }
+    return layers;
   }
 
   // 施設の合計だけでは開放を判定できないため、地区ごとの完成状況を使う。
@@ -275,13 +292,7 @@ const Town = (() => {
   function postcard(c,index=describe(c).index){
     const d=districts[index],lv=b=>c.levels[sites.indexOf(b)];
     const base=scenery(d,Math.min(...d.sites.map(lv)));
-    const layers=d.sites.map(b=>{
-      const image=scenery(d,lv(b));
-      if(image===base)return '';
-      const el=makePlot(b,true);
-      el.style.backgroundImage='url("'+image+'")';
-      return el.outerHTML;
-    }).join('');
+    const layers=miniPlots(d,lv,base).map(el=>el.outerHTML).join('');
     return '<section class="city-card"><section class="city-scene" style="background-image:url('+base+')">'+layers+'</section>'+decor(c)+'</section>';
   }
   function decorate(){
@@ -345,7 +356,7 @@ const Town = (() => {
       btn.querySelector('small').textContent=lv?'Lv.'+lv:'';
       if(place.npc)btn.querySelector('i').hidden=!lv;
       layer.dataset.level=lv;
-      layer.firstElementChild.style.backgroundImage=lv && !finished?'url("'+scenery(d,lv)+'")':'none';
+      paintPlot(layer.firstElementChild,place,lv,lv && !finished?scenery(d,lv):null);
     }
     $('townMap').classList.toggle('celebrate',finished);
     const look=city(), key=JSON.stringify(look);
@@ -457,13 +468,7 @@ const Town = (() => {
       const d=districts[Number(btn.dataset.stage)],pic=btn.querySelector('i');
       const base=scenery(d,Math.min(...d.sites.map(level)));
       pic.style.backgroundImage='url("'+base+'")';
-      for(const b of d.sites){
-        const image=scenery(d,level(b));
-        if(image===base)continue;
-        const layer=makePlot(b,true);
-        layer.style.backgroundImage='url("'+image+'")';
-        pic.append(layer);
-      }
+      pic.append(...miniPlots(d,level,base));
       btn.onclick=()=>{
         $('townSheet').close();
         visit(d);
