@@ -10,7 +10,7 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
     const page=await browser.newPage({viewport:{width:360,height:760},isMobile:true,hasTouch:true});
     const errors=[],online=[];
     page.on('pageerror',e=>errors.push(e.message));
-    page.setDefaultTimeout(10000);
+    page.setDefaultTimeout(process.env.DEV_GOLD_URL?30000:10000);
     await page.route('**/*',route=>{
       const u=new URL(route.request().url());
       if(u.pathname==='/exchange')online.push(u.host);
@@ -103,10 +103,26 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
     assert(await page.evaluate(()=>CLASSES.every(c=>Forge.slots.every(s=>Forge.stock(c.id)[s]===8))));
     assert.deepEqual(online,[]);
     await page.evaluate(()=>localStorage.setItem(NORMAL_SAVE_KEY,JSON.stringify({gold:0})));
-    for(const url of [local+'?mute=1&gold=normal','https://shogokoko3.github.io/owarinaki-shinsou/?mute=1&gold=infinite']){
-      await open(url);
+    const switchMode=async normal=>{
+      await tap('#openMode');
+      await Promise.all([
+        page.waitForURL(url=>url.searchParams.get('gold')===(normal?'normal':null),{waitUntil:'domcontentloaded'}),
+        tap('#modeGo')
+      ]);
+      await tap('#btnStart:enabled');
+      assert.equal(new URL(page.url()).searchParams.get('mute'),'1');
+    };
+    for(const base of new Set([local,'https://shogokoko3.github.io/owarinaki-shinsou/'])){
+      await open(base+'?mute=1');
+      assert.equal(await page.innerText('.home-head [data-balance]'),'∞ G');
+      assert.equal(await page.evaluate(()=>Forge.total(SAVE.smithy)),'鍛鉄 ∞　強化石 ∞');
+      assert(await page.evaluate(()=>typeof Friends==='undefined'&&typeof Ranking==='undefined'));
+      await tap('#openMode');await tap('#modeCancel');
+      assert(await page.isVisible('#home'));
+      await switchMode(true);
       assert.deepEqual(await page.evaluate(()=>[SAVE_KEY,GoldWallet.display(),Town.population(),SAVE.training.all.hp,typeof Friends]),
         [normalKey,'0 G',0,0,'object']);
+      assert(await page.isVisible('#openFriends')&&await page.isVisible('#openRanking'));
       await tap('#home [data-train]');await tap('#trainList [data-up="0"]');
       assert(await page.isDisabled('#trainBuy'));await tap('#closeTrain');
       await tap('#openTown');await tap('#pin-inn');
@@ -115,6 +131,10 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
         SAVE.town.portForge=5;
         return [Forge.total(SAVE.smithy),Forge.craft('mage','weapon',-1)];
       }),['鍛鉄 0　強化石 0','素材が足りません。']);
+      await tap('#closeTown');
+      await switchMode(false);
+      assert.equal(await page.innerText('.home-head [data-balance]'),'∞ G');
+      if(base===local)assert.equal(await page.evaluate(()=>Forge.stock('mage').weapon),8);
     }
     assert.deepEqual(errors,[]);assert.deepEqual(online,[]);
     console.log('OK: zero gold, 90 builds, zero materials, success/failure, 16 items +8, vault, reload, separate saves, normal and public origin');

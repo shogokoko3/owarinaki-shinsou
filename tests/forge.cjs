@@ -21,7 +21,7 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       };
       const tap=sel=>page.tap(sel);
       page.on('pageerror',e=>console.error(e.message));
-      await page.goto((live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://forge.test/')+'?mute=1',{waitUntil:'domcontentloaded'});
+      await page.goto((live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://forge.test/')+'?mute=1&gold=normal',{waitUntil:'domcontentloaded'});
       await tap('#btnStart:enabled');
       await page.evaluate(()=>{
         SAVE=Training.load({...SAVE,town:{inn:5,smith:5,market:5,stars:5,clock:5},gold:25000});

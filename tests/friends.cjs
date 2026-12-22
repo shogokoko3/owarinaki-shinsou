@@ -69,7 +69,7 @@ async function run(handle){
      await act('confirm');
      assert((await info()).includes('申し込みました'),await info());
    };
-   await page.goto(url+'?mute=1');await page.waitForFunction(()=>!$('btnStart').disabled);
+   await page.goto(url+'?mute=1&gold=normal');await page.waitForFunction(()=>!$('btnStart').disabled);
    await tap('#btnStart');
    await snap('home'+width);
    await open();

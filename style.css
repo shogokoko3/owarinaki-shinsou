@@ -2170,7 +2170,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 .friend-record dd { font-size:19px; font-weight:bold; }
 .friend-record nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:10px; gap:6px; }
 #friends .friend-record nav .btn { padding:5px 2px; }
-#town,#townSheet,#courtyard,#smithDialog,#forgeTrip {
+#town,#townSheet,#courtyard,#smithDialog,#forgeTrip,#modeDialog {
   --rim:#967b52; --pale:#fff1c9;
   position:fixed; inset:var(--play-top,14px) 0 calc(var(--sb) + 8px); margin:auto;
   width:min(510px,calc(var(--game-width) - 12px)); max-width:none;
@@ -2180,7 +2180,11 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   box-shadow:0 15px 58px #010715b8; touch-action:pan-y; overscroll-behavior:contain;
 }
 #town[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden; }
-#town::backdrop,#townSheet::backdrop,#courtyard::backdrop,#smithDialog::backdrop,#forgeTrip::backdrop { background:#020917d9; backdrop-filter:blur(5px); }
+#town::backdrop,#townSheet::backdrop,#courtyard::backdrop,#smithDialog::backdrop,#forgeTrip::backdrop,#modeDialog::backdrop { background:#020917d9; backdrop-filter:blur(5px); }
+#modeDialog { width:min(400px,calc(var(--game-width) - 28px)); padding:18px; font:500 15px/1.65 var(--sans); }
+#modeDialog h2 { color:var(--pale); font:700 19px/1.45 var(--mincho); }
+#modeDialog p { margin:12px 0; }
+#modeDialog .button-pair { margin-top:18px; }
 .town-head,.town-row,.town-actions,.town-strip,.town-strip>div,#townBonus,#townSheetBody div {
   display:flex; align-items:center; justify-content:space-between; gap:8px;
 }

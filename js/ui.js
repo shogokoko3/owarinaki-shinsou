@@ -927,7 +927,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if ($('abyssDoors').open || $('endlessDialog').open || $('leaderboard').open || S?.mode==='clue') return;
+  if ($('modeDialog').open || $('abyssDoors').open || $('endlessDialog').open || $('leaderboard').open || S?.mode==='clue') return;
   if (!S || $('forgeTrip').open || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
@@ -1014,7 +1014,21 @@ function init() {
   Relics.init();
   TreasureView.initHaptics();
   AutoSkill.init();
-  if(GoldWallet.unlimited)$('homeTitle').textContent='開発用';
+  const unlimited=GoldWallet.unlimited;
+  $('homeTitle').textContent=unlimited?'開発版':'ホーム';
+  $('modeLink').textContent=unlimited?'通常版へ':'開発版へ';
+  $('modeTitle').textContent=unlimited?'通常版に切り替えますか？':'開発版に切り替えますか？';
+  $('modeInfo').textContent=unlimited?
+    '元のセーブで遊べます。ゴールド・鍛鉄・強化石を通常どおり消費し、市場・フレンド・ランキングが使えます。':
+    'ゴールド・鍛鉄・強化石は無制限です。市場・フレンド・ランキングは停止し、宝箱は保管庫で開封できます。';
+  $('openMode').onclick=()=>$('modeDialog').showModal();
+  $('modeCancel').onclick=()=>$('modeDialog').close();
+  $('modeGo').onclick=()=>{
+    const url=new URL(location.href);
+    if(unlimited)url.searchParams.set('gold','normal');
+    else url.searchParams.delete('gold');
+    location.replace(url.href);
+  };
   Market.init();
   if(typeof Friends!=='undefined')Friends.init();
   else $('openFriends').hidden=true;

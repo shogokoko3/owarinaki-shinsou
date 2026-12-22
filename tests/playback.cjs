@@ -59,13 +59,13 @@ const shots=process.env.BGM_SHOTS;
         meter.getFloatTimeDomainData(wave);
         return wave.some(v=>Math.abs(v)>.0001);
       });
-      await page.goto('http://audio.test/');
+      await page.goto('http://audio.test/?gold=normal');
       await start();
       assert(await page.evaluate(()=>!SND.ctx));
       await tap('#btnStart');await check('#home');
       assert(await page.evaluate(()=>$('home').scrollHeight<=$('home').clientHeight));
       assert.deepEqual(await page.locator('.home-menu button:visible').allTextContents().then(a=>a.map(t=>t.trim())),
-        ['戦いの準備をする','育成','街の復興','魔物図鑑','秘宝図鑑','フレンド','設定']);
+        ['戦いの準備をする','育成','街の復興','魔物図鑑','秘宝図鑑','ランキング','市場','フレンド','開発版へ','設定']);
       assert.equal(await page.textContent('#home [data-balance]'),'1,234 G');
       await snap('home');
       await tap('#openTown');await page.waitForSelector('#town[open]');

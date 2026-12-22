@@ -169,13 +169,13 @@
 
 ## 試聴と動作確認
 
-[通常プレイ](https://shogokoko3.github.io/owarinaki-shinsou/)では保存済みの音量と消音設定に従い、BGMがオンならホーム曲の自動再生を試みます。[消音プレビュー](https://shogokoko3.github.io/owarinaki-shinsou/?mute=1)ではBGM・効果音・ボイスを一時的に消音します。このページで「すべて消音」を切り替えても、通常プレイの消音設定は変わりません。再読み込みすると再び消音します。
+[公開版](https://shogokoko3.github.io/owarinaki-shinsou/)では保存済みの音量と消音設定に従い、BGMがオンならホーム曲の自動再生を試みます。[消音プレビュー](https://shogokoko3.github.io/owarinaki-shinsou/?mute=1)ではBGM・効果音・ボイスを一時的に消音します。このページで「すべて消音」を切り替えても、通常プレイの消音設定は変わりません。再読み込みすると再び消音します。
 
 Claude Code のプレビュー設定 `.claude/launch.json` は `python tools/claude_preview.py` を起動します。[プレビューサーバーの設定](https://code.claude.com/docs/en/desktop#configure-preview-servers)に従い、ローカルのゲームを `?mute=1` 付きで開きます。起動には Python 3.9 以降を使います。
 
-ローカルの開発用プレビュー（HTTP、ポート指定のある `127.0.0.1`・`localhost`・`[::1]`）では所持金と鍛冶素材を「∞ G」「鍛鉄 ∞」「強化石 ∞」と表示します。育成・復興・装備の作成と強化ではゴールドも素材も消費しません。強化の成功率と鍛冶屋のレベルによる上限は通常どおりです。初回は同じブラウザ・同じ接続先の通常セーブから進行状況をコピーし、以降は開発専用のセーブに保存します。オンライン口座はコピーせず、ランキング・フレンド・売買は停止します。持ち帰った宝箱の開封は保管庫から行えます。
+開発期間中は公開Web版・スマホのホーム画面・消音プレビュー・ローカルのいずれから起動しても、初期状態は開発版です。「∞ G」「鍛鉄 ∞」「強化石 ∞」と表示し、育成・復興・装備の作成と強化ではゴールドも素材も消費しません。強化の成功率と鍛冶屋のレベルによる上限は通常どおりです。初回は同じブラウザ・同じ接続先の通常セーブから進行状況をコピーし、以降は開発専用のセーブに保存します。オンライン口座はコピーせず、ランキング・フレンド・売買は停止します。持ち帰った宝箱の開封は保管庫から行えます。
 
-通常の消費や通信をテストする場合はローカルURLに `?mute=1&gold=normal` を指定します。公開版は消音プレビューを含め、常に通常のゴールド設定です。
+ホームの「通常版へ」から元のセーブで遊べます。[通常版のURL](https://shogokoko3.github.io/owarinaki-shinsou/?gold=normal)からも直接開けます。通常版では資源を消費し、市場・フレンド・ランキングが利用できます。「開発版へ」で無制限のセーブに戻ります。切り替えても消音指定は維持されます。
 
 [Q・R・Sのピアノ聴き比べ（約34秒）](https://shogokoko3.github.io/owarinaki-shinsou/audio/piano/QRS-piano.mp3) ・ [Pの七音の主題（約5秒）](https://shogokoko3.github.io/owarinaki-shinsou/audio/piano/abyss-motif.mp3) ・ [ピアノ曲 F〜S](https://shogokoko3.github.io/owarinaki-shinsou/?music=piano) ・ [幻想曲 A〜E](https://shogokoko3.github.io/owarinaki-shinsou/?music=home) ・ [探索20曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=area) ・ [ボス戦31曲](https://shogokoko3.github.io/owarinaki-shinsou/?music=boss)
 
