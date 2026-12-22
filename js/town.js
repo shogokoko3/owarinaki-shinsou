@@ -132,9 +132,9 @@ const Town = (() => {
     const b=sites.find(x=>x.id===id);
     if(!b || !unlocked(b.district) || level(b)!==expected || expected>=max)return '施設の状態が変わりました。';
     const fee=cost(b);
-    if(SAVE.gold<fee)return 'ゴールドが足りません。';
+    if(!GoldWallet.canPay(fee))return 'ゴールドが足りません。';
     // 引き落としと工事を一度に保存し、失敗時はどちらも適用しない。
-    const next={...SAVE,gold:SAVE.gold-fee,town:{...SAVE.town,[id]:expected+1}};
+    const next={...SAVE,gold:GoldWallet.remaining(fee),town:{...SAVE.town,[id]:expected+1}};
     if(!writeSave(next,true))return '保存できません。ゴールドは消費していません。再読み込みしてください。';
     SAVE=next;
     return '';
@@ -360,11 +360,12 @@ const Town = (() => {
     $('townForge').hidden=!workshop || !n;
     if(workshop)$('townForge').textContent='鍛冶・展示';
     const buy=$('townBuild');
-    buy.disabled=!done && fee>SAVE.gold;
+    const short=!done && !GoldWallet.canPay(fee);
+    buy.disabled=short;
     if(finished)buy.textContent=districts[b.district+1]?'次の地区へ　'+districts[b.district+1].name+' ›':'伝説の都　完成の記録 ›';
     else if(done)buy.textContent='残りの施設を選ぶ ›';
-    else if(workshop && fee>SAVE.gold)buy.textContent=(n?'改修':'復興')+'まで あと '+gold(fee-SAVE.gold);
-    else buy.textContent=(n?'改修する':d.map&&!workshop?'開設する':'復興する')+'　'+gold(fee)+(fee>SAVE.gold?'（あと '+gold(fee-SAVE.gold)+'）':'');
+    else if(workshop && short)buy.textContent=(n?'改修':'復興')+'まで あと '+gold(fee-SAVE.gold);
+    else buy.textContent=(n?'改修する':d.map&&!workshop?'開設する':'復興する')+'　'+gold(fee)+(short?'（あと '+gold(fee-SAVE.gold)+'）':'');
   }
   function focusSite(b) {
     selected=b;
@@ -411,7 +412,7 @@ const Town = (() => {
     $('townSheetBody').innerHTML=html;
     $('townPay').hidden=!b;
     $('townCancel').textContent=b?'やめる':'閉じる';
-    if(b)$('townPay').textContent=gold(cost(b))+' を使う';
+    if(b)$('townPay').textContent=GoldWallet.unlimited?'工事を始める':gold(cost(b))+' を使う';
     $('townSheet').showModal();
     $('townSheetBody').scrollTop=0;
   }
@@ -473,14 +474,14 @@ const Town = (() => {
     }else if(n===max){
       const remaining=d.sites.filter(site=>level(site)<max);
       focusSite(remaining.sort((a,c)=>cost(a)-cost(c))[0]);
-    }else if(cost(b)<=SAVE.gold){
+    }else if(GoldWallet.canPay(cost(b))){
       sheet(b.name+'　Lv.'+(n+1)+' へ',(b.id==='portForge'?
         '<p>Lv.1で武器と防具を作成できます。Lv.2から強化でき、Lv.5で最大＋8になります。</p>':
         '<p>全職業に永続効果が付きます。工事は必ず成功します。</p>')+
         (!n && b.npc?'<p>'+b.role+'の'+b.npc+'が街に加わります。</p>':'')+
         '<p><strong>'+b.effect+'　'+value(b,n)+' → '+value(b,n+1)+'</strong></p>'+
         (population()===sites.length*max-1?'<p>この改修で「'+blessing.name+'」が発動します。</p>':'')+
-        '<p>所持金　'+gold(SAVE.gold)+' → '+gold(SAVE.gold-cost(b))+'</p>',b);
+        '<p>'+(GoldWallet.unlimited?'開発用 ・ ゴールド消費なし':'所持金　'+GoldWallet.display()+' → '+gold(GoldWallet.remaining(cost(b))))+'</p>',b);
     }
   }
   function buy() {

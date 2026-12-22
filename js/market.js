@@ -32,7 +32,7 @@ const Market=(()=>{
     const selector=categories?'<div class="market-filter" role="group" aria-label="商品の種類">'+
       [['box','宝箱'],['relic','秘宝']].map(([k,label])=>'<button type="button" data-market="'+k+'" aria-pressed="'+(kind===k)+'">'+label+'</button>').join('')+'</div>':'';
     for(const b of $('marketTabs').children)b.setAttribute('aria-pressed',b.dataset.market===tab);
-    body().innerHTML='<div class="box-bar"><span>'+inventory+'</span><strong>'+gold(SAVE.gold)+'</strong></div>'+selector+html;
+    body().innerHTML='<div class="box-bar"><span>'+inventory+'</span><strong>'+GoldWallet.display()+'</strong></div>'+selector+html;
     body().scrollTop=0;
   }
   function summary(key,subtitle,opened=false){
@@ -76,11 +76,16 @@ const Market=(()=>{
           button('browse','販売中の秘宝を見る','','wide primary')+'</div>'),true);
     }
     const rows=Treasure.entries().map(([key,n])=>({...Treasure.info(key),n})).sort((a,b)=>b.tier-a.tier||b.floor-a.floor);
-    render(retry+(rows.length?'<p class="friend-hint">未開封のまま出品できます。ここで開けると、宝箱のゴールドと装備の換金額を受け取れます。</p>'+
-      rows.map(x=>'<section class="box-row">'+summary(x.key,'所持 '+number(x.n)+'個　秘宝 '+x.rate)+
-        '<div class="friend-choices">'+button('sell','出品する',x.key)+button('open','開封する',x.key,'primary')+'</div></section>').join(''):
-      '<div class="box-empty">'+art(0)+'<h3>保管庫は空です</h3><p>ウェーブ突破後に「未開封で持ち帰る」を選ぶと、ここで開封・出品できます。</p>'+
-      button('browse','販売中の宝箱を見る','','wide primary')+'</div>'),true);
+    const offline=GoldWallet.unlimited;
+    const hint=offline?'開発用の保管庫です。オンライン取引は停止中です。':
+      rows.length?'未開封のまま出品できます。ここで開けると、宝箱のゴールドと装備の換金額を受け取れます。':'';
+    const boxes=rows.map(x=>'<section class="box-row">'+summary(x.key,'所持 '+number(x.n)+'個　秘宝 '+x.rate)+
+      '<div class="friend-choices">'+(offline?'':button('sell','出品する',x.key))+
+      button('open','開封する',x.key,'primary')+'</div></section>').join('');
+    const empty='<div class="box-empty">'+art(0)+'<h3>保管庫は空です</h3>'+
+      (offline?'':'<p>ウェーブ突破後に「未開封で持ち帰る」を選ぶと、ここで開封・出品できます。</p>'+
+        button('browse','販売中の宝箱を見る','','wide primary'))+'</div>';
+    render(retry+(hint?'<p class="friend-hint">'+hint+'</p>':'')+(boxes||empty),!offline);
   }
   function caption(key,sales){
     const id=Relics.marketId(key);
@@ -137,7 +142,7 @@ const Market=(()=>{
     const {key,op,price}=m;
     const buying=op.startsWith('buy');
     const [title,info,label]=({
-      open:['保管庫で開封','開封後は出品できません。','1個開封する'],
+      open:['保管庫で開封',GoldWallet.unlimited?'開発用の保管庫から1個使います。':'開封後は出品できません。','1個開封する'],
       list:['出品の確認','売れた時に売上から手数料を差し引きます。','この価格で出品'],
       take:['出品の取り消し','出品中の1個を手元に戻します。','取り消して受け取る'],
       buy:['購入の確認',(isRelic(key)?'秘宝を1個受け取ります。':'未開封のまま保管庫に入ります。')+'購入後の取り消しはできません。','購入を確定']
@@ -239,8 +244,12 @@ const Market=(()=>{
     if(op==='yes'&&action)return action.op==='open'?openOne(action.key):connect(action);
   }
   function init(){
+    if(GoldWallet.unlimited){
+      $('openMarket').lastChild.textContent='保管庫';
+      for(const b of $('marketTabs').children)b.hidden=b.dataset.market!=='vault';
+    }
     $('openMarket').onclick=()=>{
-      $('friendHeading').textContent='市場';
+      $('friendHeading').textContent=GoldWallet.unlimited?'保管庫':'市場';
       $('friendTabs').hidden=true;$('marketTabs').hidden=false;
       status();kind='box';page=0;remote=null;vault();$('friends').showModal();
     };

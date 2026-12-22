@@ -4,7 +4,8 @@
    ========================================================= */
 
 const $ = id => document.getElementById(id);
-const SAVE_KEY = 'owarinaki-shinsou-v1';
+const NORMAL_SAVE_KEY = 'owarinaki-shinsou-v1';
+const SAVE_KEY = GoldWallet.unlimited ? NORMAL_SAVE_KEY+'-dev-gold' : NORMAL_SAVE_KEY;
 const INPUT = { x: 0, y: 0 };
 const KEYS = new Set();
 const JOY = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -18,8 +19,11 @@ function loadSave() {
   const def = { mastery: {}, best: {}, evos: {}, bestiary: {}, sound: true, music: true, voice: true, chestHaptics: true, last: 'warrior', autoSalv: -1, keepUp: true };
   try {
     savedCopy=localStorage.getItem(SAVE_KEY);
-    const s = JSON.parse(savedCopy || 'null');
+    // 開発用の初回だけ同じ端末の進捗をコピーし、オンライン取引口座は引き継がない。
+    const source = savedCopy ?? (GoldWallet.unlimited ? localStorage.getItem(NORMAL_SAVE_KEY) : null);
+    const s = JSON.parse(source || 'null');
     if (s && typeof s === 'object') {
+      if (GoldWallet.unlimited) delete s.social;
       const o = Object.assign(def, s);
       // 旧セーブで効果音を消していた端末は、初回のボイスもオフにする。
       if (typeof s.voice !== 'boolean') o.voice = !!o.sound;
@@ -1010,6 +1014,7 @@ function init() {
   Relics.init();
   TreasureView.initHaptics();
   AutoSkill.init();
+  if(GoldWallet.unlimited)$('homeTitle').textContent='開発用';
   Market.init();
   if(typeof Friends!=='undefined')Friends.init();
   else $('openFriends').hidden=true;

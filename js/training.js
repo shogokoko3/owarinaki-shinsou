@@ -1,4 +1,13 @@
 'use strict';
+// 開発用の残高表示と支払いだけを切り替え、実際の獲得額は整数のまま保存する。
+const GoldWallet = (() => {
+  const unlimited = typeof PREVIEW_GOLD !== 'undefined' && PREVIEW_GOLD;
+  const canPay = cost => unlimited || SAVE.gold >= cost;
+  const remaining = cost => unlimited ? SAVE.gold : SAVE.gold - cost;
+  const display = () => unlimited ? '∞ G' : SAVE.gold.toLocaleString('ja-JP')+' G';
+  return {unlimited,canPay,remaining,display};
+})();
+
 // 換金・育成。所持金は全職業で共有し、強化レベルは対象別にセーブする。
 const Training = (() => {
   const common = [
@@ -130,7 +139,7 @@ const Training = (() => {
     return {rows,total};
   }
   function balance() {
-    for (const node of document.querySelectorAll('[data-balance]')) node.textContent=money(SAVE.gold);
+    for (const node of document.querySelectorAll('[data-balance]')) node.textContent=GoldWallet.display();
     Town.refresh();
     Gallery.refreshHomeIcons();
   }
@@ -182,7 +191,7 @@ const Training = (() => {
           <span class="train-bar" aria-hidden="true">${Array.from({length:Math.min(max,20)},(_,j)=>j<Math.floor(lv*Math.min(max,20)/max)?'<i class="filled"></i>':'<i></i>').join('')}</span>
           <span class="train-gain">${preview(u,lv)}${lv<max?' → <b>'+preview(u,lv+1)+'</b>':''}</span>
         </span>
-        <strong class="${cost>SAVE.gold&&lv<max?'short':''}">${lv===max?'最大':money(cost)+'<small>成功 '+rate+'%</small>'}</strong>
+        <strong class="${!GoldWallet.canPay(cost)&&lv<max?'short':''}">${lv===max?'最大':money(cost)+'<small>成功 '+rate+'%</small>'}</strong>
       </button>`;
     }).join('');
     selected=null;
@@ -196,18 +205,20 @@ const Training = (() => {
     selected=u;
     for(const el of $('trainList').children) el.setAttribute('aria-pressed',el===button);
     const rate=odds(scope,u,lv);
-    $('trainInfo').textContent=u.name+'　'+preview(u,lv)+' → '+preview(u,lv+1)+'\n失敗しても '+money(cost)+' を消費します';
-    $('trainBuy').disabled=cost>SAVE.gold || lv>=cap(scope,u);
-    $('trainBuy').textContent=cost>SAVE.gold ? 'あと '+money(cost-SAVE.gold)+' 必要' : money(cost)+' で挑戦（'+rate+'%）';
+    $('trainInfo').textContent=u.name+'　'+preview(u,lv)+' → '+preview(u,lv+1)+'\n'+
+      (GoldWallet.unlimited?'開発用 ・ ゴールド消費なし':'失敗しても '+money(cost)+' を消費します');
+    $('trainBuy').disabled=!GoldWallet.canPay(cost) || lv>=cap(scope,u);
+    $('trainBuy').textContent=!GoldWallet.canPay(cost) ? 'あと '+money(cost-SAVE.gold)+' 必要' :
+      (GoldWallet.unlimited?'挑戦する':money(cost)+' で挑戦')+'（'+rate+'%）';
   }
   function attempt(id,u) {
     if (!options(id).includes(u)) return;
     const lv=SAVE.training[id][u.key];
     if (lv>=cap(id,u)) return;
     const cost=price(id,u,lv);
-    if (SAVE.gold<cost) return;
+    if (!GoldWallet.canPay(cost)) return;
     const success=Math.random()<odds(id,u,lv)/100;
-    SAVE.gold-=cost;
+    SAVE.gold=GoldWallet.remaining(cost);
     if (success) SAVE.training[id][u.key]++;
     return {success,lv:SAVE.training[id][u.key],cost,saved:writeSave()};
   }
@@ -219,7 +230,7 @@ const Training = (() => {
     const {success,lv,saved,cost}=outcome;
     balance();
     const msg=success ? u.name+' 強化成功　Lv.'+lv+'（'+value(u,lv)+'）' :
-      u.name+' 強化失敗　−'+money(cost)+'　成功率 '+odds(scope,u,lv)+'%';
+      u.name+' 強化失敗　'+(GoldWallet.unlimited?'消費なし':'−'+money(cost))+'　成功率 '+odds(scope,u,lv)+'%';
     list(msg+(saved?'':'　端末に保存できません。今回のみ有効です。'));
     if(success) {
       sfx('lvl');
@@ -228,6 +239,7 @@ const Training = (() => {
   }
   function init() {
     balance();
+    if(GoldWallet.unlimited)$('trainPayment').textContent='開発用ではゴールドを消費しません。';
     for (const b of document.querySelectorAll('[data-train]')) {
       b.disabled=false;
       b.onclick=()=>{

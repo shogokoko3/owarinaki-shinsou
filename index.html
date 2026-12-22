@@ -640,7 +640,7 @@
     </nav>
     <p id="trainIntro"></p>
     <div id="trainList"></div>
-    <p class="train-help">失敗時もゴールドを消費します。何回挑戦しても成功は保証されません。鍛造の「絆」はLv.30で参戦する2体が対象です。</p>
+    <p class="train-help"><span id="trainPayment">失敗時もゴールドを消費します。</span>何回挑戦しても成功は保証されません。鍛造の「絆」はLv.30で参戦する2体が対象です。</p>
     <p class="train-help">ウェーブ突破でゴールドを獲得。各職業で区域と試練を初めて突破すると追加報酬があります。戦闘不能時は装備と所持品も換金します。</p>
   </div>
   <footer>
@@ -661,6 +661,10 @@
 </dialog>
 
 <script>
+// 開発用のローカルサーバーだけで有効。公開URLのクエリでは有効にできない。
+const PREVIEW_GOLD = location.protocol === 'http:' && location.port !== '' &&
+  ['127.0.0.1','localhost','[::1]'].includes(location.hostname) &&
+  new URLSearchParams(location.search).get('gold') !== 'normal';
 // 空の応答でも load が発生する。並行して先読みし、依存順に実行と初期化を確認する。
 (async () => {
   const start = document.getElementById('btnStart');
@@ -685,18 +689,21 @@
     ['js/equipment.js?v=harbor1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=smith2', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
-    ['js/market.js?v=fieldloot1', () => typeof Market !== 'undefined'],
-    ['js/ranking.js?v=harbor1', () => typeof Ranking !== 'undefined', true],
-    ['js/friends.js?v=harbor1', () => typeof Friends !== 'undefined', true],
+    ['js/market.js?v=wallet1', () => typeof Market !== 'undefined'],
+    // 開発用の進行状況を公開ランキングや交換サーバーへ送らない。
+    ...(PREVIEW_GOLD ? [] : [
+      ['js/ranking.js?v=harbor1', () => typeof Ranking !== 'undefined', true],
+      ['js/friends.js?v=harbor1', () => typeof Friends !== 'undefined', true],
+    ]),
     ['js/townsfolk.js?v=refuge1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
-    ['js/town.js?v=smith2', () => typeof Town !== 'undefined'],
+    ['js/town.js?v=wallet1', () => typeof Town !== 'undefined'],
     ['js/forge.js?v=smith3', () => typeof Forge !== 'undefined'],
     ['js/forgeview.js?v=smith3', () => typeof ForgeView !== 'undefined'],
-    ['js/training.js?v=harbor1', () => typeof Training !== 'undefined'],
+    ['js/training.js?v=wallet1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=freeauto1', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=smith2', () => typeof init === 'function']
+    ['js/ui.js?v=wallet1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
@@ -706,7 +713,7 @@
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
     'js/pathart.js?v=paths1': 'sha256-qbUnRCXBaR59CConMeahckQqEyMgbAu60XCWX9NlN+A=',
     'js/ranking.js?v=harbor1': 'sha256-l+nr56HLFzNQAQgV3fqhT6x/y69h7FV9VwkCpuyZ4fY=',
-    'js/market.js?v=fieldloot1': 'sha256-AE5fCAKorAuQMcvLp082Sp5KUBzDaqeE4y6GCwQZY7k=',
+    'js/market.js?v=wallet1': 'sha256-BXZDES+AUMm9DEFAFVslgI872pxw79NleTdTNv10CVc=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=harbor1': 'sha256-GlY5ni/cs3jmcnznqSd95osFFnx3BT4kGneWUXvTkg4=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
@@ -728,12 +735,12 @@
     'js/render.js?v=pace1a': 'sha256-JCce4R2fxZ+65toFrpK7cFRknsnwKkc8YHtAu/6dqOc=',
     'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
     'js/townsfolk.js?v=refuge1': 'sha256-6MNKdubgCdQMcuXwrC6Fkh6NeUhnWBOmeJ1/l2QhxwQ=',
-    'js/town.js?v=smith2': 'sha256-nRQsw8Lj8qkTUaFMOSbYAuNTwNkX/5tWtbXxblPVrFI=',
+    'js/town.js?v=wallet1': 'sha256-1m2JtF/yZDA5fA1xOpXRXbTn3cH8XgLXb6KrBr8pvCI=',
     'js/forge.js?v=smith3': 'sha256-eEGlhmzjIKHDEhAP1/TSuXy0Z7F0XYvx5iU59p77XiM=',
     'js/forgeview.js?v=smith3': 'sha256-1PdPB9oM8wb+77R6eu/Z55pOTcsQbXQV7+DNJepCHWQ=',
-    'js/training.js?v=harbor1': 'sha256-Je2rVc7/YldxT3Klwoj7JiqVNyj7mbBiaTeT24CLiOc=',
+    'js/training.js?v=wallet1': 'sha256-WIM9gJiIZ3OJByzwvn/lpj6rqHEtQKSWz/wmrwOlREM=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=smith2': 'sha256-kIlqrqrGwUJEotVXq8MizqUi2M7xvK2OFzeYA4SJiBc='
+    'js/ui.js?v=wallet1': 'sha256-RqnFMJAhQjimUs4a6Ujjy31Q5V+fO3gKuInkYqwlINI='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
