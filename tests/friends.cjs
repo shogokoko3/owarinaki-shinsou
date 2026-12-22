@@ -146,7 +146,7 @@ async function run(handle){
     for(const [index,town] of ['harbor','fortress','palace','legend'].entries()){
       await choose(x,'scene',index+2);
       const vista=x.page.locator('#lookPreview img.vista');
-      assert.equal(await vista.getAttribute('src'),'art/town-'+town+'.webp?v=refuge1');
+      assert.equal(await vista.getAttribute('src'),'art/town-'+town+'.webp?v='+(town==='harbor'?'quay1':'refuge1'));
       await vista.evaluate(el=>el.decode());
     }
     await x.snap('town-scenes');

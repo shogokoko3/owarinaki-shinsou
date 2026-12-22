@@ -18,16 +18,16 @@ const Town = (() => {
   const districts=[
     {name:'星灯りの街',title:'街の復興',sites:buildings,ending:'広場に星灯祭の灯がともり、海へ続く運河が開きました。'},
     {name:'月凪の港',title:'街の拡張',map:'harbor',ending:'出港の鐘が響き、北の雪山から城門の鍵が届きました。',sites:[
-      {id:'beacon',name:'灯台',budget:280000,stat:'area',effect:'攻撃範囲',step:1,unit:'%',x:50,y:38,
+      {id:'beacon',name:'灯台',budget:280000,stat:'area',effect:'攻撃範囲',step:1,unit:'%',x:50,y:28,
         role:'灯台守',npc:'ニナ',stories:['霧の夜も船が戻れるよう、岬に明かりをともそう。',
           '灯りが見えた？　よかった。今夜から私が番をするね。','レンズを磨くとね、海の底の石畳まで見えるの。','青い灯りを二回。これは港に帰っていい合図だよ。','北の山に小さな火が見える。誰かが返事をしてる！','どんなに深く潜っても、帰り道は私が照らすよ。']},
-      {id:'shipyard',name:'造船所',budget:310000,stat:'spd',effect:'移動速度',step:1,unit:'%',x:18,y:73,
+      {id:'shipyard',name:'造船所',budget:310000,stat:'spd',effect:'移動速度',step:1,unit:'%',x:17,y:75,
         role:'船大工',npc:'ダン',stories:['水門のそばに船台を組み、大工を呼び寄せよう。',
           'おう、立派な船台だ。まずは小舟を一隻、任せとけ。','この竜骨、昔は宿屋の太い梁だったんだぜ。','風を逃がさねえ帆の縫い方を、漁師に習ったよ。','北へ渡るなら氷を割る船首がいる。鋼を打つぞ。','進水式だ！　あんたが最初の客だ、さあ乗った。']},
-      {id:'garden',name:'温室',budget:363600,stat:'regen',effect:'HP再生',step:0.1,unit:'/秒',x:82,y:73,
+      {id:'garden',name:'温室',budget:363600,stat:'regen',effect:'HP再生',step:0.1,unit:'/秒',x:83,y:75,
         role:'庭師',npc:'リゼ',stories:['潮風を防ぐガラスの屋根の下で、薬草を育てよう。',
           '土を少し分けてくれる？　旅の種を植えたいの。','芽が出たわ。星の形のふた葉、初めて見るでしょう。','温室の窓に、雪山から渡ってきた蝶がとまったの。','この花の蜜を一さじ。凍えた指先も温まるわ。','金色の種がひとつ実ったの。いつか空に植えてね。']},
-      {id:'portForge',name:'港の鍛冶屋',budget:100000,effect:'鍛冶',x:50,y:65,
+      {id:'portForge',name:'港の鍛冶屋',budget:100000,effect:'鍛冶',x:50,y:62,
         stories:['波止場の炉に火をともすと、分解で集めた素材で武器と防具を作れます。',
           '炉に火が戻った。鍛鉄を持ち込んで、職業に合う武器と防具を作ろう。','水車の槌が動き出した。強化石で装備を鍛えられる。',
           '海水で焼き入れた鋼が、月明かりに青く光る。','大炉の熱で、硬い鋼も思いのままに打ち延ばせる。','月凪の炉が完成した。鋼の奥に宿る星の光まで引き出せる。']}
@@ -170,7 +170,8 @@ const Town = (() => {
   // 入ったら道や噴水などの共有部分も更新する。描画は既存セーブのレベルだけで決まる。
   function scenery(d,lv) {
     const phase=lv===0?'-ruins':lv<3?'-early':'';
-    return 'art/town'+(d.map?'-'+d.map:'')+phase+'.webp?v=refuge1';
+    const version=d.map==='harbor'?'quay1':'refuge1';
+    return 'art/town'+(d.map?'-'+d.map:'')+phase+'.webp?v='+version;
   }
 
   // 敷地の輪郭、完成時に輝く場所の座標（原画に対する%）。道や隣の建物は含めない。
@@ -180,10 +181,10 @@ const Town = (() => {
     market:  ['54,65 65,54 87,51 102,51 102,84 55,84',81,54],
     stars:   ['69,13 102,13 102,50 86,51 63,52 60,41 69,34',89,24],
     clock:   ['33,-2 68,-2 69,33 58,41 44,41 33,33',51.5,15],
-    beacon:  ['24,-2 102,-2 102,31 70,39 57,45 43,45 27,38',51,8],
-    shipyard:['-2,38 30,38 45,46 49,65 41,81 -2,82',27,52],
-    garden:  ['57,51 71,38 102,36 102,81 58,81 53,73',78,52],
-    portForge:['38,39 49,34 62,40 63,52 52,60 40,54',51,47],
+    beacon:  ['27,-2 102,-2 102,35 77,35 67,31 64,28 57,28 54,30 36,31 24,33',50,8],
+    shipyard:['-2,45 16,45 24,52 34,56 41,71 37,85 -2,85',20,60],
+    garden:  ['63,60 74,55 82,47 102,46 102,83 63,83 59,73',84,57],
+    portForge:['24,43 35,33 44,29 55,29 61,27 65,29 63,35 73,40 74,54 63,59 44,60 25,52',50,40],
     gate:    ['-2,-2 102,-2 102,38 79,38 56,45 44,45 20,38 -2,38',50,16],
     range:   ['-2,38 25,39 44,52 44,82 -2,86',24,57],
     armory:  ['56,52 76,38 102,38 102,84 55,80',78,52],
@@ -201,9 +202,10 @@ const Town = (() => {
       '<filter id="edge"><feGaussianBlur stdDeviation=".9"/></filter>'+
       '<polygon points="'+outline+'" fill="white" filter="url(#edge)"/></svg>';
     const layer=document.createElement(thumb?'em':'i');
-    if(b.id==='portForge')layer.className='port-smith';
     layer.style.setProperty('--plot','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
     if(thumb)return layer;
+    // 発光のアニメーションと敷地のマスクを分離し、縮小時も建物の輪郭を保つ。
+    layer.append(document.createElement('em'));
     layer.id='site-'+b.id;
     layer.style.setProperty('--glint-x',x+'%');
     layer.style.setProperty('--glint-y',y+'%');
@@ -262,9 +264,9 @@ const Town = (() => {
     const base=scenery(d,Math.min(...d.sites.map(lv)));
     const layers=d.sites.map(b=>{
       const image=scenery(d,lv(b));
-      if(b.id==='portForge'?!lv(b):image===base)return '';
+      if(image===base)return '';
       const el=makePlot(b,true);
-      if(b.id!=='portForge')el.style.backgroundImage='url("'+image+'")';
+      el.style.backgroundImage='url("'+image+'")';
       return el.outerHTML;
     }).join('');
     return '<section class="city-card"><section class="city-scene" style="background-image:url('+base+')">'+layers+'</section>'+decor(c)+'</section>';
@@ -329,7 +331,7 @@ const Town = (() => {
       btn.querySelector('small').textContent=lv?'Lv.'+lv:'';
       if(place.npc)btn.querySelector('i').hidden=!lv;
       layer.dataset.level=lv;
-      if(place.id!=='portForge')layer.style.backgroundImage=lv && !finished?'url("'+scenery(d,lv)+'")':'none';
+      layer.firstElementChild.style.backgroundImage=lv && !finished?'url("'+scenery(d,lv)+'")':'none';
     }
     $('townMap').classList.toggle('celebrate',finished);
     const look=city(), key=JSON.stringify(look);
@@ -443,9 +445,9 @@ const Town = (() => {
       pic.style.backgroundImage='url("'+base+'")';
       for(const b of d.sites){
         const image=scenery(d,level(b));
-        if(b.id==='portForge'?!level(b):image===base)continue;
+        if(image===base)continue;
         const layer=makePlot(b,true);
-        if(b.id!=='portForge')layer.style.backgroundImage='url("'+image+'")';
+        layer.style.backgroundImage='url("'+image+'")';
         pic.append(layer);
       }
       btn.onclick=()=>{

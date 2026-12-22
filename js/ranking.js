@@ -221,7 +221,7 @@ const Ranking=(()=>{
   // 一覧とプロフィールで同じキャラ・進化段階・称号の表示設定を使う。
   const scenes=[
     ['深淵の門','entrance','44%'],['星の回廊','home','38%'],
-    ['港町','town-harbor','24%'],['城塞','town-fortress','27%'],
+    ['港町','town-harbor','42%'],['城塞','town-fortress','27%'],
     ['王宮','town-palace','22%'],['伝説の都','town-legend','23%'],
     ['桜月夜'],['溶岩の城'],['精霊の森'],['氷の宮殿'],['星見の書庫'],['紫の蝕']
   ];
@@ -242,7 +242,7 @@ const Ranking=(()=>{
       i%3*50+'% '+Math.floor(i/3)*100/3+'%"></span>';
     const [,file,pos]=scenes[i];
     if(file){
-      const src=file+'.webp'+(file.startsWith('town-')?'?v=refuge1':'');
+      const src=file+'.webp'+(file==='town-harbor'?'?v=quay1':file.startsWith('town-')?'?v=refuge1':'');
       return '<img class="vista" alt="" src="art/'+src+'" style="object-position:50% '+pos+'">';
     }
     const tile=i-6,x=tile%2*768+3,y=Math.round(Math.floor(tile/2)*1024/3)+3;

@@ -31,6 +31,8 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       await tap('#openTown');
       await tap('#pin-portForge');
       assert(await page.isHidden('#townForge'));
+      assert(await page.isHidden('#site-portForge'));
+      assert.match(await page.locator('#townMap').evaluate(el=>el.style.backgroundImage),/town-harbor-ruins\.webp/);
       for(let i=1;i<=2;i++){
         await tap('#townBuild');await tap('#townPay');
         assert.equal(await page.evaluate(()=>SAVE.town.portForge),i);
@@ -46,6 +48,16 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
           await tap('#smithClose');
         }
       }
+      // 鍛冶屋だけが復興した時も港の同じ敷地に炉と水車が現れる。
+      const workshop=await page.locator('#site-portForge').evaluate(async el=>{
+        const image=new Image();
+        image.src=getComputedStyle(el.querySelector('em')).backgroundImage.split('"')[1];
+        await image.decode();
+        const {x,y,width}=el.getBoundingClientRect();
+        return [new URL(image.src).pathname.split('/').pop(),
+          document.elementFromPoint(x+width*.5,y+width*.48)?.closest('button')?.id];
+      });
+      assert.deepEqual(workshop,['town-harbor-early.webp','pin-portForge']);
       await shot('port');
       await tap('#townForge');
       await tap('[data-work=weapon]');await tap('#smithBack');
@@ -121,6 +133,8 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       await tap('#openTown');await tap('#townAtlas');await tap('[data-stage="1"]');
       await tap('#pin-portForge');
       assert.equal(await page.innerText('#townPopulation'),'総人口 90人');
+      assert.match(await page.locator('#townMap').evaluate(el=>el.style.backgroundImage),/town-harbor\.webp/);
+      assert.equal(await page.locator('#site-portForge em').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
       await shot('complete');await tap('#townForge');
       assert.match(await page.innerText('#smithLevel'),/＋8/);
       await page.evaluate(()=>{

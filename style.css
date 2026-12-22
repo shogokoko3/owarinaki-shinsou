@@ -612,7 +612,7 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #lookOptions .look-decor{grid-template-columns:1fr 1fr;position:sticky;top:-12px;z-index:1;margin:-6px 0 2px;padding:5px 0 7px;background:#10202a}
 #lookOptions .look-decor button[aria-pressed=true]{background:#164344;color:#afffdf;border-color:#69c5b4;box-shadow:none}
 #lookOptions .look-scenes button,#lookOptions .look-frames button{padding:2px 2px 3px;position:relative;font-size:clamp(12px,3.2vw,14px);scroll-margin-top:60px}
-.look-scenes .vista{aspect-ratio:2;background:url("art/profile-scenes.webp") no-repeat 0 0/300% 400%;border-radius:6px;margin-bottom:3px}
+.look-scenes .vista{aspect-ratio:2;background:url("art/profile-scenes.webp?v=quay1") no-repeat 0 0/300% 400%;border-radius:6px;margin-bottom:3px}
 .look-icon{margin:0 auto 1px;width:min(100%,7.9dvh,78px);min-width:47px}
 @media(min-height:601px){
   /* プレビューの下に4行を収める。狭い場合は絵の大きさを保ちスクロール。 */
@@ -2203,15 +2203,16 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   position:absolute; left:0; top:27%; width:100%; height:auto; aspect-ratio:1; transform:translateY(-27%);
   pointer-events:none;
 }
-#townLayers i,.town-route i em,.city-scene em {
+#townLayers i { position:absolute; inset:0; }
+#townLayers i em,.town-route i em,.city-scene em {
   position:absolute; inset:0; background:center/cover no-repeat;
   -webkit-mask:var(--plot) center/100% 100% no-repeat;
   mask:var(--plot) center/100% 100% no-repeat;
 }
 #townLayers i[data-level="0"] { display:none; }
-#townLayers i[data-level="1"],#townLayers i[data-level="3"] { filter:brightness(.86) saturate(.86); }
+#townLayers i:is([data-level="1"],[data-level="3"]) em { filter:brightness(.86) saturate(.86); }
 #townLayers i::before {
-  content:""; position:absolute; inset:0; opacity:0;
+  content:""; position:absolute; z-index:1; inset:0; opacity:0;
   background:radial-gradient(ellipse 13% 9% at var(--entrance),#ffad4552,transparent);
 }
 #townLayers i:is([data-level="2"],[data-level="4"],[data-level="5"])::before { opacity:1; }
@@ -2304,20 +2305,18 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 #townForge { flex:none; padding:4px 11px; color:#fff1c9; border-color:#efa554; background:linear-gradient(#8b422c,#451e23); }
 #town footer:has(#townForge:not([hidden])) #townBuild { font-size:clamp(13px,3.7vw,17px); text-wrap:balance; }
 #townMap[data-district=harbor] #townPins button { height:17%; width:34%; }
-#townMap[data-district=harbor] #townPins #pin-portForge { width:30%; }
-#townMap[data-district=harbor] #townPins button:not(:first-child) { width:28%; }
-#townMap[data-district=harbor] #townPins :is(#pin-garden,#pin-shipyard) .town-face { position:absolute; bottom:75%; margin:0; }
+#townMap[data-district=harbor] #townPins #pin-portForge { height:29%; width:34%; transform:translate(-50%,-80%); }
+#townMap[data-district=harbor] #townPins :is(#pin-garden,#pin-shipyard) { height:24%; width:32%; transform:translate(-50%,-80%); }
 #townPins #pin-portForge span { border-color:#ffba6f; }
-#townLayers i.port-smith,.town-route i em.port-smith,.city-scene em.port-smith {
-  -webkit-mask:none; mask:none;
-  background: url("art/harbor-smith.svg?v=1") center 48% / 21% auto no-repeat;
-  filter:drop-shadow(0 3px 4px #071021);
+/* 水車小屋の炉と、その手前の石畳。光は施設名の位置に追従させない。 */
+#townLayers #site-portForge::before {
+  background:radial-gradient(ellipse 7% 5% at 50% 48%,#fff0a888,#ff7c1b4d 48%,transparent),
+             radial-gradient(ellipse 10% 4% at 50% 53%,#ffad454d,transparent);
 }
-#townLayers i.port-smith[data-level="5"] { filter:drop-shadow(0 0 6px #ffab42); }
 #smithDialog[open] { display:flex; flex-direction:column; overflow:hidden; }
 #smithDialog,#forgeTrip { width:min(432px,calc(var(--game-width) - 20px)); font:500 15px/1.55 var(--sans); }
 .smith-top { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px;
-  background:linear-gradient(100deg,#331b21 5%,#452331c4 48%,#14223980),url("art/town-harbor.webp?v=refuge1") center 57%/cover;
+  background:linear-gradient(100deg,#331b21 5%,#452331c4 48%,#14223980),url("art/town-harbor.webp?v=quay1") center 48%/cover;
   border-bottom:1px solid #ca9151; text-shadow:0 1px 4px #090b1a; }
 .smith-top h2,#tripTitle { font:800 23px/1.4 var(--mincho); letter-spacing:.06em; color:#ffedc6; }
 .smith-top small { font-size:14px; color:#ffe0a3; }
@@ -2366,7 +2365,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   position:relative; overflow:hidden; isolation:isolate; min-width:0; padding:0; border:1px solid #b5955a;
   border-radius:49% 49% 9px 9px / 34% 34% 8px 8px;
   box-shadow:inset 0 0 0 3px #071225,inset 0 0 0 4px #866547,0 6px 12px #01061475;
-  background:linear-gradient(#03112766,#0a132de3),url("art/town-harbor.webp?v=refuge1") center 28%/cover;
+  background:linear-gradient(#03112766,#0a132de3),url("art/town-harbor.webp?v=quay1") center 46%/cover;
 }
 .smith-case::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#020719da,transparent 30%,transparent 70%,#020719da),repeating-conic-gradient(from 0deg at 50% 8%,#fffff321 0 3deg,transparent 3deg 12deg); }
 .hall-light { height:clamp(108px,33vw,148px); padding-top:6px; display:grid; place-items:center; position:relative; }
@@ -2469,15 +2468,28 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 .town-actions button { flex:1; padding-inline:5px; font:700 14px var(--sans); }
 #townPay { flex:1.8; }
 @media (prefers-reduced-motion:no-preference) {
-  #townLayers i { transition:filter .65s; }
+  #townLayers i em { transition:filter .65s; }
   #townLayers i::before { transition:opacity .65s; }
   #townLayers i[data-level="5"]::after { animation:town-glint 5s ease-in-out var(--offset) infinite; }
+  #townLayers #site-portForge:not([data-level="0"])::before { animation:forge-embers 2.6s ease-in-out infinite; }
   #townFlare.shine { animation:town-light 1.2s ease-out; }
   #townMap.celebrate #townLights i { animation:town-lights var(--rise) linear infinite var(--delay); }
   #townMap:is([data-district=fortress],[data-district=palace]).celebrate #townLights i { animation-direction:reverse; }
   #townMap[data-district=legend].celebrate #townLights i:nth-child(-n+12) {
     animation:town-star 3.6s ease-in-out var(--delay) infinite;
   }
+}
+/* 低密度の画面は、復興途中の切り抜きが再縮小されないよう光を固定する。 */
+@media (max-resolution:1.25dppx) {
+  #townMap[data-district=harbor]:not(.celebrate) #townLayers i[data-level]::before,
+  #townMap[data-district=harbor]:not(.celebrate) #townLayers i[data-level="5"]::after,
+  #townMap[data-district=harbor]:not(.celebrate) #townLayers i em { animation:none; transition:none; }
+}
+@keyframes forge-embers {
+  0%,100% { opacity:.48; }
+  23%,74% { opacity:.92; }
+  37%,65% { opacity:.6; }
+  52% { opacity:1; }
 }
 @keyframes town-star {
   0%,100% { opacity:.55; transform:scale(.76); }
@@ -2503,7 +2515,9 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
     aspect-ratio:1.24;
     background-position:50% 27%;
   }
-  #townMap:not([data-district=square]) #townPins button:not(:first-child) { margin-top:4%; }
+  #townMap:not([data-district=square],[data-district=harbor]) #townPins button:not(:first-child) { margin-top:4%; }
+  #townMap[data-district=harbor] #townPins #pin-beacon { margin-top:2%; }
+  #townMap[data-district=harbor] #townPins #pin-portForge { margin-top:6.5%; }
   .town-strip { padding:0 11px 4px; margin-top:-43px; gap:2px; }
   #townDetail { padding:6px 12px 2px; }
   #townStory { font-size:13px; line-height:1.45; min-height:0; margin:4px 0; }
