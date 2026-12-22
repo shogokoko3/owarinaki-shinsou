@@ -81,7 +81,7 @@ const Forge = (() => {
     if(!Number.isInteger(i)||!slots.includes(slot)||!seals[slot][i]||!(stock(id)[slot]>=4))return false;
     return saveStock({marks:{...SAVE.smithy.marks,[key(id,slot)]:i}});
   }
-  const total=({iron,stone})=>'鍛鉄 '+iron+'　強化石 '+stone;
+  const total=({iron,stone})=>GoldWallet.unlimited?'鍛鉄 ∞　強化石 ∞':'鍛鉄 '+iron+'　強化石 '+stone;
   function yieldFor(items){
     let iron=0,stone=0;
     for(const it of items){
@@ -159,6 +159,8 @@ const Forge = (() => {
     if(!level()||!Object.hasOwn(names,id)||!slots.includes(slot))return null;
     const n=stock(id)[slot]??-1;
     if(n>=cap(level()))return null;
+    // 開発用は必要数だけをゼロにし、分解で集めた実数と強化の抽選はそのままにする。
+    if(GoldWallet.unlimited)return {n,chance:odds[n+1],iron:0,stone:0};
     return {n,chance:odds[n+1],iron:n<0?(slot==='weapon'?18:14):0,stone:stones(n)};
   }
   function craft(id,slot,expected){
@@ -169,7 +171,7 @@ const Forge = (() => {
     const gear=ok?{...old.gear,[id]:{...stock(id),[slot]:r.n+1}}:old.gear;
     if(!saveStock({iron:old.iron-r.iron,stone:old.stone-r.stone,gear}))
       return '保存できません。素材は消費していません。再読み込みしてください。';
-    return ok?'':'強化失敗　強化石 −'+r.stone+'個。装備は＋'+r.n+'のままです。';
+    return ok?'':'強化失敗　'+(r.stone?'強化石 −'+r.stone+'個':'素材消費なし')+'。装備は＋'+r.n+'のままです。';
   }
   // 出発前に選んだ分だけを倉庫から移し、戦闘中の保存・再読み込みによる二重所持を防ぐ。
   function depart(id,chosen){

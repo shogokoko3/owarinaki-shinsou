@@ -2,6 +2,7 @@
 // 性能表・展示・出発画面は戦闘用と同じ装備データを使う。
 const ForgeView=(()=>{
   const {slots,level,cap,equipment,stock,recipe}=Forge;
+  const materialCost=r=>r.iron?'鍛鉄 '+r.iron+'個':r.stone?'強化石 '+r.stone+'個':'素材消費なし';
   const grade=it=>'<b style="color:'+Forge.grade(it.plus).c+'">'+Forge.grade(it.plus).name+'</b>';
   const divineWeapon='威力は同じ職業・ウェーブで拾えるレジェンド武器の最高値より'+Forge.weaponEdge+'％以上高くなります。';
   const mods=it=>it.mods.map(m=>'<span class="smith-stat">'+fmtMod(m)+'</span>').join(' ');
@@ -45,8 +46,7 @@ const ForgeView=(()=>{
     const id=cls.id,current=stock(id)[slot]??-1,r=recipe(id,slot);
     const it=equipment(cls,slot,Math.max(0,current)),next=r?equipment(cls,slot,current+1):null;
     const before=current<0?{...cls.start[slot],slot}:it;
-    const key=r?.iron?'iron':'stone',need=r?r[key]-SAVE.smithy[key]:0;
-    const price=r?(r.iron?'鍛鉄 '+r.iron:'強化石 '+r.stone):'';
+    const need=r?Math.max(0,r.iron-SAVE.smithy.iron,r.stone-SAVE.smithy.stone):0;
     const limit=level()===5?'最大まで強化済み':'鍛冶屋 Lv.'+(level()+1)+' で＋'+(current+1)+'を解放';
     const state=current<0?'未作成':Forge.onDisplay(id,slot)?'展示中':'保有中';
     return '<article class="smith-piece'+(slot===glow?' temper':'')+'" style="--rare:'+Forge.grade(it.plus).c+'">'+
@@ -56,7 +56,7 @@ const ForgeView=(()=>{
       (it.plus>=6?'<p class="smith-sync">深度同調　W100で'+stats(equipment(cls,slot,current,100))+
         (slot==='weapon'&&current===8?'<br>'+divineWeapon:'')+'</p>':'')+
       (r?'<button type="button" class="btn primary" data-work="'+slot+'" '+(need>0?'disabled':'')+'>'+
-        (current<0?'作成':'強化 ＋'+(current+1)+' ・ '+r.chance+'%')+'　'+price+(need>0?'（あと'+need+'）':'')+'</button>':
+        (current<0?'作成':'強化 ＋'+(current+1)+' ・ '+r.chance+'%')+'　'+materialCost(r)+(need>0?'（あと'+need+'）':'')+'</button>':
         '<p class="smith-limit">'+limit+'</p>')+'</article>';
   }
   function confirm(button,cls){
@@ -65,9 +65,9 @@ const ForgeView=(()=>{
     const box=$('smithConfirm'),next=equipment(cls,slot,r.n+1);
     $('smithNotice').textContent='';
     $('smithOrder').textContent=next.name+'を'+(r.n<0?'作成':'強化')+'しますか？';
-    $('smithCost').innerHTML=(r.iron?'鍛鉄 '+r.iron:'強化石 '+r.stone)+'個 ・ 成功率 <b>'+r.chance+'%</b>'+
+    $('smithCost').innerHTML=materialCost(r)+' ・ 成功率 <b>'+r.chance+'%</b>'+
       '<br>'+grade(next)+' ・ '+stats(next)+'<br>'+mods(next)+traits(next)+
-      (r.n<0?'':'<br><strong>失敗時も強化石を消費します。装備と強化値は残ります。</strong>');
+      (r.stone?'<br><strong>失敗時も強化石を消費します。装備と強化値は残ります。</strong>':'');
     button.after(box);box.hidden=false;button.hidden=true;
     for(const other of $('smithItems').querySelectorAll('button[data-work]'))if(other!==button)other.hidden=false;
     $('smithBack').onclick=()=>{box.hidden=true;button.hidden=false;};
@@ -117,7 +117,7 @@ const ForgeView=(()=>{
       slots.map(slot=>'<p class="smith-help"><b>'+SLOT_NAME[slot]+'共通</b><br>'+mods(equipment(CLS.warrior,slot,0))+'<br>→ '+
         equipment(CLS.warrior,slot,8).mods.slice(0,slot==='weapon'?2:3).map(fmtMod).join(' ・ ')+'</p>').join('')+
       '<p class="smith-help">深度同調はウェーブに合わせて基本性能が上がります。帰還後はW1の性能で出発します。</p>'+
-      '<h4>強化成功率</h4><div class="smith-odds">'+Forge.odds.slice(1).map((chance,i)=>
+      '<h4>強化成功率'+(GoldWallet.unlimited?'・通常時の必要数':'')+'</h4><div class="smith-odds">'+Forge.odds.slice(1).map((chance,i)=>
         '<span>＋'+(i+1)+'<b>'+chance+'%</b>石 '+Forge.stones(i)+'</span>').join('')+'</div>'+
       '<p class="smith-help">各段階で毎回独立して抽選します。失敗しても次の成功率は変わりません。</p>';
     $('smithWave').onchange=e=>guide(Number(e.target.value));
@@ -173,6 +173,7 @@ const ForgeView=(()=>{
   }
   function open(){
     if(!level())return;
+    if(GoldWallet.unlimited)$('smithHelp').textContent='開発用では鍛鉄と強化石を消費しません。作成は必ず成功し、強化は表示された成功率で抽選します。';
     $('smithLevel').textContent='Lv.'+level()+'　'+(cap(level())?'強化上限 ＋'+cap(level()):'Lv.2で強化解放');
     $('smithJob').innerHTML=CLASSES.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('');
     $('smithJob').value=CLS[SAVE.last]?SAVE.last:'warrior';

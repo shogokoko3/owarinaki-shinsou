@@ -50,14 +50,49 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
     assert.match(await page.innerText('#townSheetBody'),/消費なし/);
     await tap('#townPay');await tap('#closeTown');
     assert.equal(await page.evaluate(()=>SAVE.town.inn),1);
+    assert.equal(await page.evaluate(()=>Forge.recipe('mage','weapon')),null);
     assert.deepEqual(await page.evaluate(()=>{
       const ids='inn smith market stars clock beacon shipyard garden portForge gate range armory palace library opera tree roost skyport'.split(' ');
       for(const id of ids)for(let lv=SAVE.town[id]||0;lv<5;lv++){
         const err=Town.restore(id,lv);
         if(err)throw Error(id+' '+err);
       }
-      return [Town.population(),SAVE.gold,!!Forge.craft('mage','weapon',-1)];
-    }),[90,0,true]);
+      return [Town.population(),SAVE.gold,SAVE.smithy.iron,SAVE.smithy.stone];
+    }),[90,0,0,0]);
+    await tap('#openTown');await tap('#townAtlas');await tap('[data-stage="1"]');
+    await tap('#pin-portForge');await tap('#townForge');
+    await page.selectOption('#smithJob','mage');
+    assert.match(await page.innerText('#smithMaterials'),/鍛鉄 ∞\s*強化石 ∞/);
+    for(const slot of ['weapon','armor']){
+      await tap('[data-work='+slot+']');
+      assert.match(await page.innerText('#smithCost'),/素材消費なし.*100%/);
+      await tap('#smithMake');
+      for(const v of [.99,0]){
+        await tap('[data-work='+slot+']');
+        assert.match(await page.innerText('#smithCost'),/素材消費なし.*90%/);
+        await page.evaluate(v=>{
+          const rand=Math.random;
+          try{ Math.random=()=>v; $('smithMake').click(); }finally{Math.random=rand;}
+        },v);
+        if(v)assert.match(await page.innerText('#smithNotice'),/強化失敗.*素材消費なし/);
+        assert.equal(await page.evaluate(s=>Forge.stock('mage')[s],slot),v?0:1);
+      }
+    }
+    await tap('#smithClose');await tap('#closeTown');
+    assert.deepEqual(await page.evaluate(()=>{
+      const rand=Math.random;
+      try{
+        Math.random=()=>0;
+        for(const {id} of CLASSES)for(const slot of Forge.slots){
+          for(let n=Forge.stock(id)[slot]??-1;n<8;n++){
+            const err=Forge.craft(id,slot,n);
+            if(err)throw Error(id+' '+err);
+          }
+          if(Forge.recipe(id,slot)!==null)throw Error('上限超過');
+        }
+      }finally{Math.random=rand;}
+      return [SAVE.smithy.iron,SAVE.smithy.stone];
+    }),[0,0]);
     await tap('#openMarket');
     assert.equal(await page.locator('#friends [data-market="sell"]').count(),0);
     await tap('[data-market="open"]');await tap('[data-market="yes"]');
@@ -65,6 +100,7 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
     await open(local+'?mute=1');
     assert.deepEqual(await page.evaluate(()=>[Town.population(),SAVE.training.all.hp,GoldWallet.display(),localStorage.getItem(NORMAL_SAVE_KEY)]),
       [90,1,'∞ G',original]);
+    assert(await page.evaluate(()=>CLASSES.every(c=>Forge.slots.every(s=>Forge.stock(c.id)[s]===8))));
     assert.deepEqual(online,[]);
     await page.evaluate(()=>localStorage.setItem(NORMAL_SAVE_KEY,JSON.stringify({gold:0})));
     for(const url of [local+'?mute=1&gold=normal','https://shogokoko3.github.io/owarinaki-shinsou/?mute=1&gold=infinite']){
@@ -75,8 +111,12 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
       assert(await page.isDisabled('#trainBuy'));await tap('#closeTrain');
       await tap('#openTown');await tap('#pin-inn');
       assert(await page.isDisabled('#townBuild'));
+      assert.deepEqual(await page.evaluate(()=>{
+        SAVE.town.portForge=5;
+        return [Forge.total(SAVE.smithy),Forge.craft('mage','weapon',-1)];
+      }),['鍛鉄 0　強化石 0','素材が足りません。']);
     }
     assert.deepEqual(errors,[]);assert.deepEqual(online,[]);
-    console.log('OK: zero gold, success/failure, 90 builds, materials, vault, reload, separate saves, normal and public origin');
+    console.log('OK: zero gold, 90 builds, zero materials, success/failure, 16 items +8, vault, reload, separate saves, normal and public origin');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
