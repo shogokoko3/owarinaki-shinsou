@@ -245,6 +245,8 @@ Web AudioでBGM・効果音・ボイスの出力を分け、ボイスや進化�
 
 ### 検証
 
+- `node tests/aiuser.cjs casual ranger 25` で、人格別の自動プレイヤー（放置 `afk`・初心者 `novice`・カジュアル `casual`・上級者 `expert`）に通常版を空のセーブで遊ばせます。到達ウェーブ、レベルアップの頻度、被弾、画面外での撃破率などをJSONで出力し、画面写真を `AIUSER_OUT` に保存します。`node tests/uiaudit.cjs` は3種類の画面幅で主な画面を開き、40px未満の操作部品、11px未満の文字、はみ出しを一覧にします。結果のまとめは [docs/aiuser-report.md](docs/aiuser-report.md) にあります。
+- `node tools/integrity.cjs` で `index.html` の整合性ハッシュと予備の配信元を照合します。スクリプトやCSSを変更したら `?v=` を上げ、`--write` を付けてハッシュを書き直します。
 - `node tests/friends.cjs` で2人の申請と交換、再入手、返却、通信復旧を検証します。Node 24、Chrome、`playwright-core` と、別管理の交換サーバーのソース（`ABYSS_SERVER`、既定は `../abyss-exchange`）を使い、データベースはメモリ上で動作します。
 - `node tests/relics.cjs` で全36種の抽選・重複・旧版からの引き継ぎ・保存、通常の30段階と神秘の6効果、熟練度との復活の併用、ゴールド強化の独立抽選、BGM切替を検証できます。
 - `node tests/voices.cjs` で全職業のボイスの割り当て、スキルの発動判定、消音、旧セーブの引き継ぎを検証できます。

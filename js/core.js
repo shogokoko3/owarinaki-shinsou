@@ -1676,7 +1676,12 @@ function gotItem(it, quiet = false) {
     if (!quiet) {
       const msg = slot < 0 ? `${reason}　${RARITY[it.rar].name}　${it.name}` :
         `${it.name} ${upPercent(it)} を収納　${removed.name} ${upPercent(removed)} を分解`;
-      toast(`${msg}（経験値 +${xp}）${materials}`, RARITY[it.rar].c, it);
+      // 新着をそのまま分解した通知だけをまとめる。入れ替えは収納した品が分かるよう個別に出す。
+      const yielded = slot < 0 && typeof Forge!=='undefined' ? Forge.yieldFor([removed]) : null;
+      toast(`${msg}（経験値 +${xp}）${materials}`, RARITY[it.rar].c, it, slot < 0 ? {
+        key:'salvage', rank:it.rar, label:reason, mixed:'分解', sum:{ xp, iron:yielded?.iron||0, stone:yielded?.stone||0 },
+        text:(n, sum, label) => `${label} ×${n}（経験値 +${sum.xp}）` + (sum.iron ? `鍛鉄 +${sum.iron}　強化石 +${sum.stone}` : '')
+      } : undefined);
     }
   } else if (!quiet) {
     toast(`${SLOT_NAME[it.slot]}・${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c, it);

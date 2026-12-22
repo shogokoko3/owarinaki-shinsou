@@ -214,8 +214,28 @@ function banner(title, sub, big) {
   el.classList.add('show');
   if (big) el.classList.add('big');
 }
-function toast(msg, c = '#f1ebe1', item) {
-  const box = $('toasts'), el = document.createElement('div');
+// 同じ種類が続く通知（分解・宝箱の回収）は1件にまとめ、件数と合計だけを更新する。
+// group: { key, rank, label, mixed, sum, text(n, sum, label) }
+let groupedNote = null;
+function toast(msg, c = '#f1ebe1', item, group) {
+  const box = $('toasts'), note = groupedNote;
+  // 表示枠（新しい2件）から外れたまとめは更新せず、新しい通知として出し直す。
+  const shown = note && box.lastElementChild &&
+    (note.el === box.lastElementChild || note.el === box.lastElementChild.previousElementSibling);
+  if (group && shown && note.key === group.key) {
+    const el = note.el;
+    note.n++;
+    for (const k in group.sum) note.sum[k] += group.sum[k];
+    if (note.label !== group.label) note.label = group.mixed;
+    if (group.rank >= note.rank) { note.rank = group.rank; el.style.setProperty('--c', c); }
+    el.lastChild.textContent = group.text(note.n, note.sum, note.label);
+    // 表示時間だけ延ばす。位置は変えず、新しい通知を隠さない。
+    clearTimeout(note.timer);
+    for (const fade of el.getAnimations?.() || []) fade.currentTime = 300; // 出現の動きは繰り返さない
+    note.timer = setTimeout(() => el.remove(), 2900);
+    return el;
+  }
+  const el = document.createElement('div');
   el.className = 'toast'; el.style.setProperty('--c', c); el.textContent = msg;
   if (item) {
     el.classList.add('loot-toast');
@@ -223,7 +243,8 @@ function toast(msg, c = '#f1ebe1', item) {
   }
   box.appendChild(el);
   while (box.children.length > 4) box.firstChild.remove();
-  setTimeout(() => el.remove(), 3200);
+  const timer = setTimeout(() => el.remove(), 3200);
+  if (group) groupedNote = { el, timer, n: 1, key: group.key, rank: group.rank, label: group.label, sum: { ...group.sum } };
   return el;
 }
 

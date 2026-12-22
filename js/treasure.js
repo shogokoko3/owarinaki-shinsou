@@ -119,7 +119,9 @@ const Treasure = (() => {
     S.chestQueue.push({field:true,elite:!!e.elite,sourceFloor:S.floor,floor,tier,boss:e.def.name,
       x:e.x,y:e.y,opened:false,wait:0,loot:[]});
     S.fx.push({k:'boxDrop',x:e.x,y:e.y,tier,t:0,dur:1.1});
-    toast(labels[tier]+'の宝箱を回収　突破後に開封・保管','#ffe4a4');
+    // 連続して拾った分は1件の通知にまとめる。
+    toast(labels[tier]+'の宝箱を回収　突破後に開封・保管','#ffe4a4',null,{key:'chest',rank:tier,label:labels[tier]+'の',mixed:'',sum:{},
+      text:(n,sum,label)=>label+'宝箱を回収 ×'+n+'　突破後に開封・保管'});
     sfx('rare',tier+2);
     return true;
   }
