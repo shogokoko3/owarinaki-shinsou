@@ -23,8 +23,9 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       page.on('pageerror',e=>console.error(e.message));
       await page.goto((live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://forge.test/')+'?mute=1&gold=normal',{waitUntil:'domcontentloaded'});
       await tap('#btnStart:enabled');
-      assert.match(await page.innerText('#homeSmithAction'),/星灯りの街/);
-      assert.equal(await page.locator('#homeSmith button:visible').count(),1);
+      assert.match(await page.getAttribute('#openSmith','aria-description'),/星灯りの街/);
+      assert.equal(await page.getAttribute('#smithIcon','data-level'),'0');
+      assert(await page.isVisible('#smithIcon svg'));
       await tap('#openSmith');
       assert.equal(await page.innerText('#townDistrict'),'星灯りの街');
       assert.match(await page.innerText('#townNews'),/月凪の港/);
@@ -34,7 +35,7 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
         SAVE.smithy.iron=36;SAVE.smithy.stone=16;
         writeSave();Town.refresh();
       });
-      assert.match(await page.innerText('#homeSmithAction'),/8,000 G/);
+      assert.match(await page.getAttribute('#openSmith','aria-description'),/8,000 G/);
       await tap('#openSmith');
       assert.equal(await page.getAttribute('#pin-portForge','aria-pressed'),'true');
       assert.equal(await page.evaluate(()=>SAVE.gold),25000);
@@ -44,8 +45,8 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       for(let i=1;i<=2;i++){
         await tap('#townBuild');await tap('#townPay');
         assert.equal(await page.evaluate(()=>SAVE.town.portForge),i);
-        assert.equal(await page.textContent('#homeSmithLevel'),'Lv.'+i);
-        assert.equal(await page.textContent('#homeSmithAction'),i===1?'装備作成':'作成・強化');
+        assert.equal(await page.getAttribute('#smithIcon','data-level'),String(i));
+        assert.match(await page.getAttribute('#openSmith','aria-description'),i===1?/装備作成/:/作成・強化/);
         if(i===1){
           await tap('#townForge');
           await page.selectOption('#smithJob','mage');
@@ -99,19 +100,23 @@ const live=!!process.env.FORGE_LIVE,root=path.resolve(__dirname,'..');
       assert.deepEqual(await page.evaluate(()=>Forge.ready('warrior')),{armor:0});
       await tap('[data-pos="0"]');await tap('#unmount');
       await tap('#smithClose');await tap('#closeTown');
-      // ホームの選択職で各タブに直接入り、閉じると街を挟まずホームへ戻る。
+      // 5つのアイコンを同じ行に収め、鍛冶屋から全タブへ進める。
       await page.evaluate(()=>{selCls='summoner';showScreen('home');});
       await shot('home');
-      assert(await page.evaluate(()=>$('home').scrollHeight<=$('home').clientHeight &&
-        [...$('homeSmith').querySelectorAll('button')].every(b=>b.offsetHeight>=44&&b.scrollWidth<=b.clientWidth+1)));
-      for(const [button,panel] of [['openSmithHall','smithHall'],['openSmithGuide','smithGuide'],['openSmith','smithWork']]){
-        await tap('#'+button);
-        assert(await page.isVisible('#'+panel));
-        assert.equal(await page.inputValue('#smithJob'),'summoner');
-        await tap('#smithClose');
-        assert(await page.isHidden('#town'));
-        assert(await page.isVisible('#home'));
-      }
+      assert(await page.evaluate(()=>{
+        const buttons=[...document.querySelectorAll('.home-tools button')];
+        return $('home').scrollHeight<=$('home').clientHeight && buttons.length===5 && buttons[2]===$('openSmith') &&
+          buttons.every(b=>b.offsetTop===buttons[0].offsetTop && b.offsetHeight>=44 && b.offsetWidth>=44 &&
+            b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1);
+      }));
+      await tap('#openSmith');
+      assert(await page.isVisible('#smithWork'));
+      assert.equal(await page.inputValue('#smithJob'),'summoner');
+      await tap('[data-forge-tab=guide]');assert(await page.isVisible('#smithGuide'));
+      await tap('[data-forge-tab=hall]');assert(await page.isVisible('#smithHall'));
+      await tap('#smithClose');
+      assert(await page.isHidden('#town'));
+      assert(await page.isVisible('#home'));
       await page.reload({waitUntil:'domcontentloaded'});await tap('#btnStart:enabled');await tap('#btnDungeon');await tap('#btnGo');
       await shot('trip');
       await tap('#tripGo');

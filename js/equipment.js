@@ -227,6 +227,32 @@ const equipmentIcon = (() => {
       'stroke-linecap="round" stroke-linejoin="round" color="' + gemColor(it) + '"><use href="#' + ids[kindOf(it)] + '"/></svg>';
   }
 
+  // ホームの鍛冶屋も装備と同じ金属・宝石で描く。未復興と改修5段階。
+  icon.smith = lv => {
+    const trim=lv===0?steel:lv===1?hide:gold, enamel=lv<2?'#405573':lv<4?blue:red;
+    const fire=lv<3?'':shape('M35 40Q47 32 42 21Q51 23 50 30Q55 26 55 16Q66 28 57 40Z','#ff5420',1.5)+
+      shape('M41 39Q49 36 47 28L51 34Q56 31 57 26Q60 34 54 39Z','#ffd948');
+    const hammer=group('rotate(-20 23 20)',
+      shape('M27 16H59L62 20 59 25H27Z',hide,2.6)+
+      line('M36 17H58','#ffcc76',1.5)+line('M42 17 39 24M48 17 45 24M54 17 51 24','#371d29',2.5)+
+      shape('M55 15H60L62 18V23L60 26H55Z M31 14H38V27H31Z',trim,2)+
+      shape('M11 8 15 4H30L34 8V31L31 35H14L11 32Z',lv===5?gold:steel,2.7)+
+      shape('M12 9 16 5H29L32 8Z M12 29H33L30 32H15Z',light)+
+      shape('M11 12H34V28H11Z',enamel,1.7)+
+      shape('M15 10H30L33 16V23L29 30H16L12 23V16Z',trim,1.6)+
+      (lv>=2?gem(22.5,20,6.6,lv===2?'#44faff':'#ff3924'):line('M17 14H28M17 25H28','#fff2cb',1.7))+
+      (lv>=4?glint(13,9):''));
+    const anvil=shape('M3 37H60L58 45 48 47Q42 52 51 56L53 61H17L19 56Q31 51 23 46Q9 46 3 37Z',steel,2.6)+
+      shape('M6 38H58L53 41H14Z',light)+
+      shape('M21 41H58L54 44 45 46 43 53H28L29 49Z','#253357')+
+      shape('M21 54H48L52 58V61H17V58Z',trim,1.7)+line('M22 56H47',pale,1.5)+
+      (lv>=1?shape('M26 40H46L41 45V53H30V45Z',trim,1.4):'')+
+      (lv>=4?gem(35.5,48,5.3,'#ff3618'):'');
+    const sparks=lv<1?'':line('M12 32 7 28M41 32 45 29','#ffb332',2.5)+
+      (lv>=2?glint(28,36):'')+(lv===5?glint(54,36)+glint(20,54)+glint(49,7):'');
+    return '<svg viewBox="0 0 64 64" stroke-linejoin="round" stroke-linecap="round" focusable="false">'+
+      fire+anvil+hammer+sparks+'</svg>';
+  };
   // 戦闘用の画像には外部の <use> を含めず、同じ原画・宝石色ごとに一度だけ読み込む。
   const sprites = new Map();
   icon.sprite = it => {

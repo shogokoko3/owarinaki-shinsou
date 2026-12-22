@@ -387,65 +387,30 @@ h1, h2, h3, h4 { color: #edf0e8; }
 }
 .home-job::after { transform:rotate(180deg); }
 .home-menu {
-  display:grid; gap:clamp(7px,1.35dvh,16px); width:min(92%,535px); margin-inline:auto;
+  display:grid; gap:clamp(9px,1.8dvh,22px); width:min(94%,535px); margin-inline:auto;
   padding-top:clamp(3px,.7dvh,8px);
 }
 #btnDungeon { letter-spacing:.045em; font-size:clamp(18px,min(5.9cqw,3.1dvh),29px); }
-#homeSmith {
-  display:flex; height:clamp(57px,8.8dvh,92px); overflow:hidden;
-  border:1px solid #bf935c; border-radius:10px;
-  background:linear-gradient(110deg,#171f32,#352329 39%,#182133 72%,#0d1c2b);
-  box-shadow:inset 0 0 0 3px #0d1422,inset 0 0 0 4px #bf925348,0 3px 8px #02061588;
-}
-#homeSmith button {
-  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  flex:0 0 19%; gap:3px; border:0; padding:0; background:none; color:#ffefce;
-  font:700 clamp(12px,3.45cqw,17px)/1.35 var(--sans); white-space:nowrap;
-}
-#homeSmith button+button::before {
-  content:""; position:absolute; left:0; height:74%; width:1px;
-  background:linear-gradient(transparent,#d3ab71 35% 65%,transparent);
-}
-#homeSmith svg { width:1.55em; height:1.55em; fill:none; stroke:#ffcf80; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; }
-#homeSmith #openSmith { flex:1; flex-direction:row; justify-content:start; text-align:left; gap:0; }
-.smith-scene {
-  flex:0 0 23cqw; max-width:134px; height:100%;
-  background:center 43% / 215% auto no-repeat;
-  mask-image:linear-gradient(to right,#000 58%,transparent);
-}
-#homeSmith[data-phase=ruins] .smith-scene { background-image:url("art/town-harbor-ruins.webp?v=quay1"); }
-#homeSmith[data-phase=early] .smith-scene { background-image:url("art/town-harbor-early.webp?v=quay1"); }
-#homeSmith[data-phase=full] .smith-scene { background-image:url("art/town-harbor.webp?v=quay1"); }
-.smith-link { display:grid; gap:2px; margin-left:-1cqw; position:relative; }
-.smith-link strong { color:#ffe1a9; font:800 clamp(14px,4.2cqw,21px)/1.35 var(--mincho); }
-#homeSmithLevel { font:700 .78em var(--sans); color:#93efdf; margin-left:.5em; }
-#homeSmith[data-phase=ruins] #homeSmithLevel { font-size:max(12px,.78em); color:#d0e2e8; }
-#homeSmithAction { display:flex; align-items:center; gap:.6em; }
-#homeSmithAction::after {
-  content:""; width:.45em; height:.45em; border:solid #efc586; border-width:2px 2px 0 0; transform:rotate(45deg);
-}
-#homeSmith button:is(:hover,:active) { background:#ffc97312; }
-#homeSmith button:focus-visible { outline:2px solid #ffe29a; outline-offset:-3px; }
-@media (max-height:640px) {
-  #home { grid-template-rows:minmax(222px,1fr) auto; }
-  .home-menu { gap:6px; }
-}
-.home-tools { display:grid; grid-template-columns:repeat(4,1fr); gap:clamp(5px,1.5cqw,10px); }
+.home-tools { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(4px,1.25cqw,9px); }
 .home-tools button {
   position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:clamp(2px,.6dvh,7px); padding:4px 0; height:clamp(76px,13dvh,136px);
-  font:800 clamp(15px,4.3cqw,21px)/1.4 var(--mincho); color:#fff2d3; text-shadow:0 2px 4px #000;
+  gap:clamp(3px,.65dvh,7px); padding:4px 0; height:clamp(76px,min(25cqw,12dvh),126px);
+  font:800 clamp(12px,3.75cqw,20px)/1.4 var(--mincho); letter-spacing:-.025em; white-space:nowrap;
+  color:#fff2d3; text-shadow:0 2px 4px #000;
   border:1px solid #b89762; border-radius:10px;
   background:radial-gradient(ellipse at 50% 8%,#28516a,#102637 66%,#0a182a);
-  box-shadow:0 3px 8px #02061588,inset 0 0 0 3px #071929,inset 0 0 0 4px #d0b77955;
+  box-shadow:0 3px 8px #02061588,inset 0 0 0 2px #071929,inset 0 0 0 3px #d0b77955;
 }
 .home-tools :is(.home-icon, img) {
-  height:56%; width:auto; aspect-ratio:1;
+  height:min(56%,13.2cqw,76px); width:auto; aspect-ratio:1;
   filter:drop-shadow(0 2px 3px #000a) drop-shadow(0 0 .32em rgb(var(--halo, 255 202 98) / calc(.55 * var(--light, 0))));
 }
 .home-icon { background-size:400% 200%; background-repeat:no-repeat; transform:scale(1.18); }
 .home-icon:is([data-rank="6"],[data-rank="7"],[data-rank="8"]) { transform:scale(1.06); }
 #trainingIcon { background-image:url("art/home-training.webp?v=icons1"); --halo:74 255 181; }
+#smithIcon { --halo:255 156 47; transform:scale(1.06); }
+#smithIcon svg { display:block; width:100%; height:100%; }
+#smithIcon:empty { background:url("art/harbor-smith.svg?v=1") center/contain no-repeat; }
 #bestiaryIcon { background-image:url("art/home-bestiary.webp?v=icons1"); --halo:255 104 54; }
 #relicsIcon { background-image:url("art/home-relics.webp?v=icons1"); --halo:208 130 255; }
 #relicsIcon[data-rank="1"] { transform:scale(1.32); }

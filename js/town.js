@@ -145,12 +145,16 @@ const Town = (() => {
   const district=()=>districts[selected.district];
   const newest=()=>districts.find(d=>!complete(d))||districts.at(-1);
   function refreshHomeSmith() {
-    const lv=level(portForge);
-    $('homeSmith').dataset.phase=lv===0?'ruins':lv<3?'early':'full';
-    $('homeSmithLevel').textContent=lv?'Lv.'+lv:'作成・強化・展示';
-    $('homeSmithAction').textContent=lv?(lv===1?'装備作成':'作成・強化'):
-      unlocked(portForge.district)?'港で復興する　'+gold(cost(portForge)):'星灯りの街を完成させて港へ';
-    $('openSmithGuide').hidden=$('openSmithHall').hidden=!lv;
+    const lv=level(portForge),icon=$('smithIcon'),button=$('openSmith');
+    if(icon.dataset.level!==String(lv)){
+      icon.dataset.level=lv;
+      icon.style.setProperty('--light',lv/max);
+      if(typeof equipmentIcon!=='undefined')icon.innerHTML=equipmentIcon.smith(lv);
+    }
+    const action=lv?'Lv.'+lv+(lv===1?'　装備作成':'　作成・強化')+'・性能一覧・展示室':
+      unlocked(portForge.district)?'復興する　'+gold(cost(portForge)):'星灯りの街を完成させて港へ';
+    button.title='港の鍛冶屋　'+action;
+    button.setAttribute('aria-description',button.title);
   }
   // 発展地図で見ている地区と切り離し、セーブから最新の街の姿を決める。
   function refreshIcon() {
@@ -554,8 +558,6 @@ const Town = (() => {
         $('townNews').textContent='全5施設をLv.5にすると、月凪の港で鍛冶屋を復興できます。';
       }
     };
-    $('openSmithGuide').onclick=()=>ForgeView.open('guide',selCls);
-    $('openSmithHall').onclick=()=>ForgeView.open('hall',selCls);
     $('closeTown').onclick=()=>$('town').close();
     $('townAtlas').onclick=atlas;
     $('townDress').onclick=decorate;
