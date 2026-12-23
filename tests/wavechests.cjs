@@ -32,23 +32,34 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
       await tap('#btnStart:enabled');await tap('#btnDungeon');await tap('#btnGo');
       await page.evaluate(()=>{
         P.need=4500;P.xp=355;P.lv=16;P.inv=1e5;
-        window.testChests=(floor,tiers)=>{
+        window.testChests=(floor,tiers,interleave=false)=>{
           beginWave(floor);
           const rng=Math.random;
           try{
-            Math.random=()=>0;
             tiers.forEach((tier,i)=>{
+              let roll=0;
+              Math.random=()=>roll++===0?0:[.9,.1,0][tier];
               Treasure.fieldDrop({elite:i%2,x:P.x,y:P.y,def:{name:['スライム','ゴーレム','闇の術師'][i%3]}});
-              S.chestQueue.at(-1).tier=tier;
+              Math.random=rng;
+              if(interleave&&i<2)gotItem(makeItem('armor',1,0,P.cls));
             });
           }finally{Math.random=rng;}
           clearWave();S.pending=0;
         };
-        testChests(6,[0,1,2,0,0,1,0,0,0,0,1,0,0]);
+        SAVE.keepUp=false;SAVE.autoSalv=0;
+        testChests(6,[0,1,2,0,0,1,0,0,0,0,1,0,0],true);
+        window.notices=[...$('toasts').children].map(el=>el.textContent);
+        SAVE.keepUp=true;SAVE.autoSalv=-1;
+        // 開封前から入っていた防具と、先に開けた箱から得た品を両方入れ替える。
+        P.bag=Array.from({length:bagCapacity()},()=>({...makeItem('armor',1,0,P.cls),hp:1,arm:0}));
+        window.beforeLoot={...SAVE.smithy,xp:P.xp,salvaged:S.salvN};
         window.coinsBefore=SAVE.gold;window.timeBefore=S.t;
         Relics.roll=()=>undefined;
       });
       await page.waitForSelector('#waveChests:visible');
+      assert.deepEqual(await page.evaluate(()=>notices),[
+        '宝箱を回収 ×13　大当たり 1・当たり 3','自動分解 ×2（経験値 +8）鍛鉄 +2　強化石 +2'
+      ]);
       if(width===390)assert.equal(await page.locator('#waveChests input[switch]').count(),2);
       assert.deepEqual(await page.locator('#waveChests .wave-icon').evaluateAll(icons=>{
         const rows={};
@@ -85,9 +96,15 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
           const row=stage.querySelector('.chest-row');
           if(!row)return;
           const phase=row.dataset.phase,arts=[...row.querySelectorAll('.box-art')];
-          const rects=arts.map(art=>art.getBoundingClientRect());
-          const aligned=rects.every((r,i)=>r.left>=0&&r.right<=innerWidth&&r.width>0&&
-            (!i||r.left>=rects[i-1].right-.1&&Math.abs(r.top-rects[0].top)<.1));
+          // 最初のフレームの位相に依存せず、震えの左右両端でも重ならないこと。
+          const original=row.style.getPropertyValue('--shake');
+          const aligned=[original,'-2px','2px'].every(offset=>{
+            row.style.setProperty('--shake',offset);
+            const rects=arts.map(art=>art.getBoundingClientRect());
+            return rects.every((r,i)=>r.left>=0&&r.right<=innerWidth&&r.width>0&&
+              (!i||r.left>=rects[i-1].right-.1&&Math.abs(r.top-rects[0].top)<.1));
+          });
+          row.style.setProperty('--shake',original);
           scenes.push([phase,arts.length,arts.filter(a=>a.viewBox.baseVal.y===490).length,aligned]);
         });
         observer.observe(stage,{childList:true,subtree:true,attributes:true,attributeFilter:['data-phase']});
@@ -127,6 +144,14 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
           document.querySelectorAll('#waveChests .wave-gear>div').length===boxes.flatMap(b=>b.loot).length&&
           !Treasure.openAll()&&!Treasure.packAll()&&S.chestQueue.length===0&&!S.chest.done;
       }));
+      const payout=await page.evaluate(()=>({
+        count:S.salvN-beforeLoot.salvaged,capacity:bagCapacity(),xp:P.xp-beforeLoot.xp,
+        iron:SAVE.smithy.iron-beforeLoot.iron,stone:SAVE.smithy.stone-beforeLoot.stone
+      }));
+      assert.equal(payout.count,30);
+      const summary=await page.locator('#waveChests .smith-result').innerText();
+      assert(summary.includes('分解 '+payout.count+'点（かばんから入れ替え '+payout.capacity+'点）'));
+      assert(summary.includes('経験値 +'+payout.xp+'　鍛鉄 +'+payout.iron+'　強化石 +'+payout.stone));
       await shot('result');
       const last=page.locator('#waveChests .wave-gear>div').last();
       await last.scrollIntoViewIfNeeded();
@@ -142,6 +167,7 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
       await tap('#pauseEvo .wave-history>details:last-child>summary');
       await page.waitForSelector('#pauseEvo .wave-history .wave-gear');
       assert.equal(await page.locator('#pauseEvo .wave-history .wave-icon').count(),13);
+      assert.equal(await page.locator('#pauseEvo .wave-history .smith-result').innerText(),summary);
       await shot('history');
       await tap('#btnResume');await page.evaluate(()=>onDeath(true));
       await page.waitForSelector('#overStats .wave-history:visible');

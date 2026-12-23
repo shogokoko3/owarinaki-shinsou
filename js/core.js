@@ -1651,7 +1651,7 @@ function bagSlotFor(it) {
   }
   return slot;
 }
-function gotItem(it, quiet = false) {
+function gotItem(it, quiet = false, sourceBox = null) {
   const auto = autoSalvages(it);
   const slot = auto ? -1 : bagSlotFor(it);
   const removed = slot < 0 ? it : P.bag[slot];
@@ -1668,10 +1668,13 @@ function gotItem(it, quiet = false) {
     S.salvN = (S.salvN || 0) + 1;
     // 一括開封で先に出た品が後の箱で入れ替わった場合も、入手元に分解を記録。
     if (slot >= 0 && S.chest) {
+      let fromRound = false;
       for (const box of S.chestRound?.boxes || [S.chest]) {
         const row = box.loot.find(r => r.item === removed);
-        if (row) { row.salvage = reason; break; }
+        if (row) { row.salvage = reason; fromRound = true; break; }
       }
+      // 開封前からかばんにあった品は、今回の箱の装備一覧に含まれない。
+      if (sourceBox && !fromRound) (sourceBox.displaced ??= []).push(removed);
     }
     if (!quiet) {
       const msg = slot < 0 ? `${reason}　${RARITY[it.rar].name}　${it.name}` :

@@ -216,13 +216,15 @@ function banner(title, sub, big) {
 }
 // 同じ種類が続く通知（分解・宝箱の回収）は1件にまとめ、件数と合計だけを更新する。
 // group: { key, rank, label, mixed, sum, text(n, sum, label) }
-let groupedNote = null;
+const groupedNotes = new WeakMap();
 function toast(msg, c = '#f1ebe1', item, group) {
-  const box = $('toasts'), note = groupedNote;
-  // 表示枠（新しい2件）から外れたまとめは更新せず、新しい通知として出し直す。
-  const shown = note && box.lastElementChild &&
-    (note.el === box.lastElementChild || note.el === box.lastElementChild.previousElementSibling);
-  if (group && shown && note.key === group.key) {
+  const box = $('toasts');
+  // 回収と分解が交互でも、表示中の同じ種類の通知を更新する。低い画面では最新1件のみ。
+  const last = box.lastElementChild;
+  let note = group && groupedNotes.get(last);
+  if (group && note?.key !== group.key && !matchMedia('(max-height:520px)').matches)
+    note = groupedNotes.get(last?.previousElementSibling);
+  if (group && note?.key === group.key) {
     const el = note.el;
     note.n++;
     for (const k in group.sum) note.sum[k] += group.sum[k];
@@ -244,7 +246,7 @@ function toast(msg, c = '#f1ebe1', item, group) {
   box.appendChild(el);
   while (box.children.length > 4) box.firstChild.remove();
   const timer = setTimeout(() => el.remove(), 3200);
-  if (group) groupedNote = { el, timer, n: 1, key: group.key, rank: group.rank, label: group.label, sum: { ...group.sum } };
+  if (group) groupedNotes.set(el, { el, timer, n: 1, key: group.key, rank: group.rank, label: group.label, sum: { ...group.sum } });
   return el;
 }
 
@@ -505,6 +507,7 @@ function startGame(id,trial=null,carried=null) {
   $('hud').inert = false;
   hudCache = {};
   $('moveHint').hidden = movedByTouch;
+  $('toasts').replaceChildren();
   newRun(id,trial,carried);
   Voices.prepare(id);
   $('skillName').textContent = P.cls.skill.name;

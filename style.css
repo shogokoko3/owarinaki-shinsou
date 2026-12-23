@@ -2976,9 +2976,11 @@ em[data-practice=full]::after {
 #treasure[data-tier="2"] .chest-head strong { font-size:46px; line-height:1.24; }
 .chest-row{
   position:absolute;top:-77px;left:6px;width:368px;display:flex;justify-content:center;
+  /* 秘宝の箱だけが左右に2px震える間も、隣の箱と重ならないようにする。 */
+  gap:4px;
   background:radial-gradient(ellipse closest-side,#0a0d20d9,transparent);
 }
-.row-slot{position:relative;flex:1;max-width:110px;display:grid;grid-template-rows:88px 28px;place-items:center}
+.row-slot{position:relative;flex:1;min-width:0;max-width:110px;display:grid;grid-template-rows:88px 28px;place-items:center}
 .row-slot .box-art{width:100%;max-width:92px;filter:drop-shadow(0 4px 4px #090614) drop-shadow(0 0 10px var(--jewel))}
 .row-slot b{
   width:96%;padding:3px 0;color:color-mix(in srgb,var(--jewel) 70%,white);font:800 15px/1.35 var(--mincho);

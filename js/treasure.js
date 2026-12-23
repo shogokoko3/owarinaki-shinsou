@@ -120,8 +120,15 @@ const Treasure = (() => {
       x:e.x,y:e.y,opened:false,wait:0,loot:[]});
     S.fx.push({k:'boxDrop',x:e.x,y:e.y,tier,t:0,dur:1.1});
     // 連続して拾った分は1件の通知にまとめる。
-    toast(labels[tier]+'の宝箱を回収　突破後に開封・保管','#ffe4a4',null,{key:'chest',rank:tier,label:labels[tier]+'の',mixed:'',sum:{},
-      text:(n,sum,label)=>label+'宝箱を回収 ×'+n+'　突破後に開封・保管'});
+    toast(labels[tier]+'の宝箱を回収　突破後に開封・保管','#ffe4a4',null,{
+      key:'chest',rank:tier,sum:{hit:Number(tier===1),jackpot:Number(tier===2)},
+      text:(n,sum)=>{
+        const prizes=[];
+        if(sum.jackpot)prizes.push('大当たり '+sum.jackpot);
+        if(sum.hit)prizes.push('当たり '+sum.hit);
+        return '宝箱を回収 ×'+n+'　'+(prizes.join('・')||'突破後に開封・保管');
+      }
+    });
     sfx('rare',tier+2);
     return true;
   }
@@ -182,7 +189,7 @@ const Treasure = (() => {
     // 開封画面は品質順。かばんに残す品は通常の拾い物と同じ強化率で選ぶ。
     loot.sort((a,b)=>b.item.rar-a.item.rar);
     box.loot=loot;
-    for (const row of loot) row.salvage=gotItem(row.item,true);
+    for (const row of loot) row.salvage=gotItem(row.item,true,box);
     P.hp=Math.min(P.st.maxHp,P.hp+Math.round(P.st.maxHp*.5));
     box.gold=rollGold(floor,tier);
     SAVE.gold+=box.gold;

@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=notice1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=loot2" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -687,10 +687,10 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ['js/data.js?v=pace1a', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=harbor1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=notice1', () => typeof update === 'function'],
+    ['js/core.js?v=loot2', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
-    ['js/treasure.js?v=notice1', () => typeof Treasure !== 'undefined'],
-    ['js/treasureview.js?v=harbor1', () => typeof TreasureView !== 'undefined'],
+    ['js/treasure.js?v=loot2', () => typeof Treasure !== 'undefined'],
+    ['js/treasureview.js?v=loot2', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=arcana1', () => typeof Art !== 'undefined'],
     ['js/render.js?v=pace1a', () => typeof draw === 'function'],
     ['js/effects.js?v=storm1a', () => typeof ElementFx !== 'undefined'],
@@ -717,7 +717,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ['js/training.js?v=devall1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=freeauto1', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=notice1', () => typeof init === 'function']
+    ['js/ui.js?v=loot2', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
@@ -735,12 +735,12 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
     'js/descent.js?v=harbor1': 'sha256-3hpMfxltNl5LhJFpndwafBcQdTEnUitFuxvcA6E+1uI=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=notice1': 'sha256-VUBm/LOaFMG1xJYe0u65NXCiagu/1R9RdcHxj6m7Xy0=',
+    'style.css?v=loot2': 'sha256-eP7Z+h0MdmfXQWT5Np7X9AvwZSO6C76MUdhCEE3J2Mg=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=notice1': 'sha256-dyYcDP9yQ4Y5c4HfyG2FqS/5fOsaLzDoBLbhh3xxEEg=',
-    'js/treasure.js?v=notice1': 'sha256-r29+KOuUZeHbSqGqmQKxK6qfjwJxnjuH3I4fS7fFZEM=',
-    'js/treasureview.js?v=harbor1': 'sha256-TTbj2YVKitc/4MfkKLH6mZBp5bqrHcavPN+2kJlxwdc=',
+    'js/core.js?v=loot2': 'sha256-xBbyx8ncEfzD5gIExlBzHLBBN40Y/Wm6HOe7Fyq7pAA=',
+    'js/treasure.js?v=loot2': 'sha256-z4OMr9lAn6zrAaerU9k3avljZ7nFYA3sIZt6GhIUoDM=',
+    'js/treasureview.js?v=loot2': 'sha256-RykPhiICXRlO/DSPBEz5kI6Vz+i0/2Y/fcNsDjj/CYU=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
     'js/data.js?v=pace1a': 'sha256-frhTg828VFO+ghxrwmUq4bUAJFcOtGAPHnLy1Nm+j1Q=',
     'js/gallery.js?v=sigils1': 'sha256-kBZEc1yVDRls/Hc4aLtmQ8iv34jmSvVnx8e/Woc8Be0=',
@@ -754,7 +754,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=devall1': 'sha256-WIM9gJiIZ3OJByzwvn/lpj6rqHEtQKSWz/wmrwOlREM=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=notice1': 'sha256-XOPtoFHovCBvKGAGWgC3+StkWcWpeUmqIXAt377lBRQ='
+    'js/ui.js?v=loot2': 'sha256-pJW3+rmD72+V6wzydtei6yQmMVWY+LxOBreaanuuaSo='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');
