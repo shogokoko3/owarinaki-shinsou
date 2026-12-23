@@ -684,10 +684,10 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
   const start = document.getElementById('btnStart');
   const label = start.querySelector('span');
   const scripts = [
-    ['js/data.js?v=pace1a', () => typeof CLS !== 'undefined'],
+    ['js/data.js?v=statfix1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=harbor1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=loot2', () => typeof update === 'function'],
+    ['js/core.js?v=statfix1', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=loot2', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=loot2', () => typeof TreasureView !== 'undefined'],
@@ -717,7 +717,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ['js/training.js?v=devall1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=freeauto1', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=loot2', () => typeof init === 'function']
+    ['js/ui.js?v=statfix1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
@@ -738,11 +738,11 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     'style.css?v=loot2': 'sha256-eP7Z+h0MdmfXQWT5Np7X9AvwZSO6C76MUdhCEE3J2Mg=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=loot2': 'sha256-xBbyx8ncEfzD5gIExlBzHLBBN40Y/Wm6HOe7Fyq7pAA=',
+    'js/core.js?v=statfix1': 'sha256-N0jiERDaYA6RFfJjKoumnI9SPfKKRZXYriEJ5Ot3xAk=',
     'js/treasure.js?v=loot2': 'sha256-z4OMr9lAn6zrAaerU9k3avljZ7nFYA3sIZt6GhIUoDM=',
     'js/treasureview.js?v=loot2': 'sha256-RykPhiICXRlO/DSPBEz5kI6Vz+i0/2Y/fcNsDjj/CYU=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
-    'js/data.js?v=pace1a': 'sha256-frhTg828VFO+ghxrwmUq4bUAJFcOtGAPHnLy1Nm+j1Q=',
+    'js/data.js?v=statfix1': 'sha256-cnhngQuTFAPtdvQCtEZtCfJ7XfDtHo9wGeBoIQsWEv8=',
     'js/gallery.js?v=sigils1': 'sha256-kBZEc1yVDRls/Hc4aLtmQ8iv34jmSvVnx8e/Woc8Be0=',
     'js/inventory.js?v=smith2': 'sha256-Bk6eVS0Hs+8rVikS0kQay7wMMGQR3putMwCgnsW2L4Y=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
@@ -754,7 +754,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=devall1': 'sha256-WIM9gJiIZ3OJByzwvn/lpj6rqHEtQKSWz/wmrwOlREM=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=loot2': 'sha256-pJW3+rmD72+V6wzydtei6yQmMVWY+LxOBreaanuuaSo='
+    'js/ui.js?v=statfix1': 'sha256-7I34c6DpE5P1wKNSbSvjOfG1iVhiaIskJ4Kcy7ZaeYo='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

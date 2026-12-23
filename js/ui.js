@@ -660,7 +660,11 @@ function markBag() { if (P) $('bagDot').hidden = !P.bag.some(it => it.isNew); }
 let luChoices = [], luReady = false;
 function rollChoices() {
   const opts = [];
-  for (const u of UPGRADES) if ((P.upN[u.id] || 0) < u.max) opts.push({ type: 'up', u, w: u.aff ? 1.3 : 1 });
+  for (const u of UPGRADES) {
+    if ((P.upN[u.id] || 0) >= u.max) continue;
+    if (u.id === 'focus' && P.st.cdr >= CDR_CAP) continue;
+    opts.push({ type: 'up', u, w: u.aff ? 1.3 : 1 });
+  }
   for (const s of P.subs) if (s.lv < SUB_LV_MAX) opts.push({ type: 'sub', id: s.id, w: 2.4 });
   if (P.subs.length < SUB_MAX) {
     for (const id in SUBS) if (!P.subs.some(s => s.id === id)) opts.push({ type: 'sub', id, w: isAff(SUBS[id].dtype) ? 1.5 : 0.7 });
@@ -677,6 +681,9 @@ function choiceHtml(o, i) {
     name = u.name; glyph = u.icon; type = `能力 ${n + 1}/${u.max}`;
     affinity = u.aff;
     desc = u.aff ? `${P.aff.map(k => DT[k].name).join('・')}の与ダメージ +15%` : u.desc;
+    if (u.id === 'focus' && cappedCdr(P.st.cdr + FOCUS_CDR) === CDR_CAP) {
+      desc = `スキル短縮 ${Math.round(P.st.cdr * 1000) / 10}% → ${CDR_CAP * 100}%（上限）`;
+    }
   } else if (o.type === 'sub') {
     const d = SUBS[o.id], lv = P.subs.find(x => x.id === o.id)?.lv || 0, dt = DT[d.dtype];
     name = d.name; glyph = dt.k; color = dt.c; affinity = isAff(d.dtype);

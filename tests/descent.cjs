@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const source=['data','abyss','descent','relics','core','pathattacks','treasure','town','forge','training','allies','music','soundtrack','playback'].map(file=>fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8')).join('\n');
 const ui=fs.readFileSync(path.join(__dirname,'../js/ui.js'),'utf8');
-const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function choiceHtml'));
+const roll=ui.slice(ui.indexOf('function rollChoices()'),ui.indexOf('function levelForecast'));
 const test=fs.readFileSync(__filename,'utf8').replaceAll('\r','').split('// BODY\n').pop();
 require('node:vm').runInThisContext('(function checkCampaign(require, fs, path, __dirname){'+source+'\n'+roll+'\n'+test+'\n})')(require,fs,path,__dirname);
 process.exit(0);
@@ -1319,6 +1319,58 @@ function checkBagPriority(){
   console.log('Bag OK: 12/17 slots, mixed upgrades, ties, salvage XP, protection, equipment changes and consecutive loot');
 }
 checkBagPriority();
+// 装備の着脱では回復しない。恒久的な成長・進化の回復は維持する。
+function checkHpAndFocus(){
+  const savedSeed=seed;
+  const upgrade=id=>({type:'up',u:UPGRADES.find(u=>u.id===id)});
+  for(const {id} of CLASSES){
+    SAVE=empty();newRun(id);
+    const max=P.st.maxHp;
+    P.hp=40;
+    for(const slot of ['armor','weapon','acc']){
+      const old=P[slot];
+      const better=slot==='armor'?{...old,hp:old.hp+40}:{...old,mods:[...old.mods,{s:'hp',v:40}]};
+      for(let i=0;i<3;i++){
+        P[slot]=better;recalc();assert.equal(P.st.maxHp,max+40);assert.equal(P.hp,40);
+        P[slot]=old;recalc();assert.equal(P.st.maxHp,max);assert.equal(P.hp,40);
+      }
+    }
+    applyChoice(upgrade('vital'));assert.equal(P.hp,65);
+    evolve();assert.equal(P.hp,P.st.maxHp);
+  }
+  SAVE=empty();newRun('warrior',null,{armor:8});
+  P.hp=40;
+  const max=P.st.maxHp;
+  beginWave(2);assert(P.st.maxHp>max);assert.equal(P.hp,40+P.st.maxHp-max);
+  P.armor={...P.cls.start.armor,mods:[]};
+  P.hp=P.st.maxHp;recalc();assert.equal(P.hp,P.st.maxHp);
+  P.lv=90;P.hp=40;
+  const before=P.st.maxHp;
+  gainXp(P.need);assert.equal(P.hp,40+P.st.maxHp-before);
+
+  // 熟練度、職業育成、初期装飾品と集中で上限をまたぐ。ほかの候補は取得済みにする。
+  SAVE=empty();SAVE.training.mage.cdr=6;newRun('mage');P.mastery=6;recalc();
+  const focus=upgrade('focus');
+  for(const u of UPGRADES)if(u.id!=='focus')P.upN[u.id]=u.max;
+  for(const id of Object.keys(SUBS).slice(0,SUB_MAX))for(let i=0;i<SUB_LV_MAX;i++)addSub(id);
+  applyChoice(focus);
+  assert.equal(rollChoices()[0].u,focus.u);
+  assert.match(choiceHtml(focus,0),/49% → 60%/);
+  applyChoice(focus);
+  assert.equal(P.st.cdr,.6);
+  assert.equal(rollChoices()[0].type,'heal');
+  const acc=P.acc;
+  P.acc={...acc,mods:[]};recalc();
+  assert.equal(rollChoices()[0].u,focus.u);
+  P.acc=acc;recalc();P.upN.might=0;
+  assert.deepEqual(rollChoices().map(o=>o.u.id),['might']);
+  // 0.6よりごく小さい浮動小数点の誤差で再出現しない。
+  P.up.cdr=.60-.15-.10-Number.EPSILON;recalc();
+  assert.deepEqual(rollChoices().map(o=>o.u.id),['might']);
+  seed=savedSeed;
+  console.log('HP and focus OK: 8 jobs, all slots, recovery, cooldown cap and fallback');
+}
+checkHpAndFocus();
 if(!process.argv.includes('--battle'))return;
 const sample=process.argv.includes('--trials'),samples=[];
 // --battle 0.5 --seed=1 のように指定して抽選を再現する。通常・精鋭別に落ちた時点で集計する。

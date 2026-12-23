@@ -205,7 +205,8 @@ function xpNeed(lv) {
   return Math.floor(6 + 6 * lv + 0.5 * lv * lv + 0.012 * lv * lv * lv) + opening;
 }
 
-function recalc() {
+// 装備交換などの再計算では現在HPを維持。成長時だけ最大HPの増加分を回復する。
+function recalc({healGrowth = false} = {}) {
   const c = P.cls, u = P.up, m = P.mastery;
   const st = { atk: 0, aspd: 0, area: 0, crit: c.base.crit, xp: 0, cdr: 0, leech: 0, affdmg: 0, summon: 0, regen: c.base.regen, armor: c.base.armor, skill: 0, dt: {} };
   for (const k of DT_KEYS) st.dt[k] = 0;
@@ -243,11 +244,15 @@ function recalc() {
   st.maxHp = Math.round(hp * (1 + growth) * (peak ? 1 + EVO_PEAK.hp : 1) * (1+u.plate) * (1+Math.max(0,P.lv-90)*.005));
   st.spd = c.base.spd * (1 + spd + u.spd);
   st.affMult = (m >= 3 ? AFF_DMG_M : AFF_DMG) + st.affdmg;
-  st.cdr = Math.min(0.6, st.cdr);
+  // 小数の加算で60%をわずかに下回る場合も、抽選と再使用時間の両方で上限に揃える。
+  st.cdr = cappedCdr(st.cdr);
   st.crit = Math.min(0.75, st.crit);
   const old = P.st ? P.st.maxHp : st.maxHp;
   P.st = st;
-  if (P.hp != null) P.hp = clamp(P.hp + Math.max(0, st.maxHp - old), 1, st.maxHp);
+  if (P.hp != null) {
+    const heal = healGrowth ? Math.max(0, st.maxHp - old) : 0;
+    P.hp = Math.min(P.hp + heal, st.maxHp);
+  }
 }
 const W = () => P.weapon;
 const atkCd = () => P.weapon.cd / (1 + P.st.aspd);
@@ -279,7 +284,7 @@ function beginWave(F) {
   S.chestRound = null;
   if (S.gift && F > S.gift.until) S.gift = null;
   S.floor = F; S.floorT = 0; S.floorKills = 0; S.breakT = 0;
-  if(F>1 && S.carried && Forge.attune(P,F))recalc();
+  if(F>1 && S.carried && Forge.attune(P,F))recalc({healGrowth:true});
   S.boss = null; S.bossSpawned = false;
   Descent.setup(F);
   const th = S.phase.z.theme;
@@ -935,7 +940,7 @@ function gainXp(x) {
     P.xp -= P.need; P.lv++; P.need = xpNeed(P.lv);
     if(P.lv<=90) S.pending++;
     else {
-      recalc();
+      recalc({healGrowth:true});
       if (P.lv===91 || P.lv%10===0)toast('Lv.'+P.lv+'　自動成長 ・ 全ダメージとHP +'+Number(((P.lv-90)*.5).toFixed(1))+'%','#9cebd8');
     }
     Allies.levelUp();
@@ -1310,6 +1315,7 @@ function dashSkill(dist, dmg, ty, dur, width = 34, grace = 0.3) {
     if (unit) unit.inv = Math.max(unit.inv, dur + grace);
   }
 }
+function cappedCdr(value) { return value >= CDR_CAP - 1e-9 ? CDR_CAP : value; }
 function skillCd() { return P.cls.skill.cd * (1 - P.st.cdr); }
 function useSkill() {
   if (!S || S.mode !== 'play' || chestWaiting() || P.skillT > 0 || P.dash) return;
@@ -1454,7 +1460,7 @@ function evoLead(sc = evoScores(), last = P.evoLast) {
 }
 // レベルアップの選択を反映する
 function applyChoice(o) {
-  if (o.type === 'up') { o.u.f(P); P.upN[o.u.id] = (P.upN[o.u.id] || 0) + 1; recalc(); }
+  if (o.type === 'up') { o.u.f(P); P.upN[o.u.id] = (P.upN[o.u.id] || 0) + 1; recalc({healGrowth:true}); }
   else if (o.type === 'sub') addSub(o.id);
   else recoverParty(1);
   const k = evoPathOf(o);

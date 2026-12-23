@@ -229,6 +229,7 @@ const ACC_NAMES = ['指輪', '護符', '首飾り', '腕輪', '耳飾り', 'お�
 const BAG_MAX = 12;
 
 // ---- レベルアップ時の強化 ----
+const CDR_CAP = 0.60, FOCUS_CDR = 0.12;
 const UPGRADES = [
   { id: 'might',  name: '剛力',   icon: '攻', desc: '攻撃力 +12%',               max: 8, f: p => { p.up.atk += 0.12; } },
   { id: 'haste',  name: '迅速',   icon: '速', desc: '攻撃速度 +10%',             max: 6, f: p => { p.up.aspd += 0.10; } },
@@ -236,7 +237,7 @@ const UPGRADES = [
   { id: 'swift',  name: '俊足',   icon: '足', desc: '移動速度 +8%',              max: 5, f: p => { p.up.spd += 0.08; } },
   { id: 'reach',  name: '広域',   icon: '域', desc: '攻撃範囲 +12%',             max: 5, f: p => { p.up.area += 0.12; } },
   { id: 'keen',   name: '鷹の目', icon: '会', desc: '会心率 +6%（会心は2倍）',   max: 5, f: p => { p.up.crit += 0.06; } },
-  { id: 'focus',  name: '集中',   icon: '技', desc: 'スキルの再使用時間 -12%',   max: 4, f: p => { p.up.cdr += 0.12; } },
+  { id: 'focus',  name: '集中',   icon: '技', desc: `スキルの再使用時間 -${FOCUS_CDR * 100}%`, max: 4, f: p => { p.up.cdr += FOCUS_CDR; } },
   { id: 'power',  name: '奥義',   icon: '奥', desc: 'スキルの威力 +30%',         max: 4, f: p => { p.up.skill += 0.30; } },
   { id: 'leech',  name: '吸命',   icon: '吸', desc: '与えたダメージの2%を回復（1秒に最大HPの4%まで）', max: 4, f: p => { p.up.leech += 0.02; } },
   { id: 'wisdom', name: '叡智',   icon: '知', desc: '獲得経験値 +12%',           max: 5, f: p => { p.up.xp += 0.12; } },
