@@ -835,7 +835,7 @@ h1, h2, h3, h4 { color: #edf0e8; }
 .evobox h2 { font-family: var(--pix); }
 
 @media (max-width: 620px) {
-  .role { font-size: 10px; }
+  .role { font-size: 11px; }
 }
 /* 職業と進化プレビュー */
 .sel-head h2,#book h2,#book h3,.jobinfo h3,#evoTitle { font-family:var(--mincho); font-weight:800; }
@@ -1843,7 +1843,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 @media (max-width:370px) {
   #routeList button,#soundList button { padding:8px 6px; gap:4px; }
   #routeList b { font-size:14px; }
-  #routeList small { font-size:10px; }
+  #routeList small { font-size:11px; }
   #select .gobar { gap:6px; }
   #select #btnGo { font-size:16px; }
   #training .train-stat>b { font-size:12px; }
@@ -1881,7 +1881,7 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 .branches .sealed-art { width:70px; max-width:100%; }
 .spotlight .sealed-art { max-width:174px; }
 .spotlight button.sealed { cursor:default; opacity:1; }
-.spotlight .sealed small { padding-inline:2px; font-size:clamp(10px,3vw,12px); }
+.spotlight .sealed small { padding-inline:2px; font-size:clamp(11px,3vw,12px); }
 .spotlight .sealed small::before { content:none; }
 .stages button { position:relative; min-height:44px; }
 .stages .reached::after { content:''; position:absolute; bottom:4px; left:38%; right:38%; height:3px; border-radius:2px; background:#86efce; }
