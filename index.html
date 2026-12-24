@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=clarity1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=release7" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -58,6 +58,8 @@
   </div>
   <div id="clueHUD" role="status" hidden></div>
   <div id="banner"></div>
+  <div id="bossSeal" role="status" hidden><canvas width="152" height="152" aria-hidden="true"></canvas><div><small></small><strong></strong></div></div>
+  <div id="guideStep" hidden></div>
   <div id="relicNotice" role="status" hidden></div>
   <div id="moveHint"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m12 7 4-4 4 4M12 25l4 4 4-4M7 12l-4 4 4 4M25 12l4 4-4 4"/><circle cx="16" cy="16" r="5"/></svg>スライドで移動</div>
   <button id="btnSkill" class="skillbtn ready" type="button">
@@ -109,6 +111,7 @@
   <div class="home-view">
     <div class="home-scene" aria-hidden="true">
       <img src="art/home.webp" alt="" fetchpriority="low">
+      <div id="seasonScene" hidden></div>
       <canvas id="homeHero" width="384" height="384"></canvas>
       <i class="fireflies"></i><i class="fireflies"></i>
     </div>
@@ -150,7 +153,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7.5" r="3.6"/><path d="M2 20v-1a7 6 0 0 1 14 0v1ZM16 4a3.5 3.5 0 0 1 0 7m2 3q4 1 4 6h-3"/></svg>フレンド
       </button>
       <button id="openMode" type="button" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4m5 14H4l4 4M3 7l4 4m14 6-4-4"/></svg><span id="modeLink"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3m0 2q4-3 7 0t8 0v10q-4 3-8 0t-7 0M2 21h6"/></svg><span>遠征</span>
       </button>
       <button id="openSettings" type="button" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.6 2.5-2.1 1.2L5 5 3 8.5l1.8 1.8v3.4L3 15.5 5 19l2.3-.7 2.1 1.2L10 22h4l.6-2.5 2.1-1.2 2.3.7 2-3.5-1.8-1.8v-3.4L21 8.5 19 5l-2.3.7-2.1-1.2L14 2Z"/><circle cx="12" cy="12" r="3.5"/></svg>設定
@@ -159,13 +162,47 @@
   </nav>
 </section>
 
-<dialog id="modeDialog" aria-labelledby="modeTitle" aria-describedby="modeInfo">
-  <h2 id="modeTitle"></h2>
-  <p id="modeInfo"></p>
-  <p>セーブは別々です。切り替えても、それぞれの進み具合は残ります。</p>
-  <div class="button-pair">
-    <button type="button" class="btn ghost" id="modeCancel">戻る</button>
-    <button type="button" class="btn primary" id="modeGo">切り替える</button>
+<dialog id="modeDialog" class="abyss-panel" aria-labelledby="modeTitle">
+  <header><h2 id="modeTitle">季節の遠征</h2><button type="button" class="btn" id="modeCancel">閉じる</button></header>
+  <div id="festivalHero"><span id="monthName"></span><strong id="festivalName"></strong></div>
+  <p id="festivalPeriod"></p>
+  <section id="festivalTasks"></section>
+  <p id="festivalStatus" role="status"></p>
+  <button class="btn primary" type="button" id="wearScene">今月の風景を飾る</button>
+  <details><summary>獲得したホーム背景</summary><div id="sceneList"></div></details>
+</dialog>
+
+<dialog id="cloudPanel" class="abyss-panel" aria-labelledby="cloudTitle">
+  <header><h2 id="cloudTitle">クラウド保存</h2><button id="cloudClose" class="btn" type="button">閉じる</button></header>
+  <p id="cloudNote" role="status"></p>
+  <div id="cloudActions">
+    <section>
+      <h3 id="cloudPlayer"></h3>
+      <p>保存対象は端末のセーブとフレンドの登録情報です。戦闘の途中からは再開できません。</p>
+      <button type="button" class="btn" id="cloudConnect">フレンドで名前を登録</button>
+      <button type="button" class="btn primary" id="cloudCreate">このIDと連携して保存する</button>
+      <div id="cloudLinked" hidden>
+        <p id="cloudTime"></p>
+        <button type="button" class="btn primary" id="cloudSync">今すぐ保存</button>
+        <button type="button" class="btn" id="cloudReveal">引き継ぎコードを表示</button>
+        <div id="cloudSecret" hidden>
+          <p>必ずコードを端末の外に保管してください。知っている人は誰でも復元できます。他の人には教えないでください。</p>
+          <textarea rows="2" readonly aria-label="あなたの引き継ぎコード" id="cloudCode"></textarea>
+          <button type="button" class="btn" id="cloudCopy">コードをコピー</button>
+        </div>
+      </div>
+    </section>
+    <details id="cloudRestore">
+      <summary>コードで復元・機種変更</summary>
+      <label for="cloudInput">引き継ぎコード</label>
+      <input type="password" id="cloudInput" maxlength="64" autocomplete="off" spellcheck="false" placeholder="32文字のコード">
+      <button type="button" class="btn" id="cloudCheck">保存内容を確認</button>
+      <div id="cloudPreview" hidden>
+        <p id="cloudPreviewText"></p>
+        <p>この端末の進行を置き換えます。前の端末では同期・取引できなくなります。未保存の変更は引き継がれません。</p>
+        <button type="button" class="btn primary" id="cloudTake">この端末に復元する</button>
+      </div>
+    </details>
   </div>
 </dialog>
 
@@ -316,15 +353,22 @@
 <dialog id="settings" aria-labelledby="settingsHeading">
   <header><h2 id="settingsHeading">設定</h2><button class="btn ghost" type="button" id="closeSettings">閉じる</button></header>
   <nav class="settings-jump" aria-label="設定の項目へ移動">
+    <button type="button" data-jump="openCloud" hidden>連携</button>
     <button type="button" data-jump="autoSkill">戦闘</button>
     <button type="button" data-jump="muteAll">音量</button>
     <button type="button" data-jump="chestHaptics">振動・操作</button>
   </nav>
+  <button type="button" class="btn" id="openCloud" hidden>クラウド保存・引き継ぎ <small id="cloudStatus"></small></button>
   <button type="button" id="autoSkill" role="switch" aria-checked="false" aria-describedby="autoHint" disabled>スキル自動発動<span aria-hidden="true"></span></button>
   <p id="autoHint">設定を確認中…</p>
   <button type="button" id="detailHud" role="switch" aria-checked="false" aria-describedby="detailHint">戦闘中の詳細表示<span aria-hidden="true"></span></button>
   <p id="detailHint">進化先・サブ武器・装備通知の詳細を常に表示します。</p>
   <button type="button" id="softEffects" role="switch" aria-checked="false">画面の揺れ・点滅を抑える<span aria-hidden="true"></span></button>
+  <label class="home-choice" for="frameMode">描画設定<select id="frameMode">
+    <option value="auto">自動調整</option><option value="eco">省電力・30fps</option><option value="quality">高画質・60fps</option>
+  </select></label>
+  <button type="button" id="guideEnabled" role="switch" aria-checked="true">初心者ガイド<span aria-hidden="true"></span></button>
+  <p id="guideNote">オンにすると次の冒険から基本操作を順に案内します。</p>
   <p id="displaySaveError" role="alert" hidden>この設定は端末に保存できません。今回のみ有効です。</p>
   <h3>サウンド</h3>
   <button type="button" id="muteAll" role="switch" aria-checked="false">すべて消音<span aria-hidden="true"></span></button>
@@ -728,8 +772,8 @@
 </dialog>
 
 <script>
-// 開発期間中は公開Web・ホーム画面起動・ローカルのすべてで、初期状態を資源無制限にする。
-const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'normal';
+// 公開版とホーム画面起動は通常版。開発用URLは独立した保存領域を使う。
+const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev';
 // 空の応答でも load が発生する。並行して先読みし、依存順に実行と初期化を確認する。
 (async () => {
   const start = document.getElementById('btnStart');
@@ -737,13 +781,13 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
   const scripts = [
     ['js/data.js?v=statfix1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
-    ['js/descent.js?v=comfort2', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=clarity2', () => typeof update === 'function'],
+    ['js/descent.js?v=release7', () => typeof Journey !== 'undefined'],
+    ['js/core.js?v=release7', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=comfort2', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=return1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=arcana1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=clarity1', () => typeof draw === 'function'],
+    ['js/render.js?v=release7', () => typeof draw === 'function'],
     ['js/effects.js?v=storm1a', () => typeof ElementFx !== 'undefined'],
     ['js/pathart.js?v=paths1', () => typeof PathArt !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
@@ -754,12 +798,13 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ['js/equipment.js?v=five1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=clarity1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
-    ['js/market-chart.js?v=trades1', () => typeof MarketChart !== 'undefined', true],
-    ['js/market.js?v=vault1', () => typeof Market !== 'undefined'],
+    ...(!PREVIEW_GOLD ? [['js/market-chart.js?v=trades1', () => typeof MarketChart !== 'undefined', true]] : []),
+    ['js/market.js?v=release7', () => typeof Market !== 'undefined'],
     // 開発用の進行状況を公開ランキングや交換サーバーへ送らない。
     ...(PREVIEW_GOLD ? [] : [
+      ['js/cloud.js?v=release7', () => typeof CloudSave !== 'undefined'],
       ['js/ranking.js?v=quay1', () => typeof Ranking !== 'undefined', true],
-      ['js/friends.js?v=vault1', () => typeof Friends !== 'undefined', true],
+      ['js/friends.js?v=release7', () => typeof Friends !== 'undefined', true],
     ]),
     ['js/townsfolk.js?v=quay1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
@@ -769,29 +814,32 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ['js/training.js?v=clarity1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=comfort2', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=clarity2', () => typeof init === 'function']
+    ['js/voyage.js?v=release7', () => typeof Voyage !== 'undefined'],
+    ['js/ui.js?v=release7', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
   window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@86084feb1f0ca10f401d417405ba18ab2aef3402/';
   const integrity = {
+    'js/cloud.js?v=release7': 'sha256-dK+1vkN+//41cIR9FM8Vrq6OFlJagWD3i0y11nEsLP0=',
+    'js/voyage.js?v=release7': 'sha256-xHKAtZ5SvbpXryfhsvDylw6ULnNWsFLqX7ZxVP+CpC8=',
     'js/autoskill.js?v=comfort2': 'sha256-1/XP3h6xW+8uWfoBIulvqmCxgd7hqoOublXIraiY3F4=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
     'js/pathart.js?v=paths1': 'sha256-qbUnRCXBaR59CConMeahckQqEyMgbAu60XCWX9NlN+A=',
     'js/ranking.js?v=quay1': 'sha256-uHA1GMEd3OUcTGFF+be+76znlWBClhZKIok7vdc3+wk=',
     'js/market-chart.js?v=trades1': 'sha256-FJ9v2EN+nYYk01HSXTJAACWQwIHzxuYQkpVVM6uc+no=',
-    'js/market.js?v=vault1': 'sha256-azNQFsxOJudRs2y3j0qsDIsjFdikBDTpcawuLYOnWN0=',
+    'js/market.js?v=release7': 'sha256-Y01JD4fgEA4LhWRekt5mpx1DEhPRRFablOX5S0UoyhE=',
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
-    'js/friends.js?v=vault1': 'sha256-fE1tEMoJrUNXNJ47b4RfxN5bNaKoxCBb+eb8hzA/Bkw=',
+    'js/friends.js?v=release7': 'sha256-6mWIhofj0Tpy+N72G7MFjC+4fYZElKMJK++/rxIbkzY=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
     'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
     'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
-    'js/descent.js?v=comfort2': 'sha256-umCG/9JEpEEQ1AZlqeNmffpWzW35a4tS2V5GAiYQb9k=',
+    'js/descent.js?v=release7': 'sha256-VM+KyB8iAdPq7pMF0sx5viBq6Ks2em4BPY9FC/VQRoM=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=clarity1': 'sha256-bR05kNUZi317OLkFWbm/NZeGTpDMvyJQY4nA7TRsJFg=',
+    'style.css?v=release7': 'sha256-Uc/y///gpLO8yAiwsRSsTPN7hBk5SifQpCyRqdASt+I=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=clarity2': 'sha256-TYaP4Il8y0aHRDNx2cn1wiWDrXp2YLGL7TrqujcDgrI=',
+    'js/core.js?v=release7': 'sha256-+pzrnr6uAzsb346JoguXg66PiHSV4FHcyvqNNO4Dyco=',
     'js/treasure.js?v=comfort2': 'sha256-94HuTqsnSj+hu1GsMaVduOUAVRx3KvjUXPyMsIht2c8=',
     'js/treasureview.js?v=return1': 'sha256-5V/RzgzygIW8d7DoTxgqd1T+C7sBM4UL85rsJMa8+c4=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
@@ -799,7 +847,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     'js/gallery.js?v=clarity1': 'sha256-TNy3ZKdJwnMc3ByBYM1UgT6S6hN9OeE426JVbhF+LXA=',
     'js/inventory.js?v=clarity1': 'sha256-F/Nn7dGPCueSPYCfD4xM9RK27N375m3DYBhYC4+Ds+g=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
-    'js/render.js?v=clarity1': 'sha256-ynqkpR8Jmd244Pj4NmkgEsEL0Bmo3VTsGYJHrRLh4Xc=',
+    'js/render.js?v=release7': 'sha256-bUusLegKURNGZiGHyZZQi/Jk4pkXV22co4CiVFPXOOI=',
     'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
     'js/townsfolk.js?v=quay1': 'sha256-ZI/QuLT77SZh6g6LMLk7Cj4bve90l+AUs1N573kUJ0s=',
     'js/town.js?v=return1': 'sha256-WHPMFGnSGddNUqR/f/eYDhRYE26odWvObUStg8TbFEg=',
@@ -807,7 +855,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=clarity1': 'sha256-I3iu+NUnVZGsom+uqvqBu/H6POUcVR8UDsVEH+u5njg=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=clarity2': 'sha256-G4sCmQAQkYdi8U9tLXgT0WLtv2gu5AuVDIVYBq0pBHg='
+    'js/ui.js?v=release7': 'sha256-Z1O95kJuTkSvpaFZe2yaJJI5nVFCc5R9U1VsOo58yzQ='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

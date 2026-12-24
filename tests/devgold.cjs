@@ -13,14 +13,7 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
     page.setDefaultTimeout(process.env.DEV_GOLD_URL?30000:10000);
     await page.route('**/*',route=>{
       const u=new URL(route.request().url());
-      if(u.pathname==='/exchange'){
-        const msg=route.request().postDataJSON();
-        if(msg.op==='quotes'){
-          assert.deepEqual(msg,{op:'quotes',kind:'box',days:7,key:null});
-          return route.abort();
-        }
-        online.push(u.host);
-      }
+      if(u.pathname==='/exchange'||u.pathname==='/vault'){online.push(u.host);return route.abort();}
       const here=u.origin===new URL(local).origin;
       if(here&&process.env.DEV_GOLD_URL)return route.continue();
       // 公開ホストの判定も手元のファイルで検証し、外部サーバーには接続しない。
@@ -37,10 +30,12 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
       await page.goto(url,{waitUntil:'domcontentloaded'});
       await tap('#btnStart:enabled');
     };
-    await open(local+'?mute=1');
+    await open(local+'?build=dev&mute=1');
     assert.equal(await page.innerText('.home-head [data-balance]'),'∞ G');
     assert.deepEqual(await page.evaluate(()=>[SAVE.last,SAVE.gold,!!SAVE.social,typeof Friends,typeof Ranking]),
-      ['mage',0,false,'undefined','undefined']);
+      ['warrior',0,false,'undefined','undefined']);
+    assert.equal(await page.evaluate(()=>SAVE.chests?.['5:0']||0),0);
+    await page.evaluate(()=>{SAVE.chests={'5:0':3};writeSave();});
     await tap('#home [data-train]');
     for(const v of [.99,0]){
       await tap('#trainList [data-up="0"]');
@@ -101,8 +96,7 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
       return [SAVE.smithy.iron,SAVE.smithy.stone];
     }),[0,0]);
     await tap('#openMarket');
-    await page.waitForSelector('.q-notice:has-text("取得できません")');
-    assert.equal(await page.locator('#marketTabs button:visible').count(),2);
+    assert.equal(await page.locator('#marketTabs button:visible').count(),1);
     await tap('#marketTabs [data-market="vault"]');
     assert.equal(await page.locator('#friends [data-market="sell"]').count(),0);
     assert.equal(await page.locator('[data-market="batchSell"]').count(),0);
@@ -111,29 +105,20 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
     await tap('[data-market="batchOpen"]');await tap('[data-market="reviewLots"]');
     await tap('[data-market="confirmLots"]');assert.deepEqual(await page.evaluate(()=>Treasure.entries()),[]);
     assert(await page.evaluate(()=>Number.isSafeInteger(SAVE.gold)&&SAVE.gold>0));
-    await open(local+'?mute=1');
+    await open(local+'?build=dev&mute=1');
     assert.deepEqual(await page.evaluate(()=>[Town.population(),SAVE.training.all.hp,GoldWallet.display(),localStorage.getItem(NORMAL_SAVE_KEY)]),
       [90,1,'∞ G',original]);
     assert(await page.evaluate(()=>CLASSES.every(c=>Forge.slots.every(s=>Forge.stock(c.id)[s]===8))));
     assert.deepEqual(online,[]);
     await page.evaluate(()=>localStorage.setItem(NORMAL_SAVE_KEY,JSON.stringify({gold:0})));
-    const switchMode=async normal=>{
-      await tap('#openMode');
-      await Promise.all([
-        page.waitForURL(url=>url.searchParams.get('gold')===(normal?'normal':null),{waitUntil:'domcontentloaded'}),
-        tap('#modeGo')
-      ]);
-      await tap('#btnStart:enabled');
-      assert.equal(new URL(page.url()).searchParams.get('mute'),'1');
-    };
     for(const base of new Set([local,'https://shogokoko3.github.io/owarinaki-shinsou/'])){
-      await open(base+'?mute=1');
+      await open(base+'?build=dev&mute=1');
       assert.equal(await page.innerText('.home-head [data-balance]'),'∞ G');
       assert.equal(await page.evaluate(()=>Forge.total(SAVE.smithy)),'鍛鉄 ∞　強化石 ∞');
       assert(await page.evaluate(()=>typeof Friends==='undefined'&&typeof Ranking==='undefined'));
       await tap('#openMode');await tap('#modeCancel');
       assert(await page.isVisible('#home'));
-      await switchMode(true);
+      await open(base+'?mute=1');
       assert.deepEqual(await page.evaluate(()=>[SAVE_KEY,GoldWallet.display(),Town.population(),SAVE.training.all.hp,typeof Friends]),
         [normalKey,'0 G',0,0,'object']);
       assert(await page.isVisible('#openFriends')&&await page.isVisible('#openRanking'));
@@ -146,7 +131,7 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
         return [Forge.total(SAVE.smithy),Forge.craft('mage','weapon',-1)];
       }),['鍛鉄 0　強化石 0','素材が足りません。']);
       await tap('#closeTown');
-      await switchMode(false);
+      await open(base+'?build=dev&mute=1');
       assert.equal(await page.innerText('.home-head [data-balance]'),'∞ G');
       if(base===local)assert.equal(await page.evaluate(()=>Forge.stock('mage').weapon),8);
     }

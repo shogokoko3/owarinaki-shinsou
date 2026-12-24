@@ -253,6 +253,7 @@ const Journey = (() => {
     const f=S.floor, id=P.cls.id, p=path(id);
     if(S.cleared>=f)return 0;
     S.cleared=f;
+    if(typeof Voyage!=='undefined')Voyage.mark(boss);
     let first=0;
     if(S.realm){
       const i=S.realm.gate;

@@ -1445,6 +1445,9 @@ Treasure.fieldDrop=e=>{
 };
 // 出現した実際の敵のウェーブを使い、珍しい秘宝の短時間の偏りをならす。
 let expectedDrops=0,fieldBoxes=0;
+const endurance=process.argv.includes('--endurance');
+const loadStats={runs:0,seconds:0,peaks:{},nonfinite:0};
+if(endurance)globalThis.Voyage={limited:()=>true,boss:nothing,mark:nothing};
 const realDrop=Relics.roll;
 Relics.roll=(f,chest,tier)=>{
   if(chest&&S.chest?.field)fieldBoxes++;
@@ -1496,9 +1499,17 @@ for(const {id} of CLASSES){
         [P.bag[idx],P[slot]]=[P[slot],P.bag[idx]];recalc();swaps++;
       }
     }
+    if(endurance&&i%30===0){
+      for(const key of ['parts','fx','texts','shots','eshots','enemies','pickups']){
+        loadStats.peaks[key]=Math.max(loadStats.peaks[key]||0,S[key].length);
+      }
+      assert(S.parts.length<=150);
+      if(![P.x,P.y,P.hp,S.t].every(Number.isFinite))loadStats.nonfinite++;
+    }
     if(S.floorT>240)break;
   }
   const sale=Training.settle(false);
+  loadStats.runs++;loadStats.seconds+=S.t;
   const seconds=S.t+Math.max(0,Math.min(90,P.lv)-startLevel)*3+swaps*4+25;
   if(n) samples.push({id,f,n,k,seconds,expectedDrops,kills:S.kills,net:SAVE.gold-before,sale:sale.total,clear:S.mode==='gate'});
   else {
@@ -1513,6 +1524,7 @@ for(const {id} of CLASSES){
   }
   }
   play(1,0);
+  if(endurance)play(1,0);
   if(sample)for(const f of [1,26,51,76,96]){
     if(Journey.highest(id)<=f)continue;
     for(const k of [0,1,2])for(const n of [1,10,20]){
@@ -1542,3 +1554,4 @@ if(sample){
   console.log('Trial kills/h',Math.round(hourly('kills')),'expected relics/h',hourly('expectedDrops').toFixed(4),
     'expected relics to complete',needed.toFixed(2),'estimated hours to '+Relics.total,Math.round(needed/hourly('expectedDrops')));
 }
+if(endurance){console.log('Endurance',JSON.stringify(loadStats));assert.equal(loadStats.nonfinite,0);}

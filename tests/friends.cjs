@@ -779,6 +779,7 @@ if(require.main===module)(async()=>{
  const sqlite=new DatabaseSync(':memory:');
  sqlite.exec(fs.readFileSync(path.join(home,'drizzle/0000_legal_calypso.sql'),'utf8'));
  sqlite.exec(fs.readFileSync(path.join(home,'drizzle/0001_burly_luminals.sql'),'utf8'));
+ sqlite.exec(fs.readFileSync(path.join(home,'drizzle/0002_cold_edwin_jarvis.sql'),'utf8'));
  const db={
    batch(ops){
      sqlite.exec('BEGIN');

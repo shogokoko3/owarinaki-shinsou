@@ -484,7 +484,8 @@ function spawnBoss() {
   S.enemies.push(e);
   recordMonster(e.id);
   S.boss = e; S.bossSpawned = true;
-  banner(b.name, b.title + 'が姿を現した', true);
+  if(typeof Voyage!=='undefined')Voyage.boss(e,false);
+  else banner(b.name, b.title + 'が姿を現した', true);
   sfx('boss');
 }
 // 初戦の予告範囲から実際に出た時だけ、反撃の隙を一度作る。
@@ -968,6 +969,7 @@ function kill(e, dtype) {
   burst(e.x, e.y, e.def.c, e.boss ? 50 : e.elite ? 20 : 8);
   if (e.boss) {
     Treasure.drop(e);
+    if(typeof Voyage!=='undefined')Voyage.boss(e,true);
     S.boss = null; S.bossKills++; S.hz = [];
     S.gain += BOSS_MASTERY; S.gainBoss += BOSS_MASTERY;
     S.shake = 18;
@@ -1779,7 +1781,8 @@ function addText(x, y, s, c, size = 13) {
   return tx;
 }
 function burst(x, y, c, n) {
-  for (let i = 0; i < n && S.parts.length < 450; i++) {
+  const cap=typeof Voyage!=='undefined'&&Voyage.limited()?150:450;
+  for (let i = 0; i < n && S.parts.length < cap; i++) {
     const a = Math.random() * TAU, sp = rand(40, 210);
     S.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.25, 0.6), c, sz: rand(2, 4.5) });
   }

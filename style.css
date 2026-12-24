@@ -3346,3 +3346,75 @@ em[data-practice=full]::after {
   #friends .lot-qty input { width:42px; }
   .lot-check .box-art { width:45px; }
 }
+
+/* 遠征と引き継ぎ */
+dialog.abyss-panel,#modeDialog.abyss-panel {
+  width:min(calc(var(--game-width) - 22px),426px); max-width:none; color:#f2f1e6; padding:0 15px 16px;
+  max-height:calc(100dvh - var(--st) - var(--sb) - 38px); border:1px solid #9b845b; border-radius:14px;
+  background:linear-gradient(154deg,#1d3741,#0a1621 76%); font:500 15px/1.62 var(--sans);
+  overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+}
+.abyss-panel::backdrop { background:#030812c9; backdrop-filter:blur(4px); }
+.abyss-panel header { display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:1; padding:12px 0; background:#192f39; }
+.abyss-panel h2 { font:800 21px var(--mincho); color:#ffe3a6; }
+.abyss-panel h3 { font-size:15px; color:#ffe7ad; }
+.abyss-panel p,#modeDialog.abyss-panel p { color:#c4d6df; margin:9px 0; overflow-wrap:anywhere; }
+.abyss-panel .btn { font:700 15px/1.5 var(--sans); min-height:46px; border-radius:8px; padding:8px 12px; }
+.abyss-panel :not(header)>.btn,.abyss-panel>.btn { width:100%; margin-top:8px; }
+.abyss-panel section,.abyss-panel details { background:#091924a6; padding:12px; border-radius:10px; border:1px solid #415863; }
+.abyss-panel details { margin-top:14px; padding-block:0; }
+.abyss-panel details[open] { padding-bottom:12px; }
+.abyss-panel summary { cursor:pointer; color:#ffe1a5; font-weight:700; min-height:48px; line-height:48px; }
+#cloudPanel :is(input,textarea) { display:block; resize:none; overflow-wrap:anywhere; width:100%; font:16px/1.5 monospace; margin:6px 0; padding:10px; border-radius:6px; background:#06141d; color:#c6f6ed; border:1px solid #658693; user-select:text; }
+#cloudPanel #cloudNote { color:#a4ebdc; }
+#cloudPanel :is(#cloudNote.failed,#cloudSecret p,#cloudPreview p) { color:#ffc6a0; white-space:pre-line; }
+#openCloud { width:100%; margin-bottom:12px; scroll-margin-top:120px; color:#ffdf9d; }
+#cloudStatus { margin-left:5px; color:var(--mint); }
+#settings #frameMode { font-size:16px; }
+#settings #guideNote { font-size:13px; margin-top:5px; }
+#settings .settings-jump button { font-size:13px; white-space:nowrap; }
+#settings .settings-jump button:last-child { flex:1.28; }
+#hud:has(#bossSeal.arrival:not([hidden])) #banner:not(.show) { display:none; }
+#seasonScene[data-sky="6"] img,#festivalHero[data-sky="6"] img { filter:hue-rotate(45deg) saturate(1.25); }
+:is(#seasonScene,#festivalHero)[data-sky="6"]::before {
+  content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:radial-gradient(circle at 31% 22%,#fff 0 1px,transparent 2px),
+    radial-gradient(circle at 76% 34%,#a4e3ff 0 1px,transparent 2px),
+    linear-gradient(145deg,transparent 32%,#b7eaff99 33%,transparent 33.4%) 50% 0/80px 80px no-repeat;
+  background-size:94px 90px, 120px 74px, 90px 90px; mask-image:linear-gradient(black,transparent 65%);
+}
+#openSettings.cloud-warning::after,#openMode.awarded::after { content:''; position:absolute; right:12%; top:3px; background:#ffd283; box-shadow:0 0 7px #fd8f18; width:9px; height:9px; border-radius:50%; }
+#festivalHero { position:relative; isolation:isolate; border-radius:10px; height:clamp(100px,20dvh,174px); overflow:hidden; border:1px solid #d2b3778c; }
+#festivalHero>div { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:flex-end; padding:12px; background:linear-gradient(transparent 22%,#020813e8); text-shadow:0 2px 6px #000; }
+#festivalHero span { color:#ffe1a0; font-weight:700; font-size:13px; letter-spacing:.12em; }
+#festivalHero strong { color:#fff0ce; font:800 24px/1.45 var(--mincho); }
+#festivalHero :is(img,svg),#seasonScene :is(img,svg) { width:100%; height:100%; object-fit:cover; }
+#seasonScene { position:absolute; inset:0; background:#061727; mask-image:linear-gradient(#000 70%,transparent); }
+.home-scene:has(#seasonScene:not([hidden]))>img { visibility:hidden; }
+#festivalTasks label { display:grid; grid-template-columns:1fr auto; align-items:center; gap:3px; font-size:14px; }
+#festivalTasks label+label { margin-top:11px; }
+#festivalTasks progress { grid-column:1/-1; width:100%; height:8px; accent-color:#7ed9c5; }
+#festivalTasks b,.scene-earned { color:#9cedda; }
+#modeDialog.abyss-panel #festivalPeriod { font-size:13px; color:#afd3db; }
+#modeDialog .btn:disabled { opacity:.7; }
+#guideStep { position:absolute; bottom:calc(22px + var(--sb)); left:calc(12px + var(--sl)); width:min(59%,210px); font:700 14px/1.5 var(--sans); color:#fff2ce; padding:7px 10px;
+  background:linear-gradient(90deg,#071826f7,#102c37db); border-left:3px solid #e6c481; border-radius:4px 12px 12px 4px; }
+#bossSeal { position:relative; isolation:isolate; display:flex; align-items:center; justify-content:center; gap:8px; margin:6px auto;
+  height:62px; width:min(100%,360px); color:#fff3d6; pointer-events:none; text-align:left; overflow:hidden;
+  background:radial-gradient(ellipse at 23% 100%,color-mix(in srgb,var(--sigil) 26%,transparent),transparent 55%),linear-gradient(90deg,transparent,#06111af5 15% 85%,transparent); }
+#bossSeal::before,#bossSeal::after { position:absolute; content:""; height:1px; inset:0 0 auto; background:linear-gradient(90deg,transparent,var(--sigil),#fff3c2,var(--sigil),transparent); }
+#bossSeal::after { inset:auto 0 0; }
+#bossSeal canvas { position:relative; width:60px; height:60px; flex:none; filter:drop-shadow(0 0 5px #050913); }
+#bossSeal small { display:block; font:700 12px/1.45 var(--sans); color:#ffe0a3; letter-spacing:.09em; }
+#bossSeal strong { display:block; font:800 clamp(17px,5cqw,22px)/1.35 var(--mincho); text-shadow:0 2px 4px #000; }
+#bossSeal:not(.still) { animation:seal-appear 1.76s both; }
+#bossSeal:not(.still) canvas { animation:seal-emerge .6s cubic-bezier(.16,.72,.18,1) both; }
+#treasure #bossSeal.victory { position:absolute; z-index:5; top:calc(var(--st) + 2px); left:50%; translate:-50% 0; background:linear-gradient(90deg,transparent,#1e1b13fa 9% 91%,transparent); animation-duration:1.4s; }
+#treasure.won::after { content:""; position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 0 50px #ffc55c88; animation:seal-fade 1.2s both; }
+@keyframes seal-appear { 0%{opacity:0; clip-path:inset(48% 40%)} 17%,77%{opacity:1;clip-path:inset(0)} 100%{opacity:0;clip-path:inset(0)} }
+@keyframes seal-emerge { from {transform:translateX(-24px) scale(1.35)} to {transform:none} }
+@keyframes seal-fade { 0%,22%{opacity:1} 100%{opacity:0} }
+@media(max-height:640px) {
+  #bossSeal { height:52px; }
+  #bossSeal canvas { height:50px;width:50px; }
+}

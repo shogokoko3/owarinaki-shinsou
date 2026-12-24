@@ -19,7 +19,7 @@ const Market=(()=>{
     typeof item.ref==='string'&&/^[a-f0-9-]{36}$/.test(item.ref);
   const body=()=>$('friendBody');
   let tab,page,remote,action,busy=false,sellKey,kind,filter,selected,batch;
-  const chartLink=key=>button('chart','相場',key,'ghost');
+  const chartLink=key=>GoldWallet.unlimited?'':button('chart','相場',key,'ghost');
   function status(text=''){
     $('friendStatus').hidden=!text;
     $('friendStatus').textContent=text;
@@ -448,13 +448,14 @@ const Market=(()=>{
   }
   function init(){
     if(GoldWallet.unlimited){
-      for(const b of $('marketTabs').children)b.hidden=!['chart','vault'].includes(b.dataset.market);
+      for(const b of $('marketTabs').children)b.hidden=b.dataset.market!=='vault';
+      $('openMarket').lastChild.textContent='保管庫';
     }
     $('openMarket').onclick=()=>{
-      $('friendHeading').textContent='市場';
+      $('friendHeading').textContent=GoldWallet.unlimited?'保管庫':'市場';
       $('friendTabs').hidden=true;$('marketTabs').hidden=false;
       status();kind='box';page=0;remote=selected=batch=null;
-      if(!$('over').hidden||SAVE.social?.pending)vault();else chart();
+      if(GoldWallet.unlimited||!$('over').hidden||SAVE.social?.pending)vault();else chart();
       $('friends').showModal();
     };
     $('friends').addEventListener('click',async e=>{

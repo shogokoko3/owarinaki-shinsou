@@ -13,8 +13,9 @@ class Preview(SimpleHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path in ('/', '/index.html'):
             query = parse_qs(url.query, keep_blank_values=True)
-            if query.get('mute') != ['1']:
+            if query.get('mute') != ['1'] or query.get('build') != ['dev']:
                 query['mute'] = ['1']
+                query['build'] = ['dev']
                 self.send_response(302)
                 self.send_header('Location', '/?' + urlencode(query, doseq=True))
                 self.send_header('Cache-Control', 'no-store')
@@ -36,5 +37,5 @@ class Preview(SimpleHTTPRequestHandler):
 if __name__ == '__main__':
     handler = partial(Preview, directory=str(ROOT))
     with ThreadingHTTPServer(('127.0.0.1', int(os.environ.get('PORT', '4176'))), handler) as server:
-        print(f'http://127.0.0.1:{server.server_port}/?mute=1', flush=True)
+        print(f'http://127.0.0.1:{server.server_port}/?build=dev&mute=1', flush=True)
         server.serve_forever()

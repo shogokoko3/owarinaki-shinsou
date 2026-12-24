@@ -19,8 +19,7 @@ function loadSave() {
   const def = { mastery: {}, best: {}, evos: {}, bestiary: {}, sound: true, music: true, voice: true, chestHaptics: true, last: 'warrior', autoSalv: -1, keepUp: true };
   try {
     savedCopy=localStorage.getItem(SAVE_KEY);
-    // 開発用の初回だけ同じ端末の進捗をコピーし、オンライン取引口座は引き継がない。
-    const source = savedCopy ?? (GoldWallet.unlimited ? localStorage.getItem(NORMAL_SAVE_KEY) : null);
+    const source=savedCopy;
     if (source === null) return def;
     const s = JSON.parse(source);
     if (s && typeof s === 'object' && !Array.isArray(s)) {
@@ -74,6 +73,7 @@ function writeSave(next=SAVE, checkCurrent=false) {
     const json=JSON.stringify(next);
     localStorage.setItem(SAVE_KEY,json);
     savedCopy=json;
+    if(typeof CloudSave!=='undefined')CloudSave.schedule();
     return true;
   } catch (e) { return false; }
 }
@@ -149,7 +149,7 @@ const Voices = (() => {
 })();
 function activateSkill() {
   unlockAudio();
-  if (useSkill()) Voices.play(P.cls.id, true);
+  if (useSkill()) { Voices.play(P.cls.id, true); if(typeof Voyage!=='undefined')Voyage.teach('skill'); }
 }
 function audioChanged() {
   writeSave();
@@ -204,6 +204,7 @@ function showScreen(name) {
   $('title').hidden = name !== 'title';
   $('home').hidden = name !== 'home';
   if (name === 'home') {
+    Voyage.home();
     creditPastMastery();
     Abyss.home();
     $('homeJob').textContent = CLS[selCls].name;
@@ -546,6 +547,7 @@ function startGame(id,trial=null,carried=null) {
   $('moveHint').hidden = movedByTouch;
   $('toasts').replaceChildren();
   newRun(id,trial,carried);
+  Voyage.start();
   Voices.prepare(id);
   $('skillName').textContent = P.cls.skill.name;
   $('btnSkill').classList.toggle('long-name', P.cls.skill.name.length > 4);
@@ -593,6 +595,7 @@ function updateHUD() {
     hudCache.moveEnded=true;
     $('moveHint').hidden=true;
   }
+  Voyage.hud();
   updateAllyHUD();
   updateAffinityHUD();
   if(!hudCache.clueAtlas&&Abyss.isClueWave(S.floor+1)){
@@ -796,6 +799,7 @@ function openLevelUp() {
   luSelected = -1; luReady = false;
   $('luLv').textContent = `Lv.${luLvNow - 1} → ${luLvNow}`;
   $('luHint').textContent = S.pending ? `このあとも ${S.pending} 回強化できます` : '強化を1つ選びましょう';
+  if(Voyage.teach('level'))$('luHint').textContent='カードを1枚選び、下のボタンで決定';
   $('luKeys').textContent = luChoices.length > 1 ? `1〜${luChoices.length}` : '1';
   $('luEvo').innerHTML = levelForecast();
   $('luCards').innerHTML = luChoices.map(choiceHtml).join('');
@@ -1023,6 +1027,7 @@ function showOver(o) {
     </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
     ${affinityReport()}
     ${Forge.result()}
+    ${S.seasonAward?'<p class="scene-earned">季節の遠征を達成！ ホームの「遠征」から限定背景を飾れます。</p>':''}
     ${S.huntAwards?.length?'<details class="fold hunt-result" open><summary>討伐称号を獲得　'+S.huntAwards.length+'種</summary>'+
       S.huntAwards.map(t=>'<p>'+honorFrame(t)+'<span>'+t.monster+' '+t.need.toLocaleString('ja-JP')+'体</span></p>').join('')+'</details>':''}
     ${TreasureView.history()}`;
@@ -1100,7 +1105,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if ($('returnDialog').open || $('modeDialog').open || $('abyssDoors').open || $('endlessDialog').open || $('leaderboard').open || S?.mode==='clue') return;
+  if ($('cloudPanel').open || $('returnDialog').open || $('modeDialog').open || $('abyssDoors').open || $('endlessDialog').open || $('leaderboard').open || S?.mode==='clue') return;
   if (!S || $('forgeTrip').open || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
@@ -1155,7 +1160,7 @@ cv.addEventListener('pointercancel', joyEnd);
 cv.addEventListener('lostpointercapture', joyEnd);
 
 // ---------- メインループ ----------
-let last = performance.now();
+let last = performance.now(), lastPaintAt=last;
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
@@ -1167,10 +1172,12 @@ function frame(now) {
       if (S.mode === 'play' && S.pending > 0 && (!S.chest || S.breakT < .15)) openLevelUp();
     } else if (S.mode === 'dead') updateFx(dt);
     if (S.mode === 'clue') Abyss.explain();
-    if (S.mode !== 'title') draw();
+    if (!Voyage.frame(now)) { requestAnimationFrame(frame); return; }
+    const paintDt=Math.min(.09,(now-lastPaintAt)/1000);lastPaintAt=now;
+    if (S.mode !== 'title' && !$('hud').hidden) draw();
     if (P && S.mode !== 'title' && !$('hud').hidden) updateHUD();
     TreasureView.frame();
-    if ($('town').open && !$('townSheet').open && !$('courtyard').open && typeof Townsfolk !== 'undefined') Townsfolk.tick(dt);
+    if ($('town').open && !$('townSheet').open && !$('courtyard').open && typeof Townsfolk !== 'undefined') Townsfolk.tick(paintDt);
     if ($('endlessDialog').open) drawEndless(now/1000);
     else if ($('training').open) paintHero($('trainHero'),selCls,now/1000);
     else if (S.mode === 'title' || $('book').open) Gallery.draw(now / 1000);
@@ -1198,19 +1205,8 @@ function init() {
   AutoSkill.init();
   const unlimited=GoldWallet.unlimited;
   $('homeTitle').textContent=unlimited?'開発版':'ホーム';
-  $('modeLink').textContent=unlimited?'通常版へ':'開発版へ';
-  $('modeTitle').textContent=unlimited?'通常版に切り替えますか？':'開発版に切り替えますか？';
-  $('modeInfo').textContent=unlimited?
-    '元のセーブで遊べます。ゴールド・鍛鉄・強化石を通常どおり消費し、市場・フレンド・ランキングが使えます。':
-    'ゴールド・鍛鉄・強化石は無制限です。売買・フレンド・ランキングは停止します。市場では相場の閲覧と保管庫での開封ができます。';
-  $('openMode').onclick=()=>$('modeDialog').showModal();
-  $('modeCancel').onclick=()=>$('modeDialog').close();
-  $('modeGo').onclick=()=>{
-    const url=new URL(location.href);
-    if(unlimited)url.searchParams.set('gold','normal');
-    else url.searchParams.delete('gold');
-    location.replace(url.href);
-  };
+  Voyage.init();
+  if(typeof CloudSave!=='undefined')CloudSave.init();
   Market.init();
   if(typeof Friends!=='undefined')Friends.init();
   else $('openFriends').hidden=true;
@@ -1242,6 +1238,10 @@ function init() {
     field.scrollIntoView({block:'start'});
   };
   $('openSettings').onclick = $('pauseSettings').onclick = () => {
+    const account=typeof CloudSave!=='undefined'&&!$('home').hidden&&!!window.crypto?.subtle;
+    $('openCloud').hidden=!account;
+    document.querySelector('[data-jump="openCloud"]').hidden=!account;
+    Voyage.options();
     AutoSkill.refresh();
     $('settings').showModal();
     $('settings').scrollTop=0;

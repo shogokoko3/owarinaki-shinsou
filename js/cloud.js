@@ -1,0 +1,199 @@
+'use strict';
+// クラウドの利用は通常版で明示的に連携した人だけ。復元コードも復号鍵も送信しない。
+const CloudSave=(()=>{
+  const endpoint='https://abyss-exchange-shogokoko3.shogokoko3.chatgpt.site/vault';
+  const localKey='owarinaki-cloud-v1',bytes=s=>new TextEncoder().encode(s);
+  const hex=a=>Array.from(a,n=>n.toString(16).padStart(2,'0')).join('');
+  const random=(n=32)=>crypto.getRandomValues(new Uint8Array(n));
+  const secret=()=>hex(random());
+  function encode(a){
+    let s='';
+    for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));
+    return btoa(s).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  }
+  const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+  async function keys(code){
+    if(!/^[\w-]{32}$/.test(code))throw Error('32文字の引き継ぎコードを確認してください。');
+    const seed=await crypto.subtle.importKey('raw',decode(code),'HKDF',false,['deriveBits']);
+    const material=new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:bytes('owarinaki-v1'),info:bytes('vault')},seed,512));
+    return {key:hex(material.slice(0,32)),aes:await crypto.subtle.importKey('raw',material.slice(32),'AES-GCM',false,['encrypt','decrypt'])};
+  }
+  async function encrypt(aes,data){
+    const iv=random(12);
+    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,bytes(data)));
+    const out=new Uint8Array(cipher.length+12);
+    out.set(iv);out.set(cipher,12);
+    const text=encode(out);
+    if(text.length>320000)throw Error('クラウドの保存容量を超えています。端末の記録は残ります。');
+    return text;
+  }
+  let link=null, active=false, timer, chain=Promise.resolve(), last='', conflict=false, draft, syncError='';
+  const current=()=>link?.version>0 && link.id===SAVE.social?.id;
+  const device=()=>current()?link.device:undefined;
+  const date=t=>new Date(t).toLocaleString('ja-JP');
+  const note=(s,error=false)=>{
+    $('cloudNote').textContent=s;
+    $('cloudNote').classList.toggle('failed',error);
+    $('cloudStatus').textContent=conflict?'要確認':error?'未同期':current()?'連携中':'未連携';
+    $('openSettings').classList.toggle('cloud-warning',!!(error&&current()));
+  };
+  async function send(body){
+    const data=JSON.stringify(body);
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const res=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
+          headers:{'Content-Type':'text/plain;charset=UTF-8'},body:data,signal:AbortSignal.timeout(14000)});
+        if(res.status>=500)throw Error();
+        const result=await res.json();
+        if(result.error){
+          if(result.code==='conflict'&&body.op==='put')conflict=true;
+          throw Object.assign(Error(result.error),{known:true});
+        }
+        if(!Number.isSafeInteger(result.version)||!Number.isSafeInteger(result.updated))throw Error();
+        return result;
+      }catch(e){
+        if(e.known)throw e;
+        if(attempt)throw Error('通信を確認し、もう一度お試しください。端末の記録は残ります。');
+      }
+    }
+  }
+  function keep(next){
+    localStorage.setItem(localKey,JSON.stringify(next));
+    link=next;
+  }
+  function checked(){
+    if(saveReadProblem||!savedCopy||localStorage.getItem(SAVE_KEY)!==savedCopy)throw Error('端末のセーブを確認できません。再読み込みしてください。');
+    if(link&&localStorage.getItem(localKey)!==JSON.stringify(link))throw Error('別の画面で更新されました。再読み込みしてください。');
+  }
+  function complete(snapshot,r){
+    keep({...link,version:r.version,updated:r.updated});
+    last=snapshot;conflict=false;syncError='';
+    $('cloudTime').textContent='最終保存　'+date(r.updated);
+    note('クラウドに保存しました。');
+  }
+  async function upload(){
+    if(!current()||!active)return;
+    if(conflict)throw Error('別の端末に最新の記録があります。設定から復元してください。');
+    checked();
+    if(last===savedCopy)return;
+    const snap=savedCopy,identity=link;
+    const {key,aes}=await keys(link.code);
+    const payload=await encrypt(aes,snap);
+    const r=await send({op:'put',key,payload,version:identity.version,device:identity.device,stamp:secret()});
+    if(link!==identity||localStorage.getItem(localKey)!==JSON.stringify(identity))throw Error('別の画面で更新されました。再読み込みしてください。');
+    complete(snap,r);
+  }
+  function flush(){
+    clearTimeout(timer);
+    const operation=chain.then(upload);
+    chain=operation.catch(e=>{syncError=e.message;note(syncError,true);});
+    return operation;
+  }
+  function schedule(){
+    if(!active||!link?.version||conflict||last===savedCopy)return;
+    clearTimeout(timer);
+    timer=setTimeout(()=>flush().catch(()=>{}),1800);
+  }
+  function reset(){
+    draft=null;
+    for(const id of ['cloudPreview','cloudSecret'])$(id).hidden=true;
+    $('cloudInput').value='';$('cloudCode').value='';
+    $('cloudCreate').hidden=!!current()||!SAVE.social?.id;
+    $('cloudConnect').hidden=!!SAVE.social?.id;
+    $('cloudLinked').hidden=!current();
+    $('cloudPlayer').textContent=SAVE.social?.id?'フレンドID　'+SAVE.social.id:'新しく連携するにはフレンドで名前を登録してください。';
+    $('cloudTime').textContent=link?.updated?'最終保存　'+date(link.updated):'';
+    $('cloudRestore').open=!!conflict;
+    if(conflict)note('別の端末で更新されました。最新の記録を復元してください。',true);
+    else if(syncError)note(syncError,true);
+    else note(current()?'帰還後や進行の保存時に自動で同期します。':'連携すると、進行と取引の記録を暗号化して保存します。');
+  }
+  function reveal(){
+    $('cloudSecret').hidden=false;$('cloudCode').value=link.code;
+    $('cloudCode').focus();$('cloudCode').select();
+  }
+  async function create(){
+    if(SAVE.social?.pending||!SAVE.social?.id)throw Error('先にフレンドか市場で通信中の処理を更新してください。');
+    checked();
+    const snapshot=savedCopy;
+    const initial=link?.version===0 ?link:{code:encode(random(24)),version:0,id:SAVE.social.id,device:secret(),stamp:secret()};
+    keep(initial);
+    const {key,aes}=await keys(initial.code);
+    const result=await send({op:'link',key,device:initial.device,stamp:initial.stamp,version:0,payload:await encrypt(aes,snapshot),token:SAVE.social.token,seq:SAVE.social.seq});
+    complete(snapshot,result);reset();reveal();
+    if(snapshot!==savedCopy)schedule();
+  }
+  async function inspect(){
+    draft=null;$('cloudPreview').hidden=true;
+    const code=$('cloudInput').value.replace(/\s/g,'');
+    const {key,aes}=await keys(code);
+    const r=await send({op:'read',key}),raw=decode(r.payload);
+    const data=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},aes,raw.slice(12)));
+    const save=JSON.parse(data),s=save.social;
+    if(!s||!/^[A-F0-9]{12}$/.test(s.id)||!/^([a-f0-9]{64})$/.test(s.token)||!save.journeys||!save.mastery||!Number.isSafeInteger(save.gold))
+      throw Error('保存データを確認できません。');
+    if(SAVE.social?.id&&SAVE.social.id!==s.id)throw Error('別のIDを使用中です。未登録のブラウザから復元してください。');
+    if(SAVE.social?.pending&&!conflict)throw Error('取引の結果を先に更新してください。');
+    draft={code,key,r,data,id:s.id,old:savedCopy};
+    $('cloudPreviewText').textContent=s.name+'　ID '+s.id+'\n'+date(r.updated)+'　'+save.gold.toLocaleString('ja-JP')+' G';
+    $('cloudPreview').hidden=false;$('cloudTake').scrollIntoView({block:'nearest'});
+    note('復元するIDと保存日時をご確認ください。');
+  }
+  async function take(){
+    if(!draft||draft.old!==savedCopy||localStorage.getItem(SAVE_KEY)!==savedCopy)throw Error('記録が更新されました。もう一度確認してください。');
+    const {code,key,r,data,id,old}=draft,device=secret();
+    // 保存容量がない場合は引き継ぎ前に中止。元のローカルデータも退避しておく。
+    localStorage.setItem(localKey+'-stage',data);
+    if(old)localStorage.setItem(localKey+'-previous',old);
+    const result=await send({op:'take',key,device,version:r.version,stamp:secret()});
+    if(localStorage.getItem(SAVE_KEY)!==old)throw Error('別の画面が更新されました。コードを再入力してください。');
+    active=false;
+    keep({code,id,device,version:result.version,updated:result.updated});
+    localStorage.removeItem(localKey+'-stage');
+    localStorage.setItem(SAVE_KEY,data);
+    // 再読み込み中のpagehideで旧セーブを書き戻さない。
+    saveReadProblem='引き継ぎ中';location.reload();
+  }
+  function init(){
+    if(!window.crypto?.subtle)return;
+    $('openCloud').hidden=false;
+    try{link=JSON.parse(localStorage.getItem(localKey));}catch{}
+    active=true;reset();
+    if(current()&&link.version>0)schedule();
+    const panel=$('cloudPanel');
+    let busy=false;
+    const bind=(id,fn)=>$(id).onclick=async()=>{
+      if(busy)return;
+      busy=true;$('cloudActions').inert=true;$('cloudClose').disabled=true;
+      note('確認中…');
+      try{
+        await chain;
+        await fn();
+      }catch(e){note(e.message||'データを確認できません。',true);}
+      finally{busy=false;$('cloudActions').inert=false;$('cloudClose').disabled=false;}
+    };
+    $('openCloud').onclick=()=>{
+      if(!$('home').hidden){
+        reset();panel.showModal();panel.scrollTop=0;
+      }
+    };
+    $('cloudClose').onclick=()=>panel.close();
+    panel.oncancel=e=>{if(busy)e.preventDefault();};
+    panel.onclose=()=>{draft=null;$('cloudInput').value='';$('cloudCode').value='';};
+    $('cloudInput').oninput=()=>{draft=null;$('cloudPreview').hidden=true;};
+    $('cloudConnect').onclick=()=>{panel.close();$('settings').close();$('openFriends').click();};
+    bind('cloudCreate',create);
+    bind('cloudSync',async()=>{last='';await flush();});
+    $('cloudReveal').onclick=reveal;
+    $('cloudCopy').onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(link.code);
+        note('コードをコピーしました。端末の外に保管してください。');
+      }catch{reveal();note('コードを選択しました。長押しでコピーしてください。');}
+    };
+    bind('cloudCheck',inspect);bind('cloudTake',take);
+    addEventListener('online',schedule);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&current())flush().catch(()=>{});});
+  }
+  return {init,device,schedule,flush};
+})();

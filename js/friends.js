@@ -135,11 +135,13 @@ const Friends = (() => {
     s=config();
     // 閲覧だけなら取引番号を進めない。進捗はホームと同じ方法で差分がある時だけ更新する。
     const {message,after}=s.pending||{message:board&&s.enrolled?inboxMessage(s):{op:'state'},after:balance()};
+    // 先に仮押さえと操作番号を同期。移行先でも同じ操作の結果だけを再照会できる。
+    if(s.pending&&typeof CloudSave!=='undefined')await CloudSave.flush();
     const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
     let data;
     try{
       const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:!board&&marketPage===undefined,marketPage,marketKind,board,marketKey}),signal:controller.signal});
+        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,device:typeof CloudSave!=='undefined'?CloudSave.device():undefined,directory:!board&&marketPage===undefined,marketPage,marketKind,board,marketKey}),signal:controller.signal});
       if(!res.ok)throw new Error();
       data=await res.json();
     }catch{fail(s.pending?'通信が途切れました。処理中の内容を保存しました。「更新」で再確認してください。':'通信できません。「更新」で再接続してください。');}
@@ -241,7 +243,7 @@ const Friends = (() => {
       <input id="friendName" maxlength="12" autocomplete="off" placeholder="12文字以内・あとから変更不可">
       <p class="friend-hint">本名は避けてください。名前とIDは申請相手に表示されます。登録すると、所持金・秘宝の個数・フレンド・取引履歴がサーバーに保存されます。</p>
       ${button('join','登録して始める','primary wide')}
-      <p class="friend-hint">このブラウザのセーブ専用です。データを消すと同じIDに戻れません。アプリとSafariは別のデータになることがあります。</p>`;
+      <p class="friend-hint">登録後にホームの設定でクラウド保存を連携すると、同じIDで機種変更できます。未連携の記録はこのブラウザだけに残ります。</p>`;
   }
   function profile(){
     return `<div class="friend-bar"><div>${person(state.id,state.name)}<strong>${gold(SAVE.gold)}</strong></div>
@@ -489,7 +491,7 @@ const Friends = (() => {
         const msg=inboxMessage(s),key=stamp(s);
         if(preload||s.enrolled&&(!s.honors||s.honors.until<=Date.now()))msg.board={batch:true,lookVersion:2};
         const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-          body:JSON.stringify(msg),signal:AbortSignal.timeout(10000)});
+          body:JSON.stringify({...msg,device:typeof CloudSave!=='undefined'?CloudSave.device():undefined}),signal:AbortSignal.timeout(10000)});
         const {state:p}=await res.json();
         if(!p||config()!==s||busy||$('friends').open||!preload&&$('leaderboard')?.open)return;
         if(p.board&&p.id===s.id&&p.seq===s.seq&&key===stamp(s)){

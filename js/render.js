@@ -8,7 +8,7 @@ const g = cv.getContext('2d');
 let DPR = 1, VW = 0, VH = 0, SCALE = 1, canvasLeft = 0;
 
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  DPR = Math.min(window.devicePixelRatio || 1, typeof Voyage!=='undefined'&&Voyage.limited()?1.25:2);
   const bounds = cv.getBoundingClientRect();
   canvasLeft = bounds.left;
   VW = bounds.width; VH = bounds.height;
