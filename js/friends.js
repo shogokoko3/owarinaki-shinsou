@@ -64,6 +64,7 @@ const Friends = (() => {
     if(hold&&!canGive(hold))fail('所持数が足りません。最初の1個は保護されます。');
     const next={...SAVE},after=balance();
     if(m.op==='listBox')Treasure.adjust(next,m.key,-1);
+    if(m.op==='listBoxes')for(const {key,qty} of m.lots)Treasure.adjust(next,key,-qty);
     if(hold>0){next.gold-=hold;after[0]-=hold;}
     if(hold<0){
       const id=-hold-1;
@@ -100,6 +101,7 @@ const Friends = (() => {
     const expected={...s.boxes},boxes=p.boxes||{};
     for(const [k,n] of m.boxDelta||[])expected[k]=(expected[k]||0)+n;
     if(m.op==='listBox')expected[m.key]=(expected[m.key]||0)-1;
+    if(m.op==='listBoxes')for(const {key,qty} of m.lots)expected[key]=(expected[key]||0)-qty;
     let changed=false;
     for(const k of new Set([...Object.keys(expected),...Object.keys(boxes)])){
       const n=boxes[k]??0,diff=n-(expected[k]||0);
@@ -124,10 +126,11 @@ const Friends = (() => {
       const delta=balance().map((v,i)=>v-s.base[i]);
       const changed=!board&&s.share&&JSON.stringify(state?.card)!==JSON.stringify(myCard());
       // 未登録・保管庫だけの利用では送信しない。出品する種類だけを事前に同期する。
-      const diff=stockKey?(SAVE.chests?.[stockKey]||0)-(s.boxes?.[stockKey]||0):0;
-      if(command||changed||diff||delta.some(v=>v))reserve(s,{...(s.share?{card:myCard()}:{}),
+      const keys=Array.isArray(stockKey)?stockKey:stockKey?[stockKey]:[];
+      const boxDelta=keys.map(k=>[k,(SAVE.chests?.[k]||0)-(s.boxes?.[k]||0)]).filter(([,diff])=>diff);
+      if(command||changed||boxDelta.length||delta.some(v=>v))reserve(s,{...(s.share?{card:myCard()}:{}),
         ...((command?.enabled||s.enrolled)&&command?.enabled!==false?{progress:progress()}:{}),...(command||{op:'sync'}),
-        ...(diff?{boxDelta:[[stockKey,diff]]}:{}),seq:s.seq+1,nonce:random(16),delta});
+        ...(boxDelta.length?{boxDelta}:{}),seq:s.seq+1,nonce:random(16),delta});
     }else if(command)fail('先に通信中の取引を更新してください。');
     s=config();
     // 閲覧だけなら取引番号を進めない。進捗はホームと同じ方法で差分がある時だけ更新する。
@@ -213,7 +216,7 @@ const Friends = (() => {
     try{
       const sent=command||config()?.pending?.message;
       const note=await sync(command,page,key,kind,undefined,marketKey);
-      return {state,op:sent?.op,key:sent?.key,note};
+      return {state,op:sent?.op,key:sent?.key,lots:sent?.lots,note};
     }finally{busy=false;}
   }
 
@@ -479,7 +482,7 @@ const Friends = (() => {
       const s=config();
       if(!s||busy||document.hidden||($('title').hidden&&$('home').hidden)||$('friends').open||$('leaderboard')?.open)return;
       if(s.pending){
-        const market=/(Box|Relic)$/.test(s.pending.message.op)||s.pending.message.boxDelta;
+        const market=/(Box|Boxes|Relic)$/.test(s.pending.message.op)||s.pending.message.boxDelta;
         $(market?'openMarket':'openFriends').classList.add('waiting');return;
       }
       try{

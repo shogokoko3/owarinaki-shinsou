@@ -507,6 +507,21 @@ function checkTreasure() {
     assert.equal(SAVE.gold,before[3]+low);assert.deepEqual(Treasure.entries(),[]);
     assert.throws(()=>Treasure.unpack(key));
   }
+  {
+    const lots=[{key:'5:0',qty:2},{key:'25:2',qty:1}];
+    for(const {key,qty} of lots)Treasure.adjust(SAVE,key,qty);
+    const previous=JSON.stringify(SAVE),gold=SAVE.gold,owned=SAVE.relics[0].owned;
+    Math.random=()=>0;
+    assert.throws(()=>Treasure.unpackMany([...lots,lots[0]]));
+    writable=false;assert.throws(()=>Treasure.unpackMany(lots));assert.equal(JSON.stringify(SAVE),previous);
+    writable=true;
+    const results=Treasure.unpackMany(lots);
+    Math.random=rng;
+    assert.equal(results.length,3);assert.deepEqual(Treasure.entries(),[]);
+    assert.equal(SAVE.relics[0].owned,owned+3);
+    assert.equal(SAVE.gold,gold+Treasure.info('5:0').low*2+Treasure.info('25:2').low);
+    assert.throws(()=>Treasure.unpackMany(lots));
+  }
   console.log('Sealed boxes OK: save failure, W5/W100/infinite, all tiers, home gold and relics, no double rewards');
   console.log('Boss chests OK: 3 grades, 8 jobs, 31 powers, salvage, independent relic rolls and W100 return');
 }

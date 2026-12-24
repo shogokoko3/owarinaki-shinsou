@@ -28,7 +28,7 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
       const file=path.resolve(root,u.pathname.replace(/^\/(owarinaki-shinsou\/)?/,'')||'index.html');
       return file.startsWith(root+path.sep)&&fs.existsSync(file)?route.fulfill({path:file}):route.abort();
     });
-    const original=JSON.stringify({gold:0,last:'mage',social:{name:'test'},chests:{'5:0':1}});
+    const original=JSON.stringify({gold:0,last:'mage',social:{name:'test'},chests:{'5:0':3}});
     await page.addInitScript(({normalKey,original,local})=>{
       if(location.origin===new URL(local).origin&&!localStorage.getItem(normalKey))localStorage.setItem(normalKey,original);
     },{normalKey,original,local});
@@ -105,7 +105,11 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
     assert.equal(await page.locator('#marketTabs button:visible').count(),2);
     await tap('#marketTabs [data-market="vault"]');
     assert.equal(await page.locator('#friends [data-market="sell"]').count(),0);
+    assert.equal(await page.locator('[data-market="batchSell"]').count(),0);
     await tap('[data-market="open"]');await tap('[data-market="yes"]');
+    await tap('#marketTabs [data-market="vault"]');
+    await tap('[data-market="batchOpen"]');await tap('[data-market="reviewLots"]');
+    await tap('[data-market="confirmLots"]');assert.deepEqual(await page.evaluate(()=>Treasure.entries()),[]);
     assert(await page.evaluate(()=>Number.isSafeInteger(SAVE.gold)&&SAVE.gold>0));
     await open(local+'?mute=1');
     assert.deepEqual(await page.evaluate(()=>[Town.population(),SAVE.training.all.hp,GoldWallet.display(),localStorage.getItem(NORMAL_SAVE_KEY)]),

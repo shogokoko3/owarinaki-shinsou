@@ -24,7 +24,7 @@ async function run(handle){
        const request=route.request();
        if(request.postDataJSON()?.board)rankCalls++;
        const result=await handle(request);
-       if(dropMarket&&['buyBox','buyRelic'].includes(request.postDataJSON()?.op)){dropMarket=false;return route.abort();}
+       if(dropMarket&&['buyBox','buyRelic','listBoxes'].includes(request.postDataJSON()?.op)){dropMarket=false;return route.abort();}
        if(lose&&request.postDataJSON()?.op==='accept'){lose=false;return route.abort();}
        return route.fulfill(result);
      }
@@ -75,6 +75,54 @@ async function run(handle){
    await open();
    const market=async op=>{await tap('[data-market="'+op+'"]');await wait();};
    return {page,snap,act,tab,fill,tap,data,info,reg,open,make,market,rankCalls:()=>rankCalls};
+  }
+  async function testVault(width){
+    const p=await start(width,width===320?600:844,{gold:133,chests:{'5:0':26,'10:1':3,'25:2':2}});
+    const {page,market,tap,snap}=p;
+    const qty=(i,n)=>page.locator('.lot-qty input').nth(i).fill(String(n));
+    const held=()=>page.evaluate(()=>SAVE.chests);
+    await tap('#friendsClose');await tap('#openMarket');await market('vault');await snap('bulk-vault'+width);
+    await market('batchOpen');
+    assert.match(await page.innerText('#lotTotal'),/31個/);
+    await market('clearLots');await tap('.lot-check');await tap('[data-add="-1"]');
+    await qty(1,1);await qty(2,5);await snap('bulk-select'+width);
+    await market('reviewLots');await market('editLots');
+    assert.match(await page.innerText('#lotTotal'),/7個/);
+    await market('reviewLots');await market('confirmLots');
+    const gained=(await p.data()).gold-133;
+    assert(gained>0);
+    assert.equal(await page.innerText('.lot-result strong'),'+'+gained.toLocaleString('ja-JP')+' G');
+    assert.deepEqual(await held(),{'5:0':21,'10:1':2,'25:2':1});
+    assert.match(await page.innerText('#friendBody'),/W25 大当たり × 1[\s\S]*W10 当たり × 1[\s\S]*W5 通常 × 5/);
+    await snap('bulk-opened'+width);
+    await tap('#marketTabs [data-market="vault"]');
+    await market('batchSell');await p.fill('marketName','夜市');await market('join');
+    await market('allLots');assert.match(await page.innerText('#lotTotal'),/20個/);
+    await qty(2,1);await p.fill('lotCommon','109');await market('setLots');
+    await page.locator('.lot-unit input').first().fill('259');
+    await snap('bulk-prices'+width);
+    await market('reviewLots');
+    assert.match(await page.innerText('.market-payout'),/55 G[\s\S]*531 G/);
+    await market('editLots');assert.equal(await page.locator('.lot-unit input').first().inputValue(),'259');
+    await market('reviewLots');await snap('bulk-review'+width);
+    dropMarket=true;await market('confirmLots');assert((await p.data()).pending);
+    await page.reload();await tap('#btnStart:enabled');await tap('#openMarket');await market('sales');
+    assert.equal(await page.locator('[data-market="take"]').count(),4);
+    assert.match(await p.info(),/4個出品/);
+    assert.deepEqual(await held(),{'5:0':20});
+    await market('vault');await market('batchSell');await market('allLots');
+    assert.match(await page.innerText('#lotTotal'),/16個/);
+    await p.fill('lotCommon','999');await market('setLots');await market('reviewLots');await market('confirmLots');
+    assert.equal(await page.locator('[data-market="take"]').count(),20);
+    await market('vault');await market('batchSell');assert.match(await p.info(),/いっぱい/);
+    await market('batchOpen');await market('reviewLots');await market('confirmLots');
+    assert.deepEqual(await held(),{});
+    await page.context().close();
+    console.log('Bulk vault OK: selection, rewards, prices, listing limit, fees and interrupted submission at '+width);
+  }
+  if(process.env.TEST_BULK){
+    for(const width of [390,320])await testVault(width);
+    assert.deepEqual(errors,[]);return;
   }
   if(process.env.TEST_RANK){
     const contestants=[];

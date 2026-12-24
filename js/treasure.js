@@ -92,10 +92,7 @@ const Treasure = (() => {
   }
   const pack=box=>storeBoxes([box]);
   const packAll=()=>storeBoxes([S.chest,...S.chestQueue]);
-  function unpack(key){
-    const {floor,tier}=info(key);
-    const next={...SAVE,relics:{...SAVE.relics}};
-    adjust(next,key,-1);
+  function reward(next,floor,tier){
     const rarities=minimum[tier].map(min=>rollRarity(min,floor));
     const sale=rarities.reduce((s,rar)=>s+Training.salePrice({fl:floor,rar}),0);
     const chestGold=rollGold(floor,tier), gold=sale+chestGold;
@@ -103,9 +100,27 @@ const Treasure = (() => {
     const relic=Relics.draw(floor,true,tier);
     if(relic!==undefined&&next.relics[relic])next.relics[relic]={...next.relics[relic]};
     const first=relic!==undefined&&Relics.acquire(next,relic,floor);
-    if(!writeSave(next,true))throw Error('保存できません。宝箱は消費していません。');
-    SAVE=next;
     return {rarities,gold,sale,chestGold,relic,first};
+  }
+  // 全種類の在庫を先に照合し、個別と同じ抽選をして最後に1度だけ保存する。
+  function unpackMany(lots){
+    if(!Array.isArray(lots)||!lots.length)throw Error('宝箱を選んでください。');
+    const next={...SAVE,relics:{...SAVE.relics}};
+    for(const {key,qty} of lots){
+      if(!Number.isSafeInteger(qty)||qty<=0)throw Error('個数を確認してください。');
+      adjust(next,key,-qty);
+    }
+    const rewards=[];
+    for(const {key,qty} of lots){
+      const {floor,tier}=info(key);
+      for(let i=0;i<qty;i++)rewards.push({key,floor,tier,...reward(next,floor,tier)});
+    }
+    if(!Number.isSafeInteger(next.gold)||!writeSave(next,true))throw Error('保存できません。宝箱は消費していません。');
+    SAVE=next;
+    return rewards;
+  }
+  function unpack(key){
+    return unpackMany([{key,qty:1}])[0];
   }
   // 撃破時は箱の種類だけ決める。中身の抽選・付与は本人が開けたときの一度だけ。
   function drop(boss) {
@@ -309,5 +324,5 @@ const Treasure = (() => {
     }
   }
   return {drop,fieldDrop,fieldRate,offerDrops,retainDrops,goldRange,open,ready,advance,revealAt,tick,
-    grade,appearance,pack,packAll,openAll,unpack,entries,adjust,info,validKey,labels};
+    grade,appearance,pack,packAll,openAll,unpack,unpackMany,entries,adjust,info,validKey,labels};
 })();
