@@ -133,7 +133,7 @@ function renderItemDetail() {
       (it===current?'装備中':'候補')+' ・ '+quality.name+'</small><h4>'+it.name+'</h4></div></div>';
   };
   const diff=Math.round(upRatio(item)*100);
-  box.innerHTML='<div class="compare-head"><h3>'+(compare?'強さの目安 <b class="'+(diff>0?'better':diff<0?'worse':'')+'">'+upPercent(item)+'</b>':SLOT_NAME[item.slot]+'の詳細')+
+  box.innerHTML='<div class="compare-head"><h3>'+(compare?'総合評価 <b class="'+(diff>0?'better':diff<0?'worse':'')+'">'+upPercent(item)+'</b>':SLOT_NAME[item.slot]+'の詳細')+
     '</h3><button type="button" id="lockItem"></button><button type="button" id="closeDetail" aria-label="詳細を閉じる">×</button></div>'+
     '<div class="comparison-body"><div class="compare-pair">'+side(current)+(compare?side(item):'')+'</div>'+
     (compare?comparisonTable(current,item):'<ul>'+itemLines(item)+'</ul>')+'</div>'+
@@ -162,7 +162,7 @@ function renderStats() {
   ]);
 }
 function renderBag(){
-  $('sellEstimate').textContent='戦闘不能時の換金見込み　'+Training.estimate();
+  $('sellEstimate').textContent='帰還時の換金見込み　'+Training.estimate(Training.saleItems(true));
   $('equipSlots').innerHTML=['weapon','armor','acc'].map(k=>tile(P[k],'eq:'+k)).join('');
   // 表示だけを強化率順にして、装備・分解の対象は元の添字で参照する。
   const rows=P.bag.map((it,index)=>({it,index,ratio:upRatio(it)}))
@@ -172,7 +172,7 @@ function renderBag(){
   $('bagFull').textContent=(left===1?'残り1枠。満杯時は':'満杯です。')+
     '新着を含め、ロック・鍛冶装備以外で強化率が最低の1点を自動分解します。';
   $('bagGrid').innerHTML=rows.length?rows.map(({it,index})=>tile(it,'bag:'+index)).join('')+
-    '<p class="bag-tip">数値は装備中の品と比べた強さの目安です。▲ は強化候補です。</p>':
+    '<p class="bag-tip">数値は現在の装備と比べた総合評価です。▲ は強化候補です。</p>':
     '<div class="empty-bag"><b>かばんは空です</b><p>敵を倒して装備を拾いましょう。</p></div>';
   $('bagCount').textContent=P.bag.length+' / '+bagCapacity();
   $('bagHint').hidden=!rows.length;
@@ -193,12 +193,13 @@ function sayBag(text){
   clearTimeout(noticeTimer);note.textContent=text;note.hidden=false;
   noticeTimer=setTimeout(()=>{note.hidden=true;},2100);
 }
+const sortingForReturn=()=>bagFrom==='returnChest'||bagFrom==='returnPause';
 function openBag(from,focusItem) {
   if(!S || (S.mode!=='play' && S.mode!=='paused'))return;
   bagFrom=from;S.mode='bag';KEYS.clear();JOY.on=false;bagSel=null;
   $('pause').hidden=true;
   $('bagJob').textContent=P.cls.name+'　Lv.'+P.lv;
-  $('bagClose').textContent=from==='paused'?'戻る':chestWaiting()?'宝箱に戻る':'戦闘に戻る';
+  $('bagClose').textContent=sortingForReturn()?'帰還確認へ':from==='paused'?'戻る':chestWaiting()?'宝箱に戻る':'戦闘に戻る';
   $('bulkSalv').value='0';
   renderBag();bagPage('items');$('bag').hidden=false;
   const list=$('inventoryList');
@@ -220,8 +221,9 @@ function openBag(from,focusItem) {
 function closeBag() {
   if($('salvageDialog').open){$('salvageDialog').close();return;}
   $('bag').hidden=true;S.mode='play';
-  if(bagFrom==='paused')openPause();
-  if(bagFrom==='chest')TreasureView.refreshRewards();
+  if(chestWaiting())TreasureView.refreshRewards();
+  if(bagFrom==='paused'||bagFrom==='returnPause')openPause();
+  if(sortingForReturn())confirmReturn(bagFrom==='returnChest');
 }
 function equipSel(){
   const it=selectedItem();
@@ -248,20 +250,20 @@ function renderSalvage(){
   $('lockSummary').textContent='ロック・鍛冶装備 '+(P.bag.length-count)+'点を除外。個別選択では▲も選べます。';
 }
 function updateSalvageRange(){
-  const list=$('confirmItems'),rect=list.getBoundingClientRect();
-  const below=[...list.children].filter(el=>el.getBoundingClientRect().bottom>rect.bottom+1).length;
-  $('salvageRange').textContent='全'+list.childElementCount+'点'+(below?'　下にあと'+below+'点 ↓':'');
+  const list=$('confirmItems'),down=list.scrollTop+list.clientHeight<list.scrollHeight-1;
+  const checked=list.querySelectorAll('input:checked').length;
+  $('salvageRange').textContent='選択 '+checked+' / '+list.childElementCount+'点'+(down?'　続き ↓':'');
 }
 function syncSalvage(){
   const checks=$('confirmItems').querySelectorAll('input');
   const items=confirmList.filter((it,i)=>checks[i].checked);
-  $('confirmHeading').textContent='分解する装備　'+items.length+'点選択';
-  const individual=$('toggleSalvage').dataset.mode==='individual';
+  $('confirmHeading').textContent=sortingForReturn()?'帰還前の分解':'分解する装備';
+  const individual=$('toggleSalvage').dataset.mode==='individual'&&!sortingForReturn();
   $('toggleSalvage').textContent=individual||items.length===checks.length?'全解除':'全選択';
   $('toggleSalvage').disabled=individual&&!items.length;
   $('doSalvage').disabled=!items.length;
   $('doSalvage').textContent=items.length+'点を分解';
-  $('confirmValue').textContent=items.length?'経験値 +'+salvXpTotal(items)+'　換金見込み −'+Training.estimate(items)+'　'+Forge.earned(Forge.yieldFor(items)):'分解する装備を選んでください。';
+  $('confirmValue').textContent=items.length?'経験値 +'+salvXpTotal(items)+'　換金見込み −'+Training.estimate(items.filter(it=>!it.starter||S.cleared>0))+'　'+Forge.earned(Forge.yieldFor(items)):'分解する装備を選んでください。';
   updateSalvageRange();
   return items;
 }
@@ -286,6 +288,7 @@ function commitSalvage(){
   const xp=salvXpTotal(items), materials=Forge.recover(items);
   P.bag=P.bag.filter(it=>!items.includes(it));gainXp(xp);
   bagSel=null;lastTap=null;renderBag();markBag();sfx('salvage');
+  if(sortingForReturn()){closeBag();return;}
   sayBag(items.length+'個を分解しました　経験値 +'+xp+'　'+materials);
 }
 function initInventory(){
@@ -301,11 +304,11 @@ function initInventory(){
   if('ResizeObserver' in window)new ResizeObserver(updateSalvageRange).observe($('confirmItems'));
   $('toggleSalvage').onclick=()=>{
     const inputs=[...$('confirmItems').querySelectorAll('input')];
-    const on=$('toggleSalvage').dataset.mode==='bulk'&&inputs.some(c=>!c.checked);
+    const on=($('toggleSalvage').dataset.mode==='bulk'||sortingForReturn())&&inputs.some(c=>!c.checked);
     for(const c of inputs)c.checked=on;
     syncSalvage();
   };
-  $('cancelSalvage').onclick=()=>$('salvageDialog').close();
+  $('cancelSalvage').onclick=()=>{$('salvageDialog').close();if(sortingForReturn())closeBag();};
   $('doSalvage').onclick=commitSalvage;
   $('bagClose').onclick=closeBag;
   $('bagTabs').onclick=e=>{const b=e.target.closest('[data-bagtab]');if(b)bagPage(b.dataset.bagtab);};

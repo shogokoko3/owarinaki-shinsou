@@ -296,10 +296,47 @@ const Town = (() => {
     const layers=miniPlots(d,lv,base).map(el=>el.outerHTML).join('');
     return '<section class="city-card"><section class="city-scene" style="background-image:url('+base+')">'+layers+'</section>'+decor(c)+'</section>';
   }
+  // 広場の左右に一対の灯りを置く。復興や戦闘能力には影響しない。
+  const lampArt='<svg aria-hidden="true" viewBox="0 0 36 76" fill="#172839" stroke="#251923" stroke-width="1.5" stroke-linejoin="round">'+
+    '<ellipse cx="18" cy="71" rx="16" ry="4" fill="#071123" opacity=".6"/>'+
+    '<path d="M5 71v-6l7-5 3-25h6l3 25 7 5v6Z" fill="#354356"/><path d="M14 61l3-23m-9 28h19M6 69h12" stroke="#e7b55e"/>'+
+    '<path d="m10 34-3-17 11-7 11 7-3 17-8 6Z" fill="#eb8532"/><path d="m13 19 5-4 5 4-2 12-3 3-3-3Z" stroke="#ffda6e" fill="#ffffcc"/>'+
+    '<path d="M3 18 14 9l4-8 4 8 11 9-15-4ZM7 33l11 3 11-3-6 8H13Z" fill="#947036"/>'+
+    '<path d="M6 17 18 9l9 6M10 34l8 3 8-3M13 56h10" stroke="#ffdb86" fill="none"/></svg>';
+  function lampPanel(container){
+    if(!SAVE.smithy)return;
+    const panel=document.createElement('section');
+    panel.className='lamp-work';
+    const render=()=>{
+      const {lantern=0,iron,stone}=SAVE.smithy,cost=Forge.lampCost;
+      const ready=!!lantern||GoldWallet.unlimited||iron>=cost.iron&&stone>=cost.stone;
+      const label=lantern===1?'灯りをしまう':lantern?'街に飾る':'素材を使って作成';
+      panel.innerHTML=lampArt+'<strong>星灯りの街灯</strong><small>星灯りの街に一対の灯りを飾ります。着脱無料。</small>'+
+        (!lantern?'<small>必要素材　鍛鉄 '+cost.iron+' ・ 強化石 '+cost.stone+'<br>所持　'+Forge.total(SAVE.smithy)+'</small>':'')+
+        '<button id="makeLamp" type="button" class="btn" '+(ready?'':'disabled')+'>'+(ready?label:'素材が足りません')+'</button>'+
+        '<small role="status">'+(!ready?'武器や防具を分解して集めましょう。':'')+'</small>';
+      const btn=panel.querySelector('button');
+      btn.onclick=()=>{
+        if(!lantern&&!btn.dataset.confirm){
+          btn.dataset.confirm='1';
+          btn.textContent=GoldWallet.unlimited?'作成して飾る（消費なし）':'鍛鉄 '+cost.iron+'・強化石 '+cost.stone+' を使う';
+          return;
+        }
+        const error=Forge.lantern(lantern);
+        if(error){panel.querySelector('[role=status]').textContent=error;return;}
+        refresh();
+        render();
+        panel.querySelector('[role=status]').textContent=lantern===1?'灯りをしまいました。':'星灯りの街に灯りを飾りました。';
+        for(const row of container.querySelectorAll('[data-iron]'))row.textContent='鍛鉄 '+(GoldWallet.unlimited?'∞':SAVE.smithy.iron)+' / '+row.dataset.iron;
+      };
+    };
+    render();container.append(panel);
+  }
   function decorate(){
     if(opened()<buildings.length){
       sheet('街を飾る','<p>広場の5施設をすべてLv.1以上にすると、街の名前・紋章・旗の色を選べます。地区の完成で空の演出も増えます。</p>'+
         '<p><strong>開設済み '+opened()+' / 5</strong>　残りは'+buildings.filter(b=>!level(b)).map(b=>b.name).join('、')+'です。</p>');
+      lampPanel($('townSheetBody'));
       return;
     }
     const draft=city(), rank=describe(draft).done;
@@ -311,6 +348,7 @@ const Town = (() => {
       '<label for="cityName">街の名前　<small>10文字まで</small></label><input id="cityName" maxlength="10" autocomplete="off" placeholder="星灯りの街" value="'+draft.name+'">'+
       '<small id="cityError" role="status">自由に変更できます。費用や戦闘への影響はありません。</small>'+
       group('mark','紋章',marks,rank+2)+group('hue','旗の色',dyes.map(d=>d[0]),5)+group('weather','空の演出',skies,rank)+'</section>');
+    lampPanel($('townSheetBody'));
     const editor=$('townSheetBody').querySelector('.city-editor'), input=$('cityName');
     const render=()=>{
       const value=input.value.trim(), ok=safeName(value);
@@ -366,7 +404,7 @@ const Town = (() => {
       $('townDecor').innerHTML=decor(look);
       $('townDress').innerHTML=(opened()===buildings.length?crest(look):'')+'街を飾る';
     }
-    $('townDress').classList.toggle('locked',opened()<buildings.length);
+    $('townLamps').hidden=!!d.map||SAVE.smithy?.lantern!==1;
     $('townSpace').classList.toggle('locked',opened()<buildings.length);
     $('townPopulation').textContent='総人口 '+population()+'人';
     if(typeof Townsfolk!=='undefined')Townsfolk.populate(levels,max);
@@ -542,6 +580,7 @@ const Town = (() => {
     if(blessing.active)finale();
   }
   function init() {
+    $('townLamps').innerHTML=lampArt+lampArt;
     // 物語の結末で星樹に灯る、各地区で出会った12人の灯り。
     const stars=[[23,10],[30,12],[33,5],[36,8],[41,12],[45,4],[50,9],[55,4],[59,10],[64,6],[68,14],[71,8]];
     for(let i=0;i<18;i++){
@@ -575,7 +614,7 @@ const Town = (() => {
       const short=GoldWallet.canPay(fee)?'今すぐ着工できます':'あと '+gold(fee-SAVE.gold);
       const supply=Forge.slots.map(slot=>{
         const need=Forge.firstIron(slot),name=Forge.equipment(CLS[selCls],slot,0).name;
-        return '<div>'+name+'<span>鍛鉄 '+(GoldWallet.unlimited?'∞':SAVE.smithy.iron)+' / '+need+'</span></div>';
+        return '<div>'+name+'<span data-iron="'+need+'">鍛鉄 '+(GoldWallet.unlimited?'∞':SAVE.smithy.iron)+' / '+need+'</span></div>';
       }).join('');
       sheet('港の鍛冶屋　未解放','<p>'+goal+'</p>'+
         '<section class="smith-goal"><b>次の目標　全施設 Lv.'+milestone+'　'+reached+' / '+buildings.length+'</b>'+
@@ -586,6 +625,8 @@ const Town = (() => {
         '<p><strong>Lv.5の施設　'+done+' / '+buildings.length+'</strong></p>'+
         buildings.map(b=>'<div>'+b.name+'<span>'+(level(b)?'Lv.'+level(b)+' / '+max:'未復興')+'</span></div>').join(''));
       $('townPay').hidden=false;
+      lampPanel($('townSheetBody'));
+      $('townSheetBody').querySelector('.smith-goal').after($('townSheetBody').querySelector('.lamp-work'));
       $('townPay').textContent='街の復興へ';
       $('townPay').onclick=()=>{
         $('townSheet').close();
@@ -593,6 +634,7 @@ const Town = (() => {
         visit(districts[0]);
         focusSite(next);
         $('townNews').textContent='月凪の港への目標　全施設 Lv.'+milestone+'　'+reached+' / '+buildings.length;
+        $('townNews').scrollIntoView({block:'nearest'});
       };
     };
     $('closeTown').onclick=()=>$('town').close();

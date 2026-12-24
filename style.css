@@ -1656,6 +1656,8 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #returnContents div:first-child b { font-size:19px; color:inherit; }
 #returnContents p { margin-top:8px; font-size:13px; color:#a2f4d3; }
 #returnContents .loss { color:#ffc6a4; }
+#returnDialog #returnSort { grid-column:1/-1; background:#15343b; color:#b9f9e9; border-color:#519b94; }
+#luEvo .tie-note { display:block; text-align:center; font:600 clamp(11px,3.1vw,13px)/1.4 var(--sans); color:#ffdfa2; }
 #returnDialog footer { display:grid; grid-template-columns:1fr 1.2fr; gap:7px; }
 #returnDialog .btn { font-size:15px; padding:8px 4px; min-height:46px; border-radius:8px; }
 #pause #btnResume { font-size:16px; }
@@ -2303,10 +2305,23 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
   background:#081a2d center 27%/cover;
 }
 /* 背景、敷地、歩行の原点をそろえ、縦に狭い端末でも一緒にトリミングする。 */
-#townLayers,#townWalkers,#townLights {
+#townLayers,#townWalkers,#townLights,#townLamps {
   position:absolute; left:0; top:27%; width:100%; height:auto; aspect-ratio:1; transform:translateY(-27%);
   pointer-events:none;
 }
+#townLamps svg { position:absolute; left:35%; top:60%; width:5.8%; overflow:visible; }
+#townLamps svg+svg { left:59%; }
+#townLamps svg,.lamp-work svg { filter:drop-shadow(0 -3px 4px #ff983fbd); }
+#townLamps::before,#townLamps::after {
+  content:""; position:absolute; left:29%; top:54%; width:18%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(#fff3a7aa,#ff8b3644 33%,#ff8b3600 69%); mix-blend-mode:screen;
+}
+#townLamps::after { left:53%; }
+.lamp-work { border:1px solid #846640; margin:10px 0; padding:10px; border-radius:10px; background:linear-gradient(115deg,#36271e88,#0b1c29); }
+.lamp-work svg { float:left; width:30px; margin:0 12px 3px 2px; }
+.lamp-work small { display:block; line-height:1.55; font-size:13px; color:#dce6e8; }
+.lamp-work .btn { clear:both; display:block; width:100%; font-size:14px; padding:6px; min-height:44px; margin:8px 0 0; border-radius:7px; color:#ffdda0; }
+.lamp-work small[role=status]:not(:empty) { color:#a1ebd6; margin-top:5px; }
 #townLayers i { position:absolute; inset:0; }
 #townLayers i em,.town-route i em,.city-scene em {
   position:absolute; inset:0; background:center/cover no-repeat;
@@ -3037,6 +3052,17 @@ em[data-practice=full]::after {
   background:#0b1929ee; color:#ffe7ac; box-shadow:0 0 16px #0009; letter-spacing:.08em;
 }
 #chestLatch:focus-visible + span { outline:2px solid white; outline-offset:3px; }
+/* 画面の空白は引き続きタップで進む。報酬だけは独立した操作にする。 */
+.chest-stage { z-index:1; pointer-events:none; }
+.chest-stage:not([inert]) .chest-item { pointer-events:auto; touch-action:manipulation; cursor:pointer; }
+.chest-stage .chest-item.salvaged { cursor:default; filter:grayscale(.72); }
+.chest-stage .chest-item.salvaged i { font-size:12px; }
+.chest-stage .chest-item:not(.salvaged)::after {
+  content:""; position:absolute; width:7px; height:7px; top:5px; right:6px;
+  border-top:2px solid #fff2c5; border-right:2px solid #fff2c5; transform:rotate(45deg);
+}
+.chest-stage .chest-item:focus-visible { outline:2px solid #ffde92; outline-offset:2px; }
+#treasure #boxGrade .boss-prize { color:#ffda8e; font:700 17px/1.35 var(--sans); }
 #chestContinue {
   position:absolute;inset:max(86px,calc(var(--play-top,12px) + 66px)) 0 0;width:100%;
   padding:0;background:transparent;border:0;pointer-events:auto;touch-action:manipulation;
@@ -3149,10 +3175,6 @@ em[data-practice=full]::after {
 .chest-item .gear-art { width:37px; height:37px; filter:drop-shadow(0 3px 2px #000a); }
 .chest-item i { font:700 14px/1.1 var(--sans); color:#fff4cd; }
 .chest-item b { color:color-mix(in srgb,var(--rar) 75%,white); font-size:11.5px; line-height:16px; }
-.chest-item small {
-  position:absolute; right:-3px; top:-6px; padding:2px 4px; border:1px solid #8195ac;
-  border-radius:5px; font:700 11px/1 var(--sans); background:#0d1b2a; color:#d6e3ed;
-}
 .chest-bonus {
   margin:0 auto; width:96%; padding:5px 2px; background:
     linear-gradient(90deg,transparent,#d5ab66,transparent) top/100% 1px no-repeat,

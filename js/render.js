@@ -1047,6 +1047,21 @@ function draw() {
   if (S.reward) drawReward(S.reward);
   g.globalAlpha = 1;
 
+  // 攻撃・ダメージ表示が密集しても、着地点と突進の外縁を残す。
+  if(showRing&&S.boss&&!S.boss.dead){
+    const boss=S.boss;
+    g.save();
+    g.lineWidth=2;
+    g.strokeStyle='#ffb282';
+    if(boss.st==='leap'){
+      g.beginPath();g.arc(boss.lx,boss.ly,95,0,TAU);g.stroke();
+    }else if(boss.st==='tele'){
+      g.translate(boss.x,boss.y);g.rotate(Math.atan2(boss.cvy,boss.cvx));
+      for(const y of [-boss.r,boss.r])line(g,0,y,.6*Math.hypot(boss.cvx,boss.cvy),y);
+    }
+    g.restore();
+  }
+
   // 画面全体：暗がり・被弾・瀕死
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   const R0 = Math.min(VW, VH) * (S.mode === 'title' ? 0.15 : 0.24), R1 = Math.hypot(VW, VH) * 0.6;

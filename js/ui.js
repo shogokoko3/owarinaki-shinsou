@@ -436,6 +436,7 @@ function evoMeterHtml() {
   if(S.endless)return '<div class="evometer"><p class="evohead">無限編　Lv.10で'+L[lead].names[0]+'へ進化</p>'+chainHtml(L[lead],0,0)+'</div>';
   const any = sc.some(v => v > 0);
   return `<div class="evometer"><p class="evohead">Lv${EVO_LVS[0]}で進化　いまの行き先：${any ? `<b style="color:${L[lead].look.aura}">${L[lead].names[0]}</b>` : '<b>まだ決まっていない</b>'}</p>
+    <p class="small">強化候補は抽選で、同じ道に偏ることもあります。同点なら直近の選択を優先し、該当しない場合は一番上の同点候補に進みます。</p>
     ${L.map((ev, i) => `<div class="evorow${any && i === lead ? ' lead' : ''}" style="--c:${ev.look.aura}"><span>${ev.names[0]}</span><i><b style="width:${sc[i] / mx * 100}%"></b></i><em>${sc[i]}</em></div>`).join('')}</div>`;
 }
 
@@ -731,7 +732,9 @@ function levelForecast(choice) {
   if (path >= 0) scores[path]++;
   const lead = scores.some(Boolean) ? evoLead(scores, path >= 0 ? path : P.evoLast) : -1;
   const name = lead < 0 ? '未定' : paths[lead].names[0];
+  const tie=lead>=0&&scores.filter(v=>v===scores[lead]).length>1;
   return `<p>Lv.${EVO_LVS[0]} の進化予想<b>${name}</b></p>
+    ${tie?'<small class="tie-note">同点は直近の選択を優先。該当なしは左から。</small>':''}
     <div class="path-scores">${paths.map((ev, i) =>
       `<span class="${lead === i ? 'leading' : ''}" style="--tone:${ev.look.aura}">${ev.names[0]} <b>${scores[i]}</b></span>`).join('')}</div>`;
 }
@@ -860,23 +863,33 @@ function confirmReturn(fromChest=false) {
   const money=n=>n.toLocaleString('ja-JP')+' G';
   const row=(k,v)=>'<div><span>'+k+'</span><b>'+v+'</b></div>';
   const carried=Object.entries(S.carried||{}).map(([slot,n])=>Forge.equipment(P.cls,slot,n).name);
-  const items=plan.success?'通常装備は換金されます。':
-    '通常装備'+plan.count+'点は失われます。ロック中の品も換金されません。';
+  const count=salvageable().length;
+  const sort=$('returnSort');
+  sort.hidden=!count;
+  sort.textContent='装備を整理　かばんの'+count+'点を確認';
+  sort.onclick=()=>{
+    if(!dialog.open||S.mode!=='paused')return;
+    dialog.onclose=null;
+    dialog.close();
+    openBag(fromChest?'returnChest':'returnPause');
+    bagPage('salvage');
+    reviewSalvage(salvageable(),false);
+  };
   $('returnTitle').textContent='W'+S.floor+'　ここで帰還しますか？';
   $('returnContents').innerHTML=row('今回の獲得合計','+'+money(plan.total))+
     row('突破・初回報酬',money(S.bounty))+row('宝箱のゴールド',money(S.chestGold))+
     (plan.mastery?row('熟練度報酬',money(plan.mastery)):'')+(plan.bonus?row('踏破ボーナス',money(plan.bonus)):'')+
-    row('装備の換金',money(plan.sale))+row('未開封で保管',plan.boxes+'箱')+
+    row('通常装備 '+plan.count+'点を換金',money(plan.sale))+row('未開封で保管',plan.boxes+'箱')+
     (S.smithLoot?row('分解素材',Forge.earned(S.smithLoot)):'')+
     (S.relicDrops.length?row('獲得した秘宝',S.relicDrops.length+'個'):'')+
     (carried.length?'<p>持ち帰る鍛冶装備　'+carried.join('・')+'</p>':'')+
     (S.newEndless?'<p>'+evoName(P.evo,EVO_MAX)+'の無限編を解放しました。</p>':'')+
     (S.lastFind?'<p>確保済み　'+Abyss.key(S.lastFind.id)+'</p>':'')+
     (S.clue?'<p class="loss">未確保の「'+Abyss.key(S.clue.id)+'」を失います。</p>':'')+
-    '<p class="'+(plan.success?'':'loss')+'">'+items+
-    (!plan.success&&plan.estimate?'（戦闘不能時の換金見込み '+money(plan.estimate)+'）':'')+'</p>';
+    '<p>通常装備はロック中も換金します。'+(count?'分解すると換金の代わりに経験値や素材を獲得します。':'')+'</p>'+
+    (!S.cleared&&!plan.success?'<p class="loss">W1突破前の途中帰還では初期装備は換金されません。</p>':'');
   $('returnBack').textContent=fromChest?'宝箱に戻る':'戻る';
-  dialog.onclose=()=>{if(fromChest&&S.mode==='paused')resume();};
+  dialog.onclose=()=>{if(!dialog.open&&fromChest&&S.mode==='paused')resume();};
   $('returnConfirm').onclick=()=>{
     if(!dialog.open||S.mode!=='paused')return;
     dialog.close();

@@ -125,15 +125,13 @@ const Training = (() => {
   function estimate(items=[P.weapon,P.armor,P.acc,...P.bag]) {
     return money(items.reduce((n,it)=>it ? n+salePrice(it) : n,0));
   }
+  // 通常装備は途中帰還でも同額。出撃直後の帰還による初期装備の換金だけを防ぐ。
+  function saleItems(retreat) {
+    return [P.weapon,P.armor,P.acc,...P.bag].filter(it=>
+      it&&!it.issued&&!it.forged&&(!retreat||S.cleared>0||!it.starter));
+  }
   function settle(gaveUp) {
-    const rows=[];
-    if (!gaveUp) {
-      const equipped=[P.weapon,P.armor,P.acc];
-      for (const it of [...equipped,...P.bag]) {
-        if (!it || it.issued) continue;
-        rows.push({item:it, worn:equipped.includes(it), amount:salePrice(it)});
-      }
-    }
+    const rows=saleItems(gaveUp).map(item=>({item,worn:P[item.slot]===item,amount:salePrice(item)}));
     const total=rows.reduce((sum,row)=>sum+row.amount,0);
     SAVE.gold+=total;
     return {rows,total};
@@ -151,11 +149,11 @@ const Training = (() => {
       <span>所持ゴールド <strong data-balance></strong></span>`;
     const detail=$('saleDetail');
     detail.open=false;
-    detail.querySelector('summary').textContent=gaveUp ? '途中帰還のため換金なし' : '換金した装備 '+rows.length+'点';
+    detail.querySelector('summary').textContent='換金した装備 '+rows.length+'点';
     const list=rows.map(({item,worn,amount})=>`<div>
       ${bagIcon(item)}<span><small>${worn?'装備中':'かばん'} ・ ${RARITY[item.rar].name} ・ W${item.fl||1}</small>
       <b style="color:${RARITY[item.rar].c}">${item.name}</b></span><strong>${money(amount)}</strong></div>`);
-    $('saleRows').innerHTML=list.join('')+'<p>戦闘不能または踏破して帰還すると、装備中とかばんに残った品を換金します。分解済みの品は含みません。</p>';
+    $('saleRows').innerHTML=list.join('')+'<p>通常装備は帰還・戦闘不能で同額換金。W1突破前の途中帰還では初期装備を除きます。分解済みの品と鍛冶装備は対象外です。</p>';
     balance();
   }
 
@@ -260,5 +258,5 @@ const Training = (() => {
     };
     $('trainBuy').onclick=buy;
   }
-  return { load, init, bonuses, summary, estimate, salePrice, settle, result, budget, price, odds, attempt, options, cap, balance, progress };
+  return { load, init, bonuses, summary, estimate, salePrice, saleItems, settle, result, budget, price, odds, attempt, options, cap, balance, progress };
 })();

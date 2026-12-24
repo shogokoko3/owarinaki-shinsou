@@ -55,6 +55,18 @@ const Forge = (() => {
       if(pos>=0 && pos<stands)exhibits[pos]=k;
     }
     save.smithy={iron:number(old?.iron),stone:number(old?.stone),gear,marks,exhibits};
+    if(old?.lantern===1||old?.lantern===2)save.smithy.lantern=old.lantern;
+  }
+  // 1 は点灯、2 は収納。作成後の出し入れは無料。
+  const lampCost={iron:6,stone:2};
+  function lantern(expected){
+    const {iron,stone,lantern=0}=SAVE.smithy;
+    if(expected!==lantern)return '飾りの状態が変わりました。開き直してください。';
+    const cost=lantern||GoldWallet.unlimited?{iron:0,stone:0}:lampCost;
+    if(iron<cost.iron||stone<cost.stone)return '素材が足りません。武器・防具を分解しましょう。';
+    if(!saveStock({iron:iron-cost.iron,stone:stone-cost.stone,lantern:lantern===1?2:1}))
+      return '保存できません。素材は消費していません。';
+    return '';
   }
   const stock=id=>SAVE.smithy.gear[id]||{};
   const ready=id=>Object.fromEntries(Object.entries(stock(id)).filter(([slot])=>!onDisplay(id,slot)));
@@ -198,6 +210,6 @@ const Forge = (() => {
     return [S.forgeResult,earned(S.smithLoot)].filter(Boolean).map(t=>'<p class="smith-result">'+t+'</p>').join('');
   }
 
-  return {load,slots,key,level,stock,ready,cap,recipe,firstIron,odds,stones,craft,depart,settle,result,outfit,attune,equipment,grade,
+  return {load,lampCost,lantern,slots,key,level,stock,ready,cap,recipe,firstIron,odds,stones,craft,depart,settle,result,outfit,attune,equipment,grade,
     weaponEdge,seals,sealText,engrave,factor,display,onDisplay,recover,yieldFor,earned,total};
 })();

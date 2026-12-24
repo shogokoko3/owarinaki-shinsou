@@ -29,7 +29,19 @@ const base=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://comfor
       await tap('#openSmith.smith-locked');await shot('locked');
       assert.match(await page.innerText('.smith-goal'),/宿屋 Lv.1/);
       await tap('#townSheetBody summary');assert.match(await page.innerText('#townSheetBody'),/18/);
-      await tap('#townPay');await tap('#closeTown');
+      assert(await page.isDisabled('#makeLamp'));
+      await page.evaluate(()=>{SAVE.smithy.iron=12;SAVE.smithy.stone=4;});
+      await tap('#townCancel');await tap('#openSmith');await tap('#makeLamp');
+      assert.equal(await page.evaluate(()=>SAVE.smithy.iron),12);
+      await tap('#makeLamp');
+      assert.deepEqual(await page.evaluate(()=>{const m=Training.load(JSON.parse(localStorage.getItem(SAVE_KEY))).smithy;return [m.iron,m.stone,m.lantern]}),[6,2,1]);
+      await tap('#townPay');
+      assert(await page.evaluate(()=>$('townNews').getBoundingClientRect().bottom<=$('townBuild').getBoundingClientRect().top));
+      await page.waitForTimeout(350);await shot('lamps');
+      await tap('#townDress');await tap('#makeLamp');assert(await page.isHidden('#townLamps'));
+      await tap('#makeLamp');assert(await page.isVisible('#townLamps'));
+      assert.equal(await page.evaluate(()=>SAVE.smithy.iron),6);
+      await tap('#townCancel');await tap('#closeTown');
       await tap('#btnDungeon');await tap('.ccard[data-id="alchemist"]');await tap('#btnGo');
       await page.evaluate(()=>{
         SAVE.autoSkill=true;P.skillT=0;S.enemies=[];
@@ -137,7 +149,10 @@ const base=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://comfor
       await tap('#lockItem');assert(await page.evaluate(()=>P.acc.locked&&!P.bag[0].locked));
       await tap('#bagClose');await tap('#btnPause');await tap('#pauseAutoSkill');
       assert(await page.evaluate(()=>SAVE.autoSkill&&$('autoSkill').getAttribute('aria-checked')==='true'));
-      await shot('pause');await tap('#btnGiveUp');await tap('#returnBack');await tap('#btnResume');
+      await shot('pause');await tap('#btnGiveUp');
+      assert(await page.evaluate(()=>returnPlan().count===1&&returnPlan().sale===Training.salePrice(P.bag[0])));
+      await tap('#returnSort');await tap('#cancelSalvage');await tap('#returnBack');
+      assert(await page.isVisible('#pause'));await tap('#btnResume');
       await page.evaluate(()=>{
         P.lv=10;P.hp=P.st.maxHp;S.pending=1;
         const up=id=>({type:'up',u:UPGRADES.find(u=>u.id===id)});
@@ -147,6 +162,14 @@ const base=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://comfor
         $('luCards').innerHTML=luChoices.map(choiceHtml).join('');
       });
       assert.match(await page.innerText('#luCards'),/2% → 4%/);
+      await page.evaluate(()=>{
+        const prev=P.upN,subs=P.subs;P.subs=[];P.upN={};
+        const paths=EVOS[P.cls.id];P.upN[UP_GROUPS[paths[0].grp].ups[0]]=1;
+        $('luEvo').innerHTML=levelForecast({type:'sub',id:paths[1].subs[0]});
+        P.upN=prev;P.subs=subs;
+      });
+      assert(await page.isVisible('.tie-note'));await shot('tie');
+      assert(await page.evaluate(()=>$('luEvo').getBoundingClientRect().bottom<=$('luConfirm').getBoundingClientRect().top));
       await page.waitForTimeout(450);await shot('boost');await tap('.card[data-i="0"]');await tap('#luConfirm:enabled');
       await page.waitForSelector('#btnEvoOk:enabled');await shot('evo');
       if(await page.isVisible('#evoMore:enabled'))await tap('#evoMore');
@@ -162,19 +185,42 @@ const base=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://comfor
         defeat(5);
       });
       await page.waitForSelector('#packReturn');await shot('bossbox');
-      await tap('#packReturn');await tap('#returnBack');await tap('#chestLatch');
+      assert.match(await page.innerText('#boxGrade'),/突破.*熟練度/);
+      await page.evaluate(()=>{
+        P.bag=Array.from({length:12},(_,i)=>({...makeItem('armor',2,1,P.cls),locked:i===0}));
+      });
+      await tap('#packReturn');const initial=await page.evaluate(()=>returnPlan());
+      await tap('#returnSort');await shot('sort');
+      assert.equal(await page.locator('#confirmItems input').count(),11);
+      assert(await page.isDisabled('#doSalvage'));
+      await tap('#toggleSalvage');assert.match(await page.innerText('#salvageRange'),/11 \/ 11点/);
+      await tap('#doSalvage');await page.waitForSelector('#returnConfirm');
+      assert(await page.evaluate(old=>P.bag.length===1&&P.bag[0].locked&&!S.chest.opened&&S.cleared===5&&returnPlan().boxes===old.boxes&&
+        returnPlan().sale<old.sale&&$('returnContents').innerText.includes('鍛鉄'),initial));
+      await shot('sorted');await tap('#returnBack');await tap('#chestLatch');
       await page.waitForSelector('#chestContinue');
       if((await page.innerText('#chestContinue')).includes('秘宝'))await tap('#chestContinue');
       await page.waitForSelector('#chestReturn');await shot('bossloot');
+      if(await page.isVisible('.chest-item')&&!await page.evaluate(()=>S.chest.revealing)){
+        await tap('.chest-item');
+        assert(await page.evaluate(()=>selectedItem()===S.chest.loot[0].item&&S.floor===5&&S.mode==='bag'));
+        await tap('#btnEquip');await tap('#bagClose');
+        assert.equal(await page.innerText('.chest-item i'),'装備中');
+      }
       await tap('#chestRewards');
       await page.waitForSelector('[data-wave-action="gear"]');
-      const lootValue=await page.locator('.loot-value').first().innerText();
+      const lootValue=await page.locator('.loot-value').allInnerTexts().then(rows=>rows.join(' '));
+      assert(await page.evaluate(()=>[...document.querySelectorAll('[data-wave-action="gear"]')].every(b=>{
+        const it=S.chest.loot[+b.dataset.index].item;
+        return b.innerText.includes(it===P[it.slot]?'装備中':upPercent(it));
+      })));
       assert.match(lootValue,/%/);
       await shot('bossreport');await tap('[data-wave-action="gear"]');
       assert(await page.evaluate(()=>S.chest.loot.some(r=>r.item===selectedItem())&&$('itemDetail').classList.contains('expanded')));
       await tap('#bagClose');await tap('[data-wave-action="return"]');
       const plan=await page.evaluate(()=>returnPlan());
-      assert.equal(plan.sale,0);assert(!plan.success);
+      assert(plan.sale>0);assert(!plan.success);
+      assert.equal(plan.sale,await page.evaluate(()=>Training.saleItems(true).reduce((v,it)=>v+Training.salePrice(it),0)));
       await shot('return');await tap('#returnConfirm');
       await page.waitForSelector('#over');
       assert(await page.evaluate(amount=>S.gaveUp&&S.floor===5&&S.cleared===5&&$('saleTotal').innerText.includes('+'+amount.toLocaleString('ja-JP')+' G'),plan.total));

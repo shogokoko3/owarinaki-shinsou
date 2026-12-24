@@ -83,6 +83,12 @@ const TreasureView = (() => {
     rewards.onclick=()=>{
       if(!rewards.hidden&&!layer.hidden&&!document.hidden&&S.mode==='play')showList(S.chestRound,true);
     };
+    stage.onclick=event=>{
+      const tile=event.target.closest('button[data-loot]');
+      if(!tile||layer.hidden||stage.hidden||next.hidden||current!==S.chest||S.mode!=='play'||current.revealing)return;
+      const item=current.loot[Number(tile.dataset.loot)]?.item;
+      if(item&&(P[item.slot]===item||P.bag.includes(item)))openBag('chest',item);
+    };
     panel.onclick=waveAction;
     $('packChest').onclick=()=>{
       if(choice.hidden||layer.hidden||document.hidden||S.mode!=='play')return;
@@ -128,8 +134,9 @@ const TreasureView = (() => {
       const worn=P[item.slot]===item;
       const available=interactive&&!salvage&&(worn||P.bag.includes(item));
       const label=salvage||(interactive?(worn?'装備中':available?'比較':'分解済み'):'');
+      const value=interactive?(available&&!worn?upPercent(item):''):comparison;
       const text=equipmentIcon(item)+'<span><small>'+RARITY[item.rar].name+'</small>'+item.name+'</span>'+
-        '<b class="loot-value">'+(comparison||'')+'<small>'+label+(available?' ›':'')+'</small></b>';
+        '<b class="loot-value">'+(value||'')+'<small>'+label+(available?' ›':'')+'</small></b>';
       return '<div style="color:'+RARITY[item.rar].c+'">'+(available?
         '<button type="button" data-wave-action="gear" data-index="'+i+'">'+text+'</button>':text)+'</div>';
     }).join('');
@@ -139,7 +146,7 @@ const TreasureView = (() => {
         (displaced.length?'（かばんから入れ替え '+displaced.length+'点）':'')+
         '<br>経験値 +'+xp+(materials?'　'+materials:'')+'</p>':'')+
       (displaced.length?'<details><summary>入れ替えで分解した装備</summary>'+displaced.map(it=>'<p>'+RARITY[it.rar].name+' ・ '+it.name+'</p>').join('')+'</details>':'')+
-      '<h3>獲得装備　'+gear.length+'点</h3><p>数値は獲得時の装備との比較です。</p><div class="wave-gear">'+items+'</div></div>';
+      '<h3>獲得装備　'+gear.length+'点</h3><p>総合評価 ・ '+(interactive?'現在の装備と比較':'獲得時の装備と比較')+'</p><div class="wave-gear">'+items+'</div></div>';
   }
   // 長い冒険では、詳細を開いたウェーブのアイコンと報酬だけを描画する。
   document.addEventListener('toggle',event=>{
@@ -241,13 +248,23 @@ const TreasureView = (() => {
       panel.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest'});
     }
   }
+  function refreshTiles(b){
+    b.loot.forEach(({item},i)=>{
+      const tile=tiles[i],worn=P[item.slot]===item,kept=worn||P.bag.includes(item);
+      const label=!kept?'分解済み':worn?'装備中':upPercent(item);
+      tile.querySelector('i').textContent=label;
+      tile.setAttribute('aria-label',item.name+'　'+label+(kept?'　詳細を見る':''));
+      tile.setAttribute('aria-disabled',String(!kept));
+      tile.classList.toggle('salvaged',!kept);
+    });
+  }
   function setup(b) {
     stage.hidden=false;
     const g=b.power, mystic=b.relic?.id>=Relics.normalTotal;
-    const cards=b.loot.map(({item,comparison})=>{
+    const cards=b.loot.map(({item},i)=>{
       const art=typeof equipmentIcon==='function'?equipmentIcon(item):SLOT_NAME[item.slot];
-      return '<div class="chest-item" style="--rar:'+RARITY[item.rar].c+'">'+art+
-        '<b>'+RARITY[item.rar].name+'</b><i>'+(comparison||'')+'</i><small hidden>分解</small></div>';
+      return '<button type="button" data-loot="'+i+'" class="chest-item" style="--rar:'+RARITY[item.rar].c+'">'+art+
+        '<b>'+RARITY[item.rar].name+'</b><i></i></button>';
     }).join('');
     const perk=g?g.desc:b.tier===2?'得意武器を含むレジェンド装備2点以上':b.tier?'レジェンド装備確定':'';
     stage.innerHTML='<div class="chest-head"><span>W'+(b.sourceFloor||b.floor)+'　'+b.boss+' 撃破</span><strong>'+titles[b.tier]+'</strong></div>'+
@@ -264,6 +281,7 @@ const TreasureView = (() => {
     }
     heading=stage.firstElementChild; details=stage.children[1];
     tiles=details.querySelectorAll('.chest-item'); seal=stage.children[2];
+    refreshTiles(b);
     renderSubIcons();
   }
 
@@ -537,6 +555,12 @@ const TreasureView = (() => {
         note.textContent='「'+Abyss.key(S.lastFind.id)+'」を確保';
         grade.append(note);
       }
+      if(bossReward()&&round?.boxes.length===1){
+        const prize=document.createElement('small');
+        prize.className='boss-prize';
+        prize.textContent='突破 +'+money(round.coins)+'　熟練度 +'+round.mastery;
+        grade.append(prize);
+      }
       const {coinLow,coinHigh}=Treasure.goldRange(b.floor,b.tier);
       $('packHint').textContent='開封時に必ず '+coinLow.toLocaleString('ja-JP')+'〜'+coinHigh.toLocaleString('ja-JP')+' G\n持ち帰ると市場で開封・出品できます。\n回復と強化は今開けたときだけです。';
       layer.dataset.tier=b.tier;
@@ -572,13 +596,14 @@ const TreasureView = (() => {
       const text=b.relic&&!b.revealing?'秘宝を確認':S.chestQueue.length?'一覧に戻る':continueLabel();
       if(next.firstElementChild.textContent!==text)next.firstElementChild.textContent=text;
     }
+    const freeze=next.hidden||!!revealing;
+    if(stage.inert!==freeze)stage.inert=freeze;
     const show=ease((dt+.04)*3.7), hide=revealing?fade((-.11-secretAge)*5):1;
     heading.style.opacity=show*hide;
     heading.style.transform='scale('+(idle?1:1.36-.36*show)+')';
     details.style.opacity=show*hide;
     for (let i=0;i<tiles.length;i++) {
       const tile=tiles[i], p=ease((dt-.075*i)*3.35);
-      if (b.loot[i].salvage && tile.lastElementChild.hidden) tile.lastElementChild.hidden=false;
       tile.style.opacity=p;
       if (!idle) tile.style.transform='translate('+((tiles.length-1)/2-i)*68*(1-p)+'px,'+
         (-135*(1-p)-Math.sin(p*Math.PI)*29)+'px) scale('+(.48+.52*p)+')';
@@ -592,6 +617,7 @@ const TreasureView = (() => {
     }
   }
   function refreshRewards(){
+    if(current&&current===S.chest&&current.opened&&!S.chestRound?.batch&&!stage.hidden)refreshTiles(current);
     if(panel.hidden||listed!==S.chestRound||!panel.querySelector('.wave-report'))return;
     const list=panel.querySelector('.wave-list');
     const top=list.scrollTop;

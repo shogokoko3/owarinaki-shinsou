@@ -224,6 +224,17 @@ console.log('Blessing OK: population 0–90, saved completion, trials, infinite 
 SAVE=Training.load({...old,town:{},gold:100000,smithy:undefined});
 newRun('warrior');
 assert(Forge.craft('warrior','weapon',-1));
+assert(Forge.lantern(0)); // 素材不足
+assert.equal(returnPlan().sale,0);
+const loot=makeItem('armor',1,2,P.cls);
+P.bag=[loot];
+assert.equal(returnPlan().sale,Training.salePrice(loot));
+S.cleared=1;
+const proceeds=returnPlan().sale;
+assert.equal(proceeds,Training.saleItems(false).reduce((n,item)=>n+Training.salePrice(item),0));
+assert.equal(Training.settle(true).total,proceeds);
+SAVE.gold-=proceeds;
+S.cleared=0;P.bag=[];
 assert.equal(Forge.recover([P.weapon,P.armor,P.acc]),'');
 assert.equal(Forge.recover([{slot:'armor',issued:true,rar:4}]),'');
 for(const slot of ['weapon','armor'])for(let rar=0;rar<5;rar++)
@@ -233,6 +244,7 @@ SAVE=Training.load({...SAVE,town:plaza});
 assert.equal(Town.restore('portForge',0),'');
 const initial=JSON.stringify(SAVE.smithy);
 fail=true;
+assert(Forge.lantern(0));
 assert(Forge.craft('warrior','weapon',-1));
 assert.equal(JSON.stringify(SAVE.smithy),initial);
 fail=false;

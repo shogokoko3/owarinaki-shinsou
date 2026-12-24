@@ -79,11 +79,11 @@ function returnPlan(){
   const success=Journey.atGate(), id=P.cls.id;
   const copy={mastery:{...SAVE.mastery},masteryPaid:{...SAVE.masteryPaid},gold:0};
   const mastery=grantMastery(copy,id,S.gain+partialMastery()).gold;
-  const items=[P.weapon,P.armor,P.acc,...P.bag].filter(it=>it&&!it.issued);
-  const estimate=items.reduce((sum,it)=>sum+Training.salePrice(it),0);
-  const sale=success?estimate:0,bonus=success?Journey.returnBonus():0;
+  const items=Training.saleItems(!success);
+  const sale=items.reduce((sum,it)=>sum+Training.salePrice(it),0);
+  const bonus=success?Journey.returnBonus():0;
   const boxes=S.packed+S.chestQueue.length+Number(S.chest?.opened===false&&!S.chest.packed);
-  return {success,boxes,mastery,bonus,sale,estimate,count:items.length,total:S.bounty+S.chestGold+mastery+bonus+sale};
+  return {success,boxes,mastery,bonus,sale,count:items.length,total:S.bounty+S.chestGold+mastery+bonus+sale};
 }
 
 // ---------- 装備 ----------
@@ -138,7 +138,7 @@ function startItems(cls, mlv, carried) {
   const s = carried ? Forge.outfit(cls,carried) : cls.start, rar = mlv >= 5 ? 2 : 0;
   const w = { uid: ++UID, slot: 'weapon', rar, name: s.weapon.name, dtype: s.weapon.dtype, dmg: s.weapon.dmg, cd: s.weapon.cd, mods: [], fl: 1 };
   const a = { uid: ++UID, slot: 'armor', rar, name: s.armor.name, hp: s.armor.hp, arm: s.armor.arm, mods: [], fl: 1 };
-  const c = { uid: ++UID, slot: 'acc', rar: Math.max(1, rar), name: s.acc.name, mods: s.acc.mods.map(m => ({ ...m })), fl: 1 };
+  const c = { uid: ++UID, slot: 'acc', starter:true, rar: Math.max(1, rar), name: s.acc.name, mods: s.acc.mods.map(m => ({ ...m })), fl: 1 };
   for(const it of [w,a]){
     it.starter=true;
     if(s[it.slot].forged)Object.assign(it,s[it.slot]);
@@ -471,6 +471,7 @@ function spawnBoss() {
   };
   // 通常編の初戦は、予告を見て避けられる技から始める。試練・無限編の抽選はそのまま。
   if(F===5&&!S.rank&&!S.endless&&!S.realm&&b.tier===0){
+    e.evadeLesson=true;
     e.opener=b.id==='slimequeen'?'leap':'charge';
     e.patT=2.05;
     e.dmg*=.85;
@@ -485,6 +486,14 @@ function spawnBoss() {
   S.boss = e; S.bossSpawned = true;
   banner(b.name, b.title + 'が姿を現した', true);
   sfx('boss');
+}
+// 初戦の予告範囲から実際に出た時だけ、反撃の隙を一度作る。
+function rewardEvade(e){
+  if(!e?.evadeLesson||e.dead||P.hp<=0)return;
+  e.evadeLesson=false;
+  e.st='still';e.stT=.85;
+  toast('回避成功　反撃のチャンス！','#aaffdf');
+  S.fx.push({k:'ring',x:P.x,y:P.y,R:55,c:'#79fcdc',t:0,dur:.38});
 }
 const RAGE_SPEED=1.2, RAGE_RATE=1.4;
 function bossAI(e, dt, dx, dy) {
@@ -512,14 +521,23 @@ function bossAI(e, dt, dx, dy) {
       if (e.st === 'tele') { e.st = 'charge'; e.stT = 0.6; } else e.st = 'chase';
     }
   } else if (e.st === 'charge') {
+    const ox=e.x,oy=e.y;
     e.x += e.cvx * dt; e.y += e.cvy * dt;
+    // 無敵や被弾後の猶予時間でダメージがゼロの時も、接触は回避に数えない。
+    if(e.evadeDash&&segDist(ox,oy,clamp(e.x,e.r,ROOM-e.r),clamp(e.y,e.r,ROOM-e.r),P.x,P.y)<e.r+P.r-3)e.evadeDash=false;
     if (Math.random() < 0.6) burst(e.x, e.y, e.def.c, 1);
     // 通った跡に燃える床を残す
     if (e.trail && (e.trT -= dt) <= 0) {
       e.trT = 0.07;
       addHz({ k: 'pool', x: e.x, y: e.y, r: 34, life: 3.2, dmg: e.dmg * 0.45, c: e.def.c });
     }
-    if ((e.stT -= dt) <= 0) { e.st = 'chase'; e.patT = 2.2; e.trail = false; }
+    if ((e.stT -= dt) <= 0) {
+      e.st = 'chase'; e.patT = 2.2; e.trail = false;
+      if(e.evadeDash){
+        e.evadeDash=false;
+        if(d2(e.targetX,e.targetY,P.x,P.y)>P.r**2)rewardEvade(e);
+      }
+    }
   } else if (e.st === 'spiral') {
     e.x += dx * sp * 0.3 * dt; e.y += dy * sp * 0.3 * dt;
     if ((e.sT -= dt) <= 0) {
@@ -580,6 +598,10 @@ function startPat(e, p, dx, dy) {
   } else if (p === 'charge' || p === 'trail') {
     const speed=e.opener?clamp((Math.hypot(P.x-e.x,P.y-e.y)+54)/.6,560,960):560;
     e.st = 'tele'; e.stT = e.opener?1.18:.75; e.cvx = dx * speed; e.cvy = dy * speed;
+    if(e.evadeLesson){
+      e.evadeDash=segDist(e.x,e.y,e.x+e.cvx*.6,e.y+e.cvy*.6,P.x,P.y)<e.r+P.r-3;
+      e.targetX=P.x;e.targetY=P.y;
+    }
     if(e.opener)toast('突進の予告　赤い道の外へ！','#ffcf92');
     e.trail = p === 'trail'; e.trT = 0;
   } else if (p === 'ring') {
@@ -615,7 +637,7 @@ function startPat(e, p, dx, dy) {
     e.patT = 2.6;
   } else if (p === 'leap') {
     e.st = 'leap'; e.lt = 0; e.ldur = e.opener?1.18:.95; e.sx = e.x; e.sy = e.y; e.lx = P.x; e.ly = P.y;
-    addHz({ k: 'circle', x: P.x, y: P.y, r: 95, delay: e.ldur, dmg: e.dmg * 1.5, c });
+    addHz({ k: 'circle', x: P.x, y: P.y, r: 95, delay: e.ldur, lesson:e.evadeLesson, dmg: e.dmg * 1.5, c });
     if(e.opener)toast('飛びかかり　赤い円の外へ！','#ffcf92');
     e.patT = 2.6;
   } else if (p === 'blink') {
@@ -645,6 +667,7 @@ function updateHazards(dt) {
     if (h.follow && !h.follow.dead) { h.x = h.follow.x; h.y = h.follow.y; }
     if (h.k !== 'pool' && h.t < h.delay) continue;
     if (inHazard(h, P)) hurtPlayer(h.dmg);
+    else if(h.lesson)rewardEvade(S.boss);
     for (const slot of S.allies) {
       if (slot.unit && inHazard(h, slot.unit)) Allies.hurt(slot, h.dmg);
     }

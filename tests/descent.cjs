@@ -1408,6 +1408,19 @@ function checkHpAndFocus(){
       assert.equal(e.st,id==='slimequeen'?'leap':'tele');
       assert((e.ldur||e.stT)>1);
       assert(!e.opener);
+      // 飛びかかり／突進を横に避けた時だけ一度停止する。無敵で受けても成功にはしない。
+      const orig=structuredClone({e,hz:S.hz}),x=P.x,y=P.y;
+      for(const avoid of [false,true]){
+        const copy=structuredClone(orig),boss=S.boss=copy.e;
+        S.hz=copy.hz;P.inv=10;
+        P.x=x+(avoid?-dy/d*175:0);P.y=y+(avoid?dx/d*175:0);
+        for(let frame=0;frame<60&&boss.st!=='still';frame++){
+          bossAI(boss,1/30,dx/d,dy/d);
+          updateHazards(1/30);
+        }
+        assert.equal(boss.st,avoid?'still':'chase',id);
+        assert.equal(boss.evadeLesson,!avoid,id);
+      }
     }
   }
   console.log('Initial encounter OK: upgrade previews, W5 openings and independent endless scaling');
