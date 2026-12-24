@@ -11,7 +11,7 @@ const AutoSkill = (() => {
     const toggle=$('autoSkill');
     toggle.disabled=!available();
     toggle.setAttribute('aria-checked',String(active()));
-    const description='敵が射程に入ると、使用可能なスキルを自動で発動します。';
+    const description='敵が射程内にいるときだけ自動発動します。待機中も手動で使えます。';
     $('autoHint').textContent=status || (available()
       ? description+(onSale ? '全職業共通の設定です。' : '現在は無料開放中です。販売開始後は購入が必要です。')
       : '専用の買い切り商品を購入すると使えます。');
@@ -50,14 +50,21 @@ const AutoSkill = (() => {
     }
     refresh();
   }
+  function standby(waiting){
+    const badge=$('skillAuto'),label=waiting?'自動待機':'オート';
+    if(badge.textContent!==label)badge.textContent=label;
+  }
   function tick() {
-    if(!active() || document.hidden || !P || S.mode!=='play' ||
-       P.skillT>0 || P.dash || S.pending || S.breakT>0 || chestWaiting())return;
+    if(!active() || document.hidden || !P || S.mode!=='play')return;
+    if(S.breakT>0 || chestWaiting()){standby(true);return;}
+    if(P.skillT>0 || P.dash || S.pending){standby(false);return;}
     const id=P.cls.skill.id;
     const range={quake:175*areaM(),archon:360,frostrain:480,chain:480,
       sanctuary:135*areaM(),shadow:250,raiko:300,frostfog:95*(1+areaM())}[id];
     const target=nearest(P.x,P.y,range);
-    if(!target)return;
+    // 手動の移動・先置きは制限しない。オートは生存中の対象が必要。
+    if(!target || target.dead || target.hp<=0){standby(true);return;}
+    standby(false);
     // 突進系はスキルを撃つ瞬間だけ敵へ向け、移動の入力はそのまま戻す。
     const {x,y}=INPUT;
     try {

@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=vault1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=comfort1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -77,7 +77,8 @@
     <p id="packHint" role="status"></p>
   </div>
   <button type="button" id="chestContinue" hidden><span>タップで続ける</span></button>
-  <button type="button" id="chestRewards" hidden>獲得報酬</button>
+  <button type="button" id="chestRewards" hidden>報酬一覧</button>
+  <button type="button" id="chestBag" hidden>装備を確認</button>
   <section id="waveChests" aria-labelledby="waveChestTitle" hidden></section>
 </div>
 <div id="toasts"></div>
@@ -571,25 +572,30 @@
     <div class="bagpane bag-scroll" data-bagpane="salvage" hidden>
       <div class="salv">
         <section>
-          <h3>自動分解</h3>
+          <h3>品質別の自動分解</h3>
           <p>拾った品を経験値に変えます。武器・防具の分解で港の鍛冶屋の素材も獲得します。初期装備・装飾品は素材の対象外です。鍛冶装備は分解・換金されません。</p>
           <p id="bagMaterials"></p>
           <label class="quality">対象の品質<select id="autoSalv"></select></label>
+          <p class="overflow-note"><b>満杯時の入れ替えは常に有効</b><br>「しない」でも、拾った品を含めて強化率が最低の1点を分解します。ロック中の品と鍛冶装備は残ります。</p>
         </section>
         <label class="protect"><input type="checkbox" id="keepUp"><span>強化候補（▲）を保護<small>品質による自動分解と一括分解の対象から外します。満杯時は▲の中でも強化率が高い品を優先します。</small></span></label>
         <section>
           <h3>かばんの中を一括分解</h3>
+          <p>確認画面で残したい品のチェックを外せます。</p>
           <label class="quality">対象の品質<select id="bulkSalv"></select></label>
           <div id="bulkPreview" aria-live="polite"></div>
           <button class="btn" id="bulkCheck" type="button">分解する品を確認</button>
+          <button class="btn" type="button" id="pickSalvage">個別に選ぶ</button>
+          <p id="lockSummary"></p>
         </section>
       </div>
     </div>
     <div id="bagNotice" role="status" hidden></div>
     <dialog id="salvageDialog" aria-labelledby="confirmHeading">
       <h3 id="confirmHeading">分解の確認</h3>
+      <div class="salvage-tools"><button type="button" id="toggleSalvage">全解除</button><span id="salvageRange"></span></div>
       <div id="confirmItems"></div>
-      <p id="confirmValue"></p>
+      <p id="confirmValue" aria-live="polite"></p>
       <p class="small">分解した品は元に戻せません。</p>
       <div class="button-pair"><button class="btn" id="cancelSalvage" type="button">キャンセル</button><button class="btn danger" id="doSalvage" type="button">分解する</button></div>
     </dialog>
@@ -625,20 +631,21 @@
   <div class="results">
     <div class="result-body" id="resultBody">
       <header class="result-head"><h2 id="overTitle">冒険の結果</h2><span id="recordMark" hidden>自己ベスト更新</span></header>
-      <div class="result-hero"><canvas id="resultHero" width="240" height="240"></canvas><div id="overSub"></div></div>
-      <div id="overStats"></div>
-      <button type="button" class="btn" id="overAbyss" hidden></button>
-      <button class="relic-link" id="overRelics" type="button" data-relic-book hidden></button>
       <section class="sale">
         <div><div id="saleTotal"></div><button data-train class="btn" type="button">育成へ</button></div>
         <details id="saleDetail"><summary></summary><div id="saleRows"></div></details>
       </section>
+      <div class="result-hero"><canvas id="resultHero" width="240" height="240"></canvas><div id="overSub"></div></div>
+      <div id="overStats"></div>
+      <button type="button" class="btn" id="overAbyss" hidden></button>
+      <button class="relic-link" id="overRelics" type="button" data-relic-book hidden></button>
       <section id="overMastery"></section>
     </div>
     <footer class="result-actions">
+      <button class="btn" id="btnResultHome" type="button">ホーム</button>
       <button class="btn primary big" id="btnRetry" type="button">もう一度挑む</button>
       <button class="btn endless-entry" id="retryEndless" type="button" hidden>無限編<small>W1から</small></button>
-      <button class="btn" id="btnToSelect" type="button">職業を変える</button>
+      <button class="btn" id="btnToSelect" type="button">職業変更</button>
     </footer>
   </div>
 </section>
@@ -688,12 +695,12 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ['js/data.js?v=statfix1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=harbor1', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=statfix1', () => typeof update === 'function'],
+    ['js/core.js?v=comfort1', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=vault1', () => typeof Treasure !== 'undefined'],
-    ['js/treasureview.js?v=loot2', () => typeof TreasureView !== 'undefined'],
+    ['js/treasureview.js?v=comfort1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=arcana1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=pace1a', () => typeof draw === 'function'],
+    ['js/render.js?v=comfort1', () => typeof draw === 'function'],
     ['js/effects.js?v=storm1a', () => typeof ElementFx !== 'undefined'],
     ['js/pathart.js?v=paths1', () => typeof PathArt !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
@@ -702,7 +709,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ['js/sfx.js?v=chest1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=sigils1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=five1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=smith2', () => typeof initInventory === 'function'],
+    ['js/inventory.js?v=comfort1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
     ['js/market-chart.js?v=trades1', () => typeof MarketChart !== 'undefined', true],
     ['js/market.js?v=vault1', () => typeof Market !== 'undefined'],
@@ -713,19 +720,19 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ]),
     ['js/townsfolk.js?v=quay1', () => typeof Townsfolk !== 'undefined', true],
     ['js/courtyard.js?v=garden1', () => typeof Courtyard !== 'undefined', true],
-    ['js/town.js?v=drill1', () => typeof Town !== 'undefined'],
+    ['js/town.js?v=comfort1', () => typeof Town !== 'undefined'],
     ['js/forge.js?v=devall1', () => typeof Forge !== 'undefined'],
     ['js/forgeview.js?v=hearth1', () => typeof ForgeView !== 'undefined'],
     ['js/training.js?v=devall1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
-    ['js/autoskill.js?v=freeauto1', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=tape1', () => typeof init === 'function']
+    ['js/autoskill.js?v=comfort1', () => typeof AutoSkill !== 'undefined'],
+    ['js/ui.js?v=comfort1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
   window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@34467c1fe0e45caab2ddeeacf6b881553f125e6d/';
   const integrity = {
-    'js/autoskill.js?v=freeauto1': 'sha256-pcTf7UyCjxT8eqX6Z/CXGYZS0sVKZetDCZ128Oy9G8c=',
+    'js/autoskill.js?v=comfort1': 'sha256-N98YZ128AfI7GuU3IhbyaEE9G1+5b9+2lPfKIxQ2mZI=',
     'js/pathattacks.js?v=paths1': 'sha256-c5PH9IMNBPvBPXtuoWHtSiBEkN/aixXi0qI5XiSuob0=',
     'js/pathart.js?v=paths1': 'sha256-qbUnRCXBaR59CConMeahckQqEyMgbAu60XCWX9NlN+A=',
     'js/ranking.js?v=quay1': 'sha256-uHA1GMEd3OUcTGFF+be+76znlWBClhZKIok7vdc3+wk=',
@@ -738,26 +745,26 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
     'js/descent.js?v=harbor1': 'sha256-3hpMfxltNl5LhJFpndwafBcQdTEnUitFuxvcA6E+1uI=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=vault1': 'sha256-Tg7+43b4rHOvu3fwpJqi5BrPeGZSnk8UpVzVv5M5e60=',
+    'style.css?v=comfort1': 'sha256-YKzybBEXJZ/TEeKs6jRfxdg7xzIQ7XVRyH9c2gnMnD8=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=statfix1': 'sha256-N0jiERDaYA6RFfJjKoumnI9SPfKKRZXYriEJ5Ot3xAk=',
+    'js/core.js?v=comfort1': 'sha256-2DGz9Ujvf2L7B7IpeWOPhMwayZA5+vpu9MR4P2tksiA=',
     'js/treasure.js?v=vault1': 'sha256-cODW5XRRp8gfHxcM7vT0wRVDuviH5YQ8X2yeywTy7Ac=',
-    'js/treasureview.js?v=loot2': 'sha256-RykPhiICXRlO/DSPBEz5kI6Vz+i0/2Y/fcNsDjj/CYU=',
+    'js/treasureview.js?v=comfort1': 'sha256-bvx6DTT8wtkNDlsIHKJnknLO8/WDOJ9ghKTvl7PmYvQ=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
     'js/data.js?v=statfix1': 'sha256-cnhngQuTFAPtdvQCtEZtCfJ7XfDtHo9wGeBoIQsWEv8=',
     'js/gallery.js?v=sigils1': 'sha256-kBZEc1yVDRls/Hc4aLtmQ8iv34jmSvVnx8e/Woc8Be0=',
-    'js/inventory.js?v=smith2': 'sha256-Bk6eVS0Hs+8rVikS0kQay7wMMGQR3putMwCgnsW2L4Y=',
+    'js/inventory.js?v=comfort1': 'sha256-yojgo9nOqZ7LRexqHy34T1DcXGYELvU9yS8i2QwYxb8=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
-    'js/render.js?v=pace1a': 'sha256-JCce4R2fxZ+65toFrpK7cFRknsnwKkc8YHtAu/6dqOc=',
+    'js/render.js?v=comfort1': 'sha256-tPqQRtLgYpguG9tLW1WGcOJx2ayA0pTIowZCEMMZLek=',
     'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
     'js/townsfolk.js?v=quay1': 'sha256-ZI/QuLT77SZh6g6LMLk7Cj4bve90l+AUs1N573kUJ0s=',
-    'js/town.js?v=drill1': 'sha256-DIBbdf4M/P1ZJy+vMxgYxBODJZZiZexutocIUwZP7Wk=',
+    'js/town.js?v=comfort1': 'sha256-kJ0zVn+LqEg8pub2iBrn7a61ZwrT9+3KiYlK6Pe4r24=',
     'js/forge.js?v=devall1': 'sha256-5Y9BBLYMckEd4x2y8HpBuuJQreu5FM+a6VxZLyzY8ig=',
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=devall1': 'sha256-WIM9gJiIZ3OJByzwvn/lpj6rqHEtQKSWz/wmrwOlREM=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=tape1': 'sha256-u/o9m83ml0HX+HW5i/+uLqJjcrcJV/kcL8BAYutJOK8='
+    'js/ui.js?v=comfort1': 'sha256-2k6KMqKqXZwU0htz1GFUj8YYnIAS5itPKbGs8GGBVmo='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

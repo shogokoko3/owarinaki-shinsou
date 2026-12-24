@@ -154,6 +154,7 @@ const Town = (() => {
     }
     const action=lv?'Lv.'+lv+(lv===1?'　装備作成':'　作成・強化')+'・性能一覧・展示室':
       unlocked(portForge.district)?'復興する　'+gold(cost(portForge)):'星灯りの街を完成させて港へ';
+    button.classList.toggle('smith-locked',!lv&&!unlocked(portForge.district));
     button.title='港の鍛冶屋　'+action;
     button.setAttribute('aria-description',button.title);
   }
@@ -554,14 +555,24 @@ const Town = (() => {
     };
     $('openSmith').onclick=()=>{
       if(level(portForge))return ForgeView.open('work',selCls);
-      $('town').showModal();
       if(unlocked(portForge.district)){
+        $('town').showModal();
         visit(districts[portForge.district]);
         focusSite(portForge);
-      }else{
-        visit(districts[0]);
-        $('townNews').textContent='全5施設をLv.5にすると、月凪の港で鍛冶屋を復興できます。';
+        return;
       }
+      const goal='星灯りの街の全5施設をLv.5にすると、月凪の港で鍛冶屋を復興できます。';
+      const done=buildings.filter(b=>level(b)===max).length;
+      sheet('港の鍛冶屋　未解放','<p>'+goal+'</p><p><strong>Lv.5の施設　'+done+' / '+buildings.length+'</strong></p>'+
+        buildings.map(b=>'<div>'+b.name+'<span>'+(level(b)?'Lv.'+level(b)+' / '+max:'未復興')+'</span></div>').join(''));
+      $('townPay').hidden=false;
+      $('townPay').textContent='街の復興へ';
+      $('townPay').onclick=()=>{
+        $('townSheet').close();
+        $('town').showModal();
+        visit(districts[0]);
+        $('townNews').textContent=goal;
+      };
     };
     $('closeTown').onclick=()=>$('town').close();
     $('townAtlas').onclick=atlas;

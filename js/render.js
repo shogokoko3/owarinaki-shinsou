@@ -797,6 +797,26 @@ function drawAlly(slot, t) {
   g.fillRect(-16, barY + 2, Math.max(1, 32 * hp), 3);
   g.restore();
 }
+// 足元の輪は背面と前面で描き分け、武器や敵弾を隠さない。
+function drawFootRing(t,front,busy){
+  const radius=19+P.evoS*.7;
+  const pulse=Art.reduced.matches?0:Math.sin(t*3)*.08;
+  g.save();
+  g.translate(P.x,P.y+19+P.evoS*.6);
+  g.globalAlpha=(busy ? .92 : .76)+pulse;
+  g.beginPath();
+  g.ellipse(0,0,radius,7,0,front?0:Math.PI,front?Math.PI:TAU);
+  g.strokeStyle='#03222d';g.lineWidth=busy?5:3.8;g.stroke();
+  g.shadowColor='#32f6df';g.shadowBlur=busy?9:5;
+  g.strokeStyle=busy?'#c6fff5':'#7ffff0';g.lineWidth=busy?2.6:1.65;g.stroke();
+  if(front){
+    g.fillStyle='#fff1b5';
+    for(const x of [-radius,radius]){
+      g.beginPath();g.moveTo(x-3,0);g.lineTo(x,-3);g.lineTo(x+3,0);g.lineTo(x,3);g.closePath();g.fill();
+    }
+  }
+  g.restore();
+}
 function drawFighter(t) {
   const id=P.cls.id, size=55+P.evoS*1.6;
   const face=P.dash ? P.face.x : P.swing>0 ? Math.cos(P.aim) : P.facing || 1;
@@ -970,11 +990,14 @@ function draw() {
   const vis = S.enemies.filter(e => !e.dead && inV(e.x, e.y)).sort((a, b) => a.y - b.y);
   for (const e of vis) drawEnemy(e, t);
   if (P) PathArt.marks(t);
+  const showRing=P&&S.mode!=='title'&&S.mode!=='dead';
+  const crowded=showRing&&vis.some(e=>d2(P.x,P.y,e.x,e.y)<(e.r+46)**2);
 
   if (P && S.mode !== 'title') {
     drawPlayerExtras(t);
     for (const m of S.minions) drawMinion(m, t);
     for (const slot of S.allies) drawAlly(slot, t);
+    if(showRing)drawFootRing(t,false,crowded);
     drawFighter(t);
   }
   for (const s of S.shots) if (s.pierce === Infinity || s.k==='guided' || inV(s.x, s.y)) drawShot(s, t);
@@ -1001,7 +1024,8 @@ function draw() {
   }
   g.globalAlpha = 1;
 
-  if (P && S.mode !== 'dead') {
+  if (showRing) {
+    drawFootRing(t,true,crowded);
     const y = P.y-40-P.evoS*1.5;
     g.save(); g.translate(P.x,y);
     g.lineWidth=2.3; g.strokeStyle='#112430'; g.fillStyle='#fff3ae';

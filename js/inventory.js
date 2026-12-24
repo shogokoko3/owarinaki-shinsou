@@ -2,6 +2,7 @@
 // Inventory is paused while open. Selection never mutates the bag until an action is confirmed.
 let bagFrom = 'play', bagSel = null, lastTap = null, confirmList = [];
 let noticeTimer;
+const lockMark='<svg class="lock-mark" viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.3" d="M5 10V6a5 5 0 0 1 10 0v4"/><rect x="2" y="8" width="16" height="11" rx="2" fill="currentColor"/><path stroke="#372410" stroke-width="2" d="M10 11v5"/></svg>';
 // 画像の配信障害があっても名前と品質だけで操作できるようにする。
 function bagIcon(it) {
   return typeof equipmentIcon === 'function' ? equipmentIcon(it) : '';
@@ -11,12 +12,12 @@ function tile(it,key) {
   const quality=it.forged?Forge.grade(it.plus):RARITY[it.rar];
   const change=eq?'':(up?'▲ ':'')+upPercent(it);
   return `<button type="button" class="tile" data-k="${key}" aria-controls="itemDetail" aria-pressed="${bagSel===key}" style="--r:${quality.c}">
-    <span class="item-art">${bagIcon(it)}</span>
+    <span class="item-art">${bagIcon(it)}<span class="locked-item" aria-label="分解ロック中" ${salvageProtected(it)?'':'hidden'}>${lockMark}</span></span>
     <span class="tile-name"><small>${SLOT_NAME[it.slot]}${it.forged?' ・ 鍛冶':it.issued?' ・ 支給品':eq?'':' ・ '+quality.name}</small><b>${it.name}</b></span>
     ${eq?'':`<span class="tile-diff ${up?'better':''}">${it.isNew?'<em>新</em>':''}${change}</span><span aria-hidden="true">›</span>`}
   </button>`;
 }
-function itemLines(it) {
+function itemNotes(it) {
   const list=[];
   if(it.forged){
     list.push('鍛冶装備（帰還で保持・戦闘不能で喪失）');
@@ -24,6 +25,10 @@ function itemLines(it) {
     if(it.plus>=6)list.push('深度同調 ・ W'+S.floor);
   }
   else if(it.issued)list.push('支給品（換金・分解報酬なし）');
+  return list;
+}
+function itemLines(it) {
+  const list=itemNotes(it);
   if(it.slot==='weapon') list.push(badgeName(it.dtype)+(isAff(it.dtype)?' 得意':''),'威力 '+it.dmg,'攻撃間隔 '+it.cd+'秒');
   if(it.slot==='armor') list.push('最大HP +'+it.hp,'防御 +'+it.arm);
   return list.concat(it.mods.map(fmtMod)).map(t=>'<li>'+t+'</li>').join('');
@@ -43,8 +48,10 @@ function placeItemDetail() {
   const above=row.top-pane.top, below=pane.bottom-row.bottom;
   const room=Math.max(above,below)-8;
   box.classList.toggle('above',above>below);
-  box.classList.toggle('compact',room<245);
+  box.classList.toggle('compact',room<300);
   box.style.setProperty('--detail-room',Math.max(0,Math.floor(room))+'px');
+  const body=box.querySelector('.comparison-body');
+  if(body)updateDetailHint(body);
 }
 function clearItemDetail(restoreFocus=false) {
   const active=$('inventoryList').querySelector('[aria-pressed=true]');
@@ -53,23 +60,85 @@ function clearItemDetail(restoreFocus=false) {
   renderItemDetail();
   if(restoreFocus)active?.focus({preventScroll:true});
 }
+// 装備そのものの数値を比較する。攻撃間隔だけは小さいほど良い。
+function comparisonTable(current,item) {
+  const rows=[];
+  const add=(label,a,b,fmt=String,invert=false)=>{
+    const left=fmt(a),right=fmt(b);
+    const better=invert?b<a:b>a;
+    const change=left===right?'':better?'better':'worse';
+    rows.push('<tr><th scope="row">'+label+'</th><td>'+left+'</td><td class="'+change+'">'+
+      (change?(better?'▲ ':'▼ '):'')+right+'</td></tr>');
+  };
+  const sum=(it,s)=>it.mods.reduce((v,m)=>m.s===s?v+m.v:v,0);
+  const weapon=item.slot==='weapon';
+  let note='';
+  if(weapon){
+    const factor=it=>isAff(it.dtype)?P.st.affMult:1;
+    const a=factor(current),b=factor(item);
+    if(a!==b)note='<p class="compare-note '+(a>b?'worse':'better')+'">'+
+      (a>b?DT[current.dtype].name+'の得意補正がなくなります':DT[item.dtype].name+'の得意補正が付きます')+'</p>';
+    add('得意補正',a,b,v=>'×'+v.toFixed(2));
+    rows.push('<tr><th scope="row">属性</th>'+[current,item].map(it=>'<td>'+badgeName(it.dtype)+'</td>').join('')+'</tr>');
+    add('威力',current.dmg,item.dmg);
+    add('攻撃間隔',current.cd,item.cd,v=>v+'秒',true);
+  }
+  const stats=new Set(item.slot==='armor'?['hp','armor']:[]);
+  for(const it of [current,item])for(const m of it.mods)stats.add(m.s);
+  for(const s of stats){
+    const d=MODS[s],value=it=>sum(it,s)+(s==='hp'?it.hp||0:s==='armor'?it.arm||0:0);
+    add(d.name,value(current),value(item),v=>d.pct?Math.round(v*100)+'%':d.dec?v.toFixed(1):String(v));
+  }
+  const special=[current,item].map(it=>itemNotes(it).map(text=>'<li>'+text+'</li>'));
+  return note+'<table><thead><tr><th>性能</th><th>装備中</th><th>候補</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'+
+    special.map((lines,i)=>lines.length?'<section class="gear-notes"><b>'+[current,item][i].name+'</b><ul>'+lines.join('')+'</ul></section>':'').join('');
+}
+function updateDetailHint(body){
+  const toggle=$('expandDetail');
+  if(!toggle)return;
+  const expanded=$('itemDetail').classList.contains('expanded');
+  const {top,bottom:edge}=body.getBoundingClientRect();
+  let count=0;
+  // 省スペース表示では下端に途中まで見える行を隠し、残り件数で知らせる。
+  for(const row of body.querySelectorAll('tbody tr,li')){
+    const rect=row.getBoundingClientRect(),below=rect.bottom>edge+1;
+    if(below)count++;
+    row.style.visibility=(!expanded&&below&&rect.top>top)?'hidden':'';
+  }
+  const more=body.scrollHeight>body.clientHeight+body.scrollTop+1;
+  const label=expanded?'一覧に戻る':more?(count?'ほか'+count+'項目 ↓':'続きあり ↓'):'拡大';
+  if(toggle.textContent!==label)toggle.textContent=label;
+  toggle.setAttribute('aria-expanded',String(expanded));
+}
+function updateItemLock(){
+  const item=selectedItem(),locked=salvageProtected(item);
+  const b=$('lockItem');
+  b.disabled=!!item.forged;
+  b.setAttribute('aria-pressed',String(locked));
+  b.innerHTML=lockMark+(item.forged?'鍛冶・保護':locked?'ロック中':'ロック');
+  $('inventoryList').querySelector('[aria-pressed=true] .locked-item').hidden=!locked;
+}
 function renderItemDetail() {
   const item=selectedItem(), box=$('itemDetail');
+  box.classList.remove('expanded');
   box.classList.toggle('empty',!item);
-  if(!item) {
-    box.innerHTML='<p>品を選ぶと装備の詳細を確認できます。</p>';
-    return;
-  }
-  const compare=bagSel.startsWith('bag:');
-  const side=(it,label,quality=it.forged?Forge.grade(it.plus):RARITY[it.rar])=>`<section style="--r:${quality.c}">
-    <div class="compare-item">${bagIcon(it)}<small>${label}<span>${quality.name}</span></small></div>
-    <h4>${it.name}</h4><ul>${itemLines(it)}</ul></section>`;
+  if(!item){box.replaceChildren();return;}
+  const compare=bagSel.startsWith('bag:'),current=P[item.slot];
+  const side=it=>{
+    const quality=it.forged?Forge.grade(it.plus):RARITY[it.rar];
+    return '<div class="compare-item" style="--r:'+quality.c+'">'+bagIcon(it)+'<div><small>'+
+      (it===current?'装備中':'候補')+' ・ '+quality.name+'</small><h4>'+it.name+'</h4></div></div>';
+  };
   const diff=Math.round(upRatio(item)*100);
-  box.innerHTML=`<div class="compare-head"><h3>${compare?'装備の比較':SLOT_NAME[item.slot]+'の詳細'}</h3>
-    ${compare?`<span class="${diff>0?'better':''}">強さの目安 ${diff>0?'+':''}${diff}%</span>`:''}
-    <button type="button" id="closeDetail" aria-label="詳細を閉じる">×</button></div>
-    <div class="compare-stats">${compare?side(P[item.slot],'装備中'):''}${side(item,compare?'候補':'装備中')}</div>
-    ${compare?`<div class="button-pair"><button type="button" class="btn" id="btnSalvage" ${item.forged?'disabled':''}>${item.forged?'保護中':'分解'}</button><button type="button" class="btn primary" id="btnEquip">装備する</button></div>`:''}`;
+  box.innerHTML='<div class="compare-head"><h3>'+(compare?'強さの目安 <b class="'+(diff>0?'better':diff<0?'worse':'')+'">'+upPercent(item)+'</b>':SLOT_NAME[item.slot]+'の詳細')+
+    '</h3><button type="button" id="lockItem"></button><button type="button" id="closeDetail" aria-label="詳細を閉じる">×</button></div>'+
+    '<div class="comparison-body"><div class="compare-pair">'+side(current)+(compare?side(item):'')+'</div>'+
+    (compare?comparisonTable(current,item):'<ul>'+itemLines(item).join('')+'</ul>')+'</div>'+
+    '<div class="compare-actions"><button class="btn" id="expandDetail" type="button"></button>'+
+    (compare?'<button type="button" class="btn primary" id="btnEquip">装備する</button>':'')+'</div>';
+  const body=box.querySelector('.comparison-body');
+  body.onscroll=()=>updateDetailHint(body);
+  updateItemLock();
   placeItemDetail();
 }
 function renderStats() {
@@ -94,7 +163,10 @@ function renderBag(){
   // 表示だけを強化率順にして、装備・分解の対象は元の添字で参照する。
   const rows=P.bag.map((it,index)=>({it,index,ratio:upRatio(it)}))
     .sort((a,b)=>b.ratio-a.ratio);
-  $('bagFull').hidden=rows.length<bagCapacity();
+  const left=bagCapacity()-rows.length;
+  $('bagFull').hidden=left>1;
+  $('bagFull').textContent=(left===1?'残り1枠。満杯時は':'満杯です。')+
+    '新着を含め、ロック・鍛冶装備以外で強化率が最低の1点を自動分解します。';
   $('bagGrid').innerHTML=rows.length?rows.map(({it,index})=>tile(it,'bag:'+index)).join('')+
     '<p class="bag-tip">数値は装備中の品と比べた強さの目安です。▲ は強化候補です。</p>':
     '<div class="empty-bag"><b>かばんは空です</b><p>敵を倒して装備を拾いましょう。</p></div>';
@@ -122,7 +194,7 @@ function openBag(from) {
   bagFrom=from;S.mode='bag';KEYS.clear();JOY.on=false;bagSel=null;
   $('pause').hidden=true;
   $('bagJob').textContent=P.cls.name+'　Lv.'+P.lv;
-  $('bagClose').textContent=from==='paused'?'戻る':'戦闘に戻る';
+  $('bagClose').textContent=from==='paused'?'戻る':chestWaiting()?'宝箱に戻る':'戦闘に戻る';
   $('bulkSalv').value='0';
   renderBag();bagPage('items');$('bag').hidden=false;
   $('inventoryList').scrollTop=0;
@@ -144,7 +216,8 @@ function equipSel(){
 }
 
 // Automatic and manual thresholds are independent. Both respect the protection setting.
-const bulkList=()=>P.bag.filter(it=>!it.forged && it.rar<=Number($('bulkSalv').value) && !(SAVE.keepUp && isUpgrade(it)));
+const salvageable=()=>P.bag.filter(it=>!salvageProtected(it));
+const bulkList=()=>salvageable().filter(it=>it.rar<=Number($('bulkSalv').value) && !(SAVE.keepUp && isUpgrade(it)));
 const salvXpTotal=items=>items.reduce((n,it)=>n+salvageXp(it),0);
 function renderSalvage(){
   $('autoSalv').value=String(SAVE.autoSalv);
@@ -153,22 +226,46 @@ function renderSalvage(){
   const items=bulkList();
   $('bulkPreview').innerHTML=items.length?`<span>対象 <b>${items.length}個</b></span><span>経験値 <b>+${salvXpTotal(items)}</b></span><small>${Forge.earned(Forge.yieldFor(items))}</small>`:'対象の品はありません';
   $('bulkCheck').disabled=!items.length;
+  const count=salvageable().length;
+  $('pickSalvage').disabled=!count;
+  $('lockSummary').textContent='ロック・鍛冶装備 '+(P.bag.length-count)+'点を除外。個別選択では▲も選べます。';
 }
-function reviewSalvage(items){
-  items=items.filter(it=>!it.forged);
+function updateSalvageRange(){
+  const list=$('confirmItems'),rect=list.getBoundingClientRect();
+  const below=[...list.children].filter(el=>el.getBoundingClientRect().bottom>rect.bottom+1).length;
+  $('salvageRange').textContent='全'+list.childElementCount+'点'+(below?'　下にあと'+below+'点 ↓':'');
+}
+function syncSalvage(){
+  const checks=$('confirmItems').querySelectorAll('input');
+  const items=confirmList.filter((it,i)=>checks[i].checked);
+  $('confirmHeading').textContent='分解する装備　'+items.length+'点選択';
+  const individual=$('toggleSalvage').dataset.mode==='individual';
+  $('toggleSalvage').textContent=individual||items.length===checks.length?'全解除':'全選択';
+  $('toggleSalvage').disabled=individual&&!items.length;
+  $('doSalvage').disabled=!items.length;
+  $('doSalvage').textContent=items.length+'点を分解';
+  $('confirmValue').textContent=items.length?'経験値 +'+salvXpTotal(items)+'　換金見込み −'+Training.estimate(items)+'　'+Forge.earned(Forge.yieldFor(items)):'分解する装備を選んでください。';
+  updateSalvageRange();
+  return items;
+}
+function reviewSalvage(items,preselect=true){
+  items=items.filter(it=>!salvageProtected(it));
   if(!items.length)return;
   lastTap=null;
   confirmList=items;
-  $('confirmHeading').textContent=items.length+'個を分解しますか？';
-  $('confirmItems').innerHTML=items.map(it=>`<div>${bagIcon(it)}<span style="color:${RARITY[it.rar].c}">${isUpgrade(it)?'▲ ':''}${it.name}</span><span>+${salvageXp(it)} XP</span></div>`).join('');
-  $('confirmValue').textContent='経験値 +'+salvXpTotal(items)+'　換金見込み −'+Training.estimate(items)+'　'+Forge.earned(Forge.yieldFor(items));
+  $('toggleSalvage').dataset.mode=preselect?'bulk':'individual';
+  $('confirmItems').innerHTML=items.map(it=>'<label><input type="checkbox" '+(preselect?'checked':'')+'>'+
+    bagIcon(it)+'<span style="color:'+RARITY[it.rar].c+'">'+(isUpgrade(it)?'▲ ':'')+it.name+
+    '<small>'+RARITY[it.rar].name+' ・ '+upPercent(it)+'</small></span><span>+'+salvageXp(it)+' XP</span></label>').join('');
   $('salvageDialog').showModal();$('confirmItems').scrollTop=0;
+  syncSalvage();
   $('cancelSalvage').focus();
 }
 function commitSalvage(){
-  const items=P.bag.filter(it=>confirmList.includes(it));
+  if(!$('salvageDialog').open || S.mode!=='bag')return;
+  const items=syncSalvage().filter(it=>P.bag.includes(it)&&!salvageProtected(it));
+  if(!items.length)return;
   $('salvageDialog').close();confirmList=[];
-  if(!items.length || S.mode!=='bag')return;
   const xp=salvXpTotal(items), materials=Forge.recover(items);
   P.bag=P.bag.filter(it=>!items.includes(it));gainXp(xp);
   bagSel=null;lastTap=null;renderBag();markBag();sfx('salvage');
@@ -181,6 +278,16 @@ function initInventory(){
   $('keepUp').onchange=()=>{SAVE.keepUp=$('keepUp').checked;writeSave();renderSalvage();};
   $('bulkSalv').onchange=renderSalvage;
   $('bulkCheck').onclick=()=>reviewSalvage(bulkList());
+  $('pickSalvage').onclick=()=>reviewSalvage(salvageable(),false);
+  $('confirmItems').onchange=syncSalvage;
+  $('confirmItems').onscroll=updateSalvageRange;
+  if('ResizeObserver' in window)new ResizeObserver(updateSalvageRange).observe($('confirmItems'));
+  $('toggleSalvage').onclick=()=>{
+    const inputs=[...$('confirmItems').querySelectorAll('input')];
+    const on=$('toggleSalvage').dataset.mode==='bulk'&&inputs.some(c=>!c.checked);
+    for(const c of inputs)c.checked=on;
+    syncSalvage();
+  };
   $('cancelSalvage').onclick=()=>$('salvageDialog').close();
   $('doSalvage').onclick=commitSalvage;
   $('bagClose').onclick=closeBag;
@@ -200,7 +307,18 @@ function initInventory(){
   };
   $('itemDetail').onclick=e=>{
     if(e.target.closest('#btnEquip'))equipSel();
-    else if(e.target.closest('#btnSalvage'))reviewSalvage([selectedItem()]);
+    else if(e.target.closest('#lockItem')){
+      const it=selectedItem();
+      if(!it||it.forged)return;
+      it.locked=!it.locked;lastTap=null;
+      updateItemLock();renderSalvage();
+      sayBag(it.locked?'この冒険中は分解を防ぎます。換金・帰還の条件は同じです。':'分解ロックを解除しました');
+    }else if(e.target.closest('#expandDetail')){
+      const box=$('itemDetail');
+      box.classList.toggle('expanded');
+      const body=box.querySelector('.comparison-body');
+      body.scrollTop=0;updateDetailHint(body);lastTap=null;
+    }
     else if(e.target.closest('#closeDetail'))clearItemDetail(true);
   };
 }

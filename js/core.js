@@ -1642,8 +1642,10 @@ function collect(p) {
   } else gotItem(p.item);
 }
 // 拾った時点で自動で分解するか（品質の設定と「強そうな品は残す」設定による）
+// 分解ロックは冒険中の品そのものに付け、装備の付け替え後も維持する。
+const salvageProtected=it=>!!(it.forged || it.locked);
 function autoSalvages(it) {
-  if (it.rar > SAVE.autoSalv) return false;
+  if (salvageProtected(it) || it.rar > SAVE.autoSalv) return false;
   return !(SAVE.keepUp && isUpgrade(it));
 }
 // 満杯なら一覧と同じ強化率で比較。最下位が同率なら新着を分解する。
@@ -1651,7 +1653,7 @@ function bagSlotFor(it) {
   if (P.bag.length < bagCapacity()) return P.bag.length;
   let slot = -1, lowest = upRatio(it);
   for (let i = P.bag.length - 1; i >= 0; i--) {
-    if(P.bag[i].forged)continue;
+    if(salvageProtected(P.bag[i]))continue;
     const ratio = upRatio(P.bag[i]);
     if (ratio < lowest) { lowest = ratio; slot = i; }
   }

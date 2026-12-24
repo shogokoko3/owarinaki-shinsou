@@ -16,6 +16,9 @@ const TreasureView = (() => {
   const tap=layer.querySelector('#chestTap'), latch=layer.querySelector('#chestLatch');
   const choice=layer.querySelector('#boxChoice'), grade=layer.querySelector('#boxGrade');
   const panel=layer.querySelector('#waveChests'), rewards=layer.querySelector('#chestRewards');
+  const bag=layer.querySelector('#chestBag');
+  const continueLabel=()=>S.isBoss&&(S.rank||S.lastFind?.wave===S.floor||
+    (S.realm?S.floor%15===0:!S.endless&&S.floor===Descent.end))?'先へ進む':'次のウェーブへ';
   const canVibrate=typeof navigator.vibrate==='function';
   // WebKitのスイッチはユーザーが直接操作したときだけ触覚フィードバックを返す。
   const tapOnly=!canVibrate && navigator.maxTouchPoints>0 && 'switch' in latch;
@@ -69,8 +72,11 @@ const TreasureView = (() => {
     };
     next.onclick=()=>{
       if(next.hidden||layer.hidden||document.hidden||!Treasure.advance(current))return;
-      rewards.hidden=next.hidden=true;
+      bag.hidden=rewards.hidden=next.hidden=true;
       if(current.done)layer.hidden=true;
+    };
+    bag.onclick=()=>{
+      if(!bag.hidden&&!layer.hidden&&!document.hidden&&S.mode==='play')openBag('chest');
     };
     rewards.onclick=()=>{
       if(!rewards.hidden&&!layer.hidden&&!document.hidden&&S.mode==='play')showList(S.chestRound,true);
@@ -123,6 +129,7 @@ const TreasureView = (() => {
       (salvaged.length?'<p class="smith-result">分解 '+salvaged.length+'点'+
         (displaced.length?'（かばんから入れ替え '+displaced.length+'点）':'')+
         '<br>経験値 +'+xp+(materials?'　'+materials:'')+'</p>':'')+
+      (displaced.length?'<details><summary>入れ替えで分解した装備</summary>'+displaced.map(it=>'<p>'+it.name+'</p>').join('')+'</details>':'')+
       '<h3>獲得装備　'+gear.length+'点</h3><div class="wave-gear">'+items+'</div></div>';
   }
   // 長い冒険では、詳細を開いたウェーブのアイコンと報酬だけを描画する。
@@ -164,7 +171,7 @@ const TreasureView = (() => {
     const {coins,mastery,floor,boxes}=round;
     if(listed!==round||!boxes[selected]||!pending(boxes[selected]))selected=boxes.findIndex(pending);
     listed=round;
-    tap.hidden=choice.hidden=grade.hidden=next.hidden=rewards.hidden=stage.hidden=canvas.hidden=true;
+    tap.hidden=choice.hidden=grade.hidden=next.hidden=rewards.hidden=bag.hidden=stage.hidden=canvas.hidden=true;
     layer.style.opacity=1;layer.style.setProperty('--veil',1);
     layer.hidden=panel.hidden=false;
     const left=boxes.filter(pending).length;
@@ -173,7 +180,7 @@ const TreasureView = (() => {
     const title=results?'獲得報酬　'+opened.length+'箱分':'獲得した宝箱　'+boxes.length+'箱';
     const info=results?'':clue+'突破 +'+money(coins)+' ・ 熟練度 +'+mastery;
     const body=results?report(opened):grid(boxes,selected);
-    const foot=results?action(S.chest.opened?'finish':'back',left?'宝箱一覧に戻る':'タップで続ける'):left>1?
+    const foot=results?action('bag','装備を確認')+action(S.chest.opened?'finish':'back',left?'一覧に戻る':continueLabel()):left>1?
       action('store',left===boxes.length?'すべて保管':'残りを保管')+action('all','一括開封（'+left+'箱）'):'';
     const hint=results?'':(boxes[0].floor!==floor?'W'+boxes[0].floor+'相当 ・ ':'')+'保管後は市場で開封・出品できます。';
     panel.innerHTML='<header><span>ウェーブ '+floor+'</span><h2 id="waveChestTitle">'+title+'</h2>'+(info?'<p>'+info+'</p>':'')+'</header>'+
@@ -187,6 +194,7 @@ const TreasureView = (() => {
     const button=event.target.closest('[data-wave-action]');
     if(!button||panel.hidden||layer.hidden||document.hidden||S.mode!=='play'||listed!==S.chestRound)return;
     const op=button.dataset.waveAction,b=listed.boxes[button.dataset.index];
+    if(op==='bag'){openBag('chest');return;}
     if(op==='select'){
       panel.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false');
       button.setAttribute('aria-pressed','true');
@@ -433,7 +441,7 @@ const TreasureView = (() => {
     const {tier,burst,secret,boxes}=row;
     if(current!==row){
       current=row;cue=0;
-      tap.hidden=choice.hidden=grade.hidden=next.hidden=rewards.hidden=true;
+      tap.hidden=choice.hidden=grade.hidden=next.hidden=rewards.hidden=bag.hidden=true;
       setupRow(row,batch.count);
     }
     const dt=elapsed-burst, released=secret>0&&elapsed>=secret;
@@ -521,7 +529,7 @@ const TreasureView = (() => {
     if (b.opened && dt>=0 && stage.hidden) setup(b);
     tap.hidden=choice.hidden=grade.hidden=b.opened || t<.34;
     next.hidden=!Treasure.ready(active);
-    rewards.hidden=next.hidden||!round||!!(b.relic&&!b.revealing);
+    bag.hidden=rewards.hidden=next.hidden||!round||!!(b.relic&&!b.revealing);
     if (cue===0 && t>=.34) {if(!b.opened)sfx('lock',b.tier);cue=1;}
     if (cue===1 && b.opened && dt>=0) {
       sfx('treasure',b.tier);
@@ -541,7 +549,7 @@ const TreasureView = (() => {
     motes(tier,t,age,colors[tier],secret);
     if (!b.opened||dt<0) return;
     if(!next.hidden){
-      const text=b.relic&&!b.revealing?'秘宝を確認':S.chestQueue.length?'一覧に戻る':'タップで続ける';
+      const text=b.relic&&!b.revealing?'秘宝を確認':S.chestQueue.length?'一覧に戻る':continueLabel();
       if(next.firstElementChild.textContent!==text)next.firstElementChild.textContent=text;
     }
     const show=ease((dt+.04)*3.7), hide=revealing?fade((-.11-secretAge)*5):1;

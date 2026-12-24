@@ -884,7 +884,9 @@ function showOver(o) {
   $('overSub').innerHTML=`<small>${S.theme.name} ・ ${o.gaveUp||S.victory?'帰還':'力尽きた'}</small>
     <h3>${name} <span>Lv.${P.lv}</span></h3>
     <p>${P.evo?c.name+' ・ 進化 '+EVO_ROMAN[P.evoS]:'Lv.'+EVO_LVS[0]+'で初進化'}</p>`;
-  $('overStats').innerHTML=`<div class="run-metrics">
+  $('overStats').innerHTML=`
+    ${S.packed?'<div class="packed-record">今回の持ち帰り <b>'+S.packed+'個</b></div><button type="button" class="packed-count btn"></button>':''}
+    <div class="run-metrics">
     <div><span>${S.endless?'無限編 到達':'ウェーブ'}</span><strong>${S.floor}</strong></div>
     <div><span>生存時間</span><strong>${fmtTime(S.t)}</strong></div>
     <div><span>撃破数</span><strong>${S.kills}</strong></div>
@@ -893,9 +895,19 @@ function showOver(o) {
     ${Forge.result()}
     ${S.huntAwards?.length?'<details class="fold hunt-result" open><summary>討伐称号を獲得　'+S.huntAwards.length+'種</summary>'+
       S.huntAwards.map(t=>'<p>'+honorFrame(t)+'<span>'+t.monster+' '+t.need.toLocaleString('ja-JP')+'体</span></p>').join('')+'</details>':''}
-    ${TreasureView.history()}
-    ${S.packed?'<button type="button" class="packed-count btn">宝箱を未開封で保管 '+S.packed+'個　市場を開く</button>':''}`;
-  if(S.packed)$('overStats').querySelector('.packed-count').onclick=()=>$('openMarket').click();
+    ${TreasureView.history()}`;
+  if(S.packed){
+    const button=$('overStats').querySelector('.packed-count');
+    const refreshCount=()=>{
+      const count=Treasure.entries().reduce((n,[,qty])=>n+qty,0);
+      button.textContent='保管庫を開く　現在 '+count.toLocaleString('ja-JP')+'個';
+    };
+    refreshCount();
+    button.onclick=()=>{
+      $('friends').addEventListener('close',refreshCount,{once:true});
+      $('openMarket').click();
+    };
+  }
   Abyss.result();
   $('overMastery').innerHTML=`<div class="reward-title"><h3>${c.name}の熟練度</h3><b>+${S.gain}</b></div>
     ${masteryBar(m)}
@@ -1147,6 +1159,9 @@ function init() {
   // 試聴用URLで起動したときはホーム曲を自動再生しない。
   AudioMix.arm();
   $('btnRetry').onclick = () => startGame(P.cls.id,S.realm||S.trial);
+  $('btnResultHome').onclick=()=>{
+    initDemo();showScreen('home');$('btnDungeon').focus({preventScroll:true});
+  };
   $('btnToSelect').onclick = () => { initDemo(); renderSelect(); showScreen('select'); unlockAudio(); };
   requestAnimationFrame(frame);
 }
