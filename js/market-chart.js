@@ -44,90 +44,74 @@ const MarketChart=(()=>{
         Number.isInteger(b.slot)&&b.slot>=0&&b.slot<30);
   }
 
-  // 折れ線は取引順。ローソク足は等間隔の時間軸で、成約のない区間は空白にする。
-  function plot(el,q,candles){
-    const total=q.bars.reduce((s,b)=>s+b.volume,0),slots=(q.now-q.start)/q.step;
-    const bars=candles?q.bars:q.tape.slice().reverse().map((p,i)=>({slot:i,close:p.price,high:p.price,low:p.price,time:p.time}));
-    if(!bars.length){
+  // 同額・同時刻でも1件ずつ、古い成約から等間隔に並べる。
+  function plot(el,tape){
+    const trades=tape.slice().reverse(),n=trades.length;
+    if(!n){
       el.innerHTML='<div class="q-no-trades"><b>この期間の成約はありません</b><span>同じ商品の売買が成立すると、<br>ここに価格が記録されます。</span></div>';
       return;
     }
-    const max=Math.max(...bars.map(b=>b.high)),min=Math.min(...bars.map(b=>b.low));
-    const pad=Math.max(1,Math.ceil((max-min)*.12)),top=max+pad,bottom=Math.max(0,min-pad);
-    const w=el.clientWidth||320,h=candles?199:176,edge=w-Math.max(48,num(top).length*7.5+10);
-    const n=candles?slots:bars.length,dx=(edge-12)/Math.max(1,n-(candles?0:1));
-    const x=b=>candles?6+(b.slot+.5)*dx:n===1?edge/2:6+b.slot*dx;
-    const y=v=>10+132*(top-v)/(top-bottom);
-    const line=(x1,y1,x2,y2,c,extra='')=>'<line x1="'+x1+'" x2="'+x2+'" y1="'+y1+'" y2="'+y2+'" stroke="'+c+'" '+extra+'/>';
-    const text=(s,a,b,anchor='start')=>'<text x="'+a+'" y="'+b+'" fill="#a8c1cc" font-size="12" text-anchor="'+anchor+'">'+s+'</text>';
-    const last=bars[bars.length-1],ink=last.close>=(bars[0].open||bars[0].close)?'#6aead0':'#ff978d';
+    const prices=trades.map(p=>p.price),min=Math.min(...prices),max=Math.max(...prices);
+    const w=el.clientWidth||320,edge=w-Math.max(52,num(max).length*7.5+12);
+    const dx=(edge-16)/Math.max(1,n-1);
+    const x=i=>n===1?edge/2:8+i*dx;
+    const y=v=>min===max?76:136-120*(v-min)/(max-min);
+    const label=(s,a,b,anchor)=>'<text x="'+a+'" y="'+b+'" fill="#b3c7d0" font-size="12" text-anchor="'+anchor+'">'+s+'</text>';
+    const ticks=Math.min(4,max-min);
     let content='';
-    const ticks=Math.min(4,top-bottom);
     for(let i=0;i<=ticks;i++){
-      const v=Math.round(top-(top-bottom)*i/ticks);
-      content+=line(2,y(v),edge,y(v),'#294351')+text(num(v),w-2,y(v)+4,'end');
+      const v=min+Math.round((max-min)*i/(ticks||1));
+      content+='<line x1="2" x2="'+edge+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#2a4350"/>'+label(num(v),w-2,y(v)+4,'end');
     }
-    for(let i=0;i<=4;i++)content+=line(3+(edge-5)*i/4,10,3+(edge-5)*i/4,142,'#223a48');
-    const axis=q.step===3600000||(!candles&&date(bars[0].time)===date(last.time))?time:date;
-    if(candles){
-      const volume=Math.max(...bars.map(b=>b.volume)),bw=Math.max(3,dx*.63);
-      for(const b of bars){
-        const color=b.close>b.open?'#6aead0':b.close<b.open?'#ff9286':'#f1cd88';
-        const a=x(b),v=24*b.volume/volume;
-        content+=line(a,y(b.high),a,y(b.low),color,'stroke-width="1.5"')+
-          '<rect x="'+(a-bw/2)+'" y="'+Math.min(y(b.open),y(b.close))+'" width="'+bw+'" height="'+Math.max(2,Math.abs(y(b.close)-y(b.open)))+'" fill="'+color+'"/>'+
-          '<rect x="'+(a-bw/2)+'" y="'+(175-v)+'" width="'+bw+'" height="'+v+'" fill="'+color+'" opacity=".55"/>';
+    if(n>1){
+      const points=prices.map((v,i)=>x(i)+','+y(v)).join(' ');
+      content+='<polyline points="'+points+'" fill="none" stroke="#76e5cf" stroke-width="2.3" stroke-linejoin="round"/>';
+      const axis=date(trades[0].time)===date(trades[n-1].time)?time:date;
+      const first=axis(trades[0].time),last=axis(trades[n-1].time),mid=Math.floor(n/2);
+      if(first===last)content+=label(first,edge/2,161,'middle');
+      else{
+        content+=label(first,2,161,'start')+label(last,edge,161,'end');
+        const center=axis(trades[mid].time);
+        if(n>=3&&center!==first&&center!==last)content+=label(center,x(mid),161,'middle');
       }
-      content+=text('件数',w-2,172,'end');
-    }else{
-      const path=bars.map((b,i)=>(i?'L':'M')+x(b)+' '+y(b.close)).join(' ');
-      content+='<defs><linearGradient id="fillTrend" x2="0" y2="1"><stop stop-color="'+ink+'" stop-opacity=".34"/><stop offset="1" stop-color="'+ink+'" stop-opacity=".01"/></linearGradient></defs>'+
-        '<path d="'+path+' L'+x(last)+' 143 L'+x(bars[0])+' 143 Z" fill="url(#fillTrend)"/>'+
-        '<path d="'+path+'" stroke="'+ink+'" fill="none" stroke-width="2.2" stroke-linejoin="round"/>';
-      for(const b of bars)if(bars.length<=30||b===last)content+='<circle cx="'+x(b)+'" cy="'+y(b.close)+'" r="'+(b===last?4:2.5)+'" fill="'+ink+'" stroke="#0b1922"/>';
-    }
-    if(candles||bars.length>1){
-      const stamps=candles?[q.start,(q.start+q.now)/2,q.now]:[bars[0].time,bars[Math.floor(bars.length/2)].time,last.time];
-      if(axis(stamps[0])===axis(stamps[2])&&!candles)content+=text(axis(stamps[0]),edge/2,h-6,'middle');
-      else content+=text(axis(stamps[0]),2,h-6)+text(axis(stamps[2]),edge,h-6,'end');
-      if((candles||bars.length>2)&&(candles||axis(stamps[0])!==axis(stamps[2]))&&axis(stamps[1])!==axis(stamps[0])&&axis(stamps[1])!==axis(stamps[2]))
-        content+=text(axis(stamps[1]),edge/2,h-6,'middle');
-    }else content+=text('1件の成約',edge/2,h-6,'middle');
-    el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="成約価格の推移。下の一覧でも金額を確認できます">'+
-      content+'<g class="q-mark" pointer-events="none"></g></svg>'+
-      '<div class="q-readout" role="status"></div>';
-    const svg=el.querySelector('svg'),readout=el.querySelector('.q-readout');
-    svg.setAttribute('tabindex','0');
+    }else content+=label('成約はまだ1件です',edge/2,161,'middle');
+    const r=Math.min(3.8,Math.max(1,dx*.32));
+    content+='<g class="q-dots" fill="#a1f5de" stroke="#0c202a" stroke-width="'+(dx>=7?1.3:0)+'">'+
+      prices.map((p,i)=>'<circle cx="'+x(i)+'" cy="'+y(p)+'" r="'+r+'"/>').join('')+'</g>';
+    const step=(dir,title)=>n>1?'<button type="button" aria-label="'+title+'" data-step="'+dir+'">'+(dir<0?'‹':'›')+'</button>':'';
+    el.innerHTML='<svg viewBox="0 0 '+w+' 170" role="img" tabindex="0" aria-label="成約順の価格推移。金額の単位はゴールドです。">'+
+      content+'<circle class="q-mark" r="5.5" fill="#ffda8e" stroke="#152531" stroke-width="2"/></svg>'+
+      '<div class="q-readout">'+step(-1,'前の成約')+'<div role="status"></div>'+step(1,'次の成約')+'</div>';
+    const svg=el.querySelector('svg'),mark=el.querySelector('.q-mark'),readout=el.querySelector('[role="status"]');
+    const steps=el.querySelectorAll('[data-step]');
     let selected;
-    function inspect(i){
+    function inspect(index){
+      const i=Math.max(0,Math.min(n-1,index));
       if(i===selected)return;
       selected=i;
-      const b=bars[i],a=x(b),v=y(b.close);
-      el.querySelector('.q-mark').innerHTML=line(0,v,edge,v,ink,'stroke-dasharray="3 4" opacity=".8"')+
-        line(a,6,a,h-23,'#ffe8b3','opacity=".64" stroke-dasharray="3 4"')+
-        '<circle cx="'+a+'" cy="'+v+'" r="4" fill="#ffe8b3" stroke="#101e2c"/>';
-      const stamp=t=>date(t)+' '+time(t);
-      readout.innerHTML=candles?'<span>'+stamp(q.start+b.slot*q.step)+' から '+q.step/3600000+'時間　'+num(b.volume)+'件</span>'+
-        '<span>始 '+num(b.open)+'　高 '+num(b.high)+'　安 '+num(b.low)+'　終 '+num(b.close)+'</span>':
-        '<span>'+stamp(b.time)+'　<b>'+money(b.close)+'</b></span><span>成約順 '+(i+1)+' / '+bars.length+(total>bars.length?'（直近）':'')+'</span>';
+      const p=trades[i];
+      mark.setAttribute('cx',x(i));mark.setAttribute('cy',y(p.price));
+      readout.innerHTML='<span>'+date(p.time)+' '+time(p.time)+'　'+(i+1)+' / '+n+'件</span><b>'+money(p.price)+'</b>';
+      for(const b of steps)b.disabled=Number(b.dataset.step)<0?i===0:i===n-1;
     }
+    for(const b of steps)b.onclick=()=>inspect(selected+Number(b.dataset.step));
     const inspectAt=e=>{
       const rect=svg.getBoundingClientRect(),pos=(e.clientX-rect.left)*w/rect.width;
-      inspect(bars.reduce((best,b,i)=>Math.abs(x(b)-pos)<Math.abs(x(bars[best])-pos)?i:best,0));
+      inspect(Math.round((pos-8)/dx));
     };
     svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);inspectAt(e);};
     svg.onpointermove=e=>{if(e.buttons||e.pointerType==='mouse')inspectAt(e);};
     svg.onkeydown=e=>{
       if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
-      e.preventDefault();inspect(Math.max(0,Math.min(bars.length-1,selected+(e.key==='ArrowRight'?1:-1))));
+      e.preventDefault();inspect(selected+(e.key==='ArrowRight'?1:-1));
     };
-    inspect(bars.length-1);
+    inspect(n-1);
   }
 
   const api='https://abyss-exchange-shogokoko3.shogokoko3.chatgpt.site/exchange';
   const group=(label,items,current)=>'<div class="q-group" role="group" aria-label="'+label+'">'+
     items.map(([k,v])=>'<button type="button" data-q="'+k+'" aria-pressed="'+(k===current)+'">'+v+'</button>').join('')+'</div>';
-  function details(q,days,candles){
+  function details(q,days){
     const count=q.bars.reduce((s,b)=>s+b.volume,0),last=q.tape[0],low=q.asks[0];
     const val=n=>count?money(n):'—';
     const gap=low&&last?low.price-last.price:null;
@@ -140,16 +124,15 @@ const MarketChart=(()=>{
         (d>0?'▲ ':d<0?'▼ ':'')+money(p.price)+'</b></div>';
     }).join('');
     return '<div class="q-prices"><div>最終成約<strong>'+val(last?.price)+'</strong>'+
-      (count>=2?'初値比 '+change(last.price,q.bars[0].open):count?'比較待ち':'期間内の成約なし')+'</div>'+
+      (count>=2?'期間の変化 '+change(last.price,q.bars[0].open):count?'比較待ち':'期間内の成約なし')+'</div>'+
       '<div>最安出品<strong>'+(low?money(low.price):'—')+'</strong>'+
       (comp||(low?'現在の売値':'出品なし'))+'</div></div>'+
-      '<div class="q-tools">'+group('期間',[[1,'24時間'],[7,'7日'],[30,'30日']],days)+
-      group('表示形式',[['line','折れ線'],['candles','ローソク足']],candles?'candles':'line')+'</div>'+
+      '<div class="q-tools">'+group('期間',[[1,'24時間'],[7,'7日'],[30,'30日']],days)+'</div>'+
       '<div class="q-plot"></div>'+
-      '<div class="q-stats"><span>高値<b>'+val(Math.max(...q.bars.map(b=>b.high)))+'</b></span>'+
-      '<span>安値<b>'+val(Math.min(...q.bars.map(b=>b.low)))+'</b></span><span>成約数<b>'+num(count)+'件</b></span></div>'+
+      '<div class="q-stats"><span>最高額<b>'+val(Math.max(...q.bars.map(b=>b.high)))+'</b></span>'+
+      '<span>最低額<b>'+val(Math.min(...q.bars.map(b=>b.low)))+'</b></span><span>成約数<b>'+num(count)+'件</b></span></div>'+
       (low&&!GoldWallet.unlimited?'<button type="button" class="btn primary wide" data-market="offers" data-key="'+q.key+'">出品を安い順に見る</button>':'')+
-      '<div class="q-info"><span>'+(candles?'1本 '+q.step/3600000+'時間 ・ 下段は成約数':'成約順 ・ 直近120件まで')+'</span><span>'+time(q.now)+' 更新（日本時間）</span></div>'+
+      '<div class="q-info"><span>成約順 ・ 直近120件まで</span><span>'+time(q.now)+' 更新（日本時間）</span></div>'+
       (book?'<h3>出品価格 <span>安い順に5価格まで</span></h3>'+book+'<p class="friend-hint">自分の出品も含みます。</p>':'')+
       (recent?'<h3>最近の成約 <span>期間内の最新8件</span></h3>'+recent:'')+
       '<p class="friend-hint">成約価格は買い手が支払った額です。売り手には販売手数料10％を引いた額が入ります。</p>'+
@@ -157,15 +140,15 @@ const MarketChart=(()=>{
   }
 
   function mount(el,kind,key,icon,remember){
-    let days=7,candles=false,q,pending;
+    let days=7,q,pending;
     const controls=()=>group('商品の種類',[['box','宝箱'],['relic','秘宝']],kind);
     el.innerHTML='<div class="q-header">'+controls()+'<button type="button" class="btn ghost" data-q="refresh">更新</button></div>'+
       '<div class="q-content"></div>';
     const result=el.querySelector('.q-content');
     function draw(){
       result.innerHTML='<div class="q-asset">'+icon(q.key)+'<select aria-label="相場を見る商品">'+options(q,kind)+'</select></div>'+
-        details(q,days,candles);
-      plot(result.querySelector('.q-plot'),q,candles);
+        details(q,days);
+      plot(result.querySelector('.q-plot'),q.tape);
     }
     async function request(){
       pending?.abort();
@@ -194,8 +177,6 @@ const MarketChart=(()=>{
       if(action==='box'||action==='relic'){
         if(action===kind)return;
         kind=action;key=null;
-      }else if(action==='candles'||action==='line'){
-        candles=action==='candles';draw();return;
       }else if(action!=='refresh')days=Number(action);
       request();
     };

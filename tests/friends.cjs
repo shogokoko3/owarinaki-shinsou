@@ -526,10 +526,11 @@ async function run(handle){
   await s.page.waitForSelector('.q-readout');
   assert.equal(await s.page.inputValue('.q-asset select'),'5:2');
   assert.match(await s.page.innerText('.q-stats'),/370 G[\s\S]*1件/);
-  await s.tap('[data-q="candles"]');
-  assert.match(await s.page.innerText('.q-readout'),/始 370.+終 370/);
+  assert.equal(await s.page.locator('.q-tools button').count(),3);
+  assert.equal(await s.page.locator('.q-dots circle').count(),1);
+  assert.equal(await s.page.locator('.q-plot polyline').count(),0);
   await s.tap('[data-q="1"]');await s.page.waitForSelector('.q-readout');
-  assert.match(await s.page.innerText('.q-readout'),/から 1時間/);
+  assert.match(await s.page.innerText('.q-readout'),/1 \/ 1件[\s\S]*370 G/);
   await s.market('sales');
   await d2.market('open');await d2.market('yes');await d2.page.waitForTimeout(720);await d2.snap('opened');
   assert((await d2.data()).gold>130);assert.deepEqual(await held(d2),[]);

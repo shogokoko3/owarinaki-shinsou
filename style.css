@@ -3065,13 +3065,15 @@ em[data-practice=full]::after {
 .q-down { color:#ff9c90; }
 .q-flat { color:#e8d6b1; }
 .q-tools { padding:8px 0 6px; }
-.q-tools .q-group { flex:auto; }
-.q-tools button { font-size:clamp(12px,3.5vw,14px); flex:auto; }
+.q-tools button { min-height:41px; }
 .q-plot { border-radius:9px 9px 0 0; background:linear-gradient(165deg,#0d1e29,#07141e); border:1px solid var(--rule); padding:7px 6px 0; }
 .q-plot svg { width:100%; display:block; cursor:crosshair; touch-action:pan-y; }
 .q-plot svg:focus-visible { outline:1px solid #f6d79e; }
-.q-readout { color:#d0dce2; font-size:12px; border-top:1px solid #304554; padding:6px 2px; gap:1px 5px; flex-wrap:wrap; }
-.q-readout b { color:#ffe7ad; font-size:14px; }
+.q-readout { color:#c2d5dd; font-size:12px; border-top:1px solid #304554; padding:4px 0; }
+.q-readout div { flex:1; text-align:center; }
+.q-readout b { display:block; color:#ffe7ad; font-size:16px; }
+.q-readout button { width:44px; height:44px; border-radius:8px; border:1px solid #4b6874; background:#152b37; color:#ffe7ad; font:26px/1 var(--sans); touch-action:manipulation; }
+.q-readout button:disabled { opacity:.38; }
 .q-no-trades,.q-notice { display:grid; align-content:center; justify-items:center; gap:6px; text-align:center; min-height:174px; color:var(--muted); }
 .q-no-trades { background:radial-gradient(ellipse,#102530 28%,transparent 82%),repeating-linear-gradient(#27425277 0 1px,transparent 1px 33px),repeating-linear-gradient(90deg,#27425277 0 1px,transparent 1px 20%); }
 .q-no-trades b { color:#ffdfa1; font:700 17px var(--mincho); }
@@ -3086,6 +3088,4 @@ em[data-practice=full]::after {
   .q-prices strong { font-size:16px; }
   .q-prices>div { padding-inline:5px; }
   .q-stats b { font-size:12px; }
-  .q-tools { gap:4px; }
-  .q-tools button { padding-inline:2px; }
 }
