@@ -105,6 +105,8 @@ const live=!!process.env.AFFINITY_LIVE,root=path.resolve(__dirname,'..');
       await shot('rates');
       await page.evaluate(()=>{S.mode='play';openPause();});
       const report=page.locator('#pauseEvo .aff-report');
+      assert.equal(await report.getAttribute('open'),null);
+      await report.locator('summary').tap();
       assert.equal(await report.locator('strong').count(),3);
       assert.match(await report.innerText(),/発動 1回/);
       assert(await report.evaluate(el=>{el.scrollIntoView({block:'center'});return el.scrollWidth<=el.clientWidth+1;}));

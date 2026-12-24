@@ -170,7 +170,7 @@ function renderBag(){
   const left=bagCapacity()-rows.length;
   $('bagFull').hidden=left>1;
   $('bagFull').textContent=(left===1?'残り1枠。満杯時は':'満杯です。')+
-    '新着を含め、ロック・鍛冶装備以外で強化率が最低の1点を自動分解します。';
+    '強化率の低い品から自動分解（ロック・鍛冶装備を除く）';
   $('bagGrid').innerHTML=rows.length?rows.map(({it,index})=>tile(it,'bag:'+index)).join('')+
     '<p class="bag-tip">数値は現在の装備と比べた総合評価です。▲ は強化候補です。</p>':
     '<div class="empty-bag"><b>かばんは空です</b><p>敵を倒して装備を拾いましょう。</p></div>';

@@ -142,14 +142,15 @@ const Training = (() => {
     Gallery.refreshHomeIcons();
   }
   function result({rows,total},gaveUp,masteryBonus=0) {
-    const crown=Town.blessing.active && S.bounty>0?
-      '<br>'+Town.blessing.name+'　突破G +'+Town.blessing.gold+'% 反映済み':'';
     $('saleTotal').innerHTML=`<h3>獲得合計 <b>+${money(total+S.bounty+S.chestGold+masteryBonus)}</b></h3>
-      <p>突破 ${money(S.bounty-S.firstPrize)} ・ 初回 ${money(S.firstPrize)}<br>宝箱 ${money(S.chestGold)} ・ 装備の換金 ${money(total)}${masteryBonus?'<br>熟練度報酬 '+money(masteryBonus):''}${crown}</p>
       <span>所持ゴールド <strong data-balance></strong></span>`;
     const detail=$('saleDetail');
     detail.open=false;
-    detail.querySelector('summary').textContent='換金した装備 '+rows.length+'点';
+    detail.querySelector('summary').textContent='獲得額の内訳・換金装備 '+rows.length+'点';
+    const amounts=[['突破',S.bounty-S.firstPrize],['初回',S.firstPrize],['宝箱',S.chestGold],['装備の換金',total]];
+    if(masteryBonus)amounts.push(['熟練度報酬',masteryBonus]);
+    $('saleBreakdown').innerHTML=amounts.map(([name,value])=>`<div>${name}<b>${money(value)}</b></div>`).join('')+
+      (Town.blessing.active && S.bounty>0 ? '<p>'+Town.blessing.name+'　突破G +'+Town.blessing.gold+'% 反映済み</p>' : '');
     const list=rows.map(({item,worn,amount})=>`<div>
       ${bagIcon(item)}<span><small>${worn?'装備中':'かばん'} ・ ${RARITY[item.rar].name} ・ W${item.fl||1}</small>
       <b style="color:${RARITY[item.rar].c}">${item.name}</b></span><strong>${money(amount)}</strong></div>`);

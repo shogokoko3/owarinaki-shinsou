@@ -9,7 +9,7 @@ const SAVE_KEY = GoldWallet.unlimited ? NORMAL_SAVE_KEY+'-dev-gold' : NORMAL_SAV
 const INPUT = { x: 0, y: 0 };
 const KEYS = new Set();
 const JOY = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
-let savedCopy=null;
+let savedCopy=null, saveReadProblem='';
 let SAVE = AudioMix.settings(Training.load(loadSave()));
 let selCls = CLS[SAVE.last] ? SAVE.last : 'warrior';
 
@@ -21,17 +21,27 @@ function loadSave() {
     savedCopy=localStorage.getItem(SAVE_KEY);
     // 開発用の初回だけ同じ端末の進捗をコピーし、オンライン取引口座は引き継がない。
     const source = savedCopy ?? (GoldWallet.unlimited ? localStorage.getItem(NORMAL_SAVE_KEY) : null);
-    const s = JSON.parse(source || 'null');
-    if (s && typeof s === 'object') {
+    if (source === null) return def;
+    const s = JSON.parse(source);
+    if (s && typeof s === 'object' && !Array.isArray(s)) {
       if (GoldWallet.unlimited) delete s.social;
-      const o = Object.assign(def, s);
+      const o = Object.assign({}, def, s);
+      for (const key of ['evos','best','bestiary']) {
+        if (!o[key] || typeof o[key]!=='object' || Array.isArray(o[key])) {
+          saveReadProblem='保存データの一部を読み取れません。';
+          return def;
+        }
+      }
       // 旧セーブで効果音を消していた端末は、初回のボイスもオフにする。
       if (typeof s.voice !== 'boolean') o.voice = !!o.sound;
       // 以前の形（到達した道の id の配列）を、1段階目に到達した扱いで読み替える
       for (const k in o.evos) if (Array.isArray(o.evos[k])) o.evos[k] = Object.fromEntries(o.evos[k].map(id => [id, 1]));
       return o;
     }
-  } catch (e) { /* 保存できない環境でも遊べるようにする */ }
+    saveReadProblem='保存データの形式が不正です。';
+  } catch (e) {
+    saveReadProblem=e instanceof SyntaxError ? '保存データを読み取れません。' : 'この環境では保存データを開けません。';
+  }
   return def;
 }
 const evoGot = (clsId, pathId) => ((SAVE.evos[clsId] || {})[pathId]) || 0;
@@ -51,6 +61,8 @@ function recordMonster(id, defeated = false) {
 }
 addEventListener('pagehide', () => { Voices.stop(); if (P) writeSave(); });
 function writeSave(next=SAVE, checkCurrent=false) {
+  // 読み込みに失敗した記録は、初期値やゲストプレイで上書きしない。
+  if(typeof saveReadProblem!=='undefined' && saveReadProblem)return false;
   try {
     // 別のタブで成立した取引を古い所持数で上書きしない。
     const current=localStorage.getItem(SAVE_KEY);
@@ -150,7 +162,7 @@ function audioChanged() {
 }
 function syncSoundSettings() {
   $('muteAll').setAttribute('aria-checked',String(AudioMix.muted()));
-  $('pauseSettings').textContent=AudioMix.muted()?'すべて消音中　設定を開く':'音量・振動・スキルの設定';
+  $('pauseSettings').textContent=AudioMix.muted()?'設定・消音中':'設定';
   for(const key of ['music','sound','voice']){
     $(key+'Volume').value=SAVE.levels[key];
     $(key+'Value').textContent=SAVE.levels[key]+'%';
@@ -195,7 +207,7 @@ function showScreen(name) {
     creditPastMastery();
     Abyss.home();
     $('homeJob').textContent = CLS[selCls].name;
-    $('homeMastery').textContent = '熟練 Lv.' + masteryLevel(selCls).lv;
+    $('homeMastery').textContent = saveReadProblem ? '保存不可' : '熟練 Lv.' + masteryLevel(selCls).lv;
     Training.balance();
     paintHero($('homeHero'), selCls);
   }
@@ -217,20 +229,34 @@ function banner(title, sub, big) {
 // 同じ種類が続く通知（分解・宝箱の回収）は1件にまとめ、件数と合計だけを更新する。
 // group: { key, rank, label, mixed, sum, text(n, sum, label) }
 const groupedNotes = new WeakMap();
-function toast(msg, c = '#f1ebe1', item, group) {
+// 一時停止から見返せるよう、短く表示した通知も元の文で保持する。冒険ごとに破棄。
+function recordLoot(message, entry) {
+  const recent = S.recentLoot ??= [];
+  if (entry) {
+    const old = recent.indexOf(entry);
+    if (old >= 0) recent.splice(old, 1);
+  }
+  const line = { wave:S.floor, time:fmtTime(S.t), message };
+  recent.unshift(line);
+  recent.length = Math.min(10, recent.length);
+  return line;
+}
+function toast(msg, c = '#f1ebe1', item, group, brief) {
   const box = $('toasts');
   // 回収と分解が交互でも、表示中の同じ種類の通知を更新する。低い画面では最新1件のみ。
   const last = box.lastElementChild;
   let note = group && groupedNotes.get(last);
   if (group && note?.key !== group.key && !matchMedia('(max-height:520px)').matches)
     note = groupedNotes.get(last?.previousElementSibling);
-  if (group && note?.key === group.key) {
+  if (group && note?.key === group.key && note.entry.wave === S.floor) {
     const el = note.el;
     note.n++;
     for (const k in group.sum) note.sum[k] += group.sum[k];
     if (note.label !== group.label) note.label = group.mixed;
     if (group.rank >= note.rank) { note.rank = group.rank; el.style.setProperty('--c', c); }
-    el.lastChild.textContent = group.text(note.n, note.sum, note.label);
+    const full = group.text(note.n, note.sum, note.label);
+    note.entry = recordLoot(full, note.entry);
+    el.lastChild.textContent = !SAVE.detailHud && group.brief ? group.brief(note.n, note.sum, note.label) : full;
     // 表示時間だけ延ばす。位置は変えず、新しい通知を隠さない。
     clearTimeout(note.timer);
     for (const fade of el.getAnimations?.() || []) fade.currentTime = 300; // 出現の動きは繰り返さない
@@ -238,7 +264,13 @@ function toast(msg, c = '#f1ebe1', item, group) {
     return el;
   }
   const el = document.createElement('div');
-  el.className = 'toast'; el.style.setProperty('--c', c); el.textContent = msg;
+  const entry = item || group ? recordLoot(msg) : null;
+  el.className = 'toast'; el.style.setProperty('--c', c);
+  el.textContent = brief && !SAVE.detailHud ? brief : msg;
+  if (!SAVE.detailHud && item) {
+    // 装備通知を重ねず、予告や宝箱の表示を残す。
+    box.querySelector('.loot-toast')?.remove();
+  }
   if (item) {
     el.classList.add('loot-toast');
     el.insertAdjacentHTML('afterbegin', bagIcon(item));
@@ -246,7 +278,7 @@ function toast(msg, c = '#f1ebe1', item, group) {
   box.appendChild(el);
   while (box.children.length > 4) box.firstChild.remove();
   const timer = setTimeout(() => el.remove(), 3200);
-  if (group) groupedNotes.set(el, { el, timer, n: 1, key: group.key, rank: group.rank, label: group.label, sum: { ...group.sum } });
+  if (group) groupedNotes.set(el, { el, timer, entry, n: 1, key: group.key, rank: group.rank, label: group.label, sum: { ...group.sum } });
   return el;
 }
 
@@ -553,6 +585,10 @@ function updateAllyHUD() {
   }
 }
 function updateHUD() {
+  if (!hudCache.moveEnded && (S.floor>1 || S.t>=10)) {
+    hudCache.moveEnded=true;
+    $('moveHint').hidden=true;
+  }
   updateAllyHUD();
   updateAffinityHUD();
   if(!hudCache.clueAtlas&&Abyss.isClueWave(S.floor+1)){
@@ -905,17 +941,32 @@ function openPause() {
   S.mode = 'paused'; KEYS.clear(); JOY.on = false;
   const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
   const unopened=S.chestQueue.length+Number(S.chest?.opened===false);
+  const role=P.evo ? evoName(P.evo, P.evoS)+' '+EVO_ROMAN[P.evoS] : P.cls.name;
+  $('pauseSummary').innerHTML=`<p><strong>${role}　Lv.${P.lv}</strong><span>${Descent.subtitle()}</span></p>`+
+    [[S.endless?'無限編':'ウェーブ',S.floor],['生存時間',fmtTime(S.t)],['撃破',S.kills],['開封待ち',unopened+'個']]
+    .map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('');
+  const risks=[];
+  if(S.clue) risks.push('「'+Abyss.key(S.clue.id)+'」は未確保です。W'+S.clue.target+'のボスを倒す前に冒険を終えると失います。');
+  if(Object.keys(S.carried||{}).length) risks.push('鍛冶装備は帰還で保持、戦闘不能で失います。');
+  $('pauseRisk').textContent=risks.join(' ');
+  $('pauseRisk').hidden=!risks.length;
+  const entries=S.recentLoot||[];
+  $('lootHistory').hidden=!entries.length;
+  $('lootHistory').querySelector('summary span').textContent='直近の'+entries.length+'件';
+  $('lootEntries').replaceChildren(...entries.map(({wave,time,message})=>{
+    const li=document.createElement('li'), tag=document.createElement('small');
+    tag.textContent='W'+wave+'　'+time;
+    li.append(tag, message);
+    return li;
+  }));
+  $('pauseBody').querySelectorAll('details[open]').forEach(d=>{d.open=false;});
   $('pauseStats').innerHTML = [
-    ['職業', P.evo ? `${evoName(P.evo, P.evoS)}（${P.cls.name}・進化${EVO_ROMAN[P.evoS]}）` : P.cls.name], [S.endless?'無限編':'ウェーブ', `${S.floor}`], ['レベル', P.lv], ['撃破', S.kills + '体'],
-    ['区域', Descent.subtitle()],['今回の突破報酬',S.bounty.toLocaleString('ja-JP')+' G'],
+    ['職業',P.cls.name],['今回の突破報酬',S.bounty.toLocaleString('ja-JP')+' G'],
     ['宝箱のゴールド',S.chestGold.toLocaleString('ja-JP')+' G'],
-    ...(Object.keys(S.carried||{}).length?[['鍛冶装備','帰還で保持・戦闘不能で喪失']]:[]),
-    ...(unopened ? [['開封待ちの宝箱',unopened+'個']] : []),
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
     ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
-  $('pauseEvo').innerHTML = (S.clue?'<p>「'+Abyss.key(S.clue.id)+'」は未確保です。W'+S.clue.target+'のボスを倒す前に冒険を終えると失います。</p>':'') +
-    affinityReport(true)+TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
+  $('pauseEvo').innerHTML = affinityReport()+TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
   $('btnGiveUp').textContent=Journey.atGate()?'帰還':'途中帰還';
   Relics.link($('pauseRelics'));
@@ -1076,7 +1127,12 @@ addEventListener('keydown', e => {
   if (S.mode === 'play' && e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', e => KEYS.delete(e.code));
-addEventListener('blur', () => { KEYS.clear(); JOY.on = false; if (S && S.mode === 'play') openPause(); });
+function pauseOnLeave() {
+  KEYS.clear(); JOY.on = false;
+  if (S && S.mode === 'play') openPause();
+}
+addEventListener('blur', pauseOnLeave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOnLeave(); });
 cv.addEventListener('pointerdown', e => {
   if ($('turnPhone').open || !S || S.mode !== 'play' || chestWaiting() || JOY.on) return;
   JOY.on = true; JOY.id = e.pointerId; JOY.ox = JOY.x = e.clientX - canvasLeft; JOY.oy = JOY.y = e.clientY;
@@ -1124,6 +1180,10 @@ function frame(now) {
 
 // ---------- ボタン ----------
 function init() {
+  if (saveReadProblem) {
+    $('saveWarning').textContent=saveReadProblem+' 元の記録は上書きしません。今回は保存できません。';
+    $('saveWarning').hidden=false;
+  }
   if ('ResizeObserver' in window) observeHUD();
   addEventListener('resize', syncOrientation);
   landscapePhone.addEventListener('change', syncOrientation);
@@ -1162,6 +1222,21 @@ function init() {
   };
   $('homeBack').onclick = () => { showScreen('title'); $('btnStart').focus({preventScroll:true}); };
   $('btnDungeon').onclick = () => { renderSelect(); showScreen('select'); };
+  function syncDisplay() {
+    $('hud').classList.toggle('compact', !SAVE.detailHud);
+    for (const id of ['detailHud','softEffects']) $(id).setAttribute('aria-checked', String(!!SAVE[id]));
+  }
+  syncDisplay();
+  for (const id of ['detailHud','softEffects']) $(id).onclick=()=>{
+    SAVE[id]=!SAVE[id];
+    syncDisplay();
+    $('displaySaveError').hidden=writeSave();
+  };
+  for (const link of document.querySelectorAll('#settings [data-jump]')) link.onclick=()=>{
+    const field=$(link.dataset.jump);
+    field.focus({preventScroll:true});
+    field.scrollIntoView({block:'start'});
+  };
   $('openSettings').onclick = $('pauseSettings').onclick = () => {
     AutoSkill.refresh();
     $('settings').showModal();

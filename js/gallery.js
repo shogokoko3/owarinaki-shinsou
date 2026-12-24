@@ -110,7 +110,14 @@ const Gallery = (() => {
     homeIcon('bestiaryIcon','遭遇した魔物の種類',seenCount(),[1,5,10,16,24,32,monsters.length]);
     homeIcon('relicsIcon','通常の秘宝の種類',Relics.count(),[1,3,6,12,18,24,Relics.normalTotal]);
   }
-  const firstWave=id=>BOSS_BY_ID[id]?(BOSS_BY_ID[id].tier+1)*5:ENEMIES[id].from;
+  // 守護者の強さを表す tier と、図鑑の出現条件は別。取り巻きも守護者と同じ戦闘に出現。
+  const isGuardianFight=d=>d.guardian!=null || d.escort!=null;
+  function firstWave(id) {
+    const boss=BOSS_BY_ID[id], d=boss||ENEMIES[id];
+    if(isGuardianFight(d))return Abyss.guardianWave(Abyss.clueStart);
+    return boss ? (boss.tier+1)*5 : d.from;
+  }
+  const waveHint=id=>(isGuardianFight(BOSS_BY_ID[id]||ENEMIES[id])?'無限編・深淵の門 ':'')+'ウェーブ '+firstWave(id)+' 〜';
   const patterns={...Descent.fields,summon:'召喚',charge:'突進',trail:'火走り',ring:'全方位弾',spiral:'渦巻き弾',fan:'扇状弾',meteor:'落下攻撃',nova:'衝撃波',lines:'光線',leap:'跳躍',blink:'瞬間移動',wall:'弾の壁'};
   let path=0, stage=1, monster='skelking', lastPaint=-1, actionAt=-5;
   let paths=[], bookIcons=[], iconsReady=false;
@@ -233,7 +240,7 @@ const Gallery = (() => {
     // 遭遇が増えた場合も、次に図鑑を開いた時点で一覧を更新する。
     $('bookGrid').innerHTML=monsters.map(id=>{
       const d=BOSS_BY_ID[id]||ENEMIES[id], known=SAVE.bestiary[id]!=null;
-      return `<button type="button" data-monster="${id}" style="--tint:${known?d.c:'#a4b5cb'}">${known?'<canvas width="160" height="160"></canvas>':seal}<span>${known?d.name:'W'+firstWave(id)+'〜'}</span></button>`;
+      return `<button type="button" data-monster="${id}" style="--tint:${known?d.c:'#a4b5cb'}">${known?'<canvas width="160" height="160"></canvas>':seal}<span>${known?d.name:(isGuardianFight(d)?'特殊 ':'')+'W'+firstWave(id)+'〜'}</span></button>`;
     }).join('');
     bookIcons=[...$('bookGrid').querySelectorAll('canvas')];
     iconsReady=false;
@@ -243,7 +250,7 @@ const Gallery = (() => {
     for(const b of $('bookGrid').children) {
       const id=b.dataset.monster, n=SAVE.bestiary[id];
       b.dataset.record=n?'✓':n===0?'◆':'';
-      b.setAttribute('aria-label',n==null?'未遭遇　ウェーブ'+firstWave(id)+'から':(BOSS_BY_ID[id]||ENEMIES[id]).name+' '+(n?n+'体撃破':'遭遇済み'));
+      b.setAttribute('aria-label',n==null?'未遭遇　'+waveHint(id):(BOSS_BY_ID[id]||ENEMIES[id]).name+' '+(n?n+'体撃破':'遭遇済み'));
     }
     showMonster(SAVE.bestiary[monster]!=null?monster:monsters.find(id=>SAVE.bestiary[id]!=null)||monsters[0]);
   }
@@ -265,9 +272,9 @@ const Gallery = (() => {
     monster=id;
     const boss=BOSS_BY_ID[id], d=boss||ENEMIES[id], count=SAVE.bestiary[id];
     $('bookPage').innerHTML=count==null?`${seal}<div>
-      <p class="role">${boss?'ボス':'通常敵'}　/　ウェーブ ${firstWave(id)} 〜</p>
+      <p class="role">${boss?'ボス':d.escort!=null?'取り巻き':'通常敵'}　/　${waveHint(id)}</p>
       <h3>未遭遇</h3><p>初めて遭遇すると、姿と能力が図鑑に記録されます。</p></div>`:`<canvas id="largeBeast" width="300" height="300"></canvas>
-      <div><p class="role">${boss?'ボス ・ '+d.title:d.escort!=null?'取り巻き':'通常敵'}　/　ウェーブ ${firstWave(id)} 〜</p>
+      <div><p class="role">${boss?'ボス ・ '+d.title:d.escort!=null?'取り巻き':'通常敵'}　/　${waveHint(id)}</p>
       <h3 style="color:${d.c}">${d.name} <small>${count?'✓ '+count.toLocaleString('ja-JP')+'体撃破':'◆ 遭遇済み'}</small></h3>
       ${d.guardian!=null?'<p>「'+Abyss.key(d.guardian)+'」所持時に出現</p>':''}
       ${d.escort!=null?'<p>'+Abyss.guardians[d.escort].name+'の固有技ごとに2体出現。守護者が怒ると5体増え、取り巻きも移動と攻撃が速くなる。</p>':''}

@@ -920,11 +920,12 @@ function draw() {
   if (!S) return;
   S.viewW = VW / SCALE; S.viewH = VH / SCALE;
   const t = S.t, th = S.clue?crimson:S.theme;
-  const shake = Art.reduced.matches ? 0 : Math.min(11,S.shake);
+  const calm = Art.reduced.matches || !!SAVE.softEffects;
+  const shake = calm ? 0 : Math.min(11,S.shake);
   const sx = shake ? rand(-shake, shake) * 0.6 : 0, sy = shake ? rand(-shake, shake) * 0.6 : 0;
   const quake=S.fx.find(f=>f.k==='affinity'&&f.ty==='blunt');
   // 砕岩震の着地だけ、ごく短く縦に沈めて戻す。既存の揺れには重ねない。
-  const kick=quake&&quake.t<.16&&!Art.reduced.matches&&!shake&&
+  const kick=quake&&quake.t<.16&&!calm&&!shake&&
     Math.abs(quake.x-S.cam.x)<S.viewW/2&&Math.abs(quake.y-S.cam.y)<S.viewH/2
     ? 3.5*Math.cos(quake.t*59)*(1-quake.t/.16)**2 : 0;
   const cx = S.cam.x + sx, cy = S.cam.y + sy + kick;
@@ -1069,10 +1070,10 @@ function draw() {
   vg.addColorStop(0, 'rgba(6,4,10,0)'); vg.addColorStop(1, S.mode === 'title' ? 'rgba(6,4,10,.9)' : 'rgba(6,4,10,.8)');
   g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
   if (P && S.mode !== 'title') {
-    if (P.hurt > 0) { g.fillStyle = `rgba(200,30,30,${P.hurt * 0.5})`; g.fillRect(0, 0, VW, VH); }
-    if (S.flash > 0 && !S.clue) { g.fillStyle = `rgba(255,246,225,${S.flash * 0.7})`; g.fillRect(0, 0, VW, VH); } // 新しい区域に変わった瞬間
+    if (P.hurt > 0) { g.fillStyle = `rgba(200,30,30,${P.hurt * (calm ? .12 : .5)})`; g.fillRect(0, 0, VW, VH); }
+    if (!calm && S.flash > 0 && !S.clue) { g.fillStyle = `rgba(255,246,225,${S.flash * 0.7})`; g.fillRect(0, 0, VW, VH); } // 新しい区域に変わった瞬間
     if (S.mode === 'play' && P.hp / P.st.maxHp < 0.3) {
-      const al = 0.28 + Math.sin(t * 6) * 0.12;
+      const al = calm ? .28 : .28 + Math.sin(t * 6) * .12;
       const lg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, R1);
       lg.addColorStop(0, 'rgba(170,20,20,0)'); lg.addColorStop(1, `rgba(170,20,20,${al})`);
       g.fillStyle = lg; g.fillRect(0, 0, VW, VH);

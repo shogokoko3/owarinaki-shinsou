@@ -294,8 +294,11 @@ h1, h2, h3, h4 { color: #edf0e8; }
 }
 .logotype {
   display:flex; align-items:center; gap:1em; margin-top:.46em; color:#ffe6ad;
-  letter-spacing:.2em; font:600 min(2.87cqw,1.48dvh) Georgia,serif;
+  letter-spacing:.2em; font:600 max(11px,min(2.87cqw,1.48dvh)) Georgia,serif;
   text-transform:uppercase; white-space:nowrap;
+}
+@media (max-width:380px), (max-height:650px) {
+  .logotype { letter-spacing:.1em; gap:.4em; }
 }
 .logotype::before,.logotype::after {
   content:''; flex:1; height:.64em; background:linear-gradient(90deg,#cc965a33,#ffe1a2);
@@ -328,7 +331,7 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #btnStart:hover,#btnStart:focus-visible,#btnDungeon:hover,#btnDungeon:focus-visible { filter:brightness(1.14); }
 #btnStart:focus-visible span,#btnDungeon:focus-visible span { box-shadow:inset 0 0 0 4px #006573; }
 #btnStart:active,#btnDungeon:active { transform:scale(.965); }
-#loadError { padding:10px; margin-bottom:8px; font-size:14px; color:#ffe0b5; background:#091422ed; }
+#saveWarning,#loadError { padding:10px; margin-bottom:8px; font-size:14px; color:#ffe0b5; background:#091422ed; }
 
 /* 月夜のホーム */
 #home {
@@ -763,7 +766,14 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #settings #autoSkill:disabled { color:#9caeb5; cursor:default; border-color:#374d56; }
 #settings #autoSkill { margin-top:0; border-color:#927447; color:#ffdea6; }
 #settings #autoSkill[aria-checked=true] { background:#123736; border-color:#679e94; }
-#settings #autoHint { margin:5px 0 14px; font-size:13px; line-height:1.6; }
+#settings #autoHint,#settings #detailHint { margin:5px 0 12px; font-size:13px; line-height:1.55; }
+#settings .settings-jump { display:flex; gap:4px; margin:0 0 12px; position:sticky; top:68px; z-index:1; background:#182c37; }
+#settings .settings-jump button { flex:1; min-height:44px; background:#0b1c28; border:1px solid #416073; color:#bfe2e8; border-radius:6px; font-weight:700; padding:0; }
+#settings .settings-jump button:active { background:#265162; }
+#settings [role=switch] { scroll-margin-top:120px; }
+#settings #displaySaveError { color:#ffcfa0; }
+#settings #detailHud,#settings #softEffects { min-height:48px; }
+#settings h3 { margin-bottom:8px; }
 #skillAuto:not([hidden]) { white-space:nowrap;
   position:absolute; top:-15px; padding:2px 9px; border:1px solid #a9e8d8;
   border-radius:12px; background:#133733; color:#bcfff2; font-size:11px; line-height:1.3;
@@ -1169,7 +1179,10 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #statList dl div { display:flex; justify-content:space-between; padding:7px 0; color:var(--hint); }
 #statList dl div+div { border-top:1px solid #ffffff0d; }
 #statList dd { margin:0; font-weight:700; color:#fff; }
-.salv { display:grid; gap:14px; margin:0 auto; max-width:560px; }
+.salv { display:grid; gap:10px; margin:0 auto; max-width:560px; }
+.salv section { padding:12px; }
+.salv summary { color:var(--gold); padding-block:12px; min-height:44px; cursor:pointer; }
+.salv #bagMaterials { margin:0; }
 .salv p,.protect small { color:var(--hint); font-size:13px; display:block; margin-top:4px; }
 .quality { margin-top:10px; }
 .quality select { width:62%; height:46px; background:#22333e; border:1px solid #546971; border-radius:7px; color:#f2e9d5; padding:0 10px; font:16px var(--sans); }
@@ -1452,14 +1465,36 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #toasts .loot-toast { border-color:var(--c); }
 .loot-toast { display:flex; align-items:center; gap:7px; }
 .loot-toast .gear-art { width:26px; }
-.toast:nth-last-child(n+3) { display:none; }
+#toasts .toast:nth-last-child(n+3) { display:none; }
 @media (max-height:520px) {
   #banner b,#banner.big b { font-size:20px; }
   #banner span { margin-top:1px; font-size:12px; }
   #toasts { bottom:calc(12px + var(--sb)); width:55%; }
-  .toast:nth-last-child(n+2) { display:none; }
+  #toasts .toast:nth-last-child(n+2) { display:none; }
 }
 
+/* 戦況を一列に集約。仲間の復帰と技の発動は文字でも知らせる。 */
+.compact .party-status { display:flex; align-items:center; flex-wrap:wrap; gap:0 4px; }
+.compact .evohud,.compact .si,.compact #allyLevel { display:none; }
+.compact .party-status:has(#allyHUD:not([hidden])) #affRates { display:none; }
+.compact .party-status:has(#allyHUD:not([hidden])) .affhud:has(#affCast:not([hidden])) { font-size:0; gap:0; min-height:29px; }
+.compact .party-status:has(#allyHUD:not([hidden])) .affhud:has(#affCast:not([hidden])) i { display:none; }
+.compact #affCast { font:700 13px/1.4 var(--sans); white-space:normal; min-width:0; }
+.compact #subIcons { max-width:100%; }
+.compact #allyHUD { flex:1 1 auto; }
+.compact #allyHUD>div { padding:5px; }
+.compact #allyHUD i { min-width:22px; }
+.compact #allyHUD .active>span,.compact #allyHUD .waiting i { display:none; }
+.compact #banner:not(.big) { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:2px 10px; margin:7px auto 0; width:fit-content;
+  padding:4px 10px; border-radius:8px; background:linear-gradient(90deg,transparent,#04121cd9 15% 85%,transparent); }
+.compact #banner:not(.big) b { font:800 15px/1.4 var(--sans); }
+.compact #banner:not(.big) span { margin:0; font-size:13px; }
+#hud.compact ~ #toasts .loot-toast { gap:5px; padding:3px 8px; border-radius:6px; background:#08141ef0; }
+#hud.compact ~ #toasts .loot-toast .gear-art { width:22px; }
+@media (max-height:640px) {
+  #hud.compact ~ #toasts { bottom:calc(101px + var(--sb)); }
+  .compact #banner.big { margin-top:5px; }
+}
 /* レベルアップ。選択肢だけをスクロールし、予想と決定ボタンは常に見せる。 */
 #levelup {
   outline:none;
@@ -1615,6 +1650,22 @@ h1, h2, h3, h4 { color: #edf0e8; }
 }
 #pauseTitle { color:#ffdfa5; font:800 22px/1.35 var(--mincho); text-align:center; }
 #pauseBody { display:grid; gap:12px; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; }
+#pauseBody { align-content:start; }
+.pause-heading { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+#pause #pauseSettings { padding-inline:14px; min-height:44px; color:#c3dfeb; }
+#pauseSummary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-radius:10px; padding:10px 4px; background:#091923bf; text-align:center; font-size:12px; color:#b5ccd5; }
+#pauseSummary p { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; padding:0 6px 8px; gap:2px; }
+#pauseSummary strong { font-size:14px; color:#ffdf9f; }
+#pauseSummary b { display:block; margin-top:3px; color:#f6f4e6; font:800 16px var(--sans); font-variant-numeric:tabular-nums; }
+#pauseSummary div+div { border-left:1px solid #bde6ff30; }
+#pauseRisk { color:#ffcead; font:700 14px/1.5 var(--sans); }
+.run-log { padding-inline:10px; border-radius:9px; border:1px solid #44606b; background:#10202a; }
+.run-log summary { cursor:pointer; min-height:46px; padding:12px 0; color:var(--gold); font:700 14px/1.5 var(--sans); }
+.run-log summary span { float:right; font-size:13px; color:#a6dfd6; }
+.run-log[open] { padding-bottom:8px; }
+#lootEntries { list-style:none; padding:0; font-size:14px; line-height:1.55; }
+#lootEntries li { padding:6px 2px; border-top:1px solid #abc9d530; word-break:keep-all; overflow-wrap:anywhere; }
+#lootEntries small { display:block; color:var(--mint); font-variant-numeric:tabular-nums; }
 #pauseStats { font-size:14px; }
 #pauseStats b,#pauseEvo .evohead,#pauseEvo .evorow { font-family:var(--sans); }
 #pauseStats span { color:#bfd1d8; flex:none; }
@@ -1744,7 +1795,10 @@ body { background:radial-gradient(ellipse at center,#16363e,#060e19 77%); }
 .sale h3 b { font-size:18px; color:#ffda81; white-space:nowrap; margin-left:4px; }
 #over .sale button { color:#ffdb8f; background:#49391f; border-color:#997643; flex-shrink:0; }
 #saleTotal>span,.sale summary,.sale p { font-size:13px; color:#d6cdc1; }
-.sale summary { cursor:pointer; padding:10px 0 3px; }
+.sale summary { cursor:pointer; padding:12px 0 6px; min-height:44px; color:#ffe3a7; font-weight:700; }
+#saleBreakdown { padding:4px 0 10px; font:14px/1.8 var(--sans); }
+#saleBreakdown>div { display:flex; justify-content:space-between; }
+#saleBreakdown b,#saleRows strong,#saleTotal strong { white-space:nowrap; font-variant-numeric:tabular-nums; color:#ffde9b; }
 #saleRows>div { display:flex; align-items:center; gap:10px; border-top:1px solid #ffffff19; padding:6px 0; }
 #saleRows>div>span { flex:1; }
 #saleRows small { display:block; color:#c1cbd0; font-size:11px; }
@@ -3204,7 +3258,7 @@ em[data-practice=full]::after {
 #marketChart { --rule:#33505e; --muted:#adbfca; font-size:14px; padding-top:10px; }
 .q-header,.q-tools,.q-asset,.q-info,.q-row,.q-readout { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .q-group { display:flex; flex:1; padding:2px; background:#091923; border:1px solid var(--rule); border-radius:9px; }
-.q-group button { flex:1; background:none; font:700 14px var(--sans); color:#b8cad4; border:1px solid transparent; border-radius:6px; padding:0 3px; min-height:39px; white-space:nowrap; touch-action:manipulation; }
+.q-group button { flex:1; background:none; font:700 14px var(--sans); color:#b8cad4; border:1px solid transparent; border-radius:6px; padding:0 3px; min-height:44px; white-space:nowrap; touch-action:manipulation; }
 .q-group button[aria-pressed=true] { color:#ffe5ac; background:linear-gradient(#514232,#342c27); border-color:#ac905e; }
 .q-header .q-group button { font-size:16px; }
 .q-asset { padding:6px 0; }
