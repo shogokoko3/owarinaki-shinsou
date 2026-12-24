@@ -1759,7 +1759,10 @@ function gotItem(it, quiet = false, sourceBox = null) {
         key:'salvage', rank:it.rar, label:reason, mixed:'分解', sum:{ xp, iron:yielded?.iron||0, stone:yielded?.stone||0 },
         brief:(n, sum, label) => `${label} ×${n}　経験値 +${sum.xp}`,
         text:(n, sum, label) => `${label} ×${n}（経験値 +${sum.xp}）` + (sum.iron ? `鍛鉄 +${sum.iron}　強化石 +${sum.stone}` : '')
-      } : undefined, slot < 0 ? `${reason}　経験値 +${xp}` : `入れ替え　${it.name} ${upPercent(it)}`);
+      } : undefined, {
+        brief:slot < 0 ? `${reason}　経験値 +${xp}` : `入れ替え　${it.name} ${upPercent(it)}`,
+        swap:slot >= 0
+      });
     }
   } else if (!quiet) {
     toast(`${SLOT_NAME[it.slot]}・${RARITY[it.rar].name}　${it.name}`, RARITY[it.rar].c, it);

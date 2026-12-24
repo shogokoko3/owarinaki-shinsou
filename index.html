@@ -738,7 +738,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ['js/data.js?v=statfix1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=comfort2', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=clarity1', () => typeof update === 'function'],
+    ['js/core.js?v=clarity2', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=comfort2', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=return1', () => typeof TreasureView !== 'undefined'],
@@ -769,7 +769,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     ['js/training.js?v=clarity1', () => typeof Training !== 'undefined'],
     ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=comfort2', () => typeof AutoSkill !== 'undefined'],
-    ['js/ui.js?v=clarity1', () => typeof init === 'function']
+    ['js/ui.js?v=clarity2', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
@@ -791,7 +791,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     'style.css?v=clarity1': 'sha256-bR05kNUZi317OLkFWbm/NZeGTpDMvyJQY4nA7TRsJFg=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=clarity1': 'sha256-D10OP3yc+RS4Key8aas4jYnayxslqhztjdZWrwR1cYE=',
+    'js/core.js?v=clarity2': 'sha256-TYaP4Il8y0aHRDNx2cn1wiWDrXp2YLGL7TrqujcDgrI=',
     'js/treasure.js?v=comfort2': 'sha256-94HuTqsnSj+hu1GsMaVduOUAVRx3KvjUXPyMsIht2c8=',
     'js/treasureview.js?v=return1': 'sha256-5V/RzgzygIW8d7DoTxgqd1T+C7sBM4UL85rsJMa8+c4=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
@@ -807,7 +807,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('gold') !== 'norma
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=clarity1': 'sha256-I3iu+NUnVZGsom+uqvqBu/H6POUcVR8UDsVEH+u5njg=',
     'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=clarity1': 'sha256-w/60xgfd7CpZ3v3uqhs0yStUSBozUkLBje0/KKnAAdM='
+    'js/ui.js?v=clarity2': 'sha256-G4sCmQAQkYdi8U9tLXgT0WLtv2gu5AuVDIVYBq0pBHg='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

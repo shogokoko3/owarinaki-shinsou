@@ -48,7 +48,7 @@ const base=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://clarit
         banner('ウェーブ 12',Descent.subtitle());updateHUD();
         return [$('allyHUD').getBoundingClientRect().bottom,$('moveHint').hidden,$('toasts').innerText];
       });
-      assert(metrics[0]<height*.29 && metrics[1]);assert.match(metrics[2],/自動分解 ×3/);
+      assert(metrics[0]<height*.29 && metrics[1]);assert.match(metrics[2],/入れ替え/);assert.match(metrics[2],/自動分解 ×3/);
       await page.waitForTimeout(320);await shot('compact');
       assert(await page.evaluate(()=>{
         toast('称号A').classList.add('honor-toast');toast('称号B').classList.add('honor-toast');

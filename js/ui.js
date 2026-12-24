@@ -241,7 +241,7 @@ function recordLoot(message, entry) {
   recent.length = Math.min(10, recent.length);
   return line;
 }
-function toast(msg, c = '#f1ebe1', item, group, brief) {
+function toast(msg, c = '#f1ebe1', item, group, {brief, swap} = {}) {
   const box = $('toasts');
   // 回収と分解が交互でも、表示中の同じ種類の通知を更新する。低い画面では最新1件のみ。
   const last = box.lastElementChild;
@@ -268,8 +268,12 @@ function toast(msg, c = '#f1ebe1', item, group, brief) {
   el.className = 'toast'; el.style.setProperty('--c', c);
   el.textContent = brief && !SAVE.detailHud ? brief : msg;
   if (!SAVE.detailHud && item) {
-    // 装備通知を重ねず、予告や宝箱の表示を残す。
-    box.querySelector('.loot-toast')?.remove();
+    // 同時に拾った品の自動分解で、入れ替えの通知まで消さない。
+    box.querySelector('.loot-toast:not(.swap-toast)')?.remove();
+    if (swap) {
+      box.querySelector('.swap-toast')?.remove();
+      el.classList.add('swap-toast');
+    }
   }
   if (item) {
     el.classList.add('loot-toast');
