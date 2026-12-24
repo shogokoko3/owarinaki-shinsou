@@ -90,7 +90,9 @@ const db={
     const other=await device(390,844);
     await other.tap('#openSettings');await other.tap('#openCloud');await other.tap('#cloudRestore summary');
     await other.p.fill('#cloudInput',code);await other.tap('#cloudCheck');await other.p.waitForSelector('#cloudTake');
-    await other.tap('#cloudTake');await other.p.waitForFunction(()=>SAVE.social?.id);
+    // 機種変更後は別のドキュメントになる。回線速度にかかわらず全スクリプトの初期化を待つ。
+    await Promise.all([other.p.waitForEvent('domcontentloaded'),other.tap('#cloudTake')]);
+    await other.p.waitForSelector('#btnStart:enabled');
     assert.deepEqual(await other.p.evaluate(()=>[SAVE.social.id,SAVE.gold,SAVE.frameMode,SAVE.seasons.earned.length]),[id,gold,'eco',1]);
     await other.tap('#btnStart:enabled');await other.tap('#openFriends');
     await other.p.waitForFunction(()=>!SAVE.social.pending&&$('friends').getAttribute('aria-busy')!=='true');
