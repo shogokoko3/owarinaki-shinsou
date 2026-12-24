@@ -69,6 +69,23 @@ function grantMastery(save,id,gain) {
 const masteredJobs=()=>CLASSES.filter(c=>masteryLevel(c.id).lv===MASTERY_MAX).length;
 const bagCapacity=()=>Town.capacity()+Math.floor(P.mastery/40);
 
+function partialMastery(){
+  if(S.cleared===S.floor)return 0;
+  const frac=S.isBoss&&S.bossSpawned ? .6 : .5*Descent.progress()/S.quota;
+  return Math.round(floorMastery(S.floor)*frac);
+}
+// 受取額は実際の精算と同じ式で計算。確認や取り消しではセーブに触れない。
+function returnPlan(){
+  const success=Journey.atGate(), id=P.cls.id;
+  const copy={mastery:{...SAVE.mastery},masteryPaid:{...SAVE.masteryPaid},gold:0};
+  const mastery=grantMastery(copy,id,S.gain+partialMastery()).gold;
+  const items=[P.weapon,P.armor,P.acc,...P.bag].filter(it=>it&&!it.issued);
+  const estimate=items.reduce((sum,it)=>sum+Training.salePrice(it),0);
+  const sale=success?estimate:0,bonus=success?Journey.returnBonus():0;
+  const boxes=S.packed+S.chestQueue.length+Number(S.chest?.opened===false&&!S.chest.packed);
+  return {success,boxes,mastery,bonus,sale,estimate,count:items.length,total:S.bounty+S.chestGold+mastery+bonus+sale};
+}
+
 // ---------- 装備 ----------
 function modPool(cls, dtype) {
   return Object.keys(MODS).filter(k => {
@@ -205,9 +222,9 @@ function xpNeed(lv) {
   return Math.floor(6 + 6 * lv + 0.5 * lv * lv + 0.012 * lv * lv * lv) + opening;
 }
 
-// 装備交換などの再計算では現在HPを維持。成長時だけ最大HPの増加分を回復する。
-function recalc({healGrowth = false} = {}) {
-  const c = P.cls, u = P.up, m = P.mastery;
+// 強化プレビューでは仮の成長値だけを渡し、HPと装備は変更しない。
+function calcStats(u) {
+  const c = P.cls, m = P.mastery;
   const st = { atk: 0, aspd: 0, area: 0, crit: c.base.crit, xp: 0, cdr: 0, leech: 0, affdmg: 0, summon: 0, regen: c.base.regen, armor: c.base.armor, skill: 0, dt: {} };
   for (const k of DT_KEYS) st.dt[k] = 0;
   let hp = c.base.hp, spd = 0;
@@ -247,6 +264,11 @@ function recalc({healGrowth = false} = {}) {
   // 小数の加算で60%をわずかに下回る場合も、抽選と再使用時間の両方で上限に揃える。
   st.cdr = cappedCdr(st.cdr);
   st.crit = Math.min(0.75, st.crit);
+  return st;
+}
+// 装備交換などの再計算では現在HPを維持。成長時だけ最大HPの増加分を回復する。
+function recalc({healGrowth = false} = {}) {
+  const st=calcStats(P.up);
   const old = P.st ? P.st.maxHp : st.maxHp;
   P.st = st;
   if (P.hp != null) {
@@ -325,6 +347,11 @@ function clearWave(boss) {
   for (const e of S.enemies) if (!e.dead) { e.dead = true; burst(e.x, e.y, e.def.c, 6); } // 残った敵は退く
   S.eshots = []; S.hz = [];
   for (const p of S.pickups) p.pull = true; // 落とし物は手元に集まる
+  // ボス報酬から直接帰還しても、引き寄せ中の装備や分解素材を取りこぼさない。
+  if(boss){
+    for(const p of S.pickups)if(!p.dead)collect(p);
+    S.pickups=[];
+  }
   recoverParty(0.25*S.enchant.heal);
   S.seal=null;
   const coins=Journey.reward(boss);
@@ -442,11 +469,17 @@ function spawnBoss() {
     ph: 0, dead: false, minion: false, st: 'chase', stT: 0, patT: 2.5, pi: Math.floor(Math.random() * b.pat.length),
     h: 0, alpha: 1, rage: false,
   };
+  // 通常編の初戦は、予告を見て避けられる技から始める。試練・無限編の抽選はそのまま。
+  if(F===5&&!S.rank&&!S.endless&&!S.realm&&b.tier===0){
+    e.opener=b.id==='slimequeen'?'leap':'charge';
+    e.patT=2.05;
+    e.dmg*=.85;
+  }
   if(b.guardian!=null){
     e.pi=0;e.patT=1.6;S.hz.length=0;
     S.fx.push({k:'seal',x:e.x,y:e.y+38,R:75,c:b.c,t:0,dur:.85});
   }
-  e.maxHp = e.hp = Math.round(b.hp * hpScale(F));
+  e.maxHp = e.hp = Math.round(b.hp * hpScale(F) * (e.opener ? 1.24 : 1));
   S.enemies.push(e);
   recordMonster(e.id);
   S.boss = e; S.bossSpawned = true;
@@ -466,7 +499,14 @@ function bossAI(e, dt, dx, dy) {
   const sp = e.spd * (e.slow > 0 ? 0.7 : 1) * (e.rage ? RAGE_SPEED : 1) * (S.clue?1.1:1);
   if (e.st === 'chase') {
     e.x += dx * sp * dt; e.y += dy * sp * dt;
-    if ((e.patT -= dt * (e.rage ? RAGE_RATE : 1) * (S.clue?1.15:1)) <= 0) startPat(e, e.def.pat[e.pi++ % e.def.pat.length], dx, dy);
+    if ((e.patT -= dt * (e.rage ? RAGE_RATE : 1) * (S.clue?1.15:1)) <= 0) {
+      if(e.opener){
+        const pattern=e.opener;
+        e.pi=e.def.pat.indexOf(pattern)+1;
+        startPat(e,pattern,dx,dy);
+        e.opener=null;
+      }else startPat(e, e.def.pat[e.pi++ % e.def.pat.length], dx, dy);
+    }
   } else if (e.st === 'tele' || e.st === 'still') {
     if ((e.stT -= dt) <= 0) {
       if (e.st === 'tele') { e.st = 'charge'; e.stT = 0.6; } else e.st = 'chase';
@@ -538,7 +578,9 @@ function startPat(e, p, dx, dy) {
     S.fx.push({ k: 'ring', x: e.x, y: e.y, R: 120, c, t: 0, dur: 0.5 });
     e.patT = 4;
   } else if (p === 'charge' || p === 'trail') {
-    e.st = 'tele'; e.stT = 0.75; e.cvx = dx * 560; e.cvy = dy * 560;
+    const speed=e.opener?clamp((Math.hypot(P.x-e.x,P.y-e.y)+54)/.6,560,960):560;
+    e.st = 'tele'; e.stT = e.opener?1.18:.75; e.cvx = dx * speed; e.cvy = dy * speed;
+    if(e.opener)toast('突進の予告　赤い道の外へ！','#ffcf92');
     e.trail = p === 'trail'; e.trT = 0;
   } else if (p === 'ring') {
     const n = e.rage ? 26 : 20, off = Math.random();
@@ -572,8 +614,9 @@ function startPat(e, p, dx, dy) {
     }
     e.patT = 2.6;
   } else if (p === 'leap') {
-    e.st = 'leap'; e.lt = 0; e.ldur = 0.95; e.sx = e.x; e.sy = e.y; e.lx = P.x; e.ly = P.y;
-    addHz({ k: 'circle', x: P.x, y: P.y, r: 95, delay: 0.95, dmg: e.dmg * 1.5, c });
+    e.st = 'leap'; e.lt = 0; e.ldur = e.opener?1.18:.95; e.sx = e.x; e.sy = e.y; e.lx = P.x; e.ly = P.y;
+    addHz({ k: 'circle', x: P.x, y: P.y, r: 95, delay: e.ldur, dmg: e.dmg * 1.5, c });
+    if(e.opener)toast('飛びかかり　赤い円の外へ！','#ffcf92');
     e.patT = 2.6;
   } else if (p === 'blink') {
     e.st = 'blink'; e.stT = 0.7; e.blinked = false; e.patT = 2.6;

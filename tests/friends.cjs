@@ -531,7 +531,7 @@ async function run(handle){
   await s.snap('pack');
   await s.tap('#packChest');
   await s.page.waitForFunction(()=>S.floor===6);
-  await s.tap('#btnPause');await s.tap('#btnGiveUp');await s.tap('#btnGiveUp');
+  await s.tap('#btnPause');await s.tap('#btnGiveUp');await s.tap('#returnConfirm');
   await s.page.waitForSelector('#overStats .packed-count');
   await s.tap('.packed-count');await s.snap('result-vault');await s.tap('#friendsClose');
   const held=p=>p.page.evaluate(()=>Treasure.entries());

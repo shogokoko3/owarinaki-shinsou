@@ -451,10 +451,18 @@ const Town = (() => {
     sheet('街の効果',blessingPanel()+'<p>次の冒険から全職業に適用されます。</p>'+rows+
       '<p><strong>広場の噴水　'+opened()+' / '+buildings.length+' 施設</strong></p><p>'+progressText()+'</p>');
   }
+  function smithGoal(){
+    const next=buildings.filter(b=>level(b)<max).sort((a,b)=>level(a)-level(b)||cost(a)-cost(b))[0];
+    if(!next)return null;
+    const lv=level(next),milestone=lv+1;
+    return {next,lv,milestone,reached:buildings.filter(b=>level(b)>=milestone).length,fee:cost(next)};
+  }
   function atlas() {
     const rows=districts.map((d,i)=>{
       const remaining=d.sites.reduce((sum,b)=>sum+b.fees.slice(level(b)).reduce((a,c)=>a+c,0),0);
-      const status=complete(d)?'完成':unlocked(i)?'残り '+gold(remaining):districts[i-1].name+'の完成で開放';
+      const target=i===0&&smithGoal();
+      const status=target?'次は '+target.next.name+' Lv.'+target.milestone+'　'+gold(target.fee)+'<br>港まで残り '+gold(remaining):
+        complete(d)?'完成':unlocked(i)?'残り '+gold(remaining):districts[i-1].name+'の完成で開放';
       const pic=unlocked(i)?'<i aria-hidden="true"></i>':'<i>◆</i>';
       return '<button type="button" class="town-route" data-stage="'+i+'" '+(unlocked(i)?'':'disabled ')+
         (district()===d?'aria-current="true"':'')+'>'+pic+'<span><b>'+d.title+'　'+d.name+'</b><br>'+(i===1&&unlocked(i)?'鍛冶屋 '+value(d.sites[3],level(d.sites[3]))+' ・ ':'')+status+'</span>'+
@@ -563,7 +571,19 @@ const Town = (() => {
       }
       const goal='星灯りの街の全5施設をLv.5にすると、月凪の港で鍛冶屋を復興できます。';
       const done=buildings.filter(b=>level(b)===max).length;
-      sheet('港の鍛冶屋　未解放','<p>'+goal+'</p><p><strong>Lv.5の施設　'+done+' / '+buildings.length+'</strong></p>'+
+      const {next,lv,fee,milestone,reached}=smithGoal();
+      const short=GoldWallet.canPay(fee)?'今すぐ着工できます':'あと '+gold(fee-SAVE.gold);
+      const supply=Forge.slots.map(slot=>{
+        const need=Forge.firstIron(slot),name=Forge.equipment(CLS[selCls],slot,0).name;
+        return '<div>'+name+'<span>鍛鉄 '+(GoldWallet.unlimited?'∞':SAVE.smithy.iron)+' / '+need+'</span></div>';
+      }).join('');
+      sheet('港の鍛冶屋　未解放','<p>'+goal+'</p>'+
+        '<section class="smith-goal"><b>次の目標　全施設 Lv.'+milestone+'　'+reached+' / '+buildings.length+'</b>'+
+        '<progress max="5" value="'+reached+'"></progress><strong>'+next.name+' Lv.'+(lv+1)+'　'+gold(fee)+'</strong>'+
+        '<p>'+next.effect+' '+value(next,lv)+' → '+value(next,lv+1)+'<br>'+short+'</p></section>'+
+        '<details><summary>'+CLS[selCls].name+'の作成準備</summary>'+supply+
+        '<p>作成は鍛鉄、強化は強化石を使います。初回強化は強化石 '+Forge.stones(0)+'個です。</p></details>'+
+        '<p><strong>Lv.5の施設　'+done+' / '+buildings.length+'</strong></p>'+
         buildings.map(b=>'<div>'+b.name+'<span>'+(level(b)?'Lv.'+level(b)+' / '+max:'未復興')+'</span></div>').join(''));
       $('townPay').hidden=false;
       $('townPay').textContent='街の復興へ';
@@ -571,7 +591,8 @@ const Town = (() => {
         $('townSheet').close();
         $('town').showModal();
         visit(districts[0]);
-        $('townNews').textContent=goal;
+        focusSite(next);
+        $('townNews').textContent='月凪の港への目標　全施設 Lv.'+milestone+'　'+reached+' / '+buildings.length;
       };
     };
     $('closeTown').onclick=()=>$('town').close();

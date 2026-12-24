@@ -662,7 +662,7 @@ function rollChoices() {
   const opts = [];
   for (const u of UPGRADES) {
     if ((P.upN[u.id] || 0) >= u.max) continue;
-    if (u.id === 'focus' && P.st.cdr >= CDR_CAP) continue;
+    if ((u.id === 'focus' && P.st.cdr >= CDR_CAP) || (u.id==='keen' && P.st.crit>=.75)) continue;
     opts.push({ type: 'up', u, w: u.aff ? 1.3 : 1 });
   }
   for (const s of P.subs) if (s.lv < SUB_LV_MAX) opts.push({ type: 'sub', id: s.id, w: 2.4 });
@@ -674,16 +674,32 @@ function rollChoices() {
   if (!out.length) out.push({ type: 'heal' });
   return out;
 }
+// 選択後の合計を、装備・熟練度・上限を含めて本体と同じ処理で試算する。
+function upgradePreview(u){
+  const preview={up:{...P.up}};
+  u.f(preview);
+  const after=calcStats(preview.up);
+  const [stat,label,unit,note]={
+    might:['atk','攻撃力'],haste:['aspd','攻撃速度'],vital:['maxHp','最大HP','', '増加分を回復'],
+    swift:['spd','移動速度',''],reach:['area','攻撃範囲'],keen:['crit','会心率','%','会心は威力2倍'],
+    focus:['cdr','スキル短縮'],power:['skill','スキル威力'],
+    leech:['leech','与ダメ吸収','%','毎秒の上限は最大HPの4%'],wisdom:['xp','獲得経験値'],
+    guard:['armor','防御',''],regen:['regen','HP再生','/秒'],
+    affin:['affMult',P.aff.map(k=>DT[k].name).join('・')+'の威力','倍']
+  }[u.id];
+  const fmt=value=>unit==='倍'?'×'+value.toFixed(2):stat==='spd'?String(Math.round(value)):
+    unit===undefined||unit==='%'?Math.round(value*1000)/10+'%':Math.round(value*10)/10+unit;
+  const capped=stat==='cdr'&&after.cdr===CDR_CAP||stat==='crit'&&after.crit===.75;
+  return label+' '+fmt(P.st[stat])+' → '+fmt(after[stat])+(capped?'（上限）':'')+
+    (note?'<small>'+note+'</small>':'');
+}
 function choiceHtml(o, i) {
   let name, glyph, type, desc, color = '#ffc977', affinity = false;
   if (o.type === 'up') {
     const u = o.u, n = P.upN[u.id] || 0;
     name = u.name; glyph = u.icon; type = `能力 ${n + 1}/${u.max}`;
     affinity = u.aff;
-    desc = u.aff ? `${P.aff.map(k => DT[k].name).join('・')}の与ダメージ +15%` : u.desc;
-    if (u.id === 'focus' && cappedCdr(P.st.cdr + FOCUS_CDR) === CDR_CAP) {
-      desc = `スキル短縮 ${Math.round(P.st.cdr * 1000) / 10}% → ${CDR_CAP * 100}%（上限）`;
-    }
+    desc = upgradePreview(u);
   } else if (o.type === 'sub') {
     const d = SUBS[o.id], lv = P.subs.find(x => x.id === o.id)?.lv || 0, dt = DT[d.dtype];
     name = d.name; glyph = dt.k; color = dt.c; affinity = isAff(d.dtype);
@@ -795,12 +811,23 @@ function openEvolve(ev) {
   paintHero($('evoTo'), P.cls.id, 0, ev, s);
   $('evolve').style.setProperty('--aura', ev.look.aura);
   $('evolve').hidden = false;
-  $('evolve').querySelector('.evobox').scrollTop = 0;
+  $('evoBody').scrollTop=0;
+  $('evoMore').hidden=true;
+  syncEvoScroll();
   const rec = SAVE.evos[P.cls.id] = SAVE.evos[P.cls.id] || {};
   if ((rec[ev.id] || 0) < s) { rec[ev.id] = s; writeSave(); }
   sfx('evolve');
   $('btnEvoOk').disabled = true;
   setTimeout(() => { $('btnEvoOk').disabled = false; }, 600);
+}
+function syncEvoScroll(){
+  const body=$('evoBody');
+  if(!body.clientHeight)return;
+  const more=$('evoMore');
+  const left=body.scrollHeight-body.scrollTop-body.clientHeight;
+  more.hidden=body.scrollHeight<=body.clientHeight+1;
+  more.disabled=left<=2;
+  more.textContent=more.disabled?'ここまでが今回の進化です':'進化の続き ↓';
 }
 function closeEvolve() {
   if ($('btnEvoOk').disabled || S.mode !== 'evolve') return;
@@ -821,7 +848,43 @@ function affinityReport(open=false){
     }).join('')+'</details>';
 }
 // ---------- 一時停止 ----------
-let giveUpArm = false;
+// ボス報酬と一時停止で共通の確認。確定前は箱を開けず、セーブも変更しない。
+function confirmReturn(fromChest=false) {
+  if($('returnDialog').open)return;
+  if(fromChest){
+    if(S.mode!=='play'||!S.isBoss||S.cleared!==S.floor||!chestWaiting())return;
+    openPause();
+  }
+  if(S.mode!=='paused')return;
+  const dialog=$('returnDialog'), plan=returnPlan();
+  const money=n=>n.toLocaleString('ja-JP')+' G';
+  const row=(k,v)=>'<div><span>'+k+'</span><b>'+v+'</b></div>';
+  const carried=Object.entries(S.carried||{}).map(([slot,n])=>Forge.equipment(P.cls,slot,n).name);
+  const items=plan.success?'通常装備は換金されます。':
+    '通常装備'+plan.count+'点は失われます。ロック中の品も換金されません。';
+  $('returnTitle').textContent='W'+S.floor+'　ここで帰還しますか？';
+  $('returnContents').innerHTML=row('今回の獲得合計','+'+money(plan.total))+
+    row('突破・初回報酬',money(S.bounty))+row('宝箱のゴールド',money(S.chestGold))+
+    (plan.mastery?row('熟練度報酬',money(plan.mastery)):'')+(plan.bonus?row('踏破ボーナス',money(plan.bonus)):'')+
+    row('装備の換金',money(plan.sale))+row('未開封で保管',plan.boxes+'箱')+
+    (S.smithLoot?row('分解素材',Forge.earned(S.smithLoot)):'')+
+    (S.relicDrops.length?row('獲得した秘宝',S.relicDrops.length+'個'):'')+
+    (carried.length?'<p>持ち帰る鍛冶装備　'+carried.join('・')+'</p>':'')+
+    (S.newEndless?'<p>'+evoName(P.evo,EVO_MAX)+'の無限編を解放しました。</p>':'')+
+    (S.lastFind?'<p>確保済み　'+Abyss.key(S.lastFind.id)+'</p>':'')+
+    (S.clue?'<p class="loss">未確保の「'+Abyss.key(S.clue.id)+'」を失います。</p>':'')+
+    '<p class="'+(plan.success?'':'loss')+'">'+items+
+    (!plan.success&&plan.estimate?'（戦闘不能時の換金見込み '+money(plan.estimate)+'）':'')+'</p>';
+  $('returnBack').textContent=fromChest?'宝箱に戻る':'戻る';
+  dialog.onclose=()=>{if(fromChest&&S.mode==='paused')resume();};
+  $('returnConfirm').onclick=()=>{
+    if(!dialog.open||S.mode!=='paused')return;
+    dialog.close();
+    if(plan.success)Journey.returnAtGate();else onDeath(true);
+  };
+  dialog.showModal();
+  $('returnContents').scrollTop=0;
+}
 function openPause() {
   if (!S || S.mode !== 'play') return;
   TreasureView.stopHaptics();
@@ -841,7 +904,7 @@ function openPause() {
   $('pauseEvo').innerHTML = (S.clue?'<p>「'+Abyss.key(S.clue.id)+'」は未確保です。W'+S.clue.target+'のボスを倒す前に冒険を終えると失います。</p>':'') +
     affinityReport(true)+TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
-  giveUpArm = false; $('btnGiveUp').textContent = '途中帰還する（換金なし）';
+  $('btnGiveUp').textContent=Journey.atGate()?'帰還':'途中帰還';
   Relics.link($('pauseRelics'));
   $('pause').hidden = false;
   $('pauseBody').scrollTop = 0;
@@ -856,8 +919,7 @@ function onDeath(gaveUp) {
   S.lostClue=S.clue; S.clue=null;
   for (const m of ['levelup', 'bag', 'pause', 'evolve']) $(m).hidden = true;
   JOY.on = false;
-  const frac = S.cleared===S.floor?0:S.isBoss && S.bossSpawned ? 0.6 : .5*Descent.progress()/S.quota;
-  const partial = Math.round(floorMastery(S.floor) * frac);
+  const partial=partialMastery();
   S.gain += partial;
   const id = P.cls.id;
   const {before,after,gold:masteryBonus}=grantMastery(SAVE,id,S.gain);
@@ -871,7 +933,7 @@ function onDeath(gaveUp) {
   Treasure.retainDrops();
   const saved=writeSave();
   burst(P.x, P.y, P.cls.look.body, 30);
-  if(!S.victory)sfx('dead');
+  if(!S.victory&&!gaveUp)sfx('dead');
   setTimeout(() => showOver({ before, after, masteryBonus, partial, gaveUp, rec, sale, saved }), gaveUp ? 150 : 1100);
 }
 function showOver(o) {
@@ -970,7 +1032,7 @@ function syncOrientation() {
 
 addEventListener('keydown', e => {
   if ($('turnPhone').open) { e.preventDefault(); return; }
-  if ($('modeDialog').open || $('abyssDoors').open || $('endlessDialog').open || $('leaderboard').open || S?.mode==='clue') return;
+  if ($('returnDialog').open || $('modeDialog').open || $('abyssDoors').open || $('endlessDialog').open || $('leaderboard').open || S?.mode==='clue') return;
   if (!S || $('forgeTrip').open || $('town').open || $('townSheet').open || $('staleSave')?.open || $('friends').open || $('routeMap').open || $('soundRoom').open || $('gateDialog').open || $('salvageDialog').open || $('book').open || $('training').open || $('settings').open) return;
   if (S.mode==='bag' && e.target.closest?.('select') && !['KeyE','KeyI'].includes(e.code)) return;
   const k = e.key;
@@ -1143,10 +1205,11 @@ function init() {
     if(SAVE.music && !SAVE.levels.music)SAVE.levels.music=65;
     audioChanged();
   };
-  $('btnGiveUp').onclick = () => {
-    if (!giveUpArm) { giveUpArm = true; $('btnGiveUp').textContent = 'もう一度押して帰還する'; return; }
-    onDeath(true);
-  };
+  $('btnGiveUp').onclick=()=>confirmReturn();
+  $('returnBack').onclick=()=>$('returnDialog').close();
+  $('evoMore').onclick=()=>$('evoBody').scrollBy(0,Math.max(100,$('evoBody').clientHeight-36));
+  $('evoBody').onscroll=syncEvoScroll;
+  if('ResizeObserver' in window)new ResizeObserver(syncEvoScroll).observe($('evoBody'));
   $('luCards').onclick = e => { const b = e.target.closest('.card'); if (b) selectChoice(+b.dataset.i); };
   $('luConfirm').onclick = () => choose(luSelected);
   $('btnEvoOk').onclick = closeEvolve;

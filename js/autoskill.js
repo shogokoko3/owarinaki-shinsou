@@ -8,9 +8,13 @@ const AutoSkill = (() => {
   const available=()=>!onSale || owned;
   const active=()=>available() && SAVE.autoSkill===true;
   function sync(status) {
-    const toggle=$('autoSkill');
-    toggle.disabled=!available();
-    toggle.setAttribute('aria-checked',String(active()));
+    for(const toggle of [$('autoSkill'),$('pauseAutoSkill')]){
+      toggle.disabled=!available();
+      toggle.setAttribute('aria-checked',String(active()));
+    }
+    const hint=$('pauseAutoHint');
+    hint.textContent=status||(!available()?'購入後に利用できます。':'');
+    hint.hidden=!hint.textContent;
     const description='敵が射程内にいるときだけ自動発動します。待機中も手動で使えます。';
     $('autoHint').textContent=status || (available()
       ? description+(onSale ? '全職業共通の設定です。' : '現在は無料開放中です。販売開始後は購入が必要です。')
@@ -38,7 +42,7 @@ const AutoSkill = (() => {
     } finally {clearTimeout(timeout);}
   }
   function init() {
-    $('autoSkill').onclick=()=>{
+    $('pauseAutoSkill').onclick=$('autoSkill').onclick=()=>{
       if(!available())return;
       const next={...SAVE,autoSkill:!active()};
       if(!writeSave(next,true)){sync('設定を保存できませんでした。');return;}

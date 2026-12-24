@@ -288,10 +288,28 @@ const Journey = (() => {
     }
     return gain;
   }
+  function atGate(){
+    return !!(S.isBoss&&S.cleared===S.floor&&(S.rank||S.lastFind?.wave===S.floor||
+      (S.realm?S.floor%15===0:!S.endless&&S.floor===end)));
+  }
+  // 一括開封や順番を入れ替えた場合も、踏破ボーナスはボス箱の分だけ。
+  const bonusBox=()=>S.chestRound?.boxes.find(b=>b.returnGold)||S.chest;
+  const returnBonus=()=>bonusBox()?.returnGold||0;
+  function returnAtGate(){
+    if(!atGate()||!['gate','paused'].includes(S.mode))return;
+    const box=bonusBox();
+    if(box?.returnGold){
+      S.bounty+=box.returnGold;
+      SAVE.gold+=box.returnGold;
+      box.returnGold=0;
+    }
+    S.victory=true;
+    onDeath(false);
+  }
   function finishArea() {
     const found=S.lastFind?.wave===S.floor, waypoint=S.realm&&S.floor%15===0;
     const finale=!S.rank&&!S.realm&&!S.endless&&S.floor===end;
-    if(!found&&!waypoint&&!S.rank&&!finale)return false;
+    if(!atGate())return false;
     S.mode='gate';KEYS.clear();JOY.on=false;
     const trial=!!S.rank;
     $('gateKicker').textContent=trial?S.theme.name+'　'+kinds[S.kind]+' '+S.rank:'WAVE 100　・　'+P.cls.name;
@@ -311,9 +329,11 @@ const Journey = (() => {
     }
     $('gateGem').innerHTML=found?Abyss.icon(S.lastFind.id):'';
     if(S.saveWarning)$('gateText').textContent+=' 端末への保存に失敗しました。';
-    $('gatePrize').textContent='突破報酬　+'+amount(S.bounty)+(trial?'　装備 '+Training.estimate():'');
-    if(S.chestGold)$('gatePrize').textContent+='　宝箱 +'+amount(S.chestGold);
-    if (S.chest?.returnGold) $('gatePrize').textContent+='\n帰還時はさらに +'+amount(S.chest.returnGold);
+    const plan=returnPlan();
+    $('gatePrize').textContent='帰還時の合計　+'+amount(plan.total)+
+      '\n装備換金 '+amount(plan.sale)+' ・ 未開封 '+plan.boxes+'箱'+
+      (plan.bonus?'\n踏破ボーナス '+amount(plan.bonus)+' 込み':'')+
+      (S.smithLoot?'\n'+Forge.earned(S.smithLoot):'')+(S.carried&&Object.keys(S.carried).length?'\n鍛冶装備は持ち帰ります':'');
     $('gateNext').hidden=finale||trial&&S.rank===ranks;
     $('gateNext').textContent=finale?'':trial?'W1から難度 '+(S.rank+1)+' に挑む':'探索を続ける ・ W'+(S.floor+1);
     $('gateReturn').className=$('gateNext').hidden?'btn primary':'btn';
@@ -415,15 +435,11 @@ const Journey = (() => {
     };
     $('gateReturn').onclick=()=>{
       if(S.mode!=='gate')return;
-      if (S.chest?.returnGold) {
-        S.bounty+=S.chest.returnGold;
-        SAVE.gold+=S.chest.returnGold;
-        S.chest.returnGold=0;
-      }
-      $('gateDialog').close();S.victory=true;onDeath(false);
+      $('gateDialog').close();
+      returnAtGate();
     };
   }
-  return {load,init,plan,reward,finishArea,payout,prize,sync,highest,overall,waveLabel,endlessForm,claimLegacy,
+  return {load,init,plan,reward,finishArea,atGate,returnBonus,returnAtGate,payout,prize,sync,highest,overall,waveLabel,endlessForm,claimLegacy,
     chooseRealm:target=>{planned=Abyss.destination(target);sync(selCls);},
     launch:()=>startGame(selCls,planned)};
 })();

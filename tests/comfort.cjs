@@ -7,7 +7,7 @@ const base=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://comfor
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
   try{
-    for(const [width,height] of [[320,568],[390,844]]){
+    for(const [width,height] of [[320,568],[360,740],[390,844]]){
       const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true});
       const errors=[];
       page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
@@ -27,6 +27,8 @@ const base=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://comfor
       await page.goto(base+'?gold=normal&mute=1',{waitUntil:'domcontentloaded'});
       await tap('#btnStart:enabled');await shot('home');
       await tap('#openSmith.smith-locked');await shot('locked');
+      assert.match(await page.innerText('.smith-goal'),/宿屋 Lv.1/);
+      await tap('#townSheetBody summary');assert.match(await page.innerText('#townSheetBody'),/18/);
       await tap('#townPay');await tap('#closeTown');
       await tap('#btnDungeon');await tap('.ccard[data-id="alchemist"]');await tap('#btnGo');
       await page.evaluate(()=>{
@@ -119,6 +121,75 @@ const base=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://comfor
       assert(await page.isVisible('#home'));
       await tap('#btnDungeon');await tap('#btnGo');await tap('#btnBag');
       assert(await page.evaluate(()=>!P.weapon.locked&&!P.armor.locked&&P.bag.length===0));
+      // 装備中の3部位と、かばんから装備中への切り替えで古い対象を操作できないこと。
+      for(const slot of ['weapon','armor','acc']){
+        await tap('[data-k="eq:'+slot+'"]');
+        assert(await page.evaluate(s=>selectedItem()===P[s]&&$('itemDetail').innerText.includes(P[s].name)&&
+          !!$('itemDetail').querySelector('li'),slot));
+        await tap('#lockItem');
+        assert(await page.evaluate(s=>P[s].locked,slot));
+        await tap('#lockItem');await tap('#closeDetail');
+      }
+      await page.evaluate(()=>{P.bag.push(makeItem('weapon',3,1,P.cls));renderBag();});
+      await tap(candidate);
+      await page.evaluate(()=>document.querySelector('[data-k="eq:acc"]').click());
+      assert(await page.evaluate(()=>$('itemDetail').innerText.includes(P.acc.name)&&!$('itemDetail').innerText.includes(P.bag[0].name)));
+      await tap('#lockItem');assert(await page.evaluate(()=>P.acc.locked&&!P.bag[0].locked));
+      await tap('#bagClose');await tap('#btnPause');await tap('#pauseAutoSkill');
+      assert(await page.evaluate(()=>SAVE.autoSkill&&$('autoSkill').getAttribute('aria-checked')==='true'));
+      await shot('pause');await tap('#btnGiveUp');await tap('#returnBack');await tap('#btnResume');
+      await page.evaluate(()=>{
+        P.lv=10;P.hp=P.st.maxHp;S.pending=1;
+        const up=id=>({type:'up',u:UPGRADES.find(u=>u.id===id)});
+        applyChoice(up('leech'));
+        openLevelUp();
+        luChoices=['leech','vital','affin'].map(up);
+        $('luCards').innerHTML=luChoices.map(choiceHtml).join('');
+      });
+      assert.match(await page.innerText('#luCards'),/2% → 4%/);
+      await page.waitForTimeout(450);await shot('boost');await tap('.card[data-i="0"]');await tap('#luConfirm:enabled');
+      await page.waitForSelector('#btnEvoOk:enabled');await shot('evo');
+      if(await page.isVisible('#evoMore:enabled'))await tap('#evoMore');
+      assert(await page.evaluate(()=>$('evoBody').getBoundingClientRect().bottom<=$('btnEvoOk').getBoundingClientRect().top&&
+        $('evoPaths').getBoundingClientRect().bottom<=$('evoBody').getBoundingClientRect().bottom+1));
+      await shot('evo-end');await tap('#btnEvoOk');
+      await page.evaluate(()=>{
+        window.defeat=(floor,n=0)=>{
+          beginWave(floor);P.need=1e6;S.pending=0;
+          S.chestQueue=Array.from({length:n},()=>({field:true,sourceFloor:floor,floor,tier:0,boss:'スライム',x:P.x,y:P.y,opened:false,wait:0,loot:[]}));
+          spawnBoss();hitEnemy(S.boss,1e8,'slash');
+        };
+        defeat(5);
+      });
+      await page.waitForSelector('#packReturn');await shot('bossbox');
+      await tap('#packReturn');await tap('#returnBack');await tap('#chestLatch');
+      await page.waitForSelector('#chestContinue');
+      if((await page.innerText('#chestContinue')).includes('秘宝'))await tap('#chestContinue');
+      await page.waitForSelector('#chestReturn');await shot('bossloot');
+      await tap('#chestRewards');
+      await page.waitForSelector('[data-wave-action="gear"]');
+      const lootValue=await page.locator('.loot-value').first().innerText();
+      assert.match(lootValue,/%/);
+      await shot('bossreport');await tap('[data-wave-action="gear"]');
+      assert(await page.evaluate(()=>S.chest.loot.some(r=>r.item===selectedItem())&&$('itemDetail').classList.contains('expanded')));
+      await tap('#bagClose');await tap('[data-wave-action="return"]');
+      const plan=await page.evaluate(()=>returnPlan());
+      assert.equal(plan.sale,0);assert(!plan.success);
+      await shot('return');await tap('#returnConfirm');
+      await page.waitForSelector('#over');
+      assert(await page.evaluate(amount=>S.gaveUp&&S.floor===5&&S.cleared===5&&$('saleTotal').innerText.includes('+'+amount.toLocaleString('ja-JP')+' G'),plan.total));
+      // 未開封と個別に開けた箱が混在。踏破時は装備換金とボーナスも一度だけ加算。
+      await tap('#btnRetry');await page.evaluate(()=>defeat(100,2));
+      await page.waitForSelector('[data-wave-action="return"]');await shot('bosslist');
+      await tap('[data-wave-action="select"][data-index="2"]');await tap('[data-wave-action="open"]');
+      await page.waitForSelector('#chestContinue');
+      if((await page.innerText('#chestContinue')).includes('秘宝'))await tap('#chestContinue');
+      await tap('#chestReturn');
+      const [fin,before,stock]=await page.evaluate(()=>[returnPlan(),SAVE.gold,SAVE.chests['100:0']||0]);
+      assert(fin.success&&fin.sale>0&&fin.bonus>0&&fin.boxes===2);
+      await shot('finale');await tap('#returnConfirm');await page.waitForSelector('#over');
+      assert(await page.evaluate(([f,g,n])=>S.victory&&!S.gaveUp&&SAVE.gold===g+f.sale+f.mastery+f.bonus&&
+        SAVE.chests['100:0']===n+2&&$('saleTotal').innerText.includes('+'+f.total.toLocaleString('ja-JP')+' G'),[fin,before,stock]));
       assert.deepEqual(errors,[]);await page.close();console.log(live?'Live':'Local',width,'comfort OK');
     }
   }finally{await browser.close();}

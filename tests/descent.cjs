@@ -1384,6 +1384,33 @@ function checkHpAndFocus(){
   assert.deepEqual(rollChoices().map(o=>o.u.id),['might']);
   seed=savedSeed;
   console.log('HP and focus OK: 8 jobs, all slots, recovery, cooldown cap and fallback');
+  for(const c of CLASSES){
+    SAVE=empty();newRun(c.id);
+    const before=JSON.stringify(P);
+    for(const u of UPGRADES){
+      const text=upgradePreview(u);
+      assert(text.includes(' → ')&&!/undefined|NaN/.test(text),c.id+' '+text);
+    }
+    assert.equal(JSON.stringify(P),before);
+  }
+  for(const id of BOSS_TIERS[0]){
+    for(const endless of [false,true]){
+      SAVE=empty();newRun('warrior');beginWave(5);
+      if(endless)S.endless='test';
+      S.bossSeen=BOSS_TIERS[0].filter(k=>k!==id);
+      spawnBoss();
+      const e=S.boss;
+      assert.equal(e.id,id);
+      assert.equal(e.maxHp,Math.round(e.def.hp*hpScale(5)*(endless?1:1.24)));
+      if(endless){assert(!e.opener);continue;}
+      const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy);
+      for(let i=0;i<64;i++)bossAI(e,1/30,dx/d,dy/d);
+      assert.equal(e.st,id==='slimequeen'?'leap':'tele');
+      assert((e.ldur||e.stT)>1);
+      assert(!e.opener);
+    }
+  }
+  console.log('Initial encounter OK: upgrade previews, W5 openings and independent endless scaling');
 }
 checkHpAndFocus();
 if(!process.argv.includes('--battle'))return;

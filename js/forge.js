@@ -155,13 +155,14 @@ const Forge = (() => {
     for(const slot of slots)if(gear[slot]!=null)s[slot]=equipment(cls,slot,gear[slot]);
     return s;
   }
+  const firstIron=slot=>slot==='weapon'?18:14;
   function recipe(id,slot){
     if(!level()||!Object.hasOwn(names,id)||!slots.includes(slot))return null;
     const n=stock(id)[slot]??-1;
     if(n>=cap(level()))return null;
     // 開発用は必要数だけをゼロにし、分解で集めた実数と強化の抽選はそのままにする。
     if(GoldWallet.unlimited)return {n,chance:odds[n+1],iron:0,stone:0};
-    return {n,chance:odds[n+1],iron:n<0?(slot==='weapon'?18:14):0,stone:stones(n)};
+    return {n,chance:odds[n+1],iron:n<0?firstIron(slot):0,stone:stones(n)};
   }
   function craft(id,slot,expected){
     const r=recipe(id,slot),old=SAVE.smithy;
@@ -197,6 +198,6 @@ const Forge = (() => {
     return [S.forgeResult,earned(S.smithLoot)].filter(Boolean).map(t=>'<p class="smith-result">'+t+'</p>').join('');
   }
 
-  return {load,slots,key,level,stock,ready,cap,recipe,odds,stones,craft,depart,settle,result,outfit,attune,equipment,grade,
+  return {load,slots,key,level,stock,ready,cap,recipe,firstIron,odds,stones,craft,depart,settle,result,outfit,attune,equipment,grade,
     weaponEdge,seals,sealText,engrave,factor,display,onDisplay,recover,yieldFor,earned,total};
 })();

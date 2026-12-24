@@ -1,6 +1,6 @@
 'use strict';
 // Inventory is paused while open. Selection never mutates the bag until an action is confirmed.
-let bagFrom = 'play', bagSel = null, lastTap = null, confirmList = [];
+let bagFrom = 'play', bagSel = null, detailItem = null, lastTap = null, confirmList = [];
 let noticeTimer;
 const lockMark='<svg class="lock-mark" viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.3" d="M5 10V6a5 5 0 0 1 10 0v4"/><rect x="2" y="8" width="16" height="11" rx="2" fill="currentColor"/><path stroke="#372410" stroke-width="2" d="M10 11v5"/></svg>';
 // 画像の配信障害があっても名前と品質だけで操作できるようにする。
@@ -78,9 +78,10 @@ function comparisonTable(current,item) {
     const a=factor(current),b=factor(item);
     if(a!==b)note='<p class="compare-note '+(a>b?'worse':'better')+'">'+
       (a>b?DT[current.dtype].name+'の得意補正がなくなります':DT[item.dtype].name+'の得意補正が付きます')+'</p>';
+    if(a===b)add('威力',current.dmg,item.dmg);
     add('得意補正',a,b,v=>'×'+v.toFixed(2));
     rows.push('<tr><th scope="row">属性</th>'+[current,item].map(it=>'<td>'+badgeName(it.dtype)+'</td>').join('')+'</tr>');
-    add('威力',current.dmg,item.dmg);
+    if(a!==b)add('威力',current.dmg,item.dmg);
     add('攻撃間隔',current.cd,item.cd,v=>v+'秒',true);
   }
   const stats=new Set(item.slot==='armor'?['hp','armor']:[]);
@@ -120,9 +121,11 @@ function updateItemLock(){
 }
 function renderItemDetail() {
   const item=selectedItem(), box=$('itemDetail');
+  detailItem=null;
+  box.replaceChildren();
   box.classList.remove('expanded');
   box.classList.toggle('empty',!item);
-  if(!item){box.replaceChildren();return;}
+  if(!item)return;
   const compare=bagSel.startsWith('bag:'),current=P[item.slot];
   const side=it=>{
     const quality=it.forged?Forge.grade(it.plus):RARITY[it.rar];
@@ -133,10 +136,11 @@ function renderItemDetail() {
   box.innerHTML='<div class="compare-head"><h3>'+(compare?'強さの目安 <b class="'+(diff>0?'better':diff<0?'worse':'')+'">'+upPercent(item)+'</b>':SLOT_NAME[item.slot]+'の詳細')+
     '</h3><button type="button" id="lockItem"></button><button type="button" id="closeDetail" aria-label="詳細を閉じる">×</button></div>'+
     '<div class="comparison-body"><div class="compare-pair">'+side(current)+(compare?side(item):'')+'</div>'+
-    (compare?comparisonTable(current,item):'<ul>'+itemLines(item).join('')+'</ul>')+'</div>'+
+    (compare?comparisonTable(current,item):'<ul>'+itemLines(item)+'</ul>')+'</div>'+
     '<div class="compare-actions"><button class="btn" id="expandDetail" type="button"></button>'+
     (compare?'<button type="button" class="btn primary" id="btnEquip">装備する</button>':'')+'</div>';
   const body=box.querySelector('.comparison-body');
+  detailItem=item;
   body.onscroll=()=>updateDetailHint(body);
   updateItemLock();
   placeItemDetail();
@@ -189,7 +193,7 @@ function sayBag(text){
   clearTimeout(noticeTimer);note.textContent=text;note.hidden=false;
   noticeTimer=setTimeout(()=>{note.hidden=true;},2100);
 }
-function openBag(from) {
+function openBag(from,focusItem) {
   if(!S || (S.mode!=='play' && S.mode!=='paused'))return;
   bagFrom=from;S.mode='bag';KEYS.clear();JOY.on=false;bagSel=null;
   $('pause').hidden=true;
@@ -197,7 +201,19 @@ function openBag(from) {
   $('bagClose').textContent=from==='paused'?'戻る':chestWaiting()?'宝箱に戻る':'戦闘に戻る';
   $('bulkSalv').value='0';
   renderBag();bagPage('items');$('bag').hidden=false;
-  $('inventoryList').scrollTop=0;
+  const list=$('inventoryList');
+  list.scrollTop=0;
+  if(focusItem){
+    const key=P[focusItem.slot]===focusItem?'eq:'+focusItem.slot:'bag:'+P.bag.indexOf(focusItem);
+    const tile=list.querySelector('[data-k="'+key+'"]');
+    if(tile){
+      tile.scrollIntoView({block:'nearest'});
+      tile.click();
+      lastTap=null;
+      $('itemDetail').classList.add('expanded');
+      updateDetailHint($('itemDetail').querySelector('.comparison-body'));
+    }
+  }
   for(const it of P.bag)it.isNew=false;
   markBag();
 }
@@ -205,6 +221,7 @@ function closeBag() {
   if($('salvageDialog').open){$('salvageDialog').close();return;}
   $('bag').hidden=true;S.mode='play';
   if(bagFrom==='paused')openPause();
+  if(bagFrom==='chest')TreasureView.refreshRewards();
 }
 function equipSel(){
   const it=selectedItem();
@@ -294,7 +311,7 @@ function initInventory(){
   $('bagTabs').onclick=e=>{const b=e.target.closest('[data-bagtab]');if(b)bagPage(b.dataset.bagtab);};
   const list=$('inventoryList');
   // 一覧をスクロールすると隠れていた行も選べる。詳細の中だけのスクロールは別扱い。
-  list.onscroll=()=>{if(bagSel)clearItemDetail();};
+  list.onscroll=()=>{if(bagSel&&!$('itemDetail').classList.contains('expanded'))clearItemDetail();};
   if('ResizeObserver' in window)new ResizeObserver(placeItemDetail).observe(list);
   list.onclick=e=>{
     const target=e.target.closest('[data-k]');if(!target)return;
@@ -306,6 +323,7 @@ function initInventory(){
     renderItemDetail();
   };
   $('itemDetail').onclick=e=>{
+    if(!detailItem||detailItem!==selectedItem()){clearItemDetail();return;}
     if(e.target.closest('#btnEquip'))equipSel();
     else if(e.target.closest('#lockItem')){
       const it=selectedItem();

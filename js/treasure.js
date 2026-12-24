@@ -199,7 +199,7 @@ const Treasure = (() => {
       const ty=i===0 && favored ? pick(P.cls.aff) : null;
       const slot=ty ? 'weapon' : pick(['weapon','weapon','armor','acc']);
       const item=makeItem(slot,floor,rollRarity(min,floor),P.cls,ty);
-      return {item};
+      return {item,comparison:upPercent(item)};
     });
     // 開封画面は品質順。かばんに残す品は通常の拾い物と同じ強化率で選ぶ。
     loot.sort((a,b)=>b.item.rar-a.item.rar);
