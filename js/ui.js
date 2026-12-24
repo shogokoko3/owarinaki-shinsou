@@ -1051,7 +1051,7 @@ function init() {
   $('modeTitle').textContent=unlimited?'通常版に切り替えますか？':'開発版に切り替えますか？';
   $('modeInfo').textContent=unlimited?
     '元のセーブで遊べます。ゴールド・鍛鉄・強化石を通常どおり消費し、市場・フレンド・ランキングが使えます。':
-    'ゴールド・鍛鉄・強化石は無制限です。市場・フレンド・ランキングは停止し、宝箱は保管庫で開封できます。';
+    'ゴールド・鍛鉄・強化石は無制限です。売買・フレンド・ランキングは停止します。市場では相場の閲覧と保管庫での開封ができます。';
   $('openMode').onclick=()=>$('modeDialog').showModal();
   $('modeCancel').onclick=()=>$('modeDialog').close();
   $('modeGo').onclick=()=>{

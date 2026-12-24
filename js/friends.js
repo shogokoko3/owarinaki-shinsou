@@ -115,7 +115,7 @@ const Friends = (() => {
     state=p;
     return m.op==='state'||m.op==='refresh'?'':p.note;
   }
-  async function sync(command,marketPage,stockKey,marketKind,board){
+  async function sync(command,marketPage,stockKey,marketKind,board,marketKey){
     let s=config();
     if(!s){
       if(command?.op!=='join')fail('最初に名前を登録してください。');
@@ -136,7 +136,7 @@ const Friends = (() => {
     let data;
     try{
       const res=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
-        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:!board&&marketPage===undefined,marketPage,marketKind,board}),signal:controller.signal});
+        headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...message,token:s.token,directory:!board&&marketPage===undefined,marketPage,marketKind,board,marketKey}),signal:controller.signal});
       if(!res.ok)throw new Error();
       data=await res.json();
     }catch{fail(s.pending?'通信が途切れました。処理中の内容を保存しました。「更新」で再確認してください。':'通信できません。「更新」で再接続してください。');}
@@ -206,13 +206,13 @@ const Friends = (() => {
       return {state,note};
     }finally{busy=false;}
   }
-  async function market(command,page,key,kind){
+  async function market(command,page,key,kind,marketKey){
     if(busy)fail('通信中です。');
     if(command?.op==='join'&&!nameOK(command.name))fail('冒険者名を日本語か英字で始まる12文字以内で入力してください。');
     busy=true;
     try{
       const sent=command||config()?.pending?.message;
-      const note=await sync(command,page,key,kind);
+      const note=await sync(command,page,key,kind,undefined,marketKey);
       return {state,op:sent?.op,key:sent?.key,note};
     }finally{busy=false;}
   }

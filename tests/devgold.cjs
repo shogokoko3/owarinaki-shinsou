@@ -13,7 +13,14 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
     page.setDefaultTimeout(process.env.DEV_GOLD_URL?30000:10000);
     await page.route('**/*',route=>{
       const u=new URL(route.request().url());
-      if(u.pathname==='/exchange')online.push(u.host);
+      if(u.pathname==='/exchange'){
+        const msg=route.request().postDataJSON();
+        if(msg.op==='quotes'){
+          assert.deepEqual(msg,{op:'quotes',kind:'box',days:7,key:null});
+          return route.abort();
+        }
+        online.push(u.host);
+      }
       const here=u.origin===new URL(local).origin;
       if(here&&process.env.DEV_GOLD_URL)return route.continue();
       // 公開ホストの判定も手元のファイルで検証し、外部サーバーには接続しない。
@@ -94,6 +101,9 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
       return [SAVE.smithy.iron,SAVE.smithy.stone];
     }),[0,0]);
     await tap('#openMarket');
+    await page.waitForSelector('.q-notice:has-text("取得できません")');
+    assert.equal(await page.locator('#marketTabs button:visible').count(),2);
+    await tap('#marketTabs [data-market="vault"]');
     assert.equal(await page.locator('#friends [data-market="sell"]').count(),0);
     await tap('[data-market="open"]');await tap('[data-market="yes"]');
     assert(await page.evaluate(()=>Number.isSafeInteger(SAVE.gold)&&SAVE.gold>0));

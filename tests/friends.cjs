@@ -489,7 +489,7 @@ async function run(handle){
   const held=p=>p.page.evaluate(()=>Treasure.entries());
   assert.deepEqual(await held(s),[['5:2',1]]);
   await s.page.reload();await s.tap('#btnStart:enabled');await s.tap('#openMarket');
-  await s.snap('vault');await s.market('sell');
+  await s.market('vault');await s.snap('vault');await s.market('sell');
   await s.fill('marketName','星灯');await s.market('join');
   const initial=(await s.data()).gold;
   const sell=async()=>{
@@ -508,7 +508,11 @@ async function run(handle){
   assert.equal((await s.data()).gold,initial);
   assert.deepEqual(await held(s),[['5:2',1]]);
   await s.market('sell');await sell();
-  await d2.tap('#friendsClose');await d2.tap('#openMarket');await d2.market('browse');
+  await d2.tap('#friendsClose');await d2.tap('#openMarket');
+  await d2.page.waitForSelector('.q-no-trades');
+  assert.equal(await d2.page.inputValue('.q-asset select'),'5:2');
+  assert.match(await d2.page.innerText('.q-prices'),/370 G/);
+  await d2.market('offers');
   await d2.fill('marketName','霧');await d2.market('join');
   await d2.snap('market');await d2.market('buy');await d2.snap('buy');
   dropMarket=true;await d2.market('yes');assert((await d2.data()).pending);
@@ -518,6 +522,15 @@ async function run(handle){
   await s.market('refresh');assert.equal((await s.data()).gold,initial+333);
   assert.match(await s.page.locator('.market-history').innerText(),/333 G[\s\S]*370 G[\s\S]*37 G/);
   await s.snap('sold');
+  await s.tap('#marketTabs [data-market="chart"]');
+  await s.page.waitForSelector('.q-readout');
+  assert.equal(await s.page.inputValue('.q-asset select'),'5:2');
+  assert.match(await s.page.innerText('.q-stats'),/370 G[\s\S]*1件/);
+  await s.tap('[data-q="candles"]');
+  assert.match(await s.page.innerText('.q-readout'),/始 370.+終 370/);
+  await s.tap('[data-q="1"]');await s.page.waitForSelector('.q-readout');
+  assert.match(await s.page.innerText('.q-readout'),/から 1時間/);
+  await s.market('sales');
   await d2.market('open');await d2.market('yes');await d2.page.waitForTimeout(720);await d2.snap('opened');
   assert((await d2.data()).gold>130);assert.deepEqual(await held(d2),[]);
   await d2.market('sales');await d2.market('vault');assert.deepEqual(await held(d2),[]);
@@ -528,7 +541,7 @@ async function run(handle){
   const seller=await start(390,844,{gold:50,relics:{0:{wave:5,n:2},15:{wave:10,n:1},35:{wave:90,n:2}}});
   const buyer=await start(320,568,{gold:800});
   for(const p of [seller,buyer]){
-    await p.tap('#friendsClose');await p.tap('#openMarket');await p.market('relic');
+    await p.tap('#friendsClose');await p.tap('#openMarket');await p.market('vault');await p.market('relic');
     assert.equal(await p.page.locator('#friendHeading').innerText(),'市場');
   }
   assert.equal(await seller.page.locator('[data-market="sell"]').count(),2);
@@ -716,10 +729,19 @@ if(require.main===module)(async()=>{
  const {DatabaseSync}=require('node:sqlite');
  const sqlite=new DatabaseSync(':memory:');
  sqlite.exec(fs.readFileSync(path.join(home,'drizzle/0000_legal_calypso.sql'),'utf8'));
- const db={prepare(sql){return {bind(...args){
-   const q=sqlite.prepare(sql);
-   return {async all(){return {results:q.all(...args)}},async run(){return {meta:q.run(...args)}}};
- }}}};
+ sqlite.exec(fs.readFileSync(path.join(home,'drizzle/0001_burly_luminals.sql'),'utf8'));
+ const db={
+   batch(ops){
+     sqlite.exec('BEGIN');
+     try{const results=ops.map(q=>q.run());sqlite.exec('COMMIT');return results;}
+     catch(error){sqlite.exec('ROLLBACK');throw error;}
+   },
+   prepare(sql){
+     const q=sqlite.prepare(sql);
+     const bind=(...args)=>({all:()=>({results:q.all(...args)}),run:()=>({meta:q.run(...args)})});
+     return {bind,...bind()};
+   }
+ };
  await run(async r=>{
    const m=r.postDataJSON(),json=await execute(db,m);
    // テスト用の一時DBにのみ前期の戦績を設定し、実際の集計で2つの称号を得る。

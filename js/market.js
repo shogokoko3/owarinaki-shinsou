@@ -18,7 +18,8 @@ const Market=(()=>{
     (item.fee===undefined||Number.isInteger(item.fee)&&item.fee>=0&&item.fee<=item.price)&&
     typeof item.ref==='string'&&/^[a-f0-9-]{36}$/.test(item.ref);
   const body=()=>$('friendBody');
-  let tab,page,remote,action,busy=false,sellKey,kind;
+  let tab,page,remote,action,busy=false,sellKey,kind,filter,selected;
+  const chartLink=key=>button('chart','相場',key,'ghost');
   function status(text=''){
     $('friendStatus').hidden=!text;
     $('friendStatus').textContent=text;
@@ -32,7 +33,7 @@ const Market=(()=>{
     const selector=categories?'<div class="market-filter" role="group" aria-label="商品の種類">'+
       [['box','宝箱'],['relic','秘宝']].map(([k,label])=>'<button type="button" data-market="'+k+'" aria-pressed="'+(kind===k)+'">'+label+'</button>').join('')+'</div>':'';
     for(const b of $('marketTabs').children)b.setAttribute('aria-pressed',b.dataset.market===tab);
-    body().innerHTML='<div class="box-bar"><span>'+inventory+'</span><strong>'+GoldWallet.display()+'</strong></div>'+selector+html;
+    body().innerHTML=(tab==='chart'?'':'<div class="box-bar"><span>'+inventory+'</span><strong>'+GoldWallet.display()+'</strong></div>'+selector)+html;
     body().scrollTop=0;
   }
   function summary(key,subtitle,opened=false){
@@ -60,8 +61,20 @@ const Market=(()=>{
       '<div><dt>受取合計</dt><dd>'+number(x.low)+'〜'+gold(x.high)+'</dd></div>'+
       '<div><dt>秘宝の当選確率</dt><dd>'+x.rate+'</dd></div></dl>';
   }
+  function chart(key){
+    if(typeof MarketChart==='undefined')return vault();
+    key=key||(selected&&(isRelic(selected)?'relic':'box')===kind?selected:null);
+    if(key)kind=isRelic(key)?'relic':'box';
+    tab='chart';action=sellKey=filter=null;
+    render('<div id="marketChart"></div>');
+    const icon=k=>{
+      const id=Relics.marketId(k);
+      return id===null?art(Treasure.info(k).tier):SAVE.relics[id]?Relics.icon(id):Gallery.seal;
+    };
+    MarketChart.mount($('marketChart'),kind,key,icon,(type,k)=>{kind=type;selected=k;});
+  }
   function vault(){
-    tab='vault';action=sellKey=null;
+    tab='vault';action=sellKey=filter=null;
     const retry=SAVE.social?.pending?button('sales','通信中の取引を再確認','', 'wide'):
       SAVE.social?.selling?button('sales','出品状況・売上を確認','','wide'):'';
     if(kind==='relic'){
@@ -69,7 +82,7 @@ const Market=(()=>{
       const rows=duplicates.map(id=>{
         const n=SAVE.relics[id].owned,key='r:'+id;
         return '<section class="box-row">'+summary(key,'所持 '+number(n)+'個　出品可能 '+number(n-1)+'個')+
-          button('sell','1個出品する',key,'wide primary')+'</section>';
+          '<div class="friend-choices">'+chartLink(key)+button('sell','1個出品する',key,'primary')+'</div></section>';
       }).join('');
       return render(retry+'<p class="friend-hint">通常・神秘ともに最初の1個は保護されます。重複した分を1個ずつ出品できます。</p>'+
         (rows||'<div class="box-empty">'+Gallery.seal+'<h3>出品できる秘宝はありません</h3>'+
@@ -80,7 +93,7 @@ const Market=(()=>{
     const hint=offline?'開発用の保管庫です。オンライン取引は停止中です。':
       rows.length?'未開封のまま出品できます。ここで開けると、宝箱のゴールドと装備の換金額を受け取れます。':'';
     const boxes=rows.map(x=>'<section class="box-row">'+summary(x.key,'所持 '+number(x.n)+'個　秘宝 '+x.rate)+
-      '<div class="friend-choices">'+(offline?'':button('sell','出品する',x.key))+
+      '<div class="friend-choices">'+chartLink(x.key)+(offline?'':button('sell','出品する',x.key))+
       button('open','開封する',x.key,'primary')+'</div></section>').join('');
     const empty='<div class="box-empty">'+art(0)+'<h3>保管庫は空です</h3>'+
       (offline?'':'<p>ウェーブ突破後に「未開封で持ち帰る」を選ぶと、ここで開封・出品できます。</p>'+
@@ -97,9 +110,13 @@ const Market=(()=>{
     const sales=tab==='sales',list=sales?remote.listings||[]:remote.market.items;
     const rows=list.filter(valid).map(i=>'<section class="box-row">'+summary(i.key,caption(i.key,sales))+
       (sales?(i.fee===undefined?'<p class="friend-hint">手数料改定前の出品です。売上を全額受け取れます。</p>':payout(i.price,i.fee)):'')+
-      '<div class="box-price"><strong>'+gold(i.price)+'</strong>'+button(sales?'take':'buy',sales?'出品取消':'購入へ',i.ref,sales?'ghost':'primary')+'</div></section>');
+      '<div class="box-price"><strong>'+gold(i.price)+'</strong>'+chartLink(i.key)+button(sales?'take':'buy',sales?'出品取消':'購入へ',i.ref,sales?'ghost':'primary')+'</div></section>');
     let html='<div class="box-price"><b>'+(sales?'出品中 '+rows.length+' / 20':'販売中の'+(kind==='relic'?'秘宝':'宝箱'))+'</b>'+button('refresh','更新','','ghost')+'</div>'+
       (rows.join('')||'<p class="friend-hint">'+(sales?'保管庫から宝箱や重複した秘宝を出品できます。':'このページに出品はありません。')+'</p>');
+    if(!sales&&filter){
+      html='<div class="box-price"><b>'+MarketChart.name(filter)+' ・ 安い順</b>'+chartLink(filter)+'</div>'+
+        '<p class="friend-hint">自分の出品は購入一覧に含まれません。</p>'+html;
+    }
     if(!sales){
       html+='<div class="friend-choices">'+(page?button('prev','前の20件'):'')+(remote.market.more?button('next','次の20件'):'')+'</div>';
     }else{
@@ -112,7 +129,7 @@ const Market=(()=>{
       }).join('');
       html+='<h3>売買履歴 <span>最新50件</span></h3>'+(log||'<p class="friend-hint">まだ取引はありません。</p>');
     }
-    render(html,!sales);
+    render(html,!sales&&!filter);
   }
   function registration(){
     render('<div class="box-empty">'+(kind==='relic'?Gallery.seal:art(1))+'<h3>市場で売買を始める</h3></div>'+
@@ -183,7 +200,7 @@ const Market=(()=>{
     status('市場に接続中…');
     try{
       const stockKey=!m&&Treasure.validKey(sellKey)?sellKey:null;
-      const {state,op,note,key}=await Friends.market(m,page,stockKey,kind);
+      const {state,op,note,key}=await Friends.market(m,page,stockKey,kind,filter);
       remote=state;action=null;
       if(!remote.market)throw Error('市場を更新しています。しばらくしてからお試しください。');
       if(/^(list|take|buy)(Box|Relic)$/.test(op)){
@@ -214,19 +231,25 @@ const Market=(()=>{
   function click({market:op,key}){
     if(busy)return;
     status();
+    if(op==='chart')return chart(key);
+    if(GoldWallet.unlimited&&!['vault','open','back','yes'].includes(op))return;
+    if(op==='offers'){
+      tab='browse';kind=isRelic(key)?'relic':'box';page=0;filter=key;action=sellKey=null;
+      return connect();
+    }
     if(op==='box'||op==='relic'){
       if(kind===op)return;
-      kind=op;page=0;action=sellKey=null;
+      kind=op;page=0;action=sellKey=filter=null;
       return tab==='vault'?vault():connect();
     }
     if(op==='vault')return vault();
-    if(op==='browse'||op==='sales'){tab=op;page=0;sellKey=action=null;return connect();}
+    if(op==='browse'||op==='sales'){tab=op;page=0;sellKey=action=filter=null;return connect();}
     if(op==='join')return connect({op,name:$('marketName').value.trim()});
     if(op==='refresh'||op==='prev'||op==='next'){
       if(op!=='refresh')page=Math.max(0,page+(op==='prev'?-1:1));
       return connect();
     }
-    if(op==='sell'){sellKey=key;page=0;return connect();}
+    if(op==='sell'){selected=sellKey=key;page=0;return connect();}
     if(op==='open')return review({op,key});
     if(op==='quote'){
       const price=$('boxPrice').value.trim();
@@ -245,13 +268,14 @@ const Market=(()=>{
   }
   function init(){
     if(GoldWallet.unlimited){
-      $('openMarket').lastChild.textContent='保管庫';
-      for(const b of $('marketTabs').children)b.hidden=b.dataset.market!=='vault';
+      for(const b of $('marketTabs').children)b.hidden=!['chart','vault'].includes(b.dataset.market);
     }
     $('openMarket').onclick=()=>{
-      $('friendHeading').textContent=GoldWallet.unlimited?'保管庫':'市場';
+      $('friendHeading').textContent='市場';
       $('friendTabs').hidden=true;$('marketTabs').hidden=false;
-      status();kind='box';page=0;remote=null;vault();$('friends').showModal();
+      status();kind='box';page=0;remote=selected=null;
+      if(!$('over').hidden||SAVE.social?.pending)vault();else chart();
+      $('friends').showModal();
     };
     $('friends').addEventListener('click',async e=>{
       const b=e.target.closest('button[data-market]');
