@@ -104,6 +104,52 @@ function checkShadows() {
   console.log('Ninja guards OK: patrol, targeting, contact, projectiles, 5s generations, cap, evolution, damage, independent survival and respawn');
 }
 checkShadows();
+function checkAllyMovement() {
+  const tick = () => { S.t+=1/60; Allies.update(1/60); };
+  let count=0;
+  for(const c of CLASSES.filter(c=>c.id!=='assassin')){
+    for(const role of Allies.roles[c.id])for(const lv of [30,50]){
+      SAVE=empty();newRun(c.id);P.lv=lv;S.enemies=[];Allies.levelUp();
+      const [slot,other]=S.allies;
+      // 抽選枠も全種類を検証。もう一方は復帰待ち。
+      other.unit=null;other.backAt=60;
+      slot.role=Allies.form(role,lv);slot.ty=slot.role.ty;
+      const u=slot.unit, start={...u};
+      for(let i=0;i<60;i++)tick();
+      assert(d2(start.x,start.y,u.x,u.y)>40**2,slot.role.name+' patrol');
+      const e=spawnEnemy('slime',{elite:false,pos:{x:P.x-220,y:P.y}});
+      e.hp=e.maxHp=1e7;
+      let attacked=false;
+      for(let i=0;i<240;i++){
+        tick();
+        if(u.swing>0)attacked=true;
+      }
+      const distance=Math.hypot(e.x-u.x,e.y-u.y);
+      assert.equal(u.foe,e);
+      assert(attacked && distance<slot.role.range,slot.role.name+' reach '+distance);
+      assert(distance>slot.role.range*.5,slot.role.name+' spacing '+distance);
+      e.dead=true;tick();assert.equal(u.foe,null);
+      P.x=P.y=18;
+      for(let i=0;i<600;i++){
+        tick();
+        assert(u.x>=18 && u.x<=ROOM-18 && u.y>=18 && u.y<=ROOM-18);
+      }
+      assert(d2(P.x,P.y,u.x,u.y)<480**2,slot.role.name+' regroup');
+      assert.equal(S.shadows.length,0);
+      count++;
+    }
+    newRun(c.id);P.lv=30;S.enemies=[];Allies.levelUp();
+    for(const side of [-1,1])spawnEnemy('slime',{pos:{x:P.x+side*220,y:P.y}});
+    tick();
+    const [a,b]=S.allies;
+    assert.equal(a.unit.foe,S.enemies[0]);assert.equal(b.unit.foe,S.enemies[1]);
+    a.unit.inv=0;Allies.hurt(a,1e6);S.t=a.backAt;tick();
+    assert(a.unit && a.role.tile!==b.role.tile);
+    tick();assert(a.unit.foe);
+  }
+  console.log('Autonomous allies OK:',count,'forms, patrol, spacing, attacks, split targets, bounds, regroup and replacement');
+}
+checkAllyMovement();
 SAVE=empty();S=null;P=null;seed=87631;
 assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
 const pianoFiles=new Set();

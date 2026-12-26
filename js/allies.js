@@ -103,7 +103,7 @@ const Allies = (() => {
   }
   function form(role, lv) { return lv >= evolveAt && !role.evolved ? role.evo : role; }
 
-  function formation(i) {
+  function entryPoint(i) {
     // 壁際では片方を縦にずらし、プレイヤーの姿が隠れないようにする。
     const dx = i ? 68 : -68, x = P.x + dx, sign = P.y > ROOM - 92 ? -1 : 1;
     if (x < 18 || x > ROOM - 18) return { x:P.x, y:P.y + sign * 78 };
@@ -120,7 +120,7 @@ const Allies = (() => {
     slot.role = form(chosen, P.lv);
     slot.ty = slot.role.ty;
     const hp = maxHp(slot.role);
-    slot.unit = { ...formation(slot.i), r:12, lv:P.lv, hp, maxHp:hp,
+    slot.unit = { ...entryPoint(slot.i), r:12, lv:P.lv, hp, maxHp:hp,
       face:slot.i ? 1 : -1, inv:1.5, swing:0, cd:0.35 + slot.i * 0.28, born:S.t };
     if (slot.role.ninja) slot.unit.splitAt = S.t + splitSeconds;
     slot.backAt = 0;
@@ -205,7 +205,7 @@ const Allies = (() => {
     S.fx.push({ k:'split', x:u.x, y:u.y, x2:pos.x, y2:pos.y, c:color, t:0, dur:.38 });
   }
 
-  // 分身は術者の近く、巡回は現在地から空いた方向へ。壁や他の忍びとの重なりを避ける。
+  // 分身は術者の近く、巡回は現在地から空いた方向へ。壁や他の仲間との重なりを避ける。
   function openSpot(from, radius, party) {
     let best, score = -1;
     const angle = rand(0, TAU);
@@ -219,10 +219,29 @@ const Allies = (() => {
     }
     return best;
   }
+  // 索敵時にだけ攻撃位置を選ぶ。近接は踏み込み、遠距離は射程を活かして間合いを取る。
+  function attackOffset(slot, e) {
+    const { unit:u, role, i } = slot;
+    const other = S.allies[1-i].unit;
+    const reach = Math.min(role.range * .86, Math.max(role.range * .68, e.r + u.r + 14));
+    const angle = Math.atan2(u.y - e.y, u.x - e.x);
+    let best = Infinity, offset;
+    for (let n = 0; n < 8; n++) {
+      const a = angle + (i ? 1 : -1) * n * TAU / 8;
+      const x = e.x + Math.cos(a) * reach, y = e.y + Math.sin(a) * reach;
+      if (x < 18 || x > ROOM - 18 || y < 18 || y > ROOM - 18) continue;
+      const home = d2(x, y, P.x, P.y);
+      const cost = d2(x, y, u.x, u.y) + Math.max(0, home - 330 ** 2)
+        + (home < 74 ** 2 ? 240 ** 2 : 0)
+        + (other && d2(x, y, other.x, other.y) < 54 ** 2 ? 120 ** 2 : 0);
+      if (cost < best) { best = cost; offset = { x:x-e.x, y:y-e.y }; }
+    }
+    return offset || { x:0, y:0 };
+  }
   function scout(slot, party, claims, dt) {
-    const {unit:u, i} = slot;
+    const {unit:u, i, role} = slot;
     const away = d2(u.x, u.y, P.x, P.y);
-    // 別々の敵を受け持つ。暗殺者の近くに迫る敵には離れた忍びも駆けつける。
+    // 別々の敵を受け持つ。本人に迫る敵には離れた仲間も駆けつける。
     if (!u.lookAt || S.t >= u.lookAt || u.foe?.dead) {
       u.lookAt = S.t + .24 + (i % 4) * .04;
       u.foe = null;
@@ -230,21 +249,27 @@ const Allies = (() => {
       for (const e of S.enemies) {
         if (e.dead) continue;
         const home = d2(P.x, P.y, e.x, e.y), near = d2(u.x, u.y, e.x, e.y);
-        if (home > 460 ** 2 || (home > 240 ** 2 && near > 380 ** 2)) continue;
+        if (home > 460 ** 2 || (home > 240 ** 2 && near > Math.max(380, role.range) ** 2)) continue;
         const score = near + home * .6 + (claims.get(e) || 0) * 160 ** 2;
         if (score < best) { best = score; u.foe = e; }
       }
+      if (u.foe && !role.ninja) u.offset = attackOffset(slot, u.foe);
     }
     const e = u.foe;
     let x, y;
     if (e) {
       claims.set(e, (claims.get(e) || 0) + 1);
       u.patrol = null;
-      // 接近中の敵の進路に入る。ボスには間合いを取り、別々の方向から攻撃する。
-      const a = e.boss ? i * 2.4 : Math.atan2(P.y - e.y, P.x - e.x);
-      const range = e.boss ? 114 : e.r + 48;
-      x = e.x + Math.cos(a) * range;
-      y = e.y + Math.sin(a) * range;
+      if (role.ninja) {
+        // 忍びだけは敵の進路に入り、攻撃を引き受ける。
+        const a = e.boss ? i * 2.4 : Math.atan2(P.y - e.y, P.x - e.x);
+        const range = e.boss ? 114 : e.r + 48;
+        x = e.x + Math.cos(a) * range;
+        y = e.y + Math.sin(a) * range;
+      } else {
+        x = e.x + u.offset.x;
+        y = e.y + u.offset.y;
+      }
     } else {
       if (!u.patrol || S.t >= u.turnAt || (away > 420 ** 2 && !u.returning)) {
         u.returning = away > 300 ** 2;
@@ -254,7 +279,7 @@ const Allies = (() => {
       ({ x, y } = u.patrol);
     }
     // 引きつけたら横に抜ける。無敵は付けず、暗殺者に敵を連れていかない向きを選ぶ。
-    if (e && !(u.stepAt > S.t)) {
+    if (role.ninja && e && !(u.stepAt > S.t)) {
       const threat = nearest(u.x, u.y, 90);
       if (threat) {
         const a = Math.atan2(u.y - threat.y, u.x - threat.x);
@@ -267,7 +292,7 @@ const Allies = (() => {
       }
     }
     if (u.stepEnd > S.t) ({ x, y } = u.evade);
-    // 押し合いを弱め、本人の足元や他の忍びと同じ位置に居座らないようにする。
+    // 本人の足元や他の仲間と同じ位置に居座らないようにする。
     let dx = x - u.x, dy = y - u.y;
     for (let j = -1; j < party.length; j++) {
       const v = j < 0 ? P : party[j].unit;
@@ -289,21 +314,11 @@ const Allies = (() => {
     }
   }
 
-  function follow(u, i, dt) {
-    const home = formation(i);
-    const dx = home.x - u.x, dy = home.y - u.y, dist = Math.hypot(dx, dy);
-    u.moving = dist > 2;
-    if (u.moving) {
-      const step = Math.min(1, (P.st.spd + 60 + dist * 3) * dt / dist);
-      u.x += dx * step; u.y += dy * step;
-      if (u.swing <= 0 && Math.abs(dx) > 1) u.face = Math.sign(dx);
-    }
-  }
   function update(dt) {
     // 今回生まれた分身は次フレームから行動する。
-    const party = members(), claims = P.cls.id === 'assassin' ? new Map() : null;
+    const party = members(), claims = new Map();
     for (const slot of party) {
-      const { unit:u, role, i, ty } = slot;
+      const { unit:u, role, ty } = slot;
       if (!u) {
         if (S.t >= slot.backAt) {
           deploy(slot);
@@ -312,12 +327,11 @@ const Allies = (() => {
         continue;
       }
       u.inv -= dt; u.swing -= dt; u.cd -= dt;
-      if (role.ninja) {
-        scout(slot, party, claims, dt);
-        if (S.t + 1e-8 >= u.splitAt) split(slot);
-      } else follow(u, i, dt);
+      scout(slot, party, claims, dt);
+      if (role.ninja && S.t + 1e-8 >= u.splitAt) split(slot);
       if (u.cd > 0) continue;
-      const t = nearest(u.x, u.y, role.range);
+      const t = !role.ninja && u.foe && d2(u.x, u.y, u.foe.x, u.foe.y) < role.range ** 2
+        ? u.foe : nearest(u.x, u.y, role.range);
       if (!t) { u.cd = 0.1; continue; }
       u.cd = role.cd; u.swing = 0.25;
       u.face = t.x < u.x ? -1 : 1;
