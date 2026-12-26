@@ -384,8 +384,10 @@ function allyInfo(cls, inRun = false, level = Allies.unlock, selected = 0) {
         `<button type="button" data-ally="${i}" aria-pressed="${i===selected}">${allyIcon(role)}${role.name}${allyStars(role)}</button>`
       ).join('')}</div>`;
   }
-  return `<div class="ally-info"><div class="ally-heading"><strong>${title}</strong>${tabs}</div>${members}
-    <p>レベルはあなたと共通です。HPが尽きると${Allies.cooldown}秒間退場し、${rule}</p></div>`;
+  const ninjas = cls.id === 'assassin';
+  const shadows = ninjas ? `<p><strong>影分身${inRun ? '　' + S.shadows.length + ' / ' + Allies.shadowLimit + '体' : ''}</strong>　忍びは自ら巡回して敵を引きつけます。分身も同じ強さで、各自${Allies.splitSeconds}秒ごとに分身します。分身は最大${Allies.shadowLimit}体です。</p>` : '';
+  return `<div class="ally-info"><div class="ally-heading"><strong>${title}</strong>${tabs}</div>${members}${shadows}
+    <p>レベルはあなたと共通です。${ninjas ? '本体の' : ''}HPが尽きると${Allies.cooldown}秒間退場し、${rule}</p></div>`;
 }
 function renderDetail(reset) {
   const c=CLS[selCls], m=masteryLevel(c.id), b=SAVE.best[c.id], s=Forge.outfit(c);
@@ -567,7 +569,7 @@ function updateAllyHUD() {
     hudCache.party = S.allies.length;
     const el = $('allyHUD');
     el.hidden = !hudCache.party;
-    el.innerHTML = !hudCache.party ? '' : '<span id="allyLevel"></span>' + S.allies.map(({ i, color }) =>
+    el.innerHTML = !hudCache.party ? '' : `<span id="allyLevel" class="${P.cls.id === 'assassin' ? 'shadow-count' : ''}"></span>` + S.allies.map(({ i, color }) =>
       `<div id="ally${i}" style="--tone:${color}"><b id="allyName${i}"></b><i><span id="allyBar${i}"></span></i><span id="allyHP${i}"></span></div>`
     ).join('');
   }
@@ -577,7 +579,8 @@ function updateAllyHUD() {
     Art.sheet('ascended');
     Art.sheet('ascended-strike');
   }
-  setTxt('allyLevel', `仲間 Lv.${P.lv}`);
+  const ninjas = P.cls.id === 'assassin';
+  setTxt('allyLevel', ninjas ? `分身 ${S.shadows.length}/${Allies.shadowLimit}` : `仲間 Lv.${P.lv}`);
   for (const slot of S.allies) {
     const { i, unit:u } = slot;
     const state = !u ? 'waiting' : u.hp < u.maxHp * .3 ? 'low' : 'active';
@@ -836,7 +839,8 @@ function openEvolve(ev) {
   $('evoTitle').textContent = evoName(ev, s);
   $('evoTitle').style.color = ev.look.aura;
   if (EVO_LVS[s - 1] === Allies.unlock) {
-    $('evoDesc').innerHTML = `<span class="ally-join"><strong>仲間が参戦！</strong>${S.allies.map(({role}) =>
+    const joined = P.cls.id === 'assassin' ? `忍びが参戦！ ${Allies.splitSeconds}秒ごとに分身` : '仲間が参戦！';
+    $('evoDesc').innerHTML = `<span class="ally-join"><strong>${joined}</strong>${S.allies.map(({role}) =>
       `<b>${allyIcon(role, false)}<span>${role.before || role.name}${allyStars(role)}</span></b>`).join('')}</span>`;
   } else if (EVO_LVS[s - 1] === Allies.evolveAt) {
     const active = S.allies.filter(slot => slot.unit);

@@ -1476,6 +1476,12 @@ h1, h2, h3, h4 { color: #edf0e8; }
 /* 戦況を一列に集約。仲間の復帰と技の発動は文字でも知らせる。 */
 .compact .party-status { display:flex; align-items:center; flex-wrap:wrap; gap:0 4px; }
 .compact .evohud,.compact .si,.compact #allyLevel { display:none; }
+.compact #allyLevel.shadow-count { display:block; }
+.compact #allyHUD:has(.shadow-count)>div { padding:4px 3px; gap:2px; }
+@media (max-width:420px) {
+  .compact #allyHUD:has(.shadow-count) :is(.waiting b,.low>span) { display:none; }
+  .compact #allyHUD:has(.shadow-count) i { min-width:16px; }
+}
 .compact .party-status:has(#allyHUD:not([hidden])) #affRates { display:none; }
 .compact .party-status:has(#allyHUD:not([hidden])) .affhud:has(#affCast:not([hidden])) { font-size:0; gap:0; min-height:29px; }
 .compact .party-status:has(#allyHUD:not([hidden])) .affhud:has(#affCast:not([hidden])) i { display:none; }

@@ -40,7 +40,7 @@ function freshState(mode) {
     affinity:{}, affLabelAt:-1, wardUntil:0,
     isBoss: false, boss: null, bossSpawned: false, breakT: 0, breakMax: 1, flash: 0,
     chestQueue: [], chestLog: [], chestRound: null, chestGold: 0, packed: 0,
-    enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], allies: [], decor: [], hz: [], bossSeen: [],
+    enemies: [], shots: [], eshots: [], zones: [], fx: [], texts: [], parts: [], pickups: [], minions: [], allies: [], shadows: [], decor: [], hz: [], bossSeen: [],
     theme: THEMES[0], cam: { x: ROOM / 2, y: ROOM / 2 }, shake: 0, spawnT: 1, pending: 0,
     relicDrops: [], reward: null, gain: 0, gainFloors: 0, gainBoss: 0, bossKills: 0, viewW: 900, viewH: 700,
   };
@@ -663,13 +663,14 @@ function inHazard(h, unit) {
     : segDist(h.x, h.y, h.x2, h.y2, unit.x, unit.y) < h.w / 2 + unit.r * 0.4;
 }
 function updateHazards(dt) {
+  const party = Allies.members();
   for (const h of S.hz) {
     h.t += dt;
     if (h.follow && !h.follow.dead) { h.x = h.follow.x; h.y = h.follow.y; }
     if (h.k !== 'pool' && h.t < h.delay) continue;
     if (inHazard(h, P)) hurtPlayer(h.dmg);
     else if(h.lesson)rewardEvade(S.boss);
-    for (const slot of S.allies) {
+    for (const slot of party) {
       if (slot.unit && inHazard(h, slot.unit)) Allies.hurt(slot, h.dmg);
     }
     if (h.k === 'pool') {
@@ -726,6 +727,7 @@ function eshoot(x, y, dx, dy, sp, dmg, c, r = 7) {
 }
 function updateEnemies(dt) {
   buildGrid();
+  const party = Allies.members(), guarding = party.length && P.cls.id === 'assassin';
   for (const e of S.enemies) {
     if (e.dead) continue;
     e.flash -= dt; e.slow -= dt;
@@ -743,7 +745,8 @@ function updateEnemies(dt) {
       if (e.burnAcc >= 4) { addText(e.x, e.y - e.r, '' + Math.round(e.burnAcc), DT.fire.c, 11); e.burnAcc = 0; }
       if (e.hp <= 0) { kill(e, 'fire'); continue; }
     }
-    let dx = P.x - e.x, dy = P.y - e.y;
+    const target = guarding && !e.boss ? Allies.guardTarget(e, party) : P;
+    let dx = target.x - e.x, dy = target.y - e.y;
     const dd = Math.hypot(dx, dy) || 1;
     dx /= dd; dy /= dd;
     const sp = e.frozenUntil>S.t ? 0 : e.spd * (e.slow > 0 ? 0.5 : 1) * (S.clue?1.15:1);
@@ -780,18 +783,20 @@ function updateEnemies(dt) {
     e.x = clamp(e.x, e.r, ROOM - e.r); e.y = clamp(e.y, e.r, ROOM - e.r);
     // 跳んでいる・消えているボスには触れない
     if (e.st !== 'leap' && !(e.st === 'blink' && !e.blinked)) {
-      if (dd < e.r + P.r - 3) hurtPlayer(e.dmg);
-      if (S.allies.length) Allies.collide(e);
+      // 守り手との距離を本人への接触ダメージに使わない。
+      if (target === P ? dd < e.r + P.r - 3 : d2(e.x, e.y, P.x, P.y) < (e.r + P.r - 3) ** 2) hurtPlayer(e.dmg);
+      if (party.length) Allies.collide(e, false, party);
     }
   }
   separate();
 }
 function updateEShots(dt) {
+  const party = Allies.members();
   for (const s of S.eshots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (s.life <= 0 || s.x < -40 || s.y < -40 || s.x > ROOM + 40 || s.y > ROOM + 40) s.dead = true;
     else if (d2(s.x, s.y, P.x, P.y) < (s.r + P.r - 3) ** 2) { s.dead = true; hurtPlayer(s.dmg); }
-    else if (S.allies.length && Allies.collide(s, true)) s.dead = true;
+    else if (party.length && Allies.collide(s, true, party)) s.dead = true;
   }
   S.eshots = S.eshots.filter(s => !s.dead);
 }
@@ -998,7 +1003,7 @@ function kill(e, dtype) {
 // ウェーブ突破・休息・進化での回復は、生存中の仲間にも同じ割合で適用する。
 function recoverParty(ratio) {
   P.hp = Math.min(P.st.maxHp, P.hp + P.st.maxHp * ratio);
-  for (const { unit } of S.allies) {
+  for (const { unit } of Allies.members()) {
     if (unit) unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp * ratio);
   }
 }
@@ -1379,7 +1384,7 @@ function dashSkill(dist, dmg, ty, dur, width = 34, grace = 0.3) {
   P.face = { x: dx / m, y: dy / m };
   P.inv = Math.max(P.inv, dur + grace);
   // 影渡り・雷光一閃の発動時に、生存中の仲間にも本人と同じ無敵時間を与える。
-  for (const {unit} of S.allies) {
+  for (const {unit} of Allies.members()) {
     if (unit) unit.inv = Math.max(unit.inv, dur + grace);
   }
 }

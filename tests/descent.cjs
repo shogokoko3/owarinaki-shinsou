@@ -36,6 +36,74 @@ for(const [cls,seconds] of [['assassin',.58],['samurai',.5]]){
   assert(P.hp<hp&&one.unit.hp<old);
   P.skillT=0;one.unit=null;useSkill();assert.equal(one.unit,null);
 }
+// 本体と分身の世代を区別し、実際の戦闘時計・敵・ダメージ判定を使う。
+function checkShadows() {
+  const step = frames => {
+    for (let n=0;n<frames;n++) { S.t+=1/60; Allies.update(1/60); }
+  };
+  const down = s => { s.unit.inv=0; Allies.hurt(s,1e6); };
+  SAVE=empty();newRun('assassin');S.enemies=[];
+  P.lv=29;Allies.levelUp();assert.equal(Allies.members().length,0);
+  P.lv=30;Allies.levelUp();
+  const [a,b]=S.allies;
+  assert.notEqual(a.ty,b.ty);
+  assert(Allies.roles.assassin.every(r=>Allies.maxHp(r)===205));
+  const start={...a.unit};
+  step(60);
+  assert(d2(start.x,start.y,a.unit.x,a.unit.y)>40**2);
+  step(239);assert.equal(S.shadows.length,0);
+  step(1);assert.equal(S.shadows.length,2);
+  const child=S.shadows[0];
+  assert.equal(a.role,child.role);assert.notEqual(a.unit,child.unit);
+  assert.equal(a.unit.maxHp,child.unit.maxHp);
+  assert(d2(a.unit.x,a.unit.y,child.unit.x,child.unit.y)<=58**2+.01);
+  step(300);assert.equal(S.shadows.length,6);
+  step(300);assert.equal(S.shadows.length,10);
+  step(300);assert.equal(Allies.members().length,12);
+  for(const s of [a,child]){
+    s.unit.inv=0;Allies.hurt(s,100);assert.equal(s.unit.hp,205-68);
+  }
+  P.lv=50;Allies.levelUp();recoverParty(1);
+  assert(Allies.members().every(s=>s.role.evolved && s.unit.lv===50 && s.unit.hp===293));
+  useSkill();assert(Allies.members().every(s=>s.unit.inv>=.58-1e-9));
+  down(a);down(b);
+  for(const s of S.shadows.slice(1))down(s);
+  assert.equal(S.shadows.length,1);
+  step(299);assert.equal(S.shadows.length,1);
+  step(1);assert.equal(S.shadows.length,2);
+  step(300);assert.equal(S.shadows.length,4);
+  assert(S.shadows.every(s=>s.role===child.role && s.unit.maxHp===293));
+  assert(S.allies.every(s=>!s.unit));
+  step(50*60+1);
+  assert.equal(S.shadows.length,10);
+  assert(a.unit && b.unit && a.ty!==b.ty && a.role.evolved && b.role.evolved);
+  assert.equal(new Set(Allies.members().map(s=>s.i)).size,12);
+  for(const s of S.shadows)s.unit.inv=0;
+  P.inv=1;addHz({k:'circle',x:P.x,y:P.y,r:ROOM,delay:0,dmg:1e6});
+  updateHazards(1/60);assert.equal(S.shadows.length,0);
+  assert(a.unit && b.unit);
+
+  newRun('assassin');P.lv=30;Allies.levelUp();S.enemies=[];step(300);
+  const guard=S.shadows[0].unit;
+  Object.assign(guard,{x:P.x+170,y:P.y+70,inv:0});
+  const e=spawnEnemy('slime',{elite:false,pos:{x:guard.x+60,y:guard.y-30}});
+  assert.equal(Allies.guardTarget(e,Allies.members()),guard);
+  const y=e.y, hp=P.hp;
+  updateEnemies(1/60);assert(e.y>y);
+  e.x=guard.x;e.y=guard.y;updateEnemies(1/60);
+  assert.equal(P.hp,hp);assert(guard.hp<guard.maxHp);
+  guard.inv=0;
+  const before=guard.hp;
+  eshoot(guard.x+1,guard.y,-1,0,60,10,'#fff');updateEShots(1/60);
+  assert.equal(S.eshots.length,0);assert(guard.hp<before);
+  assert.equal(P.hp,hp);
+  for(const c of CLASSES.filter(c=>c.id!=='assassin')){
+    newRun(c.id);P.lv=50;Allies.levelUp();S.enemies=[];step(960);
+    assert.equal(S.shadows.length,0);assert.equal(Allies.members().length,2);
+  }
+  console.log('Ninja guards OK: patrol, targeting, contact, projectiles, 5s generations, cap, evolution, damage, independent survival and respawn');
+}
+checkShadows();
 SAVE=empty();S=null;P=null;seed=87631;
 assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
 const pianoFiles=new Set();

@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=release7" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=shinobi1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -782,12 +782,12 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/data.js?v=statfix1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=release7', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=release7', () => typeof update === 'function'],
+    ['js/core.js?v=shinobi1', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=comfort2', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=return1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=arcana1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=release7', () => typeof draw === 'function'],
+    ['js/render.js?v=shinobi1', () => typeof draw === 'function'],
     ['js/effects.js?v=storm1a', () => typeof ElementFx !== 'undefined'],
     ['js/pathart.js?v=paths1', () => typeof PathArt !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
@@ -812,10 +812,10 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/forge.js?v=return1', () => typeof Forge !== 'undefined'],
     ['js/forgeview.js?v=hearth1', () => typeof ForgeView !== 'undefined'],
     ['js/training.js?v=clarity1', () => typeof Training !== 'undefined'],
-    ['js/allies.js?v=duel1', () => typeof Allies !== 'undefined'],
+    ['js/allies.js?v=shinobi1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=comfort2', () => typeof AutoSkill !== 'undefined'],
     ['js/voyage.js?v=release7', () => typeof Voyage !== 'undefined'],
-    ['js/ui.js?v=release7', () => typeof init === 'function']
+    ['js/ui.js?v=shinobi1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
@@ -836,10 +836,10 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
     'js/descent.js?v=release7': 'sha256-VM+KyB8iAdPq7pMF0sx5viBq6Ks2em4BPY9FC/VQRoM=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=release7': 'sha256-Uc/y///gpLO8yAiwsRSsTPN7hBk5SifQpCyRqdASt+I=',
+    'style.css?v=shinobi1': 'sha256-Te3TjdhZU8yIS2aw8oC/U0sStnnmPIS2xpiZlTAJOdE=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=release7': 'sha256-+pzrnr6uAzsb346JoguXg66PiHSV4FHcyvqNNO4Dyco=',
+    'js/core.js?v=shinobi1': 'sha256-XIlkLOuU6t8+SaBqbQUtClGnpteXcXAIbqyIaEB3XZI=',
     'js/treasure.js?v=comfort2': 'sha256-94HuTqsnSj+hu1GsMaVduOUAVRx3KvjUXPyMsIht2c8=',
     'js/treasureview.js?v=return1': 'sha256-5V/RzgzygIW8d7DoTxgqd1T+C7sBM4UL85rsJMa8+c4=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
@@ -847,15 +847,15 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/gallery.js?v=clarity1': 'sha256-TNy3ZKdJwnMc3ByBYM1UgT6S6hN9OeE426JVbhF+LXA=',
     'js/inventory.js?v=clarity1': 'sha256-F/Nn7dGPCueSPYCfD4xM9RK27N375m3DYBhYC4+Ds+g=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
-    'js/render.js?v=release7': 'sha256-bUusLegKURNGZiGHyZZQi/Jk4pkXV22co4CiVFPXOOI=',
+    'js/render.js?v=shinobi1': 'sha256-sRx1SVRoOr40XpXp/CnD1aW9U5yx3cO5vKCU4K7H08Q=',
     'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
     'js/townsfolk.js?v=quay1': 'sha256-ZI/QuLT77SZh6g6LMLk7Cj4bve90l+AUs1N573kUJ0s=',
     'js/town.js?v=return1': 'sha256-WHPMFGnSGddNUqR/f/eYDhRYE26odWvObUStg8TbFEg=',
     'js/forge.js?v=return1': 'sha256-xxYJdjpjqItoMw6UvKVM8xAmsd4uHRmfMAADqrwHWX0=',
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=clarity1': 'sha256-I3iu+NUnVZGsom+uqvqBu/H6POUcVR8UDsVEH+u5njg=',
-    'js/allies.js?v=duel1': 'sha256-oitnd8+204R8sCwX20RnP28RlSMzyjtdgaE0b9JbRQY=',
-    'js/ui.js?v=release7': 'sha256-Z1O95kJuTkSvpaFZe2yaJJI5nVFCc5R9U1VsOo58yzQ='
+    'js/allies.js?v=shinobi1': 'sha256-go4F3dBuOXQ4qi0fc8IjhlUo+D9AR3oQudwgB9o/rbg=',
+    'js/ui.js?v=shinobi1': 'sha256-henA6ZwgDI/Bfe+7Eq4GOGIjs8FFbk2oY9WAW1f6R1U='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

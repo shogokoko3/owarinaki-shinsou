@@ -638,6 +638,22 @@ function drawFx(f, t) {
     bladeArc(f,p);
   } else if (f.k==='dash') {
     ElementFx.dash(f,p);
+  } else if (f.k==='split') {
+    // 術者から分身へ短い影の尾。敵の攻撃予告に重なる大きな円や閃光は出さない。
+    g.save();
+    g.translate(f.x2, f.y2);
+    if (!Art.reduced.matches && !SAVE.softEffects) {
+      const len = Math.hypot(f.y - f.y2, f.x - f.x2);
+      g.rotate(Math.atan2(f.y - f.y2, f.x - f.x2));
+      for (const sign of [-1, 1]) {
+        g.beginPath(); g.moveTo(0,0);
+        g.quadraticCurveTo(len*a*.48, sign*(8 + 9*p), len*a,0);
+        g.quadraticCurveTo(len*a*.46, sign*4, 0,0);
+        g.fillStyle = hexA(sign > 0 ? f.c : '#bc9aff', .78*a); g.fill();
+      }
+    }
+    glow(g,0,0,28,f.c,.55*a);
+    g.restore();
   } else if (f.k==='iai') {
     drawIai(f,p);
   } else if (f.k === 'line' || f.k === 'stab') {
@@ -769,13 +785,17 @@ function drawAlly(slot, t) {
   const reach = leap ? 10 : heavy ? 6 : air ? 4 : 2;
   const dx = striking ? Math.cos(u.aim) * reach * power : 0;
   const dy = striking ? Math.sin(u.aim) * reach * power - (leap ? 4 : 1) * power : 0;
-  const size = role.evolved ? 52 : u.lv >= 40 ? 46 : 43;
+  const size = (role.evolved ? 52 : u.lv >= 40 ? 46 : 43) * (slot.shadow ? .84 : 1);
   const hp = u.hp / u.maxHp;
   g.save();
   g.translate(u.x, u.y);
   g.fillStyle = '#050911c9'; ell(g, 0, 12, 17, 6);
-  Art.sigil(g, 0, 12, role.evolved ? 20 : 16, quiet ? 0 : t, color, u.lv >= 40 ? 5 : 3, .88);
-  if (role.evolved) {
+  if (slot.shadow) {
+    g.strokeStyle = color; g.lineWidth = 1.5;
+    g.beginPath(); g.ellipse(0, 12, 14, 4, 0, 0, Math.PI); g.stroke();
+    g.globalAlpha = .73;
+  } else Art.sigil(g, 0, 12, role.evolved ? 20 : 16, quiet ? 0 : t, color, u.lv >= 40 ? 5 : 3, .88);
+  if (role.evolved && !slot.shadow) {
     g.strokeStyle = '#ffdf91'; g.lineWidth = 1.4;
     g.beginPath(); g.ellipse(0, 12, 16, 6, 0, .15, Math.PI-.15); g.stroke();
     glow(g, 0, -4, 30, DT[ty].c, .24);
@@ -791,6 +811,16 @@ function drawAlly(slot, t) {
     || Art.cell(g, atlas, 6, role.tile, size);
   if (!drawn && !(role.evolved && Art.cell(g, 'companions', 6, role.tile, size))) Art.spark(g, 0, 0, 13, color);
   g.restore();
+  if (slot.shadow) {
+    if (hp < 1) {
+      g.globalAlpha = .9;
+      g.fillStyle = '#06121d'; g.fillRect(-13, -31, 26, 4);
+      g.fillStyle = hp < .3 ? '#ff967d' : color;
+      g.fillRect(-12, -30, Math.max(1, 24 * hp), 2);
+    }
+    g.restore();
+    return;
+  }
   const barY = (air || hop ? -40 : -36) - (role.evolved ? 5 : 0);
   g.fillStyle = '#06121d'; rr(g, -18, barY, 36, 7, 3); g.fill();
   g.fillStyle = hp < .3 ? '#ff967d' : color;
@@ -997,6 +1027,7 @@ function draw() {
   if (P && S.mode !== 'title') {
     drawPlayerExtras(t);
     for (const m of S.minions) drawMinion(m, t);
+    for (const slot of S.shadows) if (inV(slot.unit.x, slot.unit.y)) drawAlly(slot, t);
     for (const slot of S.allies) drawAlly(slot, t);
     if(showRing)drawFootRing(t,false,crowded);
     drawFighter(t);

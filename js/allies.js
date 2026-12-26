@@ -1,7 +1,9 @@
 'use strict';
-// Lv.30の仲間。1枠につき1人、召喚士の精霊・死霊とは独立して管理する。
+// Lv.30の仲間は2枠。忍びの分身は交代しない独立した戦闘員として扱う。
 const Allies = (() => {
   const unlock = 30, cooldown = 60;
+  const splitSeconds = 5, shadowLimit = 10;
+  function members() { return S.shadows.length ? S.allies.concat(S.shadows) : S.allies; }
   const pools = { summoner:'精霊', ranger:'動物', assassin:'忍び' };
   // tile は通常・攻撃の両シートで共通。★の数で基礎HPと攻撃力を決める。
   function familiar(tile, name, ty, rank, desc, act, range, cd, power, motion, extra) {
@@ -48,7 +50,7 @@ const Allies = (() => {
     ],
     assassin: ['fire','ice','thunder','holy','dark'].map((ty, i) => ({
       name:['炎の忍','氷の忍','雷の忍','光の忍','闇の忍'][i], desc:DT[ty].name + 'の忍術で敵1体を攻撃',
-      tile:30+i, motion:'leap', ty, hp:185, range:160, cd:1, power:11, act:ninjutsu, ninja:true,
+      tile:30+i, motion:'leap', ty, hp:205, range:160, cd:1, power:11, act:ninjutsu, ninja:true,
     })),
     samurai: [
       { name:'丹頂鶴', desc:'翼の一閃で直線上の敵を斬る', tile:10, motion:'soar', ty:'slash', hp:210, range:168, cd:1.65, power:12, act:lineSlash },
@@ -108,7 +110,7 @@ const Allies = (() => {
     return { x, y:P.y + sign * 26 };
   }
   function maxHp(role, lv = P.lv, bond = P.up.bond) {
-    return Math.round((role.hp+(lv-unlock)*4)*(1+bond));
+    return Math.round((role.hp+(lv-unlock)*(role.ninja ? 4.4 : 4))*(1+bond));
   }
   function deploy(slot) {
     const id = P.cls.id, list = roles[id];
@@ -120,6 +122,7 @@ const Allies = (() => {
     const hp = maxHp(slot.role);
     slot.unit = { ...formation(slot.i), r:12, lv:P.lv, hp, maxHp:hp,
       face:slot.i ? 1 : -1, inv:1.5, swing:0, cd:0.35 + slot.i * 0.28, born:S.t };
+    if (slot.role.ninja) slot.unit.splitAt = S.t + splitSeconds;
     slot.backAt = 0;
     const { x, y } = slot.unit;
     S.fx.push({ k:'ring', x, y, R:46, c:slot.color, t:0, dur:0.55 });
@@ -132,7 +135,7 @@ const Allies = (() => {
       for (const slot of S.allies) deploy(slot);
       return;
     }
-    for (const slot of S.allies) {
+    for (const slot of members()) {
       const { role, unit } = slot;
       if (!unit) continue;
       slot.role = form(role, P.lv);
@@ -147,11 +150,17 @@ const Allies = (() => {
   function hurt(slot, raw) {
     const u = slot.unit;
     if (!u || u.inv > 0 || S.mode !== 'play') return;
-    const damage = incomingDamage(raw * 0.75 * (1-P.up.ward), u.maxHp);
+    const damage = incomingDamage(raw * 0.75 * (slot.role.ninja ? .9 : 1) * (1-P.up.ward), u.maxHp);
     u.hp = Math.max(0, u.hp - damage);
     u.inv = 0.7;
     if (u.hp > 0) {
-      addText(u.x, u.y - 35, '-' + damage, '#ffb39a');
+      if (!slot.shadow) addText(u.x, u.y - 35, '-' + damage, '#ffb39a');
+      return;
+    }
+    if (slot.shadow) {
+      slot.unit = null;
+      S.shadows.splice(S.shadows.indexOf(slot), 1);
+      burst(u.x, u.y, slot.color, 5);
       return;
     }
     burst(u.x, u.y, slot.color, 18);
@@ -159,8 +168,8 @@ const Allies = (() => {
     slot.unit = null;
     slot.backAt = S.t + cooldown;
   }
-  function collide(source, projectile = false) {
-    for (const slot of S.allies) {
+  function collide(source, projectile = false, party = members()) {
+    for (const slot of party) {
       const u = slot.unit;
       if (!u || d2(source.x, source.y, u.x, u.y) >= (source.r + u.r - 3) ** 2) continue;
       hurt(slot, source.dmg);
@@ -169,6 +178,116 @@ const Allies = (() => {
     return false;
   }
   function remaining(slot) { return Math.max(0, Math.ceil(slot.backAt - S.t)); }
+
+  // 本人より近い守り手に向かわせる。ボスの予告と攻撃方向は変えない。
+  function guardTarget(e, party) {
+    let best = P, dist = Math.min((e.def.ranged ? 300 : 120) ** 2, d2(e.x, e.y, P.x, P.y));
+    for (const { unit } of party) {
+      if (!unit) continue;
+      const d = d2(e.x, e.y, unit.x, unit.y);
+      if (d < dist) { dist = d; best = unit; }
+    }
+    return best;
+  }
+  function split(slot) {
+    const { unit:u, role, ty, color } = slot;
+    // 満員の周期は持ち越さない。倒された直後に全員が一斉に補充するのを防ぐ。
+    u.splitAt = S.t + splitSeconds;
+    if (S.shadows.length >= shadowLimit) return;
+    let i = 2;
+    while (S.shadows.some(s => s.i === i)) i++;
+    const pos = openSpot(u, 58, members());
+    // 復帰枠や親への参照を持たず、各分身が独立したHPと次回発動時刻を持つ。
+    const unit = { ...pos, r:u.r, lv:u.lv, hp:u.maxHp, maxHp:u.maxHp,
+      face:pos.x < u.x ? -1 : 1, inv:Math.max(1.5, u.inv), swing:0, cd:.08 * i,
+      born:S.t, splitAt:u.splitAt };
+    S.shadows.push({ i, role, ty, color, unit, shadow:true });
+    S.fx.push({ k:'split', x:u.x, y:u.y, x2:pos.x, y2:pos.y, c:color, t:0, dur:.38 });
+  }
+
+  // 分身は術者の近く、巡回は現在地から空いた方向へ。壁や他の忍びとの重なりを避ける。
+  function openSpot(from, radius, party) {
+    let best, score = -1;
+    const angle = rand(0, TAU);
+    for (let n = 0; n < 8; n++) {
+      const a = angle + n * TAU / 8;
+      const x = clamp(from.x + radius * Math.cos(a), 18, ROOM - 18);
+      const y = clamp(from.y + radius * Math.sin(a), 18, ROOM - 18);
+      let space = Math.min(d2(x, y, from.x, from.y), d2(x, y, P.x, P.y) / 2);
+      for (const {unit:v} of party) if (v) space = Math.min(space, d2(x, y, v.x, v.y));
+      if (space > score) { best = { x, y }; score = space; }
+    }
+    return best;
+  }
+  function scout(slot, party, claims, dt) {
+    const {unit:u, i} = slot;
+    const away = d2(u.x, u.y, P.x, P.y);
+    // 別々の敵を受け持つ。暗殺者の近くに迫る敵には離れた忍びも駆けつける。
+    if (!u.lookAt || S.t >= u.lookAt || u.foe?.dead) {
+      u.lookAt = S.t + .24 + (i % 4) * .04;
+      u.foe = null;
+      let best = Infinity;
+      for (const e of S.enemies) {
+        if (e.dead) continue;
+        const home = d2(P.x, P.y, e.x, e.y), near = d2(u.x, u.y, e.x, e.y);
+        if (home > 460 ** 2 || (home > 240 ** 2 && near > 380 ** 2)) continue;
+        const score = near + home * .6 + (claims.get(e) || 0) * 160 ** 2;
+        if (score < best) { best = score; u.foe = e; }
+      }
+    }
+    const e = u.foe;
+    let x, y;
+    if (e) {
+      claims.set(e, (claims.get(e) || 0) + 1);
+      u.patrol = null;
+      // 接近中の敵の進路に入る。ボスには間合いを取り、別々の方向から攻撃する。
+      const a = e.boss ? i * 2.4 : Math.atan2(P.y - e.y, P.x - e.x);
+      const range = e.boss ? 114 : e.r + 48;
+      x = e.x + Math.cos(a) * range;
+      y = e.y + Math.sin(a) * range;
+    } else {
+      if (!u.patrol || S.t >= u.turnAt || (away > 420 ** 2 && !u.returning)) {
+        u.returning = away > 300 ** 2;
+        u.patrol = openSpot(u.returning ? P : u, u.returning ? 180 : rand(95, 165), party);
+        u.turnAt = S.t + rand(1.8, 3.2);
+      }
+      ({ x, y } = u.patrol);
+    }
+    // 引きつけたら横に抜ける。無敵は付けず、暗殺者に敵を連れていかない向きを選ぶ。
+    if (e && !(u.stepAt > S.t)) {
+      const threat = nearest(u.x, u.y, 90);
+      if (threat) {
+        const a = Math.atan2(u.y - threat.y, u.x - threat.x);
+        const turn = (u.y-P.y)*Math.cos(a) - (u.x-P.x)*Math.sin(a) > 0 ? 1 : -1;
+        const side = a + turn * 1.08;
+        u.evade = { x:clamp(u.x + Math.cos(side)*108, 18, ROOM-18),
+          y:clamp(u.y + Math.sin(side)*108, 18, ROOM-18) };
+        u.stepEnd = S.t + .42;
+        u.stepAt = S.t + .74;
+      }
+    }
+    if (u.stepEnd > S.t) ({ x, y } = u.evade);
+    // 押し合いを弱め、本人の足元や他の忍びと同じ位置に居座らないようにする。
+    let dx = x - u.x, dy = y - u.y;
+    for (let j = -1; j < party.length; j++) {
+      const v = j < 0 ? P : party[j].unit;
+      if (!v || v === u) continue;
+      const px = u.x - v.x, py = u.y - v.y, d = px * px + py * py;
+      const gap = v === P ? 66 : 42;
+      if (d >= gap * gap) continue;
+      const push = (gap / (Math.sqrt(d) || 1) - 1) * 2;
+      dx += px * push; dy += py * push;
+    }
+    const dist = Math.hypot(dx, dy);
+    u.moving = dist > 4;
+    if (u.moving) {
+      const speed = e || away > 340 ** 2 ? P.st.spd + 70 : 88;
+      const step = Math.min(8 * dt, speed * dt / dist, 1);
+      u.x = clamp(u.x + dx * step, 18, ROOM - 18);
+      u.y = clamp(u.y + dy * step, 18, ROOM - 18);
+      if (u.swing <= 0 && Math.abs(dx) > 3) u.face = Math.sign(dx);
+    }
+  }
 
   function follow(u, i, dt) {
     const home = formation(i);
@@ -181,7 +300,9 @@ const Allies = (() => {
     }
   }
   function update(dt) {
-    for (const slot of S.allies) {
+    // 今回生まれた分身は次フレームから行動する。
+    const party = members(), claims = P.cls.id === 'assassin' ? new Map() : null;
+    for (const slot of party) {
       const { unit:u, role, i, ty } = slot;
       if (!u) {
         if (S.t >= slot.backAt) {
@@ -191,7 +312,10 @@ const Allies = (() => {
         continue;
       }
       u.inv -= dt; u.swing -= dt; u.cd -= dt;
-      follow(u, i, dt);
+      if (role.ninja) {
+        scout(slot, party, claims, dt);
+        if (S.t + 1e-8 >= u.splitAt) split(slot);
+      } else follow(u, i, dt);
       if (u.cd > 0) continue;
       const t = nearest(u.x, u.y, role.range);
       if (!t) { u.cd = 0.1; continue; }
@@ -322,5 +446,6 @@ const Allies = (() => {
     const second = nearest(t.x, t.y, 135, new Set([t])) || { x:clamp(t.x+sign*50,0,ROOM), y:t.y };
     flask(u, second, dmg * .46, ty);
   }
-  return { unlock, cooldown, evolveAt, maxHp, form, roles, pools, levelUp, hurt, collide, remaining, update };
+  return { unlock, cooldown, evolveAt, splitSeconds, shadowLimit, members, guardTarget,
+    maxHp, form, roles, pools, levelUp, hurt, collide, remaining, update };
 })();
