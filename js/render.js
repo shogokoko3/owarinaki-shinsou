@@ -40,7 +40,7 @@ function line(c, x1, y1, x2, y2) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2,
 
 const paintHero = Art.portrait;
 
-// ★3精霊は通常時は標準ボス、ボス戦中は出現したボスと描画サイズを揃える。
+// ★3の精霊と動物は通常時は標準ボス、ボス戦中は出現したボスと描画サイズを揃える。
 function bossSpriteSize(radius = 40) { return radius * 3.03; }
 
 function drawEnemy(e, t) {
@@ -784,8 +784,8 @@ function drawPlayerExtras(t) {
     }
   }
 }
-// ランクのあるレンジャーの動物は従来の大きさで描く。
-function isLargeSpirit(role) { return P.cls.id === 'summoner' && role.rank >= 2; }
+// 精霊と動物の★2・★3を拡大し、ランクのない仲間は通常サイズで描く。
+function isLargeAlly(role) { return role.rank >= 2; }
 
 function drawAlly(slot, t) {
   const { unit:u, role, i, color, ty } = slot;
@@ -803,7 +803,7 @@ function drawAlly(slot, t) {
   const reach = leap ? 10 : heavy ? 6 : air ? 4 : 2;
   const dx = striking ? Math.cos(u.aim) * reach * power : 0;
   const dy = striking ? Math.sin(u.aim) * reach * power - (leap ? 4 : 1) * power : 0;
-  const large = isLargeSpirit(role);
+  const large = isLargeAlly(role);
   let size = (role.evolved ? 52 : u.lv >= 40 ? 46 : 43) * (slot.shadow ? .84 : 1);
   if (large) {
     const bossSize = bossSpriteSize(S.boss?.r);
@@ -1033,9 +1033,9 @@ function draw() {
     if (f.x+r<x0 || f.x-r>x1 || f.y+r<y0 || f.y-r*2.6>y1) continue;
     ElementFx.burst(f, f.t / f.dur);
   }
-  // 大きな精霊が戦利品、攻撃予告、敵や本人を隠さないよう先に描く。
+  // 大きな仲間が戦利品、攻撃予告、敵や本人を隠さないよう先に描く。
   if (P && S.mode !== 'title') {
-    for (const slot of S.allies) if (isLargeSpirit(slot.role)) drawAlly(slot, t);
+    for (const slot of S.allies) if (isLargeAlly(slot.role)) drawAlly(slot, t);
   }
   for (const p of S.pickups) if (inV(p.x, p.y)) drawPickup(p, t);
   if(S.seal){
@@ -1064,7 +1064,7 @@ function draw() {
     drawPlayerExtras(t);
     for (const m of S.minions) drawMinion(m, t);
     for (const slot of S.shadows) if (inV(slot.unit.x, slot.unit.y)) drawAlly(slot, t);
-    for (const slot of S.allies) if (!isLargeSpirit(slot.role)) drawAlly(slot, t);
+    for (const slot of S.allies) if (!isLargeAlly(slot.role)) drawAlly(slot, t);
     if(showRing)drawFootRing(t,false,crowded);
     drawFighter(t);
   }
