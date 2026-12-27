@@ -40,6 +40,9 @@ function line(c, x1, y1, x2, y2) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2,
 
 const paintHero = Art.portrait;
 
+// ★3精霊は通常時は標準ボス、ボス戦中は出現したボスと描画サイズを揃える。
+function bossSpriteSize(radius = 40) { return radius * 3.03; }
+
 function drawEnemy(e, t) {
   const d = e.def;
   if (e.st === 'tele') {
@@ -86,7 +89,7 @@ function drawEnemy(e, t) {
     }
   }
   g.scale(left !== (d.guardian!=null||d.escort!=null) ? -1 : 1,1);
-  Art.monster(g,e,t,e.r*(e.boss ? 3.03 : 2.55));
+  Art.monster(g,e,t,e.boss ? bossSpriteSize(e.r) : e.r*2.55);
   g.restore();
   if(e.brokenUntil>S.t&&e.alpha!==0){
     g.save();g.translate(e.x,e.y-lift);ElementFx.broken(e);g.restore();
@@ -797,25 +800,28 @@ function drawAlly(slot, t) {
   const reach = leap ? 10 : heavy ? 6 : air ? 4 : 2;
   const dx = striking ? Math.cos(u.aim) * reach * power : 0;
   const dy = striking ? Math.sin(u.aim) * reach * power - (leap ? 4 : 1) * power : 0;
-  const size = (role.evolved ? 52 : u.lv >= 40 ? 46 : 43) * (slot.shadow ? .84 : 1);
+  const size = role.spirit ? bossSpriteSize(S.boss?.r)
+    : (role.evolved ? 52 : u.lv >= 40 ? 46 : 43) * (slot.shadow ? .84 : 1);
+  const footY = role.spirit ? size * .31 : 12;
+  const ring = role.spirit ? size * .37 : role.evolved ? 20 : 16;
   const hp = u.hp / u.maxHp;
   g.save();
   g.translate(u.x, u.y);
-  g.fillStyle = '#050911c9'; ell(g, 0, 12, 17, 6);
+  g.fillStyle = '#050911c9'; ell(g, 0, footY, role.spirit ? ring : 17, role.spirit ? ring * .36 : 6);
   if (slot.shadow) {
     g.strokeStyle = color; g.lineWidth = 1.5;
     g.beginPath(); g.ellipse(0, 12, 14, 4, 0, 0, Math.PI); g.stroke();
     g.globalAlpha = .73;
-  } else Art.sigil(g, 0, 12, role.evolved ? 20 : 16, quiet ? 0 : t, color, u.lv >= 40 ? 5 : 3, .88);
+  } else Art.sigil(g, 0, footY, ring, quiet ? 0 : t, color, u.lv >= 40 ? 5 : 3, .88);
   if (role.evolved && !slot.shadow) {
     g.strokeStyle = '#ffdf91'; g.lineWidth = 1.4;
-    g.beginPath(); g.ellipse(0, 12, 16, 6, 0, .15, Math.PI-.15); g.stroke();
-    glow(g, 0, -4, 30, DT[ty].c, .24);
+    g.beginPath(); g.ellipse(0, footY, ring*.8, ring*.3, 0, .15, Math.PI-.15); g.stroke();
+    glow(g, 0, -4, ring*1.5, DT[ty].c, .24);
   }
   if (role.spirit && power && !SAVE.softEffects) {
-    glow(g,0,-6,42,'#ffe09a',power*.6);
+    glow(g,0,-6,size*.65,'#ffe09a',power*.6);
     g.save(); g.rotate(u.aim);
-    Art.spark(g,24,0,11*power,'#fff6c6');
+    Art.spark(g,size*.48,0,14*power,'#fff6c6');
     g.restore();
   }
   g.save();
@@ -839,26 +845,11 @@ function drawAlly(slot, t) {
     g.restore();
     return;
   }
-  const barY = (air || hop ? -40 : -36) - (role.evolved ? 5 : 0);
-  if (role.spirit) {
-    // 金の三つ星を精霊の頭上にまとめ、戦闘中の表示欄は増やさない。
-    g.save();
-    g.translate(0,barY-5);
-    g.strokeStyle='#39220b'; g.lineWidth=1.5; g.fillStyle='#ffdf83';
-    for(const x of [-9,0,9]){
-      const y=x ? 0 : -2, r=x ? 3 : 4.5;
-      g.beginPath();
-      for(let i=0;i<10;i++){
-        const a=i*Math.PI/5, d=i%2 ? r*.48 : r;
-        g.lineTo(x+Math.sin(a)*d,y-Math.cos(a)*d);
-      }
-      g.closePath();g.stroke();g.fill();
-    }
-    g.restore();
-  }
-  g.fillStyle = '#06121d'; rr(g, -18, barY, 36, 7, 3); g.fill();
+  const barY = role.spirit ? -size*.5-16 : (air || hop ? -40 : -36) - (role.evolved ? 5 : 0);
+  const barW = role.spirit ? 56 : 36;
+  g.fillStyle = '#06121d'; rr(g, -barW/2, barY, barW, 7, 3); g.fill();
   g.fillStyle = hp < .3 ? '#ff967d' : color;
-  g.fillRect(-16, barY + 2, Math.max(1, 32 * hp), 3);
+  g.fillRect(2-barW/2, barY + 2, Math.max(1, (barW-4) * hp), 3);
   g.restore();
 }
 // 足元の輪は背面と前面で描き分け、武器や敵弾を隠さない。
@@ -1035,6 +1026,10 @@ function draw() {
     if (f.x+r<x0 || f.x-r>x1 || f.y+r<y0 || f.y-r*2.6>y1) continue;
     ElementFx.burst(f, f.t / f.dur);
   }
+  // 大きな精霊が戦利品、攻撃予告、敵や本人を隠さないよう先に描く。
+  if (P && S.mode !== 'title') {
+    for (const slot of S.allies) if (slot.role.spirit) drawAlly(slot, t);
+  }
   for (const p of S.pickups) if (inV(p.x, p.y)) drawPickup(p, t);
   if(S.seal){
     const {x,y,fill}=S.seal;
@@ -1062,7 +1057,7 @@ function draw() {
     drawPlayerExtras(t);
     for (const m of S.minions) drawMinion(m, t);
     for (const slot of S.shadows) if (inV(slot.unit.x, slot.unit.y)) drawAlly(slot, t);
-    for (const slot of S.allies) drawAlly(slot, t);
+    for (const slot of S.allies) if (!slot.role.spirit) drawAlly(slot, t);
     if(showRing)drawFootRing(t,false,crowded);
     drawFighter(t);
   }
