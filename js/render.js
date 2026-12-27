@@ -784,6 +784,9 @@ function drawPlayerExtras(t) {
     }
   }
 }
+// ランクのあるレンジャーの動物は従来の大きさで描く。
+function isLargeSpirit(role) { return P.cls.id === 'summoner' && role.rank >= 2; }
+
 function drawAlly(slot, t) {
   const { unit:u, role, i, color, ty } = slot;
   if (!u) return;
@@ -800,14 +803,18 @@ function drawAlly(slot, t) {
   const reach = leap ? 10 : heavy ? 6 : air ? 4 : 2;
   const dx = striking ? Math.cos(u.aim) * reach * power : 0;
   const dy = striking ? Math.sin(u.aim) * reach * power - (leap ? 4 : 1) * power : 0;
-  const size = role.spirit ? bossSpriteSize(S.boss?.r)
-    : (role.evolved ? 52 : u.lv >= 40 ? 46 : 43) * (slot.shadow ? .84 : 1);
-  const footY = role.spirit ? size * .31 : 12;
-  const ring = role.spirit ? size * .37 : role.evolved ? 20 : 16;
+  const large = isLargeSpirit(role);
+  let size = (role.evolved ? 52 : u.lv >= 40 ? 46 : 43) * (slot.shadow ? .84 : 1);
+  if (large) {
+    const bossSize = bossSpriteSize(S.boss?.r);
+    size = role.rank === 2 ? (size + bossSize) / 2 : bossSize;
+  }
+  const footY = large ? size * .31 : 12;
+  const ring = large ? size * .37 : role.evolved ? 20 : 16;
   const hp = u.hp / u.maxHp;
   g.save();
   g.translate(u.x, u.y);
-  g.fillStyle = '#050911c9'; ell(g, 0, footY, role.spirit ? ring : 17, role.spirit ? ring * .36 : 6);
+  g.fillStyle = '#050911c9'; ell(g, 0, footY, large ? ring : 17, large ? ring * .36 : 6);
   if (slot.shadow) {
     g.strokeStyle = color; g.lineWidth = 1.5;
     g.beginPath(); g.ellipse(0, 12, 14, 4, 0, 0, Math.PI); g.stroke();
@@ -845,8 +852,8 @@ function drawAlly(slot, t) {
     g.restore();
     return;
   }
-  const barY = role.spirit ? -size*.5-16 : (air || hop ? -40 : -36) - (role.evolved ? 5 : 0);
-  const barW = role.spirit ? 56 : 36;
+  const barY = large ? -size*.5-16 : (air || hop ? -40 : -36) - (role.evolved ? 5 : 0);
+  const barW = large ? (role.rank === 2 ? 46 : 56) : 36;
   g.fillStyle = '#06121d'; rr(g, -barW/2, barY, barW, 7, 3); g.fill();
   g.fillStyle = hp < .3 ? '#ff967d' : color;
   g.fillRect(2-barW/2, barY + 2, Math.max(1, (barW-4) * hp), 3);
@@ -1028,7 +1035,7 @@ function draw() {
   }
   // 大きな精霊が戦利品、攻撃予告、敵や本人を隠さないよう先に描く。
   if (P && S.mode !== 'title') {
-    for (const slot of S.allies) if (slot.role.spirit) drawAlly(slot, t);
+    for (const slot of S.allies) if (isLargeSpirit(slot.role)) drawAlly(slot, t);
   }
   for (const p of S.pickups) if (inV(p.x, p.y)) drawPickup(p, t);
   if(S.seal){
@@ -1057,7 +1064,7 @@ function draw() {
     drawPlayerExtras(t);
     for (const m of S.minions) drawMinion(m, t);
     for (const slot of S.shadows) if (inV(slot.unit.x, slot.unit.y)) drawAlly(slot, t);
-    for (const slot of S.allies) if (!slot.role.spirit) drawAlly(slot, t);
+    for (const slot of S.allies) if (!isLargeSpirit(slot.role)) drawAlly(slot, t);
     if(showRing)drawFootRing(t,false,crowded);
     drawFighter(t);
   }
