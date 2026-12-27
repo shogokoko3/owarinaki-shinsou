@@ -37,8 +37,8 @@ const Allies = (() => {
       familiar(3,'翠鷹','pierce',2,'最大3体を貫く羽根を飛ばす',shot,420,1.3,9,'soar',{pierce:2}),
       familiar(4,'氷晶狐','ice',2,'氷の矢で敵を遅くする',shot,350,1.1,9,'cast'),
       familiar(28,'角鹿','blunt',2,'角で敵1体を押し返す',bash,105,1.35,13,'charge'),
-      familiar(9,'影豹','dark',3,'飛びかかって敵を突く',stab,145,.8,9,'leap'),
-      familiar(29,'大熊','slash',3,'爪で前方の敵を薙ぎ払う',cleave,115,1.35,13,'leap'),
+      familiar(9,'影豹','dark',3,'ボス・精鋭を優先して飛びかかり、両者への威力＋60%',fang,145,.8,9,'leap',{skill:'影牙',huntBonus:.6}),
+      familiar(29,'大熊','slash',3,'前方を薙ぎ、周囲に威力60%の衝撃波。ボス以外を押し返し、1秒間移動速度を半減',bearClaw,115,1.35,13,'leap',{skill:'震脚',tremor:true}),
     ],
     mage: [
       { name:'紅竜', desc:'着弾時に爆発する火球を吐く', tile:5, motion:'cast', ty:'fire', hp:145, range:350, cd:1.85, power:10, act:shot, boom:49 },
@@ -74,7 +74,7 @@ const Allies = (() => {
     6: ['雷牙虎','雷の連鎖','雷を最大4体に連鎖させる', storm],
     7: ['日輪獅子','天上の裁き','敵の足元に光の柱を続けて落とす', aftershock],
     8: ['城塞亀','城壁の波動','二重の衝撃波で周囲を押し返す', impactWave, { centered:true }],
-    9: ['夜叉豹','影渡り','獲物を貫き、近くの敵を追撃する', pursuit],
+    9: ['夜叉豹','影渡り','ボス・精鋭を優先し、両者への威力＋60%。別の敵を追撃し、1体なら連撃', pursuit],
     10: ['紅蓮鳳','双翼一閃','二筋の斬撃で前方を切り裂く', twinSlash],
     11: ['天雷麒麟','天雷','落雷が周囲の敵にも伝わる', storm, { bolts:3 }],
     12: ['煉獄蜥蜴','連鎖爆薬','火炎瓶を2本投げて広く燃やす', twinFlask],
@@ -94,7 +94,7 @@ const Allies = (() => {
     26: ['針鎧獣','針の扇','鋭い針を扇状に飛ばす', volley, { range:220 }],
     27: ['月影梟','双羽','貫通する羽根を2枚飛ばす', volley, { count:2, pierce:1 }],
     28: ['森王鹿','樹海の轟き','角で突いた敵の周囲に衝撃波を放つ', impactWave],
-    29: ['剛爪熊','大地裂き','全方位を薙ぎ、正面を切り裂く', sweepingBlade],
+    29: ['剛爪熊','大地裂き','全方位を薙ぎ、正面に斬撃。威力60%の衝撃波でボス以外を押し返し、1秒間移動速度を半減', bearClaw],
   };
   for (const role of Object.values(roles).flat()) {
     const [name, skill, desc, act, extra] = role.ninja ?
@@ -250,8 +250,8 @@ const Allies = (() => {
         if (e.dead) continue;
         const home = d2(P.x, P.y, e.x, e.y), near = d2(u.x, u.y, e.x, e.y);
         if (home > 460 ** 2 || (home > 240 ** 2 && near > Math.max(380, role.range) ** 2)) continue;
-        // 九尾は雑魚に囲まれていてもボス、次に精鋭を狙う。
-        const priority = role.spirit === 'fox' ? (e.boss ? 2 : e.elite ? 1 : 0) : 0;
+        // 九尾と影豹は雑魚に囲まれていてもボス、次に精鋭を狙う。
+        const priority = (role.spirit === 'fox' || role.huntBonus) ? (e.boss ? 2 : e.elite ? 1 : 0) : 0;
         const score = near + home * .6 + (claims.get(e) || 0) * 160 ** 2 - priority * 1e6;
         if (score < best) { best = score; u.foe = e; }
       }
@@ -338,9 +338,9 @@ const Allies = (() => {
       u.cd = role.cd; u.swing = 0.25;
       u.face = t.x < u.x ? -1 : 1;
       u.aim = Math.atan2(t.y - u.y, t.x - u.x);
-      // ★3精霊だけは装備した霊杖の成長も反映。レンジャーの★3動物は従来通り。
+      // ★3の精霊・動物は攻撃時点で装備している霊杖・弓の威力も反映する。
       const base = role.power * lvGrow();
-      const power = role.spirit ? base * 1.2 + W().dmg * .2 : base;
+      const power = role.rank === 3 ? base * 1.2 + W().dmg * .2 : base;
       role.act(u, t, power * (1+P.up.bond), ty, role);
     }
   }
@@ -352,7 +352,7 @@ const Allies = (() => {
       if (e.dead || d2(u.x, u.y, e.x, e.y) > (R + e.r) ** 2) continue;
       if (angDiff(Math.atan2(e.y - u.y, e.x - u.x), u.aim) <= half) hitEnemy(e, dmg, ty, { from:u });
     }
-    S.fx.push({ k:'arc', x:u.x, y:u.y, a:u.aim, half, R, c:DT[ty].c, t:0, dur:0.22 });
+    S.fx.push({ k:'arc', x:u.x, y:u.y, a:u.aim, half, R, c:DT[ty].c, t:0, dur:0.22, tremor:role.tremor });
   }
   function bash(u, t, dmg, ty) {
     hitEnemy(t, dmg, ty, { from:u, kb:360 });
@@ -390,6 +390,18 @@ const Allies = (() => {
     hitEnemy(t, dmg, ty, { from:u, kb:20 });
     S.fx.push({ k:'stab', x:u.x, y:u.y, x2:t.x, y2:t.y, c:DT[ty].c, t:0, dur:0.16 });
   }
+  function fang(u, t, dmg, ty, role, repeat = false) {
+    // 影渡りの追撃も、実際に当たる相手ごとに強敵補正を判定する。
+    const strong = t.boss || t.elite;
+    hitEnemy(t, dmg * (strong ? 1 + role.huntBonus : 1), ty, { from:u, kb:20, labelLift:repeat ? 24 : 0 });
+    S.fx.push({ k:'fang', x:u.x, y:u.y, x2:t.x, y2:t.y, strong, t:0, dur:.26 });
+  }
+  function bearClaw(u, t, dmg, ty, role) {
+    if (role.evolved) sweepingBlade(u, t, dmg, ty, role);
+    else cleave(u, t, dmg, ty, role);
+    if (!S.breakT) S.zones.push({ k:'ring', tremor:true, x:u.x, y:u.y, r:0, t:0,
+      R:160, life:.36, dmg:dmg * .6, ty, hit:new Set() });
+  }
   function ninjutsu(u, t, dmg, ty) {
     hitEnemy(t, dmg, ty, { from:u, kb:20, ninjutsu:true });
     S.fx.push({ k:'stab', x:u.x, y:u.y, x2:t.x, y2:t.y, c:DT[ty].c, t:0, dur:0.18 });
@@ -397,7 +409,7 @@ const Allies = (() => {
   function lineSlash(u, t, dmg, ty, role, angle = u.aim) {
     const x2 = u.x + Math.cos(angle) * role.range, y2 = u.y + Math.sin(angle) * role.range;
     for (const e of S.enemies) {
-      if (!e.dead && segDist(u.x, u.y, x2, y2, e.x, e.y) < 13 + e.r) hitEnemy(e, dmg, ty, { from:u });
+      if (!e.dead && segDist(u.x, u.y, x2, y2, e.x, e.y) < 13 + e.r) hitEnemy(e, dmg, ty, { from:u, labelLift:role.tremor ? 24 : 0 });
     }
     S.fx.push({ k:'iai', x:u.x, y:u.y, x2, y2, w:6, c:DT[ty].c, t:0, dur:0.24 });
   }
@@ -424,7 +436,7 @@ const Allies = (() => {
   }
   function sweepingBlade(u, t, dmg, ty, role) {
     cleave(u, t, dmg, ty, role, Math.PI);
-    lineSlash(u, t, dmg * .32, ty, { range:role.range * 1.8 });
+    lineSlash(u, t, dmg * .32, ty, { range:role.range * 1.8, tremor:role.tremor });
   }
   function twinSlash(u, t, dmg, ty, role) {
     lineSlash(u, t, dmg, ty, role);
@@ -453,12 +465,12 @@ const Allies = (() => {
   function pursuit(u, t, dmg, ty, role) {
     const ninja = role.ninja;
     const other = nearest(u.x, u.y, role.range, new Set([t]));
-    const strike = ninja ? ninjutsu : stab;
-    strike(u, t, dmg, ty);
+    const strike = ninja ? ninjutsu : role.huntBonus ? fang : stab;
+    strike(u, t, dmg, ty, role);
     const next = other || t;
     if (!next.dead) {
       const from = { x:next.x + (next.x < u.x ? -27 : 27), y:next.y - 18 };
-      strike(from, next, dmg * (other ? .6 : .32), ty);
+      strike(from, next, dmg * (other ? .6 : .32), ty, role, !other);
     }
   }
   function twinFlask(u, t, dmg, ty) {

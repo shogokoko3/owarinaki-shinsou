@@ -214,6 +214,64 @@ function checkStarSpirits() {
   console.log('Star spirits OK: 4 exclusive effects, both stages, mark expiry, boss immunity, target priority and afterblasts');
 }
 checkStarSpirits();
+function checkStarAnimals() {
+  const animals=Allies.roles.ranger;
+  function setup(name,lv) {
+    SAVE=empty();newRun('ranger');P.lv=lv;Allies.levelUp();S.enemies=[];
+    P.st.crit=0;P.weapon.dmg=100;P.up.bond=.2;
+    const [slot,other]=S.allies;
+    other.unit=null;other.backAt=60;
+    slot.role=Allies.form(animals.find(a=>a.name===name),lv);
+    slot.ty=slot.role.ty;
+    Object.assign(slot.unit,{x:P.x,y:P.y,cd:0});
+    return slot;
+  }
+  function target(dx,dy=0) {
+    const e=spawnEnemy('slime',{elite:false,pos:{x:P.x+dx,y:P.y+dy}});
+    e.hp=e.maxHp=1e6;e.def={...e.def,weak:[],resist:[]};
+    return e;
+  }
+  for(const lv of [30,50]) {
+    const panther=setup('影豹',lv), blocker=target(40), elite=target(80), boss=target(130);
+    elite.elite=true;boss.boss=true;
+    const power=()=> (panther.role.power*lvGrow()*1.2+P.weapon.dmg*.2)*(1+P.up.bond);
+    // 同じ乱数で通常の命中計算と照合。追撃の相手には主撃の強敵補正を持ち越さない。
+    seed=41;
+    const expected=hitEnemy(boss,power()*1.6,'dark');
+    const extra=lv===50?hitEnemy(blocker,power()*.6,'dark'):0;
+    boss.hp=boss.maxHp;blocker.hp=blocker.maxHp;
+    seed=41;Allies.update(0);
+    assert.equal(panther.unit.foe,boss);assert.equal(boss.maxHp-boss.hp,expected);
+    assert.equal(blocker.maxHp-blocker.hp,extra);assert.equal(elite.hp,elite.maxHp);
+    assert(S.fx.some(f=>f.k==='fang'&&f.strong));
+    boss.dead=blocker.dead=true;panther.unit.cd=0;P.weapon.dmg=200;
+    seed=72;
+    const first=hitEnemy(elite,power()*1.6,'dark');
+    const second=lv===50?hitEnemy(elite,power()*.32*1.6,'dark'):0;
+    elite.hp=elite.maxHp;
+    seed=72;Allies.update(0);
+    assert.equal(panther.unit.foe,elite);assert.equal(elite.maxHp-elite.hp,first+second);
+
+    const bear=setup('大熊',lv), front=target(65), rear=target(-90), side=target(0,145);
+    const main=target(0,-145), chilled=target(-145), far=target(0,195);
+    main.boss=true;side.elite=true;chilled.slow=2;
+    Allies.update(0);
+    assert(front.hp<front.maxHp);assert.equal(rear.hp<rear.maxHp,lv===50);
+    const wave=S.zones[0];
+    assert(wave.tremor&&wave.R===160);
+    assert.equal(wave.dmg,(bear.role.power*lvGrow()*1.2+20)*1.2*.6);
+    updateZones(.12);assert.equal(side.hp,side.maxHp);
+    updateZones(.21);
+    assert(side.hp<side.maxHp&&side.ky>0&&side.slow===1);
+    assert(main.hp<main.maxHp&&!main.kx&&!main.ky&&!main.slow);
+    assert.equal(chilled.slow,2);assert(rear.slow===1);
+    const hp=side.hp;
+    updateZones(.04);assert.equal(side.hp,hp);assert.equal(far.hp,far.maxHp);
+    assert.equal(S.zones.length,0);
+  }
+  console.log('Star animals OK: weapon scaling, priority, pursuit, shockwave, slow and boss immunity');
+}
+checkStarAnimals();
 SAVE=empty();S=null;P=null;seed=87631;
 assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
 const pianoFiles=new Set();

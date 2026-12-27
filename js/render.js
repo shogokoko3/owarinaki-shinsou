@@ -276,7 +276,32 @@ function drawHazard(h, t) {
     if(h.guardian!=null)Art.spark(g,(h.x+h.x2)/2,(h.y+h.y2)/2,6+p*11,'#fff5fc');
   }
 }
+// 大熊の衝撃波は攻撃判定と同じ半径で床に描く。亀裂の向きは発生中に変えない。
+function drawTremor(z) {
+  const r = z.r;
+  if (r <= 0) return;
+  const fade = Math.min(1, (1 - z.t/z.life)*2);
+  g.save();
+  g.translate(z.x, z.y);
+  g.globalAlpha = fade;
+  g.strokeStyle = '#ff9e4366'; g.lineWidth = 8;
+  g.beginPath(); g.arc(0,0,r,0,TAU); g.stroke();
+  g.strokeStyle = '#fff2ae'; g.lineWidth = 1.8; g.stroke();
+  if (!Art.reduced.matches && !SAVE.softEffects) {
+    for (let i=0; i<12; i++) {
+      g.rotate(TAU/12);
+      const tip = r*(.9+.1*Math.cos(i*7)), bend = tip*.8;
+      g.beginPath(); g.moveTo(tip*.48,0); g.lineTo(bend,-tip*.06);
+      g.lineTo(bend*.94,tip*.02); g.lineTo(tip,0);
+      g.strokeStyle='#311c19'; g.lineWidth=5; g.stroke();
+      g.strokeStyle='#ffc263'; g.lineWidth=1.6; g.stroke();
+      if (i%2===0) Art.spark(g,r,0,5,'#fff3b0');
+    }
+  }
+  g.restore();
+}
 function drawZone(z, t) {
+  if (z.tremor) return drawTremor(z);
   if (z.visual && z.visual!==z.ty) return ElementFx.zone({...z,ty:z.visual},t);
   if (ElementFx.has(z.ty)) return ElementFx.zone(z,t);
   const c = DT[z.ty].c;
@@ -498,7 +523,8 @@ function bladeArc(f,p) {
     const r=f.R*d;
     g.fillStyle=color;
     g.beginPath();g.arc(0,0,r,start,end);
-    g.arc(0,0,Math.max(.1,r-width),end,start+(end-start)*.6,true);
+    // 剛爪熊の全周攻撃は内周も始点まで戻し、中央を塗りつぶさない。
+    g.arc(0,0,Math.max(.1,r-width),end,f.tremor ? start : start+(end-start)*.6,true);
     g.closePath();g.fill();
   }
   Art.spark(g,f.R*.96*Math.cos(end),f.R*.96*Math.sin(end),8,'#fffcec');
@@ -644,6 +670,27 @@ function drawReward(reward) {
   g.restore();
 }
 
+// 影豹の飛びかかり。強敵に当たった時だけ紫の爪痕が三筋に広がる。
+function drawFang(f, p) {
+  const len = Math.hypot(f.x2-f.x, f.y2-f.y);
+  const rich = !Art.reduced.matches && !SAVE.softEffects;
+  const tip = len + (rich ? 16*p : 0), tail = rich ? len*p*.7 : 0;
+  g.save(); g.translate(f.x,f.y); g.rotate(Math.atan2(f.y2-f.y,f.x2-f.x));
+  g.globalAlpha = 1-p;
+  const trail = g.createLinearGradient(tail,0,tip+1,0);
+  trail.addColorStop(0,'#7229cf00'); trail.addColorStop(.65,'#b176ff'); trail.addColorStop(1,'#fff1ff');
+  const n = f.strong ? 1 : 0;
+  for (let i=-n; i<=n; i++) {
+    const y = i*9, mid = (tail+tip)*.5;
+    g.beginPath(); g.moveTo(tail,0);
+    g.quadraticCurveTo(mid,y*1.8-15,tip,y);
+    g.quadraticCurveTo(mid,y*1.8-4,tail,0);
+    g.fillStyle=trail; g.fill();
+  }
+  if (rich) glow(g,len,0,f.strong?31:18,'#b35bff',.65);
+  Art.spark(g,len,0,f.strong?14:7,'#fff3fb');
+  g.restore();
+}
 function drawFx(f, t) {
   const p = f.t / f.dur, a = 1 - p;
   if (f.k==='boxDrop') return TreasureView.drawDrop(g,f,p);
@@ -669,6 +716,8 @@ function drawFx(f, t) {
     }
     glow(g,0,0,28,f.c,.55*a);
     g.restore();
+  } else if (f.k==='fang') {
+    drawFang(f,p);
   } else if (f.k==='iai') {
     drawIai(f,p);
   } else if (f.k === 'line' || f.k === 'stab') {
@@ -825,7 +874,7 @@ function drawAlly(slot, t) {
     g.beginPath(); g.ellipse(0, footY, ring*.8, ring*.3, 0, .15, Math.PI-.15); g.stroke();
     glow(g, 0, -4, ring*1.5, DT[ty].c, .24);
   }
-  if (role.spirit && power && !SAVE.softEffects) {
+  if (role.rank === 3 && power && !SAVE.softEffects) {
     glow(g,0,-6,size*.65,'#ffe09a',power*.6);
     g.save(); g.rotate(u.aim);
     Art.spark(g,size*.48,0,14*power,'#fff6c6');

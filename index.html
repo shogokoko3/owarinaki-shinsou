@@ -782,12 +782,12 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/data.js?v=statfix1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=release7', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=spirits3', () => typeof update === 'function'],
+    ['js/core.js?v=beasts1', () => typeof update === 'function'],
     ['js/pathattacks.js?v=paths1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=comfort2', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=return1', () => typeof TreasureView !== 'undefined'],
     ['js/art.js?v=arcana1', () => typeof Art !== 'undefined'],
-    ['js/render.js?v=allySize3', () => typeof draw === 'function'],
+    ['js/render.js?v=beasts1', () => typeof draw === 'function'],
     ['js/effects.js?v=storm1a', () => typeof ElementFx !== 'undefined'],
     ['js/pathart.js?v=paths1', () => typeof PathArt !== 'undefined'],
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
@@ -812,10 +812,10 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/forge.js?v=return1', () => typeof Forge !== 'undefined'],
     ['js/forgeview.js?v=hearth1', () => typeof ForgeView !== 'undefined'],
     ['js/training.js?v=clarity1', () => typeof Training !== 'undefined'],
-    ['js/allies.js?v=spirits3', () => typeof Allies !== 'undefined'],
+    ['js/allies.js?v=beasts1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=comfort2', () => typeof AutoSkill !== 'undefined'],
     ['js/voyage.js?v=release7', () => typeof Voyage !== 'undefined'],
-    ['js/ui.js?v=spirits3', () => typeof init === 'function']
+    ['js/ui.js?v=beasts1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
@@ -839,7 +839,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'style.css?v=shinobi1': 'sha256-Te3TjdhZU8yIS2aw8oC/U0sStnnmPIS2xpiZlTAJOdE=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=spirits3': 'sha256-/HPSxqVW4+w9hmqHj18vL83VhkqkKXgy+cAIKKAO25Q=',
+    'js/core.js?v=beasts1': 'sha256-LMyrRvm8h2mg4AfVRD58LompAmmbUifcHceazeoGcw0=',
     'js/treasure.js?v=comfort2': 'sha256-94HuTqsnSj+hu1GsMaVduOUAVRx3KvjUXPyMsIht2c8=',
     'js/treasureview.js?v=return1': 'sha256-5V/RzgzygIW8d7DoTxgqd1T+C7sBM4UL85rsJMa8+c4=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
@@ -847,15 +847,15 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/gallery.js?v=clarity1': 'sha256-TNy3ZKdJwnMc3ByBYM1UgT6S6hN9OeE426JVbhF+LXA=',
     'js/inventory.js?v=clarity1': 'sha256-F/Nn7dGPCueSPYCfD4xM9RK27N375m3DYBhYC4+Ds+g=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
-    'js/render.js?v=allySize3': 'sha256-Vf2RH/sZYCbvR2oMhrlr1YG8HaSKCmKe8YC862dr0gQ=',
+    'js/render.js?v=beasts1': 'sha256-Gj/8EkozGkbAerCY0k8xq1t6G34pwFEfqpDG8IIRhJE=',
     'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
     'js/townsfolk.js?v=quay1': 'sha256-ZI/QuLT77SZh6g6LMLk7Cj4bve90l+AUs1N573kUJ0s=',
     'js/town.js?v=return1': 'sha256-WHPMFGnSGddNUqR/f/eYDhRYE26odWvObUStg8TbFEg=',
     'js/forge.js?v=return1': 'sha256-xxYJdjpjqItoMw6UvKVM8xAmsd4uHRmfMAADqrwHWX0=',
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=clarity1': 'sha256-I3iu+NUnVZGsom+uqvqBu/H6POUcVR8UDsVEH+u5njg=',
-    'js/allies.js?v=spirits3': 'sha256-0sJqEVdB/AStwVvbadY1CmFW7HHwR9+28XSqC13trRI=',
-    'js/ui.js?v=spirits3': 'sha256-9aipbQcoH+i5ApiLSOJNVwss7DjrrzTz/DHfVE3RESg='
+    'js/allies.js?v=beasts1': 'sha256-Ke6+Tp6fFFr3HGn6ff2IAKIZRc7xQk6cPba29Wudqck=',
+    'js/ui.js?v=beasts1': 'sha256-3wziMuPoZ9swHYGvES+CEhrFLtYb4aPLnSLtM4dalbE='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

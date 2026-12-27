@@ -917,7 +917,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   }
   const col = tag < 0 ? '#8f8798' : DT[dtype].c;
   // 連射時は主矢と雷の追撃で数字の位置を分ける。
-  let labelX = e.x, labelY = e.y - e.r - 6;
+  let labelX = e.x, labelY = e.y - e.r - 6 - (o.labelLift || 0);
   if (o.through) {
     const dx = e.x - o.from.x, dy = e.y - o.from.y;
     if (Math.abs(dy) > Math.abs(dx)) labelX += (dx * dy < 0 ? -24 : 24) * (o.storm ? -1 : 1);
@@ -1683,7 +1683,11 @@ function updateZones(dt) {
     if (z.k === 'ring') {
       z.r = z.R * Math.min(1, z.t / z.life);
       for (const e of S.enemies) {
-        if (!e.dead && !z.hit.has(e) && d2(z.x, z.y, e.x, e.y) < (z.r + e.r) ** 2) { z.hit.add(e); hitEnemy(e, z.dmg, z.ty, { kb: 220, from: z }); }
+        if (e.dead || z.hit.has(e) || d2(z.x, z.y, e.x, e.y) >= (z.r + e.r) ** 2) continue;
+        z.hit.add(e);
+        // 大熊の衝撃波はボスにはダメージのみ。氷などの長い減速を短縮しない。
+        hitEnemy(e, z.dmg, z.ty, { kb: z.tremor && e.boss ? 0 : 220, from:z, labelLift:z.tremor ? 54 : 0 });
+        if (z.tremor && !e.dead && !e.boss) e.slow = Math.max(e.slow, 1);
       }
       if (z.t >= z.life) z.dead = true;
     } else if (z.k === 'delay') {
