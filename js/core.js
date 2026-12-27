@@ -882,6 +882,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   if (e.boss && P.evo) d *= PathAttacks.bossFactor(P.evo.id, P.evoS, e.def.guardian!=null);
   if (aff) d *= st.affMult;
   if (!o.dot && e.brokenUntil>S.t) d *= 1+AFF_SKILLS.blunt.breakBonus;
+  if (!o.dot && e.sunUntil>S.t) d *= 1.15;
   for (const tr of P.trs) {
     if (tr.k === 'execute' && e.hp < e.maxHp * tr.th) d *= tr.mult;
     else if (tr.k === 'rage') d *= 1 + tr.max * (1 - P.hp / st.maxHp);
@@ -1157,7 +1158,16 @@ function knifeStrike(target, power, offset = 0) {
 const BURST_DURATION = { fire:.48, holy:.52, ice:.5, dark:.46, thunder:.34 };
 function explodeAt(x, y, R, dmg, ty, o = {}) {
   for (const e of S.enemies) {
-    if (!e.dead && d2(x, y, e.x, e.y) < (R + e.r) ** 2) hitEnemy(e, dmg, ty, { kb: o.kb, from: { x, y }, dot: o.dot });
+    if (e.dead || d2(x, y, e.x, e.y) >= (R + e.r) ** 2) continue;
+    hitEnemy(e, dmg, ty, { kb: o.kb, from: { x, y }, dot: o.dot });
+    if (e.dead) continue;
+    // 光柱の印は時間だけを更新。闇の渦はボスの位置・行動速度を変えない。
+    if (o.spirit === 'sun') e.sunUntil = S.t + 2;
+    if (o.spirit === 'gravity' && !e.boss) {
+      e.kx = (x - e.x) * 6;
+      e.ky = (y - e.y) * 6;
+      e.slow = Math.max(e.slow, 1.2);
+    }
   }
   // 進化弾の見た目を統一し、直撃の計算には装備属性をそのまま使う。
   const visual=o.visual||ty;
@@ -1622,7 +1632,8 @@ function updateShots(dt) {
     const guided = s.k === 'guided';
     if (guided) steerArrow(s);
     if (s.homing) {
-      const t = nearest(s.x, s.y, 420);
+      if (s.prey?.dead) s.prey = null;
+      const t = s.prey || nearest(s.x, s.y, 420);
       if (t) {
         const cur = Math.atan2(s.vy, s.vx);
         let da = Math.atan2(t.y - s.y, t.x - s.x) - cur;
@@ -1633,7 +1644,7 @@ function updateShots(dt) {
       }
     }
     // 主矢・追尾矢は前フレームからの線分で判定し、射程の終端も取りこぼさない。
-    const through = s.pierce === Infinity, swept = through || guided;
+    const through = s.pierce === Infinity, swept = through || guided || !!s.spirit;
     const x = s.x, y = s.y, step = swept ? Math.min(dt, s.life) : dt;
     s.x += s.vx * step; s.y += s.vy * step; s.life -= dt;
     if (s.life <= 0 || s.x < -50 || s.y < -50 || s.x > ROOM + 50 || s.y > ROOM + 50) {
@@ -1641,16 +1652,20 @@ function updateShots(dt) {
       if (!swept) continue;
     }
     for (const e of S.enemies) {
-      if (e.dead || (s.focus && s.focus !== e) || s.hit.has(e)) continue;
+      if (e.dead || (s.focus && s.focus !== e) || (s.prey && s.prey !== e) || s.hit.has(e)) continue;
       if (swept ? segDist(x, y, s.x, s.y, e.x, e.y) > e.r + s.r
                   : d2(s.x, s.y, e.x, e.y) > (e.r + s.r) ** 2) continue;
       s.hit.add(e);
       if (s.boom) {
         if (s.path) PathAttacks.spell(s,e);
         else explodeAt(s.x, s.y, s.boom, s.dmg, s.ty);
+        if (s.spirit === 'eclipse' && !S.breakT) {
+          S.zones.push({ k:'delay', x:s.x, y:s.y, r:105, delay:.36, t:0, dmg:s.dmg*.5, ty:s.ty, spirit:s.spirit });
+        }
         s.dead = true; break;
       }
-      hitEnemy(e, s.dmg, s.ty, { from: { x: s.x - s.vx, y: s.y - s.vy }, through, storm:s.storm });
+      const damage = s.spirit === 'fox' && (e.boss || e.elite) ? s.dmg * 1.5 : s.dmg;
+      hitEnemy(e, damage, s.ty, { from: { x: s.x - s.vx, y: s.y - s.vy }, through, storm:s.storm });
       if (s.k==='splinter') PathAttacks.iceBloom(s,e);
       if (P.evoS>=3 && (s.storm || (s.chain && !s.pierce))) PathAttacks.arrow(s,e);
       if (!through && --s.pierce < 0) { s.dead = true; break; }
@@ -1672,7 +1687,10 @@ function updateZones(dt) {
       }
       if (z.t >= z.life) z.dead = true;
     } else if (z.k === 'delay') {
-      if (z.t >= z.delay) { explodeAt(z.x, z.y, z.r, z.dmg, z.ty, { fx: 'pillar', kb: 30 }); z.dead = true; }
+      if (z.t >= z.delay) {
+        explodeAt(z.x, z.y, z.r, z.dmg, z.ty, { fx:'pillar', kb:z.spirit === 'gravity' ? 0 : 30, spirit:z.spirit });
+        z.dead = true;
+      }
     } else {
       if (z.follow) { z.x = P.x; z.y = P.y; }
       if ((z.tt -= dt) <= 0) {

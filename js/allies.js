@@ -25,10 +25,10 @@ const Allies = (() => {
       familiar(19,'氷晶','ice',2,'氷弾で敵を遅くする',shot,350,1.15,10,'soar'),
       familiar(20,'雷鳥','thunder',2,'雷を2体に連鎖させる',chain,280,1.6,10,'soar'),
       familiar(21,'風竜','slash',2,'風の刃で直線上を斬る',lineSlash,210,1.5,12,'soar'),
-      familiar(22,'日輪鹿','holy',3,'聖なる光の柱で攻撃する',pillar,290,2,13,'soar'),
-      familiar(23,'冥火','dark',3,'敵の足元に闇の渦を開く',vortex,285,2,13,'soar'),
-      familiar(24,'九尾','holy',3,'敵を追う光弾を放つ',shot,360,1.1,11,'cast',{homing:6}),
-      familiar(25,'星喰竜','dark',3,'爆発する暗黒弾を放つ',shot,335,1.8,12,'soar',{boom:63}),
+      familiar(22,'日輪鹿','holy',3,'光柱で印を刻む。2秒間、全員の直接ダメージ＋15%',pillar,290,1.6,13,'soar',{spirit:'sun'}),
+      familiar(23,'冥火','dark',3,'闇の渦に敵を引き寄せて1.2秒間減速。ボスにはダメージのみ',vortex,285,1.6,13,'soar',{spirit:'gravity'}),
+      familiar(24,'九尾','holy',3,'ボス・精鋭を優先追尾し、強敵への威力＋50%',shot,360,.9,11,'cast',{spirit:'fox',homing:10}),
+      familiar(25,'星喰竜','dark',3,'暗黒弾の着弾後、広範囲に威力50%の追撃爆発',shot,335,1.5,12,'soar',{spirit:'eclipse',boom:85,homing:3}),
     ],
     ranger: [
       familiar(26,'ハリネズミ','pierce',1,'鋭い針で近くの敵を突く',stab,100,.85,8,'leap'),
@@ -87,10 +87,10 @@ const Allies = (() => {
     19: ['氷晶将','氷槍の陣','3本の氷槍で敵を貫き、遅くする', volley, { pierce:1 }],
     20: ['雷鳳','紫電','雷を最大4体に連鎖させる', storm],
     21: ['嵐神竜','双嵐','広がる二筋の風で敵を斬る', twinSlash],
-    22: ['天照鹿','日輪の光','聖なる光を2か所に落とす', aftershock, { split:true }],
-    23: ['冥皇','冥界の門','闇の渦が広がり、もう一度炸裂する', aftershock],
-    24: ['天狐','三連狐火','3発の光弾が敵を追いかける', volley],
-    25: ['星蝕竜','星蝕','2発の暗黒弾で爆発を起こす', volley, { count:2 }],
+    22: ['天照鹿','日輪の光','光柱2連で印を刻む。2秒間、全員の直接ダメージ＋15%', aftershock, { split:true }],
+    23: ['冥皇','冥界の門','二重の渦で引き寄せ、1.2秒間減速。ボスにはダメージのみ', aftershock],
+    24: ['天狐','三連狐火','光弾3発でボス・精鋭を優先追尾。強敵への威力＋50%', volley],
+    25: ['星蝕竜','星蝕','暗黒弾2発がそれぞれ威力50%の追撃爆発を起こす', volley, { count:2 }],
     26: ['針鎧獣','針の扇','鋭い針を扇状に飛ばす', volley, { range:220 }],
     27: ['月影梟','双羽','貫通する羽根を2枚飛ばす', volley, { count:2, pierce:1 }],
     28: ['森王鹿','樹海の轟き','角で突いた敵の周囲に衝撃波を放つ', impactWave],
@@ -250,7 +250,9 @@ const Allies = (() => {
         if (e.dead) continue;
         const home = d2(P.x, P.y, e.x, e.y), near = d2(u.x, u.y, e.x, e.y);
         if (home > 460 ** 2 || (home > 240 ** 2 && near > Math.max(380, role.range) ** 2)) continue;
-        const score = near + home * .6 + (claims.get(e) || 0) * 160 ** 2;
+        // 九尾は雑魚に囲まれていてもボス、次に精鋭を狙う。
+        const priority = role.spirit === 'fox' ? (e.boss ? 2 : e.elite ? 1 : 0) : 0;
+        const score = near + home * .6 + (claims.get(e) || 0) * 160 ** 2 - priority * 1e6;
         if (score < best) { best = score; u.foe = e; }
       }
       if (u.foe && !role.ninja) u.offset = attackOffset(slot, u.foe);
@@ -336,7 +338,10 @@ const Allies = (() => {
       u.cd = role.cd; u.swing = 0.25;
       u.face = t.x < u.x ? -1 : 1;
       u.aim = Math.atan2(t.y - u.y, t.x - u.x);
-      role.act(u, t, role.power * lvGrow() * (1+P.up.bond), ty, role);
+      // ★3精霊だけは装備した霊杖の成長も反映。レンジャーの★3動物は従来通り。
+      const base = role.power * lvGrow();
+      const power = role.spirit ? base * 1.2 + W().dmg * .2 : base;
+      role.act(u, t, power * (1+P.up.bond), ty, role);
     }
   }
 
@@ -357,12 +362,13 @@ const Allies = (() => {
     explodeAt(u.x, u.y, role.range, dmg, ty, { kb:290, fx:'slam' });
   }
   function shot(u, t, dmg, ty, role, angle = u.aim) {
-    const sp = role.homing ? 365 : role.boom ? 405 : 560;
+    const sp = role.spirit ? 450 : role.homing ? 365 : role.boom ? 405 : 560;
     shoot({ k:role.homing || role.boom ? 'ball' : 'arrow', x:u.x, y:u.y,
       vx:Math.cos(angle) * sp, vy:Math.sin(angle) * sp, sp, dmg, ty,
+      spirit:role.spirit, prey:role.spirit === 'fox' && (t.boss || t.elite) ? t : null,
       pierce:role.pierce || 0, homing:role.homing, boom:role.boom });
   }
-  function vortex(u, t, dmg, ty) { explodeAt(t.x, t.y, 59, dmg, ty); }
+  function vortex(u, t, dmg, ty) { explodeAt(t.x, t.y, 92, dmg, ty, { spirit:'gravity', kb:0 }); }
   function chain(u, t, dmg, ty, role, limit = 2) {
     const pts = [[u.x, u.y]], hit = new Set();
     let from = u;
@@ -377,8 +383,8 @@ const Allies = (() => {
     }
     S.fx.push({ k:'bolt', pts, t:0, dur:0.32 });
   }
-  function pillar(u, t, dmg, ty) {
-    explodeAt(t.x, t.y, 46, dmg, ty, { fx:'pillar' });
+  function pillar(u, t, dmg, ty, role) {
+    explodeAt(t.x, t.y, role.spirit === 'sun' ? 62 : 46, dmg, ty, { fx:'pillar', spirit:role.spirit });
   }
   function stab(u, t, dmg, ty) {
     hitEnemy(t, dmg, ty, { from:u, kb:20 });
@@ -435,9 +441,10 @@ const Allies = (() => {
   }
   function aftershock(u, t, dmg, ty, role) {
     if (ty === 'dark') vortex(u, t, dmg, ty);
-    else pillar(u, t, dmg, ty);
+    else pillar(u, t, dmg, ty, role);
     const second = role.split && nearest(t.x, t.y, 155, new Set([t])) || t;
-    S.zones.push({ k:'delay', t:0, x:second.x, y:second.y, r:ty === 'dark' ? 78 : 60, delay:.32, dmg:dmg * .5, ty });
+    const r = role.spirit === 'gravity' ? 112 : role.spirit === 'sun' ? 68 : 60;
+    S.zones.push({ k:'delay', t:0, x:second.x, y:second.y, r, delay:.32, dmg:dmg * .5, ty, spirit:role.spirit });
   }
   function storm(u, t, dmg, ty, role) {
     if (role.bolts) lightningAt(t.x, t.y);

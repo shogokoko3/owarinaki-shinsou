@@ -377,7 +377,9 @@ function allyInfo(cls, inRun = false, level = Allies.unlock, selected = 0) {
   if (inRun) members = S.allies.map(slot => allyBio(slot.role, slot)).join('');
   else if (!pool) members = list.map(role => allyBio(role)).join('');
   else {
-    const strength = cls.id === 'assassin' ? '5属性とも同じ強さです。' : '★が多いほどHPと攻撃力が高くなります。';
+    const strength = cls.id === 'assassin' ? '5属性とも同じ強さです。'
+      : cls.id === 'summoner' ? '★3は固有効果付き。霊杖の威力も攻撃に加算されます。'
+      : '★が多いほどHPと攻撃力が高くなります。';
     members = `<div>${pool}${list.length}種からランダムで2体。重複なし。<br>${strength}</div>
       <div id="allyPreview" aria-live="polite">${allyBio(list[selected])}</div>
       <div class="ally-roster" aria-label="タップで仲間の能力を確認">${list.map((role, i) =>

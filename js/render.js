@@ -91,6 +91,18 @@ function drawEnemy(e, t) {
   if(e.brokenUntil>S.t&&e.alpha!==0){
     g.save();g.translate(e.x,e.y-lift);ElementFx.broken(e);g.restore();
   }
+  if (e.sunUntil > t && e.alpha !== 0) {
+    // 日輪鹿の印。HPバーと重ねず、効果が切れる直前に光を弱める。
+    g.save();
+    g.translate(e.x, e.y - lift - e.r * 1.45 - (e.boss ? 6 : 18));
+    g.globalAlpha = Math.min(1, (e.sunUntil - t) * 5);
+    g.fillStyle = '#42230d'; circ(g,0,0,6);
+    g.strokeStyle = '#ffcd57'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(0,0,5,0,TAU); g.stroke();
+    for (let i=0;i<8;i++) { line(g,0,6,0,i%2 ? 7 : 9); g.rotate(TAU/8); }
+    g.fillStyle = '#fff5af'; circ(g,0,0,2.8);
+    g.restore();
+  }
   if (!e.boss && e.hp < e.maxHp) {
     const w = e.r * 2;
     g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(e.x - w / 2, e.y - e.r * 1.45 - 9, w, 4);
@@ -800,6 +812,12 @@ function drawAlly(slot, t) {
     g.beginPath(); g.ellipse(0, 12, 16, 6, 0, .15, Math.PI-.15); g.stroke();
     glow(g, 0, -4, 30, DT[ty].c, .24);
   }
+  if (role.spirit && power && !SAVE.softEffects) {
+    glow(g,0,-6,42,'#ffe09a',power*.6);
+    g.save(); g.rotate(u.aim);
+    Art.spark(g,24,0,11*power,'#fff6c6');
+    g.restore();
+  }
   g.save();
   g.translate(dx, dy - 5 - lift - (quiet ? 0 : 12 * Math.max(0, 1 - age / .36)));
   g.scale(u.face, 1);
@@ -822,6 +840,22 @@ function drawAlly(slot, t) {
     return;
   }
   const barY = (air || hop ? -40 : -36) - (role.evolved ? 5 : 0);
+  if (role.spirit) {
+    // 金の三つ星を精霊の頭上にまとめ、戦闘中の表示欄は増やさない。
+    g.save();
+    g.translate(0,barY-5);
+    g.strokeStyle='#39220b'; g.lineWidth=1.5; g.fillStyle='#ffdf83';
+    for(const x of [-9,0,9]){
+      const y=x ? 0 : -2, r=x ? 3 : 4.5;
+      g.beginPath();
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5, d=i%2 ? r*.48 : r;
+        g.lineTo(x+Math.sin(a)*d,y-Math.cos(a)*d);
+      }
+      g.closePath();g.stroke();g.fill();
+    }
+    g.restore();
+  }
   g.fillStyle = '#06121d'; rr(g, -18, barY, 36, 7, 3); g.fill();
   g.fillStyle = hp < .3 ? '#ff967d' : color;
   g.fillRect(-16, barY + 2, Math.max(1, 32 * hp), 3);

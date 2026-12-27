@@ -150,6 +150,70 @@ function checkAllyMovement() {
   console.log('Autonomous allies OK:',count,'forms, patrol, spacing, attacks, split targets, bounds, regroup and replacement');
 }
 checkAllyMovement();
+function checkStarSpirits() {
+  const spirits=Allies.roles.summoner.filter(r=>r.rank===3);
+  assert.equal(spirits.length,4);
+  assert(Allies.roles.ranger.every(r=>!r.spirit && !r.evo.spirit));
+  assert(Allies.roles.summoner.filter(r=>r.rank<3).every(r=>!r.spirit && !r.evo.spirit));
+  function setup(type,lv){
+    SAVE=empty();newRun('summoner');P.lv=lv;Allies.levelUp();S.enemies=[];
+    P.st.crit=0;
+    const slot=S.allies[0];
+    slot.role=Allies.form(spirits.find(r=>r.spirit===type),lv);
+    slot.ty=slot.role.ty;
+    Object.assign(slot.unit,{x:P.x,y:P.y,cd:0});
+    S.allies[1].unit=null;S.allies[1].backAt=60;
+    return slot;
+  }
+  function target(dx,dy=0){
+    const e=spawnEnemy('slime',{elite:false,pos:{x:P.x+dx,y:P.y+dy}});
+    e.maxHp=e.hp=1e6;e.def={...e.def,weak:[],resist:[]};
+    return e;
+  }
+  for(const lv of [30,50]){
+    const evolved=lv===50;
+    const sun=setup('sun',lv), a=target(170), b=target(275);
+    Allies.update(0);assert.equal(a.sunUntil,2);assert(!b.sunUntil);
+    assert.equal(sun.unit.cd,1.6);
+    updateZones(.33);assert.equal(!!b.sunUntil,evolved);
+    // 固定した乱数で印の対象、対象外、持続ダメージと失効後を比較。
+    const strike=dot=>{seed=31;return hitEnemy(a,1000,'slash',{dot,kb:0});};
+    const marked=strike(false), normal=strike(true);
+    assert(Math.abs(marked/normal-1.15)<.002);
+    S.t=2;assert.equal(strike(false),normal);
+
+    setup('gravity',lv);const center=target(135), pulled=target(135,85), boss=target(135,-70);
+    boss.boss=true;Allies.update(0);
+    assert(center.hp<center.maxHp && pulled.ky<0 && pulled.slow===1.2);
+    assert(boss.hp<boss.maxHp && !boss.kx && !boss.ky && !boss.slow);
+    assert.equal(S.zones.length,Number(evolved));
+
+    const fox=setup('fox',lv), blocker=target(65), elite=target(110), main=target(190);
+    elite.elite=true;main.boss=true;Allies.update(0);
+    assert.equal(fox.unit.foe,main);assert.equal(S.shots.length,evolved?3:1);
+    assert(S.shots.every(s=>s.prey===main));
+    const first=S.shots[0];
+    const base=fox.role.power*lvGrow()*1.2+W().dmg*.2;
+    assert.equal(first.dmg,base*(1+P.up.bond));
+    for(let i=0;i<50;i++)updateShots(1/60);
+    assert.equal(blocker.hp,blocker.maxHp);assert.equal(elite.hp,elite.maxHp);
+    assert(main.hp<main.maxHp-first.dmg*P.st.affMult*1.35);
+    main.dead=true;fox.unit.cd=0;Allies.update(0);
+    assert.equal(fox.unit.foe,elite);
+    elite.dead=true;updateShots(1/60);assert(S.shots.every(s=>!s.prey));
+
+    setup('eclipse',lv);const victim=target(155);
+    Allies.update(0);const powers=S.shots.map(s=>s.dmg);
+    for(let i=0;i<45;i++)updateShots(1/60);
+    assert.equal(S.zones.length,evolved?2:1);
+    assert(S.zones.every(z=>z.r===105 && powers.includes(z.dmg*2)));
+    const hp=victim.hp;
+    updateZones(.34);assert.equal(victim.hp,hp);
+    updateZones(.03);assert(victim.hp<hp);assert.equal(S.zones.length,0);
+  }
+  console.log('Star spirits OK: 4 exclusive effects, both stages, mark expiry, boss immunity, target priority and afterblasts');
+}
+checkStarSpirits();
 SAVE=empty();S=null;P=null;seed=87631;
 assert.equal(legacy.gold,879);assert.equal(legacy.training.warrior.armor,5);assert.equal(legacy.training.all.hp,8);
 const pianoFiles=new Set();
