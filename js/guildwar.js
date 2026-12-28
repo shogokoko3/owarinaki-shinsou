@@ -106,13 +106,15 @@ const GuildWar=(()=>{
   function lobby(){
     const me=state?.me,g=state?.group;
     if(!state)return '<p>接続後に団員や募集を確認できます。</p>';
-    if(!g)return card('<h3>ギルドに参加する</h3><p>名前と戦績は開発リーグで共有されます。個人情報は入力しないでください。</p>'+
+    if(!g)return Guild.panorama(7,'団員募集','仲間を集めて三門へ')+
+      card('<p>名前・戦績は共有されます。個人情報は入力しないでください。</p>'+
       (me?'<p>'+who(me)+'</p>':'<label>団員名<input id="warName" maxlength="12" placeholder="団員名（12文字まで）"></label>')+
       '<label>新しいギルド名<input id="warTitle" maxlength="12" placeholder="設立する場合のみ"></label>'+
       btn('create','設立する　100,000 G',true)+'<small>開発版ではゴールド・素材は消費しません。</small>')+
       '<h3>募集中のギルド</h3>'+(state.list.filter(x=>!x.locked&&x.size<20).map(x=>card(row(crest(x)+'<span>'+x.size+' / 20人</span>')+
         '<p>'+ranks[x.tier]+'</p>'+btn('join:'+x.id,'加入する'))).join('')||'<p>現在、募集はありません。</p>');
-    return card(row('<h3>'+crest(g)+'</h3><span>'+g.size+' / 20人</span>')+'<p>'+ranks[g.tier]+' ・ '+g.rating+' pt</p>'+
+    return Guild.panorama(7,'ギルド酒場','団員 '+g.size+' / 20人',Guild.meter(g.size,20,'団員数'))+
+      card(row('<h3>'+crest(g)+'</h3><span>'+g.rating+' pt</span>')+'<small>'+ranks[g.tier]+'</small>'+
       (g.locked?'<p>対戦中は団員を固定しています。</p>':state.clock.battle?'<p>今期の組み合わせは確定済みです。次期の準備期間に登録できます。</p>':
       '<p>'+(g.ready?'登録済み。締め切り時に団員5人以上で組み合わせの対象です。':'5人以上で団長が対戦登録できます。奇数組の場合は休戦になることがあります。')+'</p>'+
       (me.master?btn('ready',g.ready?'今期の登録を取り消す':'今期の対戦に登録',!g.ready,g.size<5):''))+
@@ -128,27 +130,29 @@ const GuildWar=(()=>{
   function contest(){
     const g=state?.group,m=g?.match,me=state?.me;
     const rank=m?.gates[gate],fixed=me?.gate!=null&&gate!==me.gate;
-    const board=m?card(row(crest(g)+'<strong>'+m.w+' 対 '+m.l+'</strong><b>'+m.foe+'</b>')+'<p>各門の上位'+g.limit+'人を集計。終了時に2門以上を制した側が勝利。</p>'):'';
+    const board=m?card(row(crest(g)+'<strong>'+m.w+' 対 '+m.l+'</strong><b>'+m.foe+'</b>')+'<small>各門の上位'+g.limit+'人を集計 ・ 2門以上で勝利</small>'):'';
     const table=rank?'<details><summary>両軍の戦績 ・ 各上位'+g.limit+'人</summary>'+[rank.us,rank.them].map((side,i)=>'<h3>'+(i?m.foe:g.name)+'</h3>'+
       (side.rows.map((p,k)=>row('<span>'+(k<g.limit?'◆ ':'')+who(p)+'</span><span>'+num(p.score)+(gate===2?'秒 ・ '+p.kills+'体':'')+'</span>')).join('')||'<p>戦績なし</p>')).join('')+'</details>':'';
     return board+'<div class="war-gates">'+gates.map(([title,id],i)=>{
       const r=m?.gates[i];
       return '<button type="button" data-war="gate:'+i+'" aria-pressed="'+(gate===i)+'">'+art(id)+'<b>'+title+'</b><small>'+(r?['劣勢','互角','優勢'][r.win+1]:i===2?'生存 10分':i===1?'王獣 5分':'殲滅 5分')+'</small></button>';
-    }).join('')+'</div>'+card('<h3>'+gates[gate][0]+'</h3><p>'+gates[gate][2]+'</p>'+
+    }).join('')+'</div>'+card('<p class="war-goal">'+gates[gate][2]+'</p>'+
       (rank?row('<b>'+num(rank.us.score)+'</b><span>対</span><b>'+num(rank.them.score)+'</b>')+table:'')+
       '<div class="war-choices">'+select('warHero','職業',CLASSES.map(c=>c.name),hero)+select('warEvo','最終進化',EVOS[CLASSES[hero].id].map(e=>e.names[4]),evo)+'</div>'+
-      '<p>Lv.50・規定装備・仲間2体。個人の育成や装備は持ち込めません。</p>'+
-      (g?'<p>'+beasts[g.beast][0]+' Lv.'+g.lv+' ・ '+plans[g.plan]+(g.plan===5?' '+gates[g.target][0]:'')+'</p>':'')+
+      '<small>Lv.50 ・ 規定装備 ・ 仲間2体</small>'+
+      (g?'<div class="war-pick">'+art(beasts[g.beast][1])+'<div>'+beasts[g.beast][0]+' Lv.'+g.lv+'<small>'+plans[g.plan]+(g.plan===5?' '+gates[g.target][0]:'')+'</small></div></div>':'')+
       btn('practice','練習する　回数無制限',!m,!!where().pending||Adventure.waiting())+
       (m?'<p>担当は'+(me.gate==null?'初出撃で固定':gates[me.gate][0])+'。今期の自己ベストのみ採用。'+(me.best?' 現在 '+format(me.gate,me.best.score):'')+'</p>'+
         (ask==='start'?'<p>開始時に1回消費します。'+(me.ticket?'前の未送信の挑戦を終了します。':'')+'30分以内に結果を送信してください。</p>'+row(btn('cancel','戻る')+btn('start','出撃を確定',true)):
           btn('fight',fixed?'今期は別の門を担当':'本戦へ　本日残り'+(3-me.tries)+'回',true,fixed||me.tries>=3||Adventure.waiting())):
-        '<p>'+(g?'本戦は対戦相手の決定後に開始します。':'本戦にはギルドへの参加が必要です。')+'</p>'+btn('page:1',g?'団員・対戦登録':'ギルドの設立・加入')))+
-        '<details><summary>対抗戦のルール</summary><p>準備7日、対戦7日。登録した5〜20人のギルドを人数・育成・戦績で組み合わせます。各自の好きな時間に毎日3回まで挑戦できます。午前0時に回復します（日本時間）。</p><p>各門で人数の少ない側の3分の1（端数切り捨て、最大5人）を両軍とも集計。終了時に2門を取った側が勝ち、どちらも届かなければ引き分けです。</p></details>';
+        btn('page:1',g?'団員・対戦登録':'ギルドに参加して本戦へ')))+
+        '<details><summary>対抗戦のルール</summary><p>個人の育成や装備は持ち込めません。準備7日、対戦7日。登録した5〜20人のギルドを人数・育成・戦績で組み合わせます。1日3回まで挑戦でき、午前0時に回復します（日本時間）。</p><p>各門で人数の少ない側の3分の1（端数切り捨て、最大5人）を両軍とも集計。終了時に2門を取った側が勝ち、どちらも届かなければ引き分けです。</p></details>';
   }
   function town(){
     const g=state?.group,me=state?.me;
-    if(!g)return '<p>ギルドに参加すると団員と一緒に復興できます。</p>'+btn('page:1','団員・募集へ');
+    if(!g)return '<div class="war-town"><strong>ギルド拠点</strong><span>仲間と8つの施設を復興</span></div>'+
+      btn('page:1','ギルドを探す・設立する',true)+'<h3 class="g-subtitle">育てられる守護獣</h3>'+
+      '<div class="war-lineup">'+beasts.map(([n,id,d])=>'<div>'+art(id)+'<b>'+n+'</b><small>'+d+'</small></div>').join('')+'</div>';
     const can=me.master&&!g.locked;
     function raise(i,n){
       const end=i===8?10:5,ok=g.bank[0]>=10000*(n+1);
@@ -158,23 +162,25 @@ const GuildWar=(()=>{
     }
     const form=g.lv>=8?3:g.lv>=4?2:1;
     return card('<div class="war-town lv'+g.levels[0]+'"><strong>'+g.name+'</strong><span>ギルド本部 Lv.'+g.levels[0]+'</span></div>'+
-      '<h3>共有資材　'+num(g.bank[0]/10000)+'口</h3><p>'+num(g.bank[0])+' G ・ 鍛鉄 '+num(g.bank[1])+' ・ 強化石 '+num(g.bank[2])+'</p>'+
+      '<h3>共有資材　'+num(g.bank[0]/10000)+'口</h3>'+Guild.rewards({gold:g.bank[0],iron:g.bank[1],stone:g.bank[2]})+
       btn('donate','1口寄付　本日残り'+(3-me.gifts)+'回',true,me.gifts>=3)+
       '<small>1口は10,000 G・鍛鉄20・強化石10。開発版は消費なし。</small>'+
-      '<p>'+(g.locked?'対戦中は寄付のみ。施設・編成は決着まで固定です。':can?'本部Lv.に応じて施設と守護獣の育成上限が上がります。':'施設の強化と作戦の決定は団長が行います。')+'</p>')+
+      '<small>'+(g.locked?'対戦中は寄付のみ。施設・編成は固定です。':can?'本部の強化で育成上限アップ':'団長が施設の強化と作戦を決めます。')+'</small>')+
       card('<h3>作戦会議</h3>'+(can&&g.levels[1]?select('warPlan','作戦',plans.slice(0,g.levels[1]+1),g.plan)+select('warTarget','一点突破の対象',gates.map(a=>a[0]),g.target)+btn('plan','作戦を決定'):
         '<p>'+(g.levels[1]?plans[g.plan]:'作戦会議室の復興で解放')+'</p>'))+
       card('<h3>守護獣　Lv.'+g.lv+'</h3><div class="war-beast form'+form+'">'+art(beasts[g.beast][1])+'<b>'+beasts[g.beast][0]+' ・ 第'+form+'形態</b></div><p>'+beasts[g.beast][2]+'。戦闘中に自動発動。Lv.4・8で進化、育成は全種共通。</p>'+raise(8,g.lv)+
         '<details><summary>守護獣6種'+(can?' ・ 変更':'')+'</summary>'+beasts.map(([n,id,d],i)=>'<div class="war-pick">'+art(id)+'<div><strong>'+n+'</strong><small>'+d+'</small></div>'+(can?btn('beast:'+i,g.beast===i?'選択中':'選択',false,g.beast===i):'')+'</div>').join('')+'</details>')+
-      '<h3>施設の復興</h3>'+rooms.map(([name,bonus],i)=>card(row('<b>'+name+'</b><strong>'+(g.levels[i]?'Lv.'+g.levels[i]:'未復興')+'</strong>')+
-        '<p>'+bonus+(i>=2&&i<=6?' / Lv.':'')+'</p>'+raise(i,g.levels[i]))).join('');
+      '<h3 class="g-subtitle">施設の復興</h3><div class="war-build">'+rooms.map(([name,bonus],i)=>
+        '<section class="g-facility">'+Guild.icon([14,7,3,13,11,2,6,4][i])+'<b>'+name+'</b>'+
+        '<span>'+(g.levels[i]?'Lv.'+g.levels[i]:'未復興')+'</span>'+Guild.meter(g.levels[i],5,name)+
+        '<small>'+bonus+(i>=2&&i<=6?' / Lv.':'')+'</small>'+raise(i,g.levels[i])+'</section>').join('')+'</div>';
   }
   function reports(){
     const g=state?.group,me=state?.me;
     const items=me?.rewards||[],latest=where().latest;
     const hall=g?.levels[7];
-    return (items.length?card('<h3>届いた戦報　'+items.length+'件</h3><p>'+outcome(items[0].win)+' ・ '+loot(items[0])+'</p>'+btn('claim','報酬を受け取る',true)):'')+
-      card(row('<h3>三門の宝箱</h3><b>未開封 '+(me?.boxes||0)+'個</b>')+
+    return (items.length?card('<h3>'+outcome(items[0].win)+' ・ 戦報 '+items.length+'件</h3>'+Guild.rewards(items[0])+btn('claim','報酬を受け取る',true)):'')+
+      card('<div class="war-chest">'+Guild.icon(showDrop?6:15)+'<div><h3>三門の宝箱</h3><b>未開封 '+(me?.boxes||0)+'個</b></div></div>'+
       (showDrop?'<div class="war-loot"><span>封印解放</span><strong>'+loot(latest)+'</strong></div>':latest?'<p>前回の獲得　'+loot(latest)+'</p>':'')+
         (me?.boxes?btn('open','宝箱を1個開ける',true):'')+
         '<details><summary>報酬と宝箱の中身</summary><p>戦績を送った団員が対象。勝利・引分・敗北の順に、徽章30 / 20 / 15枚、宝箱3 / 2 / 1個、15,000 / 10,000 / 7,500 G、鍛鉄50 / 35 / 25、強化石30 / 20 / 15。リーグと宝物庫の倍率はG・素材に適用します。</p><p>宝箱1個につき1品。5,000 G 40％、強化石10個 25％、鍛鉄20個 15％、徽章5枚 12％、限定外装 5％、通常秘宝 2.5％、限定秘宝「三門の星晶」0.5％。外装・星晶は重複しても効果は重なりません。</p></details>')+
@@ -183,9 +189,9 @@ const GuildWar=(()=>{
        (g.history.slice(0,hall?Math.min(26,6*hall):1).map(r=>'<p class="'+(r.star?'war-crown':'')+'">'+(r.star?'優勝 ・ ':'')+r.foe+' 戦　'+outcome(r.win)+' '+r.w+'−'+r.l+'</p>'+
          r.scores.map(([a,b],i)=>row('<small>'+gates[i][0]+'</small><span>'+num(a)+' 対 '+num(b)+'</span>')).join('')).join('')||'<p>決着後に結果が届きます。</p>')+
        (!hall?'<small>復興前は直近1期を表示します。</small>':'')):'')+
-      card('<h3>ギルド順位</h3><p>勝利＋50、引分＋10、敗北−25。100 ptごとに昇格。今期の勝者のうち最高順位のギルドが優勝します。</p>'+
+      card('<h3>ギルド順位</h3>'+
       (state?.list||[]).map((x,i)=>row('<span>'+(i+1)+'　'+crest(x)+'</span><span>'+x.rating+' pt</span>')+'<small>'+ranks[x.tier]+'</small>').join('')+
-      '<details><summary>リーグと報酬倍率</summary>'+ranks.map((r,i)=>row('<span>'+r+'</span><b>×'+(1+i/10).toFixed(1)+'</b>')).join('')+'</details>');
+      '<details><summary>リーグと報酬倍率</summary><p>勝利＋50、引分＋10、敗北−25。100 ptごとに昇格。今期の勝者のうち最高順位のギルドが優勝します。</p>'+ranks.map((r,i)=>row('<span>'+r+'</span><b>×'+(1+i/10).toFixed(1)+'</b>')).join('')+'</details>');
   }
   function decorate(){
     const active=where().crown>Date.now()&&!!where().wear;

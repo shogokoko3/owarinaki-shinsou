@@ -72,6 +72,12 @@ const db={
         assert.deepEqual(await frame(),initial,'controls moved during scroll');
         await war('page:'+tab);
         assert.deepEqual(await frame(),initial,'controls moved on tab '+tab);
+        if(tab===2){
+          assert.equal(await p.locator('.war-lineup canvas').count(),6);
+          if(width===390)await shot('beasts');
+        }
+        if(tab===3)assert.equal(await p.locator('.war-chest .g-icon').count(),1);
+        assert(await p.evaluate(()=>$('guildBody').scrollWidth<=$('guildBody').clientWidth+1));
         assert.equal(await p.evaluate(()=>$('guildBody').scrollTop),0);
       }
     }
@@ -148,6 +154,7 @@ const db={
     await p.tap('.war-person summary');await shot('member');
     const run=async op=>{await war(op);await ready();};
     await run('page:2');await run('donate');await run('raise:1');await shot('hall');
+    assert.equal(await p.locator('.war-build .g-facility progress').count(),8);
     await p.selectOption('#warPlan','1');await run('plan');
     const my=await p.evaluate(()=>SAVE.guild.war.token);
     const rpc=async(token,op,seq,fields={})=>{

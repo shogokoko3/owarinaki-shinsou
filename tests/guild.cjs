@@ -49,6 +49,7 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       }));
       const frame=await layout();
       assert.equal(await page.locator('#guildTabs button').count(),8);
+      assert.equal(await page.locator('#guildTabs .g-icon').count(),8);
       const checkTab=async i=>{
         assert.deepEqual(await layout(),frame,'moved after selecting '+i);
         assert.equal(await page.locator('#guildTabs [aria-pressed=true]').getAttribute('data-tab'),String(i));
@@ -60,6 +61,12 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       for(let i=0;i<6;i++){
         await tab(i);
         await checkTab(i);
+        if(i===0)assert.equal(await page.locator('.g-stage canvas').count(),4);
+        if(i===1)assert.equal(await page.locator('.g-quest progress').count(),3);
+        if(i===2){
+          assert.equal(await page.locator('.g-pair .ally-pic').count(),0);
+          assert.equal(await page.locator('.g-secret').count(),1);
+        }
         await shot('guild'+i);
         await read(()=>{$('guildBody').scrollTop=$('guildBody').scrollHeight;});
         assert.deepEqual(await layout(),frame,'moved while scrolling '+i);
@@ -67,6 +74,7 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       assert(await page.isDisabled('[data-guild="armor-1"]'));
       assert(await page.isDisabled('[data-guild="weapon-0"]'));
       await act('shop');await checkTab(6);await shot('shop');
+      await act('requests');await checkTab(1);await tab(6);
       assert(await page.isDisabled('[data-guild="ask-sun"]'));
       assert(await read(()=>{const d=$('modeDialog');return d.scrollWidth<=d.clientWidth+1;}));
       await read(()=>{
@@ -97,6 +105,7 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       assert.equal(await read(()=>SAVE.guild.armor),0);
       await tab(2);
       assert.match(await page.innerText('#guildContent'),/30体撃破/);
+      assert.equal(await page.locator('.g-pair .ally-pic').count(),2);
       await read(()=>Object.values(Allies.roles).flat().forEach(r=>Guild.meet(r.evo)));
       await tab(2);await shot('album');
       for(let i=0;i<7;i++)await act('album-'+i);
@@ -139,6 +148,8 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       assert.match(await read(()=>$('homeJob').textContent),/初陣の証/);
       await tab(3);
       assert.equal(await page.locator('#gBoss option').count(),2);
+      assert(await page.isHidden('#gGear'));
+      await tap('gSummary');
       await page.selectOption('#gGear','forge');
       await page.selectOption('#gEvo',{index:1});await page.selectOption('#gAlly0','0');
       const before=await read(()=>localStorage.getItem(SAVE_KEY));
@@ -150,6 +161,7 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       assert.match(await page.innerText('#practiceStats'),/貢献率/);
       assert.equal(await read(()=>localStorage.getItem(SAVE_KEY)),before);
       await page.selectOption('#gBoss','skelking');
+      assert.equal(await page.locator('#gDuel canvas[data-gfoe]').getAttribute('data-gfoe'),'skelking');
       await act('train');
       assert.equal(await read(()=>S.boss.id),'skelking');
       await read(()=>kill(S.boss,'slash'));

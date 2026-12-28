@@ -76,7 +76,7 @@ const Guild=(()=>{
         match:e=>boss?e.boss&&S.floor>=10:e.id===id&&S.floor>=6},
       {label:boss?'W15以降のボス':'精鋭の'+foe,need:boss?3:Math.ceil(n/5),prize:{stone:3,medals:5},
         match:e=>boss?e.boss&&S.floor>=15:e.id===id&&e.elite}
-    ].map((t,rank)=>({...t,from,name,site:key,rank,key:rank?key+':'+rank:key}));
+    ].map((t,rank)=>({...t,id,from,name,site:key,rank,key:rank?key+':'+rank:key}));
   }
   const active=t=>t.site.startsWith('week')||SAVE.town[t.site]>0;
   const ready=(t,w)=>active(t)&&!w.claimed[t.key]&&w.progress[t.key]>=t.need;
@@ -160,31 +160,81 @@ const Guild=(()=>{
   const btn=(op,label,primary=false,disabled=false)=>'<button type="button" class="btn'+(primary?' primary':'')+'" data-guild="'+op+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
   const select=(id,label,list,value)=>'<label class="g-select">'+label+'<select id="'+id+'">'+list.map(([v,n])=>'<option value="'+v+'" '+(v===value?'selected':'')+'>'+n+'</option>').join('')+'</select></label>';
   const jobs=()=>select('guildJob','職業',CLASSES.map(c=>[c.id,c.name]),job);
+  // 絵は施設を開いたときに読み込む。数値・条件は常にセーブと同じデータから組み立てる。
+  const icon=i=>'<i class="g-icon" aria-hidden="true" style="--ix:'+i%4*100/3+'%;--iy:'+Math.floor(i/4)*100/3+'%"></i>';
+  const panorama=(i,title,info='',extra='')=>'<div class="g-panorama" style="--gx:'+(i%2*100)+'%;--gy:'+Math.floor(i/2)*100/3+'%">'+
+    (title?'<div class="g-caption"><h3>'+title+'</h3>'+(info?'<small>'+info+'</small>':'')+'</div>':'')+extra+'</div>';
+  const fold=(title,body)=>'<details class="g-help"><summary>'+title+'</summary>'+body+'</details>';
+  const foepic=id=>'<canvas width="156" height="156" data-gfoe="'+id+'" aria-hidden="true"></canvas>';
+  const rewards=p=>'<div class="g-rewards">'+[['gold',9,'ゴールド',' G'],['iron',10,'鍛鉄',''],['stone',11,'強化石',''],['medals',8,'徽章','枚'],['boxes',15,'三門の宝箱','個']]
+    .filter(([k])=>p[k]>0).map(([k,i,name,unit])=>'<span title="'+name+'" aria-label="'+name+' '+p[k]+'">'+icon(i)+p[k].toLocaleString('ja-JP')+unit+'</span>').join('')+'</div>';
+  const meter=(value,max,name)=>'<progress aria-label="'+name+'" value="'+Math.min(value,max)+'" max="'+max+'"></progress>';
+  let repaint;
+  function illustrate(){
+    clearTimeout(repaint);
+    const root=$('guildBody'),foes=[...root.querySelectorAll('canvas[data-gfoe]')],hero=root.querySelector('#guildFighter');
+    if(!foes.length&&!hero)return;
+    let attempts=0;
+    function draw(){
+      if(!$('modeDialog').open)return;
+      let loading=false;
+      const time=Art.reduced.matches?0:performance.now()/1000;
+      for(const el of foes){
+        const id=el.dataset.gfoe;
+        if(!Art.sheet(BOSS_BY_ID[id]?'bosses':'foes'))loading=true;
+        Art.beast(el,id,time);
+      }
+      if(hero){
+        const path=EVOS[job].find(e=>e.id===options.evo);
+        if(!Art.sheet(path?job:'heroes'))loading=true;
+        const stage=path?Math.min(evoGot(job,path.id),Math.floor(options.level/10),5):0;
+        Art.portrait(hero,job,time,path,stage);
+      }
+      if(loading&&++attempts<30)repaint=setTimeout(draw,130);
+      else if(hero&&!Art.reduced.matches&&!SAVE.softEffects&&SAVE.frameMode!=='eco')repaint=setTimeout(draw,100);
+    }
+    draw();
+  }
   function season(){
     const f=quarter(),g=data(),paid=g.lastSeason===f.key;
-    const rows=f.bosses.map((id,i)=>{
-      const w=(i+1)*5,done=g.season?.key===f.key&&g.season.claimed[w];
-      return '<div class="g-stage"><b>W'+w+'</b><span>'+BOSS_BY_ID[id].name+'</span><em>'+(done?'受取済み':'徽章 '+medalsByFloor[w]+'枚')+'</em></div>';
+    const earned=w=>g.season?.key===f.key&&g.season.claimed[w];
+    const next=f.bosses.findIndex((_,i)=>!earned((i+1)*5));
+    const route=f.bosses.map((id,i)=>{
+      const w=(i+1)*5,done=earned(w),name=BOSS_BY_ID[id].name;
+      return '<div class="g-stage '+(done?'won':i===next?'next':'')+'" aria-label="W'+w+' '+name+'">'+
+        '<b>W'+w+'</b>'+foepic(id)+'<span>'+name+'</span><em>'+(done?'✓ 受取済':icon(8)+medalsByFloor[w]+'枚')+'</em></div>';
     });
-    return '<section class="g-box" style="--accent:'+f.tint+'"><h3>'+f.name+'　<small>'+f.until+'まで</small></h3>'+
-      '<p>'+f.foes.map(id=>ENEMIES[id].name).join('・')+'が多く潜む全20ウェーブ。5ウェーブごとに敵が強まります。</p>'+
-      rows.join('')+'<p>区間報酬は各シーズン初回のみ。踏破で称号「'+f.title+'」と800 G。全職業で共通です。</p>'+
-      jobs()+btn('season',paid?'踏破済み ・ 再挑戦':'季節のダンジョンに挑む',true)+'</section><h3>今月のホーム背景</h3>';
+    return panorama(0,f.name,(paid?'踏破済み':'全20ウェーブ')+'　'+f.until+'まで')+
+      '<div class="g-route">'+route.join('')+'</div>'+
+      '<div class="g-clear">'+icon(14)+'<div><small>'+(paid?'獲得済み':'初踏破の称号')+'</small><strong>'+f.title+'</strong></div>'+rewards({gold:800})+'</div>'+
+      '<div class="g-depart">'+jobs()+btn('season',paid?'もう一度挑む':'遠征に出発',true)+'</div>'+
+      fold('遠征のルール','<p>'+f.foes.map(id=>ENEMIES[id].name).join('・')+'が多く出現。5ウェーブごとにボスが待ち受けます。</p>'+
+        '<p>各区間の徽章と初踏破報酬はシーズンごとに1回、全職業共通です。</p>')+
+      '<h3 class="g-subtitle">今月のホーム背景</h3>';
   }
   function requests(){
     const w=weekly(),all=missions.filter(t=>ready(t,w)).length;
-    const list=missions.filter(t=>t.rank===grade).map(t=>{
-      const done=w.claimed[t.key],count=w.progress[t.key]||0;
-      return '<section class="g-box"><h3>'+t.from+'</h3>'+
-        (!active(t)?'<p>対応する施設を復興すると依頼が届きます。</p>':
-        '<p>'+(t.name?t.name+' ・ ':'')+t.label+'を討伐</p><div class="g-line"><progress value="'+count+'" max="'+t.need+'"></progress><b>'+count+' / '+t.need+'</b></div>'+
-        '<p class="g-prize">'+prizeText(t.prize)+'</p>'+
-        (done?'<small>受取済み</small>':ready(t,w)?btn('claim-'+t.key,'受け取る',true):''))+'</section>';
-    });
-    return '<p>全難度を同時に進行。毎週月曜 0時（日本時間）に未受取分もリセットされます。</p>'+
-      (all?btn('claim-all','全難度の報酬をまとめて受け取る（'+all+'件）',true):'')+
-      '<div class="g-grades">'+grades.map((name,i)=>btn('grade-'+i,name,grade===i)).join('')+'</div>'+
-      list.slice(0,3).join('')+'<h3>街からの依頼</h3>'+list.slice(3).join('');
+    const list=missions.filter(t=>t.rank===grade);
+    function mission(t){
+      const done=w.claimed[t.key],count=Math.min(t.need,w.progress[t.key]||0),complete=ready(t,w);
+      const art=t.site==='week2'&&grade>0?icon(14):foepic(t.id);
+      return '<section class="g-quest'+(done?' claimed':complete?' ready':'')+'"><div class="g-target">'+art+'</div>'+
+        '<div><small>'+(t.name||t.from)+'</small><h3>'+t.label+'を討伐</h3>'+
+        '<div class="g-line">'+meter(count,t.need,'討伐数 '+count+' / '+t.need)+'<b>'+(count<t.need?'あと'+(t.need-count)+'体':'達成')+'</b></div>'+
+        (done?'<strong class="g-got">✓ 受取済み</strong>':rewards(t.prize))+'</div>'+
+        (complete?btn('claim-'+t.key,'受け取る',true):'')+'</section>';
+    }
+    const locked=list.filter(t=>!active(t));
+    const tiers=grades.map((name,i)=>{
+      const n=missions.filter(t=>t.rank===i&&ready(t,w)).length;
+      return btn('grade-'+i,name+(n?' ●':''),grade===i);
+    }).join('');
+    return panorama(1,'今週の依頼',all?all+'件の報酬を受け取れます':'月曜 0時に更新（日本時間）')+
+      '<div class="g-grades">'+tiers+'</div>'+
+      (all?btn('claim-all','まとめて受け取る　'+all+'件',true):'')+list.slice(0,3).map(mission).join('')+
+      '<h3 class="g-subtitle">街からの依頼</h3>'+list.slice(3).filter(active).map(mission).join('')+
+      (locked.length?fold('街の復興で解放　'+locked.length+'件',locked.map(t=>'<div class="g-locked">'+icon(12)+t.from+' ・ '+t.name+'</div>').join('')):'')+
+      fold('依頼の進め方','<p>すべての難度が同時に進みます。毎週月曜 0時（日本時間）に未受取の報酬もリセットされます。</p>');
   }
   const milestones=[
     ['発見',3,{medals:4,iron:5}],['発見',10,{medals:8,stone:4}],
@@ -202,24 +252,37 @@ const Guild=(()=>{
     const g=data();
     const rows=milestones.map((item,i)=>{
       const [type,n,p]=item,done=g.collected?.[i];
-      return '<div class="g-mile"><div><b>'+type+' '+n+'種</b><small>'+prizeText(p)+'</small></div>'+
-        (done?'受取済み':enough(item)?btn('album-'+i,'受け取る',true):'未達成')+'</div>';
+      return '<div class="g-mile"><div><b>'+type+' '+n+'種</b>'+rewards(p)+'</div>'+
+        (done?'受取済み':enough(item)?btn('album-'+i,'受け取る',true):icon(12))+'</div>';
     });
     const n=milestones.filter((m,i)=>!g.collected?.[i]&&enough(m)).length;
-    return '<details '+(n?'open':'')+'><summary>図鑑の収集報酬　'+(n?'受取可能 '+n+'件':'進化 '+evolved()+' / 35')+'</summary>'+rows.join('')+'</details>';
+    return '<details class="g-album" '+(n?'open':'')+'><summary>収集報酬　'+(n?'受取可能 '+n+'件':'進化 '+evolved()+' / 35')+'</summary>'+rows.join('')+'</details>';
   }
   function collection(){
-    return '<h3>仲間図鑑　'+found().length+' / 35</h3>'+album()+jobs()+'<p>Lv.30で出会い、Lv.50で進化。分身の撃破も本体に含みます。</p>'+
-      Allies.roles[job].map(r=>'<section class="g-box">'+[r,r.evo].map(u=>seen(u)?
-        '<div class="g-friend">'+allyIcon(u)+'<span><b>'+u.name+'</b> '+allyStars(u)+'<br>'+(u.skill||DT[u.ty].name)+' ・ '+data().friends[u.name].kills+'体撃破</span></div><p>'+u.desc+'</p>':
-        '<div class="g-friend locked"><strong>？</strong>'+(u.evolved?'進化後 ・ 未発見':'未発見')+'</div>').join('')+'</section>').join('');
+    const count=found().length,roles=Allies.roles[job],met=roles.filter(r=>seen(r)||seen(r.evo));
+    const entry=u=>seen(u)?
+      '<article>'+allyIcon(u)+'<strong>'+u.name+'</strong>'+allyStars(u)+'<small>'+data().friends[u.name].kills+'体撃破</small>'+
+        '<details><summary>'+(u.skill||DT[u.ty].name)+'</summary><p>'+u.desc+'</p></details></article>':
+      '<article class="g-hidden">'+icon(12)+'<span>未発見</span></article>';
+    const missing=roles.length-met.length;
+    const canCollect=milestones.some((m,i)=>!data().collected?.[i]&&enough(m));
+    return panorama(2,'仲間図鑑','発見 '+count+' / 35',meter(count,35,'仲間の発見'))+jobs()+
+      (canCollect?album():'')+
+      '<div class="g-pair g-steps"><b>Lv.30　加入</b><b>Lv.50　進化</b></div>'+
+      met.map(r=>'<div class="g-pair">'+entry(r)+entry(r.evo)+'</div>').join('')+
+      (missing?'<div class="g-secret">'+icon(12)+'<div><b>まだ見ぬ仲間　'+missing+'種</b><small>'+CLS[job].name+'でLv.30を目指そう</small></div></div>':'')+
+      (canCollect?'':album())+
+      (met.length&&job==='assassin'?'<p class="g-secondary">分身が倒した数も仲間の撃破数に含まれます。</p>':'');
   }
   function achievements(){
-    return '<h3>実績 ・ ホーム称号</h3><p>達成すると称号と紋章の色を解放。ランキングの称号は変わりません。</p>'+
-      btn('badge--1','職業名に戻す')+badges.map(([name,goal,met],i)=>{
+    const total=badges.filter(b=>b[2]()).length;
+    return panorama(4,'ホーム称号','獲得 '+total+' / '+badges.length,meter(total,badges.length,'称号の獲得'))+
+      (badges[data().wear]?.[2]()?btn('badge--1','職業名に戻す'):'')+
+      badges.map(([name,goal,met],i)=>{
         const open=met(),wear=data().wear===i;
-        return '<section class="g-box '+(open?'':'locked')+'"><h3>'+name+'</h3><p>'+goal+'</p>'+btn('badge-'+i,wear?'使用中':open?'この称号を飾る':'未達成',open&&!wear,!open||wear)+'</section>';
-      }).join('');
+        return '<div class="g-badge '+(open?'earned':'')+'"><div>'+honorFrame({name,rarity:[1,2,4,4,2,3,3,3,3,3][i]})+
+          '<small>'+goal+'</small></div>'+(open?btn('badge-'+i,wear?'使用中':'飾る',!wear,wear):icon(12))+'</div>';
+      }).join('')+'<p class="g-secondary">ホームの称号と紋章の色が変わります。ランキングの称号はそのままです。</p>';
   }
 
   const forms=Object.values(Allies.roles).flat().flatMap(r=>[r,r.evo]);
@@ -248,15 +311,27 @@ const Guild=(()=>{
     if(['weapon','armor','relic'].some(selected))items.push(['guild','ギルド装着品']);
     if(Object.keys(Forge.stock(job)).length)items.push(['forge','鍛冶屋の所持品']);
     if(historyGear())items.push(['history','前回の最終装備']);
-    return '<h3>訓練場 ・ ボス再戦</h3><p>60秒の模擬戦。報酬や消費はなく、記録も変わりません。強化選択は行わず、同じ条件で比べられます。</p>'+
-      '<section id="practiceStats" class="run-report" hidden></section>'+
-      '<section class="g-box">'+jobs()+
+    return '<section id="practiceStats" class="run-report" hidden></section>'+
+      '<div id="gDuel"></div><div class="g-setup">'+jobs()+
+      select('gBoss','相手',[['','訓練人形'],...BOSSES.filter(b=>SAVE.bestiary[b.id]>0).map(b=>[b.id,b.name])],options.boss)+'</div>'+
+      '<details class="g-advanced" '+(customizing?'open':'')+'><summary id="gSummary"></summary>'+
       select('gLevel','レベル',[[30,'Lv.30'],[50,'Lv.50'],[100,'Lv.100']],options.level)+
       select('gEvo','進化',[['','初期の姿'],...EVOS[job].filter(e=>evoGot(job,e.id)).map(e=>[e.id,evoName(e,Math.min(evoGot(job,e.id),Math.floor(options.level/10),5))])],options.evo)+
       select('gGear','装備',items,options.gear)+
-      select('gBoss','相手',[['','訓練人形'],...BOSSES.filter(b=>SAVE.bestiary[b.id]>0).map(b=>[b.id,b.name])],options.boss)+
       [0,1].map(i=>select('gAlly'+i,'仲間 '+(i+1),[[-1,'なし'],...picks],options.team[i])).join('')+
-      '<p>討伐済みのボスをW25の強さで再現します。仲間と進化先は発見済みの姿から選べます。</p>'+btn('train','訓練を始める',true)+'</section>';
+      '</details>'+btn('train','訓練を始める　60秒',true)+
+      fold('訓練のルール','<p>報酬・消費なし。冒険の記録には残りません。強化選択はなく、討伐済みのボスをW25の強さで再現します。仲間や進化先は発見済みの姿から選べます。</p>');
+  }
+  let customizing=false;
+  function duel(){
+    options=readOptions();
+    const team=options.team.filter(n=>n>=0).map(n=>{
+      const ally=Allies.roles[job][n];return allyIcon(options.level>=50?ally.evo:ally);
+    }).join('');
+    $('gDuel').innerHTML=panorama(3,'','',
+      '<canvas id="guildFighter" width="192" height="192" aria-hidden="true"></canvas><b>VS</b>'+foepic(options.boss||'golem')+
+      (team?'<div class="g-squad">'+team+'</div>':''));
+    $('gSummary').textContent='編成　Lv.'+options.level+' ・ '+$('gGear').selectedOptions[0].text;
   }
   function readOptions(){
     return {level:+$('gLevel').value,evo:$('gEvo').value,gear:$('gGear').value,boss:$('gBoss').value,
@@ -391,17 +466,19 @@ const Guild=(()=>{
   }
   function shop(){
     const g=data(),c=CLS[job];
-    return '<h3>徽章交換所</h3><p>交換した品は全職業で何度でも使えます。各部位は1点まで。交換後に「装着」を押してください。</p>'+
-      jobs()+'<p>武器は職業で姿が変わります。武器・防具はW25まで成長し、鍛冶装備を持ち込んだ部位では支給を休みます。</p>'+
+    return panorama(6,'徽章交換所','所持　'+balance().toLocaleString('ja-JP')+'枚')+jobs()+
+      (balance()<goods[0].price?btn('requests','依頼で徽章を集める'):'')+
       goods.filter(it=>!it.exclusive||g.owned?.[it.id]).map(it=>{
         const own=g.owned?.[it.id],worn=selected(it.slot)===it,missing=it.price-balance(),asking=confirmItem===it.id;
-        return (it.id==='eye'?'<h3>ギルド限定秘宝</h3><p>1つだけ装着可能。秘宝図鑑の収集数には含まれず、交換・出品はできません。</p>':'')+
-          '<section class="g-box"><div class="g-friend">'+rewardArt(it)+'<div><small>'+(SLOT_NAME[it.slot]||'秘宝')+(worn?' ・ 装着中':'')+'</small><h3>'+goodName(it,c)+'</h3></div></div>'+
-          '<p>'+it.desc+'</p>'+
+        const title={sun:'武器',wall:'防具',eye:'限定秘宝'}[it.id];
+        return (title?'<h3 class="g-subtitle">'+title+'</h3>':'')+
+          '<section class="g-offer '+(worn?'g-worn':'')+'">'+rewardArt(it)+
+          '<div><h3>'+goodName(it,c)+'</h3><small>'+it.desc+'</small></div>'+
           (own?btn('use-'+it.id,worn?'外す':'装着',!worn):
-            asking?'<p>交換後の残り '+(-missing)+'枚</p><div class="g-grades">'+btn('cancel','戻る')+btn('buy-'+it.id,'交換する',true)+'</div>':
-            btn('ask-'+it.id,'徽章 '+it.price+'枚'+(missing>0?' ・ あと'+missing+'枚':'で交換'),missing<=0,missing>0))+'</section>';
-      }).join('');
+            asking?'<div class="g-confirm">交換後の残り '+(-missing)+'枚<div class="g-grades">'+btn('cancel','戻る')+btn('buy-'+it.id,'交換する',true)+'</div></div>':
+            btn('ask-'+it.id,icon(8)+it.price+'枚<small>'+(missing>0?'あと'+missing+'枚':'交換へ')+'</small>',missing<=0,missing>0))+'</section>';
+      }).join('')+
+      fold('装着と成長のルール','<p>全職業で繰り返し使用可能。各部位1点まで、交換後に「装着」を押してください。</p><p>武器は職業で姿が変わります。武器と防具はW25まで成長し、鍛冶装備を持ち込んだ部位では支給を休みます。限定秘宝は装着1点まで。図鑑の収集数には含まれず、交換・出品はできません。</p>');
   }
   function exchange(action,id){
     const g=data(),item=goods.find(it=>it.id===id);
@@ -433,13 +510,16 @@ const Guild=(()=>{
     return choice?{...it,name:choice[0],dtype:choice[1]}:it;
   }
   function wardrobe(){
-    return '<h3>装備の外見</h3><p>装備中のアイコンと戦闘中の光を変えます。能力・属性・職業の姿はそのままです。</p>'+
-      Object.entries(skins).map(([slot,list])=>'<section class="g-box"><h3>'+SLOT_NAME[slot]+' ・ '+(slot==='armor'?'足元の紋章':'武器の光')+'</h3>'+
+    const g=data();
+    return panorama(5,'外装工房','装備の見た目と光を変更')+
+      Object.entries(skins).map(([slot,list])=>'<h3 class="g-subtitle">'+(slot==='armor'?'足元の紋章':'武器の光')+'</h3><div class="g-closet">'+
         list.map(([name,dtype],i)=>{
-          const open=unlocked(slot,i),icon=typeof equipmentIcon==='function'?equipmentIcon({slot,name,dtype}):'';
-          return btn(slot+'-'+i,icon+'<span>'+name+'<small>'+(open?(data()[slot]===i?'使用中':'解放済み'):'未解放 ・ '+skinGoals[slot][i][0])+'</small></span>',open&&data()[slot]===i,!open);
+          const open=unlocked(slot,i),worn=g[slot]===i;
+          const art=typeof equipmentIcon==='function'?equipmentIcon({slot,name,dtype}):'';
+          return btn(slot+'-'+i,art+'<b>'+name+'</b><small>'+(open?(worn?'使用中':'装着する'):skinGoals[slot][i][0])+'</small>'+(!open?icon(12):''),worn,!open);
         }).join('')+
-        btn(slot+'--1','標準に戻す',false,!(data()[slot]>=0))+'</section>').join('');
+        btn(slot+'--1',icon(slot==='armor'?13:3)+'<b>標準</b><small>'+(g[slot]>=0?'元に戻す':'使用中')+'</small>',false,!(g[slot]>=0))+'</div>').join('')+
+        '<p class="g-secondary">能力・属性・職業の姿は変わりません。</p>';
   }
   function aura(ctx,t){
     if(!enabled)return;
@@ -463,17 +543,23 @@ const Guild=(()=>{
   function tab(i,keep=false,confirm=''){
     if(!enabled||i===7&&!GoldWallet.unlimited)return;
     const scroll=$('guildBody'),top=keep&&view===i?scroll.scrollTop:0;
+    customizing=!!(i===3&&view===3&&scroll.querySelector('.g-advanced')?.open);
     confirmItem=confirm;
     if(!job)job=selCls;
     if(!options)options={level:50,team:[-1,-1],gear:'legend'};
     view=i;note();
     for(const el of $('guildTabs').children)el.setAttribute('aria-pressed',+el.dataset.tab===i);
+    const week=weekly();
+    $('guildTabs').children[1].classList.toggle('g-notify',missions.some(t=>ready(t,week)));
+    $('guildTabs').children[2].classList.toggle('g-notify',milestones.some((m,k)=>!data().collected?.[k]&&enough(m)));
     $('guildBalance').textContent=balance().toLocaleString('ja-JP')+'枚';
     $('guildWarBar').hidden=i!==7;
     $('monthlyPanel').hidden=i!==0;
     $('seasonRun').innerHTML=i===0?season():'';
     if(i===7)GuildWar.render();
     else $('guildContent').innerHTML=i===0?'':[null,requests,collection,arena,achievements,wardrobe,shop][i]();
+    if(i===3)duel();
+    illustrate();
     scroll.scrollTop=top;
   }
   function init(){
@@ -483,13 +569,14 @@ const Guild=(()=>{
     if(GoldWallet.unlimited)tabs.push('対抗戦');
     $('guildTabs').innerHTML=tabs.map((name,i)=>
       '<button type="button" data-tab="'+i+'" aria-controls="guildBody"'+
-      (i===6?' data-guild="shop"':i===7?' data-guild="wars"':'')+'>'+name+'</button>').join('');
+      (i===6?' data-guild="shop"':i===7?' data-guild="wars"':'')+'>'+icon(i)+name+'</button>').join('');
     if(GoldWallet.unlimited)GuildWar.init(dialog);
     dialog.addEventListener('change',ev=>{
       if(view===3)options=readOptions();
       if(ev.target.id==='guildJob'){
         job=ev.target.value;options.team=[-1,-1];options.evo='';tab(view,true);
       }else if(ev.target.id==='gLevel')tab(view,true);
+      else if(view===3){duel();illustrate();}
     });
     dialog.addEventListener('click',ev=>{
       const el=ev.target.closest('button');
@@ -502,7 +589,8 @@ const Guild=(()=>{
       const op=el.dataset.guild;
       if(!op)return;
       const [action,target]=op.split('-');
-      if(op==='cancel')tab(6,true);
+      if(op==='requests')tab(1);
+      else if(op==='cancel')tab(6,true);
       else if(['ask','buy','use'].includes(action))exchange(action,target);
       else if(action==='grade'&&grades[+target]){grade=+target;tab(1);}
       else if(action==='album')collectPrize(+target);
@@ -520,5 +608,5 @@ const Guild=(()=>{
       }
     });
   }
-  return {enabled,outfit,equip,attune,relicName,init,home,tab,meet,defeated,crown,training:()=>!!origin,finish,battle,contribution,skin,aura};
+  return {enabled,outfit,equip,attune,relicName,init,home,tab,meet,defeated,crown,training:()=>!!origin,finish,battle,contribution,skin,aura,icon,panorama,rewards,meter};
 })();
