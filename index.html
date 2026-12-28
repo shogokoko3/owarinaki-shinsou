@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=resume1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=cloudrun1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -101,7 +101,10 @@
   </header>
   <div class="entry-menu">
     <p id="saveWarning" role="alert" hidden></p>
-    <p id="suspendInfo" hidden></p>
+    <div class="title-save">
+      <p id="suspendInfo" hidden></p>
+      <button type="button" id="titleCloud" aria-haspopup="dialog" hidden>クラウド引き継ぎ</button>
+    </div>
     <p id="loadError" role="alert" hidden>読み込めませんでした。通信環境を確認してください。</p>
     <button id="btnStart" type="button" disabled><span aria-live="polite">読み込み中…</span></button>
   </div>
@@ -179,7 +182,7 @@
   <div id="cloudActions">
     <section>
       <h3 id="cloudPlayer"></h3>
-      <p>中断した冒険はこの端末で再開できます。機種変更では街の記録と持ち込み装備を引き継ぎます。移行前に帰還し、最新の記録を保存してください。</p>
+      <p>連携すると、戦闘の途中も保存されます。端末を替えるときは「保存してタイトルへ」を押し、「同期済み」を確認してください。</p>
       <button type="button" class="btn" id="cloudConnect">フレンドで名前を登録</button>
       <button type="button" class="btn primary" id="cloudCreate">このIDと連携して保存する</button>
       <div id="cloudLinked" hidden>
@@ -279,7 +282,7 @@
   <h3 id="tripTitle">鍛冶装備の持ち込み</h3>
   <p>チェックした装備で出発します。外した装備は街に残ります。</p>
   <div id="tripList"></div>
-  <p>途中帰還・踏破で持ち帰れます。中断した冒険はこの端末で再開できます。<strong>戦闘不能になると持ち込んだ装備を失います。</strong></p>
+  <p>途中帰還・踏破で持ち帰れます。中断しても装備は残ります。<strong>戦闘不能になると持ち込んだ装備を失います。</strong></p>
   <p id="tripError" role="alert"></p>
   <div class="button-pair"><button id="tripCancel" class="btn" type="button">戻る</button><button id="tripGo" class="btn primary" type="button">出発する</button></div>
 </dialog>
@@ -809,7 +812,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/market.js?v=release7', () => typeof Market !== 'undefined'],
     // 開発用の進行状況を公開ランキングや交換サーバーへ送らない。
     ...(PREVIEW_GOLD ? [] : [
-      ['js/cloud.js?v=resume1', () => typeof CloudSave !== 'undefined'],
+      ['js/cloud.js?v=cloudrun1', () => typeof CloudSave !== 'undefined'],
       ['js/ranking.js?v=quay1', () => typeof Ranking !== 'undefined', true],
       ['js/friends.js?v=resume1', () => typeof Friends !== 'undefined', true],
     ]),
@@ -822,15 +825,15 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/allies.js?v=beasts1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=comfort2', () => typeof AutoSkill !== 'undefined'],
     ['js/voyage.js?v=release7', () => typeof Voyage !== 'undefined'],
-    ['js/adventure.js?v=resume1', () => typeof Adventure !== 'undefined'],
-    ['js/ui.js?v=resume1', () => typeof init === 'function']
+    ['js/adventure.js?v=cloudrun1', () => typeof Adventure !== 'undefined'],
+    ['js/ui.js?v=cloudrun1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
   window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@cdc8a2ae377477fdd5a72dac5671132e9ae065a9/';
   const integrity = {
-    'js/adventure.js?v=resume1': 'sha256-oSWlkVJWZewNKQBCxD4vOZ8OOalWSHydNKZB+vFVU+U=',
-    'js/cloud.js?v=resume1': 'sha256-7ExNhcqrm+CpAc50UfcRxjaZGqQ2IHTjQdh9RcPPxXw=',
+    'js/adventure.js?v=cloudrun1': 'sha256-svIvApvqiD0SbcoObOY87o7tFhhGZ+6H91nB1gwNQ4g=',
+    'js/cloud.js?v=cloudrun1': 'sha256-Y2/mltu82Tp6jcLoDIeNuLoOIESXZunAD5UWOHwKo0M=',
     'js/voyage.js?v=release7': 'sha256-xHKAtZ5SvbpXryfhsvDylw6ULnNWsFLqX7ZxVP+CpC8=',
     'js/autoskill.js?v=comfort2': 'sha256-1/XP3h6xW+8uWfoBIulvqmCxgd7hqoOublXIraiY3F4=',
     'js/pathattacks.js?v=resume1': 'sha256-hbag7D5j5Tl28p0czJEfcvncEpDLdKi6EIu5UvDl5Qg=',
@@ -845,7 +848,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
     'js/descent.js?v=resume1': 'sha256-FKLaWu7eF5AlNr2KGVyolKoaiYQQi7y5opzZc/sTGzE=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=resume1': 'sha256-Hx+ZUjFkPZMnkcAu7yD9rtjMQ3ZGXEsBWf+60gl3jsY=',
+    'style.css?v=cloudrun1': 'sha256-HnBDvgewgjVPGkhQHYhw4dqcgM9+gMjGi/N30zVplKE=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
     'js/core.js?v=resume1': 'sha256-QTQeG8wMPyz2XBuLW08t539t6fZMBSaUrW1LKvpmAPo=',
@@ -864,7 +867,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=clarity1': 'sha256-I3iu+NUnVZGsom+uqvqBu/H6POUcVR8UDsVEH+u5njg=',
     'js/allies.js?v=beasts1': 'sha256-Ke6+Tp6fFFr3HGn6ff2IAKIZRc7xQk6cPba29Wudqck=',
-    'js/ui.js?v=resume1': 'sha256-ZXnelhm6kfZOJ0WCkUyQG8RNUQHfGLru5cF1UTEXuTE='
+    'js/ui.js?v=cloudrun1': 'sha256-f0bBul+lSzYDJpkY1qufukvqFMmMm/BDibcg4VgKXTs='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

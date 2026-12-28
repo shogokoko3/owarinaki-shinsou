@@ -1262,6 +1262,7 @@ function init() {
   $('btnStart').onclick = $('selBack').onclick = () => {
     // 自動再生が制限された端末では通常のゲーム開始操作で音声を有効にする。
     if(SND.ctx?.state!=='running')unlockAudio();
+    if(typeof CloudSave!=='undefined'&&CloudSave.blocked())return;
     if(Adventure.restore())return;
     showScreen('home');
     $('btnDungeon').focus({preventScroll:true});
@@ -1284,7 +1285,7 @@ function init() {
     field.scrollIntoView({block:'start'});
   };
   $('openSettings').onclick = $('pauseSettings').onclick = () => {
-    const account=typeof CloudSave!=='undefined'&&!$('home').hidden&&!!window.crypto?.subtle;
+    const account=typeof CloudSave!=='undefined'&&!!window.crypto?.subtle&&(!$('home').hidden||!!SAVE.social?.id);
     $('openCloud').hidden=!account;
     document.querySelector('[data-jump="openCloud"]').hidden=!account;
     Voyage.options();

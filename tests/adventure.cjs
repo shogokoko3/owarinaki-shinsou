@@ -56,7 +56,7 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       await shot('pause');
       await tap('btnSuspend');await shot('title');
       await page.context().setOffline(false);
-      assert(await read(()=>Adventure.waiting()&&!P&&!Adventure.portable(savedCopy).includes('"adventure":')));
+      assert(await read(()=>Adventure.waiting()&&!P&&Adventure.inspect(JSON.parse(savedCopy)).hp===19));
       await reload();
       assert.deepEqual(await read(()=>[S.mode,P.hp,P.weapon.plus,P.weapon.seal,Forge.stock('warrior'),
         P.subs[0].hit.has(S.enemies[0]),S.shots.at(-1).hit.has(S.enemies[0]),

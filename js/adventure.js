@@ -86,6 +86,16 @@ const Adventure = (() => {
         (p.evo && !EVOS[p.cls.id].includes(p.evo))) throw Error('冒険の記録が不正です');
     return data;
   }
+  // プレビューでも実際の再開と同じ検査を行う。端末の冒険には触れない。
+  function inspect(save) {
+    const record=save.adventure,reserve=save.travel;
+    if(!record)return null;
+    const {state,player}=unpack(record);
+    if ((reserve && (!reserve.gear||!save.smithy?.gear||reserve.id!==player.cls.id)) ||
+        JSON.stringify(state.carried||{})!==JSON.stringify(reserve?.gear||{})) throw Error('持込情報の相違');
+    return {record,job:player.cls.name,wave:state.floor,lv:player.lv,
+      route:state.endless?'無限編':state.realm?'深淵の門':state.trial?'試練':'通常編',hp:Math.ceil(player.hp)};
+  }
   // 持ち出し時から精算まで、倉庫から外した分の控えを残す。
   // 端末移行・出発直後の終了・復元不能時も、鍛冶装備と刻印を保護する。
   function read(save) {
@@ -98,10 +108,7 @@ const Adventure = (() => {
     }
     if (record) {
       try {
-        const {state,player}=unpack(record);
-        if ((reserve && reserve.id!==player.cls.id) ||
-            JSON.stringify(state.carried||{})!==JSON.stringify(reserve?.gear||{})) throw Error('持込情報の相違');
-        parked={record,job:player.cls.name,wave:state.floor,lv:player.lv};
+        parked=inspect({...save,adventure:record});
       } catch {
         warning='中断した冒険を読み込めません。最後に保存できた所持品で街に戻ります。';
       }
@@ -112,17 +119,22 @@ const Adventure = (() => {
   function loaded(save) {
     if (parked && save.travel) {
       const {id,gear}=save.travel;
-      for (const slot of Forge.slots) if (gear[slot]!=null) delete save.smithy.gear[id][slot];
+      for (const slot of Forge.slots) if (gear[slot]!=null) delete save.smithy.gear[id]?.[slot];
     }
   }
   function serialize(next) {
     const record=active()?capture():parked?.record;
     return JSON.stringify(record?{...next,adventure:record}:next);
   }
-  function portable(json) {
-    if (!json?.includes('"adventure":')) return json;
+  // 長い無限編で圧縮後も上限を超えた場合、過去の表示用の開封履歴だけを短縮。
+  function compact(json) {
     const save=JSON.parse(json);
-    delete save.adventure;
+    if(!save.adventure)return json;
+    const data=unpack(save.adventure),s=data.state;
+    if(s.chestLog.length<=5)return json;
+    s.chestLog=s.chestLog.slice(-5);
+    save.adventure.body=encode(data);
+    save.adventure.shortLog=true;
     return JSON.stringify(save);
   }
   // 予備は最新の成功分を1件だけ残す。容量不足時は本体を優先する。
@@ -191,13 +203,14 @@ const Adventure = (() => {
   function title() {
     const note=$('suspendInfo');
     note.hidden=!parked&&!warning;
-    note.textContent=parked?parked.job+'　Lv.'+parked.lv+'　W'+parked.wave+'　・　'+clock(parked.record.time):warning;
+    note.textContent=parked?parked.job+' Lv.'+parked.lv+' ・ W'+parked.wave+'\n'+clock(parked.record.time):warning;
     $('btnStart').querySelector('span').textContent=parked?'冒険を再開':'ゲームスタート';
   }
   function suspend() {
     if (S.mode!=='paused'||!writeSave(SAVE,true)) return;
     parked={record:JSON.parse(savedCopy).adventure,job:P.cls.name,wave:S.floor,lv:P.lv};
     initDemo(); showScreen('title');
+    if(typeof CloudSave!=='undefined')CloudSave.flush().catch(()=>{});
     $('btnStart').focus({preventScroll:true});
   }
   function restore() {
@@ -272,6 +285,6 @@ const Adventure = (() => {
       }
     }
   }
-  return {read,loaded,serialize,portable,store,offerRecovery,transaction,defer,result,title,suspend,restore,record,report,
+  return {read,loaded,serialize,inspect,compact,store,offerRecovery,transaction,defer,result,title,suspend,restore,record,report,
     waiting:()=>!!parked, active};
 })();

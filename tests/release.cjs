@@ -87,18 +87,46 @@ const db={
     await p.waitForFunction(()=>!SAVE.social.pending&&$('friends').getAttribute('aria-busy')!=='true');
     await tap('#friendsClose');await p.evaluate(()=>CloudSave.flush());
     const gold=await p.evaluate(()=>SAVE.gold);
+    // 旧形式の読み込みを先に確認し、同じコードで圧縮済みの冒険を移行する。
     const other=await device(390,844);
     await other.tap('#openSettings');await other.tap('#openCloud');await other.tap('#cloudRestore summary');
     await other.p.fill('#cloudInput',code);await other.tap('#cloudCheck');await other.p.waitForSelector('#cloudTake');
+    assert((await other.p.innerText('#cloudPreviewText')).includes('中断中の冒険なし'));
+    await p.evaluate(()=>{
+      Object.assign(SAVE.town,{inn:5,smith:5,market:5,stars:5,clock:5,portForge:5});
+      SAVE.smithy.gear.warrior={weapon:8};SAVE.smithy.marks['warrior/weapon']=2;
+      startGame('warrior',null,Forge.depart('warrior',['weapon']));
+      P.lv=50;P.evo=EVOS.warrior[0];P.evoI=0;P.evoS=5;buildTraits();Allies.levelUp();
+      beginWave(25);spawnBoss();P.hp=33;P.xp=7;S.boss.hp=482;
+      P.bag.push(makeItem('armor',25,2,P.cls));
+      S.chestLog=Array.from({length:160},(_,i)=>({floor:i+1,boxes:[{opened:true,boss:'スライム',loot:[],test:'大当たり'.repeat(290)}]}));
+      S.chestQueue.push({tier:2,floor:25,sourceFloor:25,field:true,opened:false,wait:0,loot:[]});
+      openPause();
+    });
+    await tap('#btnSuspend');
+    await p.waitForFunction(()=>$('titleCloud').textContent.includes('同期済み'));
+    assert(await p.evaluate(()=>new TextEncoder().encode(savedCopy).length>240000));
+    await shot('cloud-run');
+    await other.tap('#cloudTake');await other.p.waitForFunction(()=>$('cloudNote').classList.contains('failed'));
+    assert(await other.p.evaluate(()=>!SAVE.social));
+    await other.tap('#cloudCheck');await other.p.waitForFunction(()=>$('cloudPreviewText').textContent.includes('W25'));
+    await other.shot('transfer');
     // 機種変更後は別のドキュメントになる。回線速度にかかわらず全スクリプトの初期化を待つ。
     await Promise.all([other.p.waitForEvent('domcontentloaded'),other.tap('#cloudTake')]);
     await other.p.waitForSelector('#btnStart:enabled');
     assert.deepEqual(await other.p.evaluate(()=>[SAVE.social.id,SAVE.gold,SAVE.frameMode,SAVE.seasons.earned.length]),[id,gold,'eco',1]);
-    await other.tap('#btnStart:enabled');await other.tap('#openFriends');
+    await other.tap('#btnStart:enabled');await other.p.waitForSelector('#pause');
+    assert.deepEqual(await other.p.evaluate(()=>[S.floor,P.lv,P.hp,P.xp,P.weapon.plus,P.weapon.seal,
+      S.allies.length,S.boss.hp,S.enemies.includes(S.boss),S.chestQueue.length,S.chestLog.length,P.bag.length,Forge.stock('warrior')]),
+      [25,50,33,7,8,3,2,482,true,1,160,1,{}]);
+    await other.tap('#btnGiveUp');await other.tap('#returnConfirm');await other.p.waitForSelector('#over');
+    assert(await other.p.evaluate(()=>Forge.stock('warrior').weapon===8&&!JSON.parse(savedCopy).adventure));
+    await other.p.evaluate(()=>{initDemo();showScreen('home');});
+    await other.tap('#openFriends');
     await other.p.waitForFunction(()=>!SAVE.social.pending&&$('friends').getAttribute('aria-busy')!=='true');
     assert(!(await other.p.innerText('#friendStatus')).includes('引き継がれています'));
     assert(await p.evaluate(async()=>{SAVE.gold++;writeSave();try{await CloudSave.flush();return false;}catch{return true;}}));
     assert.deepEqual(errors,[]);
-    console.log(live?'Live client':'Local client','guide, eco, boss, seasons, encrypted account transfer, retry, stale device OK');
+    console.log(live?'Live client':'Local client','guide, eco, boss, seasons, compressed battle transfer, inventory, retry, stale preview and device OK');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
