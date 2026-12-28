@@ -223,7 +223,11 @@ function showScreen(name) {
     paintHero($('homeHero'), selCls);
   }
   $('select').hidden = name !== 'select';
-  if (name === 'select') $('selectScroll').scrollTop = 0;
+  if (name === 'select') {
+    $('selectScroll').scrollTop = 0;
+    delete $('selBack').dataset.quest;
+    $('selBack').textContent='‹ ホーム';
+  }
   $('over').hidden = name !== 'over';
   $('hud').hidden = name !== 'game';
   for (const m of ['levelup', 'bag', 'pause', 'evolve']) $(m).hidden = true;
@@ -573,6 +577,9 @@ function prepareRun(id) {
   $('toasts').replaceChildren();
 }
 function presentRun() {
+  const training=!!S.practice&&!S.practice.war;
+  $('hud').classList.toggle('training',training);
+  $('xpLabel').textContent=training?'残り時間':'EXP';
   Voyage.start();
   Voices.prepare(P.cls.id);
   $('skillName').textContent = P.cls.skill.name;
@@ -643,7 +650,16 @@ function updateHUD() {
     $('hud').classList.toggle('critical', hudCache.low);
   }
   setTxt('lvTxt', `Lv.${P.lv}`);
-  if(!S.practice?.war){
+  if(S.practice&&!S.practice.war){
+    setTxt('floorTxt','訓練');
+    setW('xpFill',1-S.t/60);
+    if(hudCache.sample!==Math.floor(S.t*5)){
+      hudCache.sample=Math.floor(S.t*5);
+      const {left,dps}=Guild.measure();
+      setTxt('xpTxt',left+'秒');
+      setTxt('killTxt','毎秒 '+dps.toLocaleString('ja-JP')+' ダメージ');
+    }
+  }else if(!S.practice){
     setW('xpFill', P.xp / P.need); setTxt('xpTxt', `${Math.floor(P.xp)} / ${P.need}`);
     setTxt('floorTxt', S.festival?'W'+S.floor+'/'+(S.festival.end||5):(S.endless?'∞ W':S.rank?'試'+S.rank+' W':'WAVE ')+S.floor); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
   }
@@ -656,6 +672,8 @@ function updateHUD() {
   if(S.practice?.war)GuildWar.hud();
   else if (b) {
     setTxt('bossName', b.def.name); setW('bossFill', b.hp / b.maxHp);
+  } else if (S.practice) {
+    setTxt('progTxt','訓練人形');
   } else if (chestWaiting()) {
     setTxt('progTxt', S.chest.opened?'報酬を確認':'宝箱を選択'); setW('progFill', 1);
   } else if (S.breakT > 0) {
@@ -985,9 +1003,13 @@ function openPause() {
   const rate = S.kills ? Math.round(S.affKills / S.kills * 100) : 0;
   const unopened=S.chestQueue.length+Number(S.chest?.opened===false);
   const role=P.evo ? evoName(P.evo, P.evoS)+' '+EVO_ROMAN[P.evoS] : P.cls.name;
+  const training=S.practice&&!S.practice.war?Guild.measure():null;
+  const summary=training?
+    [['残り時間',training.left+'秒'],['累計ダメージ',training.total.toLocaleString('ja-JP')],['毎秒ダメージ',training.dps.toLocaleString('ja-JP')]]:
+    [[S.endless?'無限編':'ウェーブ',S.floor],['生存時間',fmtTime(S.t)],['撃破',S.kills],['開封待ち',unopened+'個']];
+  $('pauseSummary').classList.toggle('training',!!training);
   $('pauseSummary').innerHTML=`<p><strong>${role}　Lv.${P.lv}</strong><span>${Descent.subtitle()}</span></p>`+
-    [[S.endless?'無限編':'ウェーブ',S.floor],['生存時間',fmtTime(S.t)],['撃破',S.kills],['開封待ち',unopened+'個']]
-    .map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('');
+    summary.map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('');
   const risks=[];
   if(S.clue) risks.push('「'+Abyss.key(S.clue.id)+'」は未確保です。W'+S.clue.target+'のボスを倒す前に冒険を終えると失います。');
   if(Object.keys(S.carried||{}).length) risks.push('鍛冶装備は帰還で保持、戦闘不能で失います。');
@@ -1009,7 +1031,7 @@ function openPause() {
     ['得意属性でのとどめ', rate + '%'], ['この冒険の熟練度', '+' + S.gain],
     ['サブ武器', P.subs.map(s => `${SUBS[s.id].name} Lv${s.lv}`).join('、') || 'なし'],
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
-  $('pauseEvo').innerHTML = affinityReport()+TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
+  $('pauseEvo').innerHTML = affinityReport()+TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + (S.practice?'':evoMeterHtml()) + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
   $('btnGiveUp').textContent=S.practice?'訓練終了':Journey.atGate()?'帰還':'途中帰還';
   $('btnSuspend').parentElement.hidden=!!S.practice;
@@ -1061,9 +1083,10 @@ function showOver(o) {
   $('recordMark').hidden=!o.rec;
   $('overTitle').textContent=S.victory?(S.rank?'試練達成':S.realm||S.finds?'深淵から帰還':'深淵踏破'):o.gaveUp?'冒険を終了':'冒険の結果';
   if(S.festival&&S.victory)$('overTitle').textContent=S.festival.name+' 踏破';
-  $('overSub').innerHTML=`<small>${S.theme.name} ・ ${o.gaveUp||S.victory?'帰還':'力尽きた'}</small>
+  $('overSub').innerHTML=`<small><span id="resultArea"></span> ・ ${o.gaveUp||S.victory?'帰還':'力尽きた'}</small>
     <h3>${name} <span>Lv.${P.lv}</span></h3>
     <p>${P.evo?c.name+' ・ 進化 '+EVO_ROMAN[P.evoS]:'Lv.'+EVO_LVS[0]+'で初進化'}</p>`;
+  $('resultArea').textContent=S.festival?.name||S.theme.name;
   $('overStats').innerHTML=`
     ${S.packed?'<div class="packed-record">今回の持ち帰り <b>'+S.packed+'個</b></div><button type="button" class="packed-count btn"></button>':''}
     <div class="run-metrics">
@@ -1279,12 +1302,22 @@ function init() {
   showScreen('title');
   syncOrientation();
 
-  $('btnStart').onclick = $('selBack').onclick = () => {
+  $('btnStart').onclick = $('selBack').onclick = ev => {
     // 自動再生が制限された端末では通常のゲーム開始操作で音声を有効にする。
     if(SND.ctx?.state!=='running')unlockAudio();
     if(typeof CloudSave!=='undefined'&&CloudSave.blocked())return;
     if(Adventure.restore())return;
     showScreen('home');
+    const key=ev?.currentTarget?.dataset.quest;
+    if(key&&Guild.enabled){
+      $('openMode').click();Guild.tab(1);
+      const quest=[...$('guildContent').querySelectorAll('.g-hunt')].find(el=>el.dataset.quest===key);
+      if(quest){
+        quest.open=true;
+        quest.querySelector('summary').focus({preventScroll:true});
+      }
+      return;
+    }
     $('btnDungeon').focus({preventScroll:true});
   };
   $('homeBack').onclick = () => { showScreen('title'); $('btnStart').focus({preventScroll:true}); };

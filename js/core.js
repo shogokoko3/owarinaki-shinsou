@@ -201,7 +201,8 @@ function newRun(clsId, trial=null, carried=null) {
   const ev=!S.realm && !S.trial && trial?.endless && Journey.endlessForm(clsId,trial.endless);
   S.endless=ev?.id||null;
   S.carried=carried && typeof carried==='object'?carried:null;
-  const [w, a, c] = startItems(cls, mlv, S.carried);
+  const training=S.practice&&!S.practice.war;
+  const [w, a, c] = training?Guild.trainingItems(cls,mlv,S.carried):startItems(cls,mlv,S.carried);
   P = {
     cls, x: ROOM / 2, y: ROOM / 2, r: 14, face: { x: 1, y: 0 }, moving: false, aim: 0, swing: 0,
     lv: 1, xp: 0, need: xpNeed(1), weapon: w, armor: a, acc: c, bag: [],
@@ -216,7 +217,7 @@ function newRun(clsId, trial=null, carried=null) {
   P.hp = P.st.maxHp;
   if (mlv >= 9) {
     const ids = Object.keys(SUBS).filter(k => cls.aff.includes(SUBS[k].dtype));
-    addSub(pick(ids));
+    addSub(training?ids[0]:pick(ids));
   }
   startFloor();
 }

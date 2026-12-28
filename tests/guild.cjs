@@ -62,7 +62,15 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
         await tab(i);
         await checkTab(i);
         if(i===0)assert.equal(await page.locator('.g-stage canvas').count(),4);
-        if(i===1)assert.equal(await page.locator('.g-quest progress').count(),3);
+        if(i===1){
+          assert.equal(await page.locator('.g-quest progress').count(),3);
+          assert.match(await page.innerText('#guildContent'),/受注不要/);
+          const goal=page.locator('.g-hunt').first();
+          await goal.locator('summary').tap();
+          assert.match(await goal.innerText(),/通常編 W\d+以降/);
+          assert(await goal.locator('[data-guild=prepare]').isVisible());
+          await goal.locator('summary').tap();
+        }
         if(i===2){
           assert.equal(await page.locator('.g-pair .ally-pic').count(),0);
           assert.equal(await page.locator('.g-secret').count(),1);
@@ -73,6 +81,18 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       }
       assert(await page.isDisabled('[data-guild="armor-1"]'));
       assert(await page.isDisabled('[data-guild="weapon-0"]'));
+      await tab(1);await act('grade-2');
+      const task=page.locator('.g-hunt').nth(1);
+      await task.locator('summary').tap();
+      assert.match(await task.innerText(),/強化石/);
+      await task.locator('[data-guild=prepare]').tap();
+      assert.equal(await page.innerText('#selBack'),'‹ 依頼へ');
+      await tap('selBack');
+      await task.locator('.g-hint').waitFor({state:'visible'});
+      assert.equal(await task.getAttribute('open'),'');
+      await tap('modeCancel');await tap('btnDungeon');
+      assert.equal(await page.innerText('#selBack'),'‹ ホーム');
+      await tap('selBack');await tap('openMode');await tab(1);await act('grade-0');
       await act('shop');await checkTab(6);await shot('shop');
       await act('requests');await checkTab(1);await tab(6);
       assert(await page.isDisabled('[data-guild="ask-sun"]'));
@@ -108,9 +128,27 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       assert.equal(await page.locator('.g-pair .ally-pic').count(),2);
       await read(()=>Object.values(Allies.roles).flat().forEach(r=>Guild.meet(r.evo)));
       await tab(2);await shot('album');
-      for(let i=0;i<7;i++)await act('album-'+i);
+      assert.equal(await page.locator('.g-album[open]').count(),0);
+      assert.match(await page.innerText('[data-guild=album-all]'),/7件/);
+      const stock=()=>read(()=>[SAVE.guild.medals,SAVE.smithy.iron,SAVE.smithy.stone]);
+      const initial=await stock();
+      if(width===320){
+        await page.tap('.g-album summary');
+        await act('album-0');
+        assert.match(await page.innerText('[data-guild=album-all]'),/6件/);
+        assert(await page.locator('[data-guild=album-1]').isVisible());
+        await act('album-1');
+        assert.match(await page.innerText('[data-guild=album-all]'),/5件/);
+      }
+      await read(()=>{
+        const btn=document.querySelector('[data-guild=album-all]');
+        btn.click();btn.click();
+      });
+      assert.deepEqual((await stock()).map((n,i)=>n-initial[i]),[100,40,39]);
       assert.equal(await read(()=>SAVE.guild.medals),110);
       assert.equal(await page.locator('[data-guild^="album-"]').count(),0);
+      assert(await read(()=>document.querySelector('.g-album').getBoundingClientRect().top<
+        document.querySelector('.g-pair').getBoundingClientRect().top));
       await act('shop');await act('ask-sun');await act('cancel');
       assert.equal(await read(()=>SAVE.guild.medals),110);
       await act('ask-sun');await act('buy-sun');await act('use-sun');
@@ -140,6 +178,18 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       });
       await read(()=>{SAVE.guild.medals=1000;});
       await tab(4);await act('shop');
+      for(const id of ['moon','mist','eye']){
+        await act('ask-'+id);
+        assert.match(await page.innerText('.g-confirm'),id==='moon'?/武器の姿が変化/:/全職業で共通/);
+        assert(await read(()=>{
+          const frame=$('guildBody').getBoundingClientRect();
+          return [...document.querySelectorAll('.g-confirm button')].every(el=>{
+            const r=el.getBoundingClientRect();return r.top>=frame.top&&r.bottom<=frame.bottom+1;
+          });
+        }),'confirmation not fully visible '+id);
+        await act('cancel');
+      }
+      assert.equal(await read(()=>SAVE.guild.medals),1000);
       for(const id of ['wall','eye','bell','glass','mist','moon']){
         await act('ask-'+id);await act('buy-'+id);await act('use-'+id);
       }
@@ -156,18 +206,48 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       await act('train');
       await page.waitForFunction(()=>S.practice&&S.t>.6);
       assert(await read(()=>S.allies.length===1&&P.evoS===5&&S.enemies[0].targetDummy&&!Adventure.active()));
-      await read(()=>{openPause();$('btnGiveUp').click();});
+      assert.match(await page.innerText('#hud .wave-status'),/訓練人形/);
+      assert.match(await page.innerText('#killTxt'),/毎秒/);
+      assert.equal(await page.innerText('#xpLabel'),'残り時間');
+      await tap('btnBag');
+      assert.match(await page.innerText('#sellEstimate'),/換金なし/);
+      assert.doesNotMatch(await page.innerText('#bagGrid'),/拾いましょう/);
+      await tap('bagClose');
+      await read(()=>openPause());
+      assert.match(await page.innerText('#pauseSummary'),/累計ダメージ/);
+      assert.equal(await page.locator('#pauseEvo .evorow').count(),0);
+      await tap('btnGiveUp');
       await page.waitForSelector('#practiceStats:visible');
       assert.match(await page.innerText('#practiceStats'),/貢献率/);
       assert.equal(await read(()=>localStorage.getItem(SAVE_KEY)),before);
       await page.selectOption('#gBoss','skelking');
+      assert.match(await page.innerText('#practiceStats'),/鍛冶屋の所持品.*訓練人形/);
       assert.equal(await page.locator('#gDuel canvas[data-gfoe]').getAttribute('data-gfoe'),'skelking');
       await act('train');
       assert.equal(await read(()=>S.boss.id),'skelking');
       await read(()=>kill(S.boss,'slash'));
       await page.waitForSelector('#practiceStats:visible');
       assert.match(await page.innerText('#practiceStats'),/討伐成功/);
+      await tab(1);await tab(3);
+      assert.equal(await page.locator('#practiceStats details').count(),2);
+      assert(await read(()=>$('guildFooter').getBoundingClientRect().top>=$('guildBody').getBoundingClientRect().bottom-1));
+      assert.match(await page.innerText('#practiceStats'),/骸骨王/);
+      assert.match(await page.innerText('#practiceStats'),/訓練人形/);
       assert.equal(await read(()=>localStorage.getItem(SAVE_KEY)),before);
+      await read(()=>{
+        const mastery={...SAVE.mastery};
+        try{
+          for(const c of CLASSES)for(const xp of [0,1e7])for(const gear of ['legend','base']){
+            SAVE.mastery[c.id]=xp;
+            const build=()=>{
+              newRun(c.id,{practice:{gear,team:[]}},{});
+              if(gear==='legend'&&(P.armor.mods.length!==4||P.weapon.mods.length!==4))throw Error('missing mods');
+              return JSON.stringify([P.weapon,P.armor,P.acc,P.st,P.subs.map(s=>s.id)],(k,v)=>k==='uid'?undefined:v);
+            };
+            if(build()!==build())throw Error('unstable training equipment '+c.id+' '+gear);
+          }
+        }finally{SAVE.mastery=mastery;initDemo();}
+      });
       await tab(0);
       await read(()=>{
         const old=Date.now;
@@ -181,6 +261,8 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       });
       await act('season');
       await tap('tripGo');
+      assert.equal(await page.innerText('#xpLabel'),'EXP');
+      assert(!await read(()=>$('hud').classList.contains('training')));
       assert(await read(()=>S.festival?.end===20&&!S.trial&&S.floor===1&&P.weapon.forged&&P.armor.guildItem==='mist'&&P.guildRelic==='glass'));
       assert(await read(()=>P.up.skill===Training.bonuses('warrior').skill+.08));
       await read(()=>{
@@ -209,6 +291,7 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
         S.chest=null;S.chestRound=null;S.pending=0;S.mode='play';S.breakT=.01;checkFloor(.05);
       });
       await page.waitForSelector('#btnRetry:visible');
+      assert(await read(()=>$('resultArea').textContent===S.festival.name));
       await tap('btnRetry');await tab(3);
       assert(await read(()=>!!$('gGear').querySelector('option[value=history]')));
       await read(()=>{

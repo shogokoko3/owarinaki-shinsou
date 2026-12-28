@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=guildart1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=guildfit1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -31,7 +31,7 @@
       <span id="lvTxt"></span>
       <div class="meters">
         <div class="hp"><span>HP</span><strong id="hpTxt"></strong><i><b id="hpFill"></b></i></div>
-        <div class="xp"><span>EXP</span><strong id="xpTxt"></strong><i><b id="xpFill"></b></i></div>
+        <div class="xp"><span id="xpLabel">EXP</span><strong id="xpTxt"></strong><i><b id="xpFill"></b></i></div>
       </div>
     </div>
     <div class="hud-btns">
@@ -188,6 +188,7 @@
     <div id="guildContent"></div>
   </div>
   <p id="guildNote" role="status" hidden></p>
+  <div id="guildFooter"></div>
 </dialog>
 
 <dialog id="cloudPanel" class="abyss-panel" aria-labelledby="cloudTitle">
@@ -818,7 +819,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/data.js?v=statfix1', () => typeof CLS !== 'undefined'],
     ['js/abyss.js?v=gatew21a', () => typeof Abyss !== 'undefined'],
     ['js/descent.js?v=guild2', () => typeof Journey !== 'undefined'],
-    ['js/core.js?v=war1', () => typeof update === 'function'],
+    ['js/core.js?v=guildfit1', () => typeof update === 'function'],
     ['js/pathattacks.js?v=guild1', () => typeof PathAttacks !== 'undefined'],
     ['js/treasure.js?v=resume1', () => typeof Treasure !== 'undefined'],
     ['js/treasureview.js?v=guild2', () => typeof TreasureView !== 'undefined'],
@@ -832,7 +833,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/sfx.js?v=chest1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=clarity1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=five1', () => typeof equipmentIcon === 'function', true],
-    ['js/inventory.js?v=guild2', () => typeof initInventory === 'function'],
+    ['js/inventory.js?v=guildfit1', () => typeof initInventory === 'function'],
     ['js/relics.js?v=relicodds1', () => typeof Relics !== 'undefined'],
     ...(!PREVIEW_GOLD ? [['js/market-chart.js?v=trades1', () => typeof MarketChart !== 'undefined', true]] : []),
     ['js/market.js?v=guild1', () => typeof Market !== 'undefined'],
@@ -851,16 +852,16 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/allies.js?v=war1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=guild1', () => typeof AutoSkill !== 'undefined'],
     ['js/voyage.js?v=war1', () => typeof Voyage !== 'undefined'],
-    ['js/guild.js?v=guildart1', () => typeof Guild !== 'undefined'],
+    ['js/guild.js?v=guildfit1', () => typeof Guild !== 'undefined'],
     ...(PREVIEW_GOLD ? [['js/guildwar.js?v=guildart1', () => typeof GuildWar !== 'undefined']] : []),
     ['js/adventure.js?v=guild1', () => typeof Adventure !== 'undefined'],
-    ['js/ui.js?v=war1', () => typeof init === 'function']
+    ['js/ui.js?v=guildfit1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
   window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@8939cf44f65fb1ccd811f2e59605e6f5ce67c0df/';
   const integrity = {
-    'js/guild.js?v=guildart1': 'sha256-T0ZpSEBa/YBUpOG5C3rCoSuR5H9p2We7ckHGO9lkAlI=',
+    'js/guild.js?v=guildfit1': 'sha256-jg7j6lflwAQ7JuiX+cZ53FFVjLi6q3iFYu1/0ePUzA0=',
     'js/guildwar.js?v=guildart1': 'sha256-ZIf5gNHEYTfcLrwKMeY+kyI0dZQdLxi46EHLbOlXKmI=',
     'js/adventure.js?v=guild1': 'sha256-ZLPLtFQuHntYe4XS6pi2DtHeIxW9rAFMr8Ld6zT/nmQ=',
     'js/cloud.js?v=guild1': 'sha256-ritz2NrNfl00twcvYwcKIMomrrKSuFjFBRRlLFti9/c=',
@@ -878,16 +879,16 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
     'js/descent.js?v=guild2': 'sha256-Iu9rz7JNAMn4X4UfAUMMs+lqo2bfFCuT0Vz6e565oGg=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=guildart1': 'sha256-BSr12z+Dbsg0zbvHkFMYTNQLrZIn9vydDu/9FIjbR10=',
+    'style.css?v=guildfit1': 'sha256-1ZMW7xXksH4bHs555j/XbS+oZqllFygX5XSKZHZS9ZA=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
-    'js/core.js?v=war1': 'sha256-2qZqrc3dXbbjBxoZAq5k+D0S5ZOJipXL1nooOP2XPmE=',
+    'js/core.js?v=guildfit1': 'sha256-m84RAdzy87b67uQg+FZVmxCrFqT7ISyA3G9rUVZfsGg=',
     'js/treasure.js?v=resume1': 'sha256-T59ty1OL28BYgAK2lrExAdXyA/wJd656xlhWX1c52vM=',
     'js/treasureview.js?v=guild2': 'sha256-joWPVd5pUHTGBMmen4TqK44mQ2zgm61H0U+WvIvOgBo=',
     'js/effects.js?v=storm1a': 'sha256-dx6D1tDCUveBgxNjL1ho2jsqByxo6RNNohEijoGDtSw=',
     'js/data.js?v=statfix1': 'sha256-cnhngQuTFAPtdvQCtEZtCfJ7XfDtHo9wGeBoIQsWEv8=',
     'js/gallery.js?v=clarity1': 'sha256-TNy3ZKdJwnMc3ByBYM1UgT6S6hN9OeE426JVbhF+LXA=',
-    'js/inventory.js?v=guild2': 'sha256-uEhGgtxjU71R8WuW9TAv7qrpcu9YZljiPN66tI3W274=',
+    'js/inventory.js?v=guildfit1': 'sha256-MtQ/fljhxOYwSHQUP+2RPwmgKEssqAjdhqbRu81av8c=',
     'js/music.js?v=melody1': 'sha256-QQAHIxONJnZhpT3V6Uhv1wsH+cfCjGiC1wATj4v2EWw=',
     'js/render.js?v=war1': 'sha256-fJhSm615xvZAdloauIT8OJr4XA5/757lf9tXJpRtTGw=',
     'js/relics.js?v=relicodds1': 'sha256-QLqztjb+8mbrkH3uu0w4L/X5AM2t4OIHhK2W3SbchbE=',
@@ -897,7 +898,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=clarity1': 'sha256-I3iu+NUnVZGsom+uqvqBu/H6POUcVR8UDsVEH+u5njg=',
     'js/allies.js?v=war1': 'sha256-dI2A5UEQHdelUC1mCxuTM7biXqGIyO2Ho9jtxGdmgtY=',
-    'js/ui.js?v=war1': 'sha256-w1qTmXOw542lP8TYU0/cC+EUJu/urHnS+heDyURiwyI='
+    'js/ui.js?v=guildfit1': 'sha256-TW04FfTvuxSlP1LIr4xPyK0rFPgGXXuyxVmLltZ+iZA='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

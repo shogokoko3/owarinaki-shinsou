@@ -165,7 +165,7 @@ function renderStats() {
   ]);
 }
 function renderBag(){
-  $('sellEstimate').textContent='帰還時の換金見込み　'+Training.estimate(Training.saleItems(true));
+  $('sellEstimate').textContent=S.practice?'支給装備 ・ 換金なし':'帰還時の換金見込み　'+Training.estimate(Training.saleItems(true));
   $('equipSlots').innerHTML=['weapon','armor','acc'].map(k=>tile(P[k],'eq:'+k)).join('');
   // 表示だけを強化率順にして、装備・分解の対象は元の添字で参照する。
   const rows=P.bag.map((it,index)=>({it,index,ratio:upRatio(it)}))
@@ -176,7 +176,8 @@ function renderBag(){
     '強化率の低い品から自動分解（ロック・鍛冶装備を除く）';
   $('bagGrid').innerHTML=rows.length?rows.map(({it,index})=>tile(it,'bag:'+index)).join('')+
     '<p class="bag-tip">数値は現在の装備と比べた総合評価です。▲ は強化候補です。</p>':
-    '<div class="empty-bag"><b>かばんは空です</b><p>敵を倒して装備を拾いましょう。</p></div>';
+    S.practice?'<div class="empty-bag"><b>装備のドロップはありません</b><p>装備をタップすると性能を確認できます。</p></div>':
+      '<div class="empty-bag"><b>かばんは空です</b><p>敵を倒して装備を拾いましょう。</p></div>';
   $('bagCount').textContent=P.bag.length+' / '+bagCapacity();
   $('bagHint').hidden=!rows.length;
   renderItemDetail();renderStats();renderSalvage();

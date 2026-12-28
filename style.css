@@ -1385,6 +1385,9 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #bossFill { background:linear-gradient(90deg,#ae3149,#fd8765); }
 .run-stat { display:flex; gap:3px; align-items:center; color:#d5e3eb; }
 .run-stat svg { width:17px; height:17px; }
+#hud.training .run-stat:has(#timeTxt),#hud.training .run-stat svg,#hud.training #waveGoal i { display:none; }
+#hud.training #killTxt { color:#ffe3a1; font-variant-numeric:tabular-nums; font-size:clamp(12px,3.45vw,15px); }
+#hud.training #bossBar { min-width:0; white-space:normal; text-wrap:balance; }
 .subicons { display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-top:6px; font-size:12px; }
 .evohud,.affhud,.si { background:#08121cd9; color:var(--c,#f7da9f); border:1px solid #88a3b154; border-radius:6px; padding:2px 5px; display:inline-flex; align-items:center; gap:3px; min-height:24px; }
 .evohud small,.si small { color:#fff; font-size:11px; }
@@ -1684,6 +1687,8 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #pauseSummary strong { font-size:14px; color:#ffdf9f; }
 #pauseSummary b { display:block; margin-top:3px; color:#f6f4e6; font:800 16px var(--sans); font-variant-numeric:tabular-nums; }
 #pauseSummary div+div { border-left:1px solid #bde6ff30; }
+#pauseSummary.training { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#pauseSummary.training b { font-size:clamp(13px,3.8vw,16px); }
 #pauseRisk { color:#ffcead; font:700 14px/1.5 var(--sans); }
 .suspend-row { display:flex; gap:10px; align-items:center; }
 #pause #btnSuspend { flex:none; padding-inline:12px; color:#ffe2ac; border-color:#ba985c; }
@@ -3410,7 +3415,7 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 #modeDialog.abyss-panel[open] {
   --guild-pad:clamp(10px,3.4vw,15px);
   height:calc(100dvh - var(--play-top,14px) - var(--sb) - 16px);
-  display:grid; grid-template-rows:auto auto auto minmax(0,1fr) auto;
+  display:grid; grid-template-rows:auto auto auto minmax(0,1fr) auto auto;
   overflow:hidden; padding:0;
 }
 #modeDialog>header { position:static; padding:8px var(--guild-pad); gap:6px; background:transparent; }
@@ -3508,6 +3513,16 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 #modeDialog .g-quest,#modeDialog .g-offer,.g-badge { display:grid; align-items:center; gap:9px; margin:8px 0;
   padding:9px; border-radius:10px; border:1px solid #3e5863; background:linear-gradient(112deg,#1b3240,#091924); }
 #modeDialog .g-quest { grid-template-columns:23% minmax(0,1fr); }
+#modeDialog #guildBody details.g-hunt { background:none; border:0; margin:8px 0; padding:0; }
+#modeDialog #guildBody .g-hunt summary { margin:0; padding:8px; position:relative; list-style:none; }
+.g-hunt summary::-webkit-details-marker { display:none; }
+.g-hunt summary::after { content:'出現先 ⌄'; position:absolute; right:9px; top:7px; font-size:12px; color:#99dfd2; }
+.g-hunt[open] summary::after { content:'閉じる ⌃'; }
+#modeDialog .g-hunt[open] .g-quest { border-radius:10px 10px 0 0; border-color:#78c8b8; }
+.g-hint { padding:9px 12px; border:1px solid #78c8b8; background:#0d2029; border-top:0; border-radius:0 0 10px 10px; }
+.g-hint small,.g-confirm b,.g-confirm small { display:block; }
+.g-hint small { color:#bfced7; font-size:13px; }
+.g-hint b { color:#a4efdf; }
 #modeDialog .g-quest.ready { border-color:#dec182; }
 #modeDialog .g-quest.claimed { border-color:#438880; }
 #modeDialog .g-quest .btn { grid-column:1/-1; margin:0; }
@@ -3532,6 +3547,7 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 .g-hidden .g-icon { width:40px; height:40px; opacity:.78; }
 #modeDialog .g-pair details { width:100%; font-size:13px; margin-top:6px; padding-inline:4px; border:0; }
 #modeDialog .g-mile .btn { flex:none; }
+#modeDialog .g-album .g-mile { padding-block:7px; }
 .g-mile .g-icon { width:20px; height:20px; }
 .g-badge { grid-template-columns:1fr auto; }
 .g-badge>div { display:grid; gap:3px; }
@@ -3565,6 +3581,7 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 #modeDialog .g-offer>.btn { margin:0; padding:6px; font-size:14px; min-width:62px; }
 .g-offer .btn small { display:block; color:inherit; }
 .g-offer .g-icon { vertical-align:middle; width:19px; height:19px; margin-right:2px; }
+.g-offer .btn.primary .g-icon { mix-blend-mode:normal; border-radius:50%; background-color:#192633; }
 .g-confirm { grid-column:1/-1; margin-top:4px; color:#ffdf99; }
 .g-confirm .g-grades { margin:5px 0; }
 #modeDialog .g-offer.g-worn { border-color:#87dacf; }
@@ -3583,8 +3600,18 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
   @keyframes g-beacon { to { box-shadow:0 0 8px 2px #ffb143; } }
 }
 #modeDialog #guildNote:not([hidden]) { grid-row:5; background:#163a3c; color:#b0f3d2; margin:0; padding:8px 10px; text-align:center; }
-#practiceStats { color:#f3d69d; }
-#practiceStats .run-report span { overflow-wrap:anywhere; }
+#modeDialog #practiceStats { color:#f3d69d; margin-bottom:9px; padding-block:3px; }
+#modeDialog #practiceStats details { border:0; background:none; margin:0; padding:0; }
+#modeDialog #practiceStats details+details { border-top:1px solid #39555f; }
+#modeDialog #practiceStats summary { font-size:14px; color:#f5d592; padding-block:7px; }
+#practiceStats summary small { display:block; color:#c1dce3; font-size:12px; font-weight:500; }
+#modeDialog #practiceStats p { white-space:pre-line; font-size:13px; margin:3px 0; line-height:1.4; }
+#practiceStats div { font-size:13px; }
+#practiceStats summary { text-wrap:balance; }
+#guildFooter:empty { display:none; }
+#guildFooter { grid-row:6; padding:8px var(--guild-pad) 12px; border-top:1px solid #39555f; }
+#modeDialog #guildFooter .btn { margin:0; }
+#practiceStats details[open] { padding-bottom:6px; }
 #settings #frameMode { font-size:16px; }
 #settings #guideNote { font-size:13px; margin-top:5px; }
 #settings .settings-jump button { font-size:13px; white-space:nowrap; }
