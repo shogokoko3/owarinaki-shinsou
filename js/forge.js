@@ -194,12 +194,15 @@ const Forge = (() => {
       delete keep[slot];
     }
     if(!Object.keys(carried).length)return {};
-    if(!saveStock({gear:{...SAVE.smithy.gear,[id]:keep}}))return null;
+    const next={...SAVE,travel:{id,gear:carried},smithy:{...SAVE.smithy,gear:{...SAVE.smithy.gear,[id]:keep}}};
+    if(!writeSave(next,true))return null;
+    SAVE=next;
     return carried;
   }
   function settle(returned){
     if(!S.carried||!Object.keys(S.carried).length)return;
     const id=P.cls.id, gear=S.carried;
+    delete SAVE.travel;
     S.carried=null;
     if(returned)SAVE.smithy.gear[id]={...stock(id),...gear};
     else for(const slot of Object.keys(gear))delete SAVE.smithy.marks[key(id,slot)];

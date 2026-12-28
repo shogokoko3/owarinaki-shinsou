@@ -332,6 +332,7 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #btnStart:focus-visible span,#btnDungeon:focus-visible span { box-shadow:inset 0 0 0 4px #006573; }
 #btnStart:active,#btnDungeon:active { transform:scale(.965); }
 #saveWarning,#loadError { padding:10px; margin-bottom:8px; font-size:14px; color:#ffe0b5; background:#091422ed; }
+#suspendInfo { width:fit-content; max-width:100%; margin:0 auto 8px; padding:7px 13px; border:1px solid #d6b47996; border-radius:16px; background:#061420ee; color:#ffe2a5; text-align:center; font:700 14px/1.4 var(--sans); }
 
 /* 月夜のホーム */
 #home {
@@ -1048,6 +1049,17 @@ h1, h2, h3, h4 { color: #edf0e8; }
 .fold .evocard { grid-template-columns:1fr; }
 .fold .evchain { color:#adbac3; }
 .fold .evs:not(.got) small { color:#9cabba; }
+.run-report { padding:0 10px; background:#091b25; border:1px solid #36545e; border-radius:9px; font:14px/1.6 var(--sans); overflow-wrap:anywhere; }
+#runHistory { margin:0 0 12px; }
+.run-report > summary { color:#f6d79a; }
+.run-report details { border-top:1px solid #294553; }
+.run-report[open],.run-report details[open] { padding-bottom:10px; }
+.run-report p,#settings .run-report p { margin:4px 0; color:#d4e6ec; }
+.run-report p.fatal,#settings .run-report p.fatal { color:#ffb89d; }
+.run-report div { display:flex; gap:10px; align-items:center; padding:3px 0; }
+.run-report span { min-width:2.2em; }
+.run-report i { flex:1; height:6px; border-radius:4px; background:linear-gradient(to right,var(--element) var(--share),#1c3540 var(--share)); }
+.run-report b { min-width:5em; font-variant-numeric:tabular-nums; text-align:right; }
 .evocard canvas { display:none; }
 .branches { grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:8px; }
 .branches button { border-radius:8px; padding:4px 2px; }
@@ -1665,6 +1677,11 @@ h1, h2, h3, h4 { color: #edf0e8; }
 #pauseSummary b { display:block; margin-top:3px; color:#f6f4e6; font:800 16px var(--sans); font-variant-numeric:tabular-nums; }
 #pauseSummary div+div { border-left:1px solid #bde6ff30; }
 #pauseRisk { color:#ffcead; font:700 14px/1.5 var(--sans); }
+.suspend-row { display:flex; gap:10px; align-items:center; }
+#pause #btnSuspend { flex:none; padding-inline:12px; color:#ffe2ac; border-color:#ba985c; }
+#suspendStatus { color:#a0dacf; font:13px/1.5 var(--sans); white-space:pre-line; overflow-wrap:anywhere; }
+#restoreBackup,#retrySave { display:block; margin:8px auto 0; min-height:44px; height:auto; white-space:normal; }
+#suspendStatus.loss { color:#ffb695; }
 .run-log { padding-inline:10px; border-radius:9px; border:1px solid #44606b; background:#10202a; }
 .run-log summary { cursor:pointer; min-height:46px; padding:12px 0; color:var(--gold); font:700 14px/1.5 var(--sans); }
 .run-log summary span { float:right; font-size:13px; color:#a6dfd6; }

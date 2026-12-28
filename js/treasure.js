@@ -81,13 +81,19 @@ const Treasure = (() => {
     if(!boxes.length||!boxes.every(canChoose))return false;
     const next={...SAVE};
     for(const box of boxes)adjust(next,box.floor+':'+box.tier,1);
-    if(!writeSave(next,true))return false;
-    SAVE=next;
+    // 保管庫と冒険中の一覧を一度に確定する。保存できなければ元の箱を残す。
+    const {chest,chestQueue,lastChest,packed,breakT}=S;
     for(const box of boxes)box.packed=true;
     S.packed+=boxes.length;
     S.lastChest=boxes[boxes.length-1];
     S.chestQueue=S.chestQueue.filter(b=>!b.packed);
     if(S.chest.packed)nextBox(true);
+    if(!writeSave(next,true)){
+      Object.assign(S,{chest,chestQueue,lastChest,packed,breakT});
+      for(const box of boxes)delete box.packed;
+      return false;
+    }
+    SAVE=next;
     return true;
   }
   const pack=box=>storeBoxes([box]);
@@ -323,6 +329,12 @@ const Treasure = (() => {
       }
     }
   }
-  return {drop,fieldDrop,fieldRate,offerDrops,retainDrops,goldRange,open,ready,advance,revealAt,tick,
-    grade,appearance,pack,packAll,openAll,unpack,unpackMany,entries,adjust,info,validKey,labels};
+  // 開封の演出・結果・報酬をすべて反映した時点で保存する。
+  const commit=fn=>(...args)=>typeof Adventure==='undefined'?fn(...args):Adventure.transaction(()=>{
+    const changed=fn(...args);
+    if(changed)writeSave();
+    return changed;
+  });
+  return {drop,fieldDrop,fieldRate,offerDrops,retainDrops,goldRange,open:commit(open),ready,advance:commit(advance),revealAt,tick,
+    grade,appearance,pack,packAll,openAll:commit(openAll),unpack,unpackMany,entries,adjust,info,validKey,labels};
 })();

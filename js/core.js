@@ -668,7 +668,7 @@ function updateHazards(dt) {
     h.t += dt;
     if (h.follow && !h.follow.dead) { h.x = h.follow.x; h.y = h.follow.y; }
     if (h.k !== 'pool' && h.t < h.delay) continue;
-    if (inHazard(h, P)) hurtPlayer(h.dmg);
+    if (inHazard(h, P)) hurtPlayer(h.dmg,'予告範囲への攻撃');
     else if(h.lesson)rewardEvade(S.boss);
     for (const slot of party) {
       if (slot.unit && inHazard(h, slot.unit)) Allies.hurt(slot, h.dmg);
@@ -741,6 +741,7 @@ function updateEnemies(dt) {
     if (e.burn > 0) {
       e.burn -= dt;
       const bd = e.burnDps * dt;
+      countDamage(e,'fire',bd);
       e.hp -= bd; e.burnAcc += bd;
       if (e.burnAcc >= 4) { addText(e.x, e.y - e.r, '' + Math.round(e.burnAcc), DT.fire.c, 11); e.burnAcc = 0; }
       if (e.hp <= 0) { kill(e, 'fire'); continue; }
@@ -784,7 +785,7 @@ function updateEnemies(dt) {
     // 跳んでいる・消えているボスには触れない
     if (e.st !== 'leap' && !(e.st === 'blink' && !e.blinked)) {
       // 守り手との距離を本人への接触ダメージに使わない。
-      if (target === P ? dd < e.r + P.r - 3 : d2(e.x, e.y, P.x, P.y) < (e.r + P.r - 3) ** 2) hurtPlayer(e.dmg);
+      if (target === P ? dd < e.r + P.r - 3 : d2(e.x, e.y, P.x, P.y) < (e.r + P.r - 3) ** 2) hurtPlayer(e.dmg,e.def.name+'との接触');
       if (party.length) Allies.collide(e, false, party);
     }
   }
@@ -795,7 +796,7 @@ function updateEShots(dt) {
   for (const s of S.eshots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (s.life <= 0 || s.x < -40 || s.y < -40 || s.x > ROOM + 40 || s.y > ROOM + 40) s.dead = true;
-    else if (d2(s.x, s.y, P.x, P.y) < (s.r + P.r - 3) ** 2) { s.dead = true; hurtPlayer(s.dmg); }
+    else if (d2(s.x, s.y, P.x, P.y) < (s.r + P.r - 3) ** 2) { s.dead = true; hurtPlayer(s.dmg,'敵の飛び道具'); }
     else if (party.length && Allies.collide(s, true, party)) s.dead = true;
   }
   S.eshots = S.eshots.filter(s => !s.dead);
@@ -871,6 +872,11 @@ function castAffinitySkills() {
     S.fx.push(fx);
   }
 }
+// とどめで残りHPを超えた分は戦績に含めない。
+function countDamage(e,type,amount) {
+  const total=S.damageByType??={};
+  total[type]=(total[type]||0)+Math.max(0,Math.min(e.hp,amount));
+}
 function hitEnemy(e, base, dtype, o = {}) {
   if (e.dead) return 0;
   // 忍びは5属性とも同じ威力。属性差は敵の弱点・耐性にだけ反映する。
@@ -893,6 +899,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   const crit = Math.random() < st.crit + (o.crit || 0);
   if (crit) d *= 2;
   d = Math.max(1, Math.round(d * rand(0.92, 1.08)));
+  countDamage(e,dtype,d);
   e.hp -= d; e.flash = 0.1;
   if (S.gift?.kind === 'venom' && !o.dot && e.hp > 0) {
     // 連続命中しても次の毒ダメージを先送りしない。
@@ -1028,7 +1035,7 @@ function incomingDamage(afterDefense, maxHp) {
   if (S.boss?.def.guardian == null) return hit;
   return Math.min(hit, Math.max(1, Math.floor(maxHp / 5)));
 }
-function hurtPlayer(d) {
+function hurtPlayer(d,source='敵の攻撃') {
   if (P.inv > 0 || P.dash || S.mode !== 'play') return;
   if (S.gift?.kind === 'mirror' && !S.breakT && Math.random() < .2) {
     P.inv = .55;
@@ -1069,6 +1076,7 @@ function hurtPlayer(d) {
       else banner('不屈', '熟練の力で立ち上がった', true);
     } else {
       P.hp = 0;
+      S.defeat={source,damage:d};
       onDeath(false);
     }
   }

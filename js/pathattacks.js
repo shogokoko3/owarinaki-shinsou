@@ -18,7 +18,95 @@ const PathAttacks = (() => {
     const a=state().effects;
     if (a.length<72) a.push({kind,x,y,t:0,dur,peak:P.evoS===EVO_MAX,...props});
   }
-  function later(delay,run) { state().timers.push({at:S.t+delay,run}); }
+  // 追撃は種類と引数で予約。中断しても発生時刻、標的、命中済み集合を維持する。
+  function later(delay,kind,...args) { state().timers.push({at:S.t+delay,kind,args}); }
+  const delayed={
+    crescent(x,y,dx,dy,R,d,distance,width,hit,i) {
+      const end=distance*i/8, start=end-distance/8;
+      for(const e of S.enemies) {
+        if(e.dead || hit.has(e)) continue;
+        const u=(e.x-x)*dx+(e.y-y)*dy, v=Math.abs((e.x-x)*dy-(e.y-y)*dx);
+        if(v>width+e.r || u<start-e.r || u>end+e.r)continue;
+        hit.add(e);strike(e,d*(advanced() && u>R ? .62 : .32),'slash');
+      }
+    },
+    stone(x,y,dx,dy,R,d,a,i) {
+      const X=x+dx*R*.48*i,Y=y+dy*R*.48*i, large=i===4 && advanced();
+      const r=R*(large ? .74 : .42);
+      effect('stone',X,Y,.45,{r,a});
+      around(X,Y,r,e=>strike(e,d*(large ? .62 : .36),'blunt'));
+    },
+    embers(x,y,R,d,a,half,i) {
+      around(x,y,R+12,e=>{
+        if (angDiff(Math.atan2(e.y-y,e.x-x),a)<half && Math.hypot(e.x-x,e.y-y)>=R*.55-e.r)
+          strike(e,d*(advanced() && i===4 ? .33 : .11),'fire');
+      });
+    },
+    hand(t,d) {
+      strike(t,d*.54,'dark');
+    },
+    sun(x,y,r,d,ty) {
+      explodeAt(x,y,r*1.32,d,ty,{kb:30,visual:'fire'});
+      explodeAt(x,y,r*(advanced()? .66:.38),d*(advanced()? .48:.25),'fire',{kb:0});
+    },
+    chains(x,y,r,d,ty) {
+      explodeAt(x,y,r,d,ty,{kb:220,fx:'slam'});
+      explodeAt(x,y,r*.87,d*.55,'dark',{kb:0});
+    },
+    cross(x,y,r,d) {
+      explodeAt(x,y,r*.58,d*.33,'holy',{kb:0});
+    },
+    block(x,y,X,Y,r,a,d) {
+      const q=state();
+      let count=0;
+      S.eshots=S.eshots.filter(b=>{
+        if(!b.ordinary || d2(X,Y,b.x,b.y)>(r*1.75)**2 || angDiff(a,Math.atan2(b.y-Y,b.x-X))>1.12)return true;
+        count++;effect('shieldHit',b.x,b.y,.2,{a});return false;
+      });
+      if(count && advanced() && !q.returned){
+        q.returned=true;
+        S.zones.push({k:'ring',x,y,r:0,R:r*1.7,life:.25,dmg:d*.45,ty:'blunt',hit:new Set()});
+      }
+    },
+    follow(R,hit,a,n) {
+      if(!n)n=advanced()?2:1;
+      const e=weakest(R*1.45,hit);
+      if(!e)return;
+      hit.add(e);
+      effect('execution',e.x,e.y,.2,{a});
+      knifeStrike(e,.84);
+      if(e.dead && n>1)later(.075,'follow',R,hit,a,n-1);
+    },
+    shadow(t,x,y,R,d) {
+      const victim=t.dead?nearest(x,y,R):t;
+      if(!victim || d2(victim.x,victim.y,x,y)>(R+victim.r)**2)return;
+      strike(victim,d*.72,'dark');
+      if(advanced()){
+        const other=nearest(x,y,R,new Set([victim]));
+        if(other)strike(other,d*.5,'dark');
+      }
+    },
+    fuse(e,R,d) {
+      e.fuse=false;
+      explodeAt(e.x,e.y,R*.63,d*.42,'fire',{kb:0});
+      if(advanced()){
+        const other=nearest(e.x,e.y,R*1.35,new Set([e]));
+        if(other){
+          effect('cinder',e.x,e.y,.2,{X:other.x,Y:other.y});
+          strike(other,d*.24,'fire');
+        }
+      }
+    },
+    cut(struck,d) {
+      for(const e of struck)strike(e,d*(advanced()? .56:.36),'slash');
+    },
+    wire(x,y,X,Y,w,hit,d) {
+      along(x,y,X,Y,w,e=>{if(!hit.has(e)){hit.add(e);strike(e,d*.65,'thunder');}});
+    },
+    bomb(X,Y,r,d) {
+      explodeAt(X,Y,r*.55,d*.23,'fire',{kb:20});
+    }
+  };
   function around(x,y,r,fn) {
     for(const e of S.enemies) if(!e.dead && d2(x,y,e.x,e.y)<(r+e.r)**2) fn(e);
   }
@@ -43,7 +131,7 @@ const PathAttacks = (() => {
       const pending=q.timers; q.timers=[];
       for (const task of pending) {
         if (S.breakT>0 || S.mode!=='play') break;
-        if(task.at<=S.t) task.run(); else q.timers.push(task);
+        if(task.at<=S.t) delayed[task.kind](...task.args); else q.timers.push(task);
       }
     }
     for(const f of q.effects) f.t+=dt;
@@ -55,28 +143,12 @@ const PathAttacks = (() => {
       const distance=R*2.4, width=R*.48;
       effect('crescent',x,y,.36,{a,distance,width});
       const hit=new Set();
-      for(let i=1;i<=8;i++) later(i*.04,()=>{
-        const end=distance*i/8, start=end-distance/8;
-        for(const e of S.enemies) {
-          if(e.dead || hit.has(e)) continue;
-          const u=(e.x-x)*dx+(e.y-y)*dy, v=Math.abs((e.x-x)*dy-(e.y-y)*dx);
-          if(v>width+e.r || u<start-e.r || u>end+e.r)continue;
-          hit.add(e);strike(e,d*(advanced() && u>R ? .62 : .32),'slash');
-        }
-      });
+      for(let i=1;i<=8;i++) later(i*.04,'crescent',x,y,dx,dy,R,d,distance,width,hit,i);
     } else if(P.evo.id==='hakai'){
-      for(let i=1;i<=4;i++) later(i*.085,()=>{
-        const X=x+dx*R*.48*i,Y=y+dy*R*.48*i, large=i===4 && advanced();
-        const r=R*(large ? .74 : .42);
-        effect('stone',X,Y,.45,{r,a});
-        around(X,Y,r,e=>strike(e,d*(large ? .62 : .36),'blunt'));
-      });
+      for(let i=1;i<=4;i++) later(i*.085,'stone',x,y,dx,dy,R,d,a,i);
     } else {
       effect('embers',x,y,1.25,{a,R,half});
-      for(let i=1;i<=4;i++) later(i*.3,()=>around(x,y,R+12,e=>{
-        if (angDiff(Math.atan2(e.y-y,e.x-x),a)<half && Math.hypot(e.x-x,e.y-y)>=R*.55-e.r)
-          strike(e,d*(advanced() && i===4 ? .33 : .11),'fire');
-      }));
+      for(let i=1;i<=4;i++) later(i*.3,'embers',x,y,R,d,a,half,i);
     }
   }
   function spiritTarget(m,r) {
@@ -102,7 +174,7 @@ const PathAttacks = (() => {
       if((t.handAt||0)>S.t)return;
       t.handAt=S.t+.48;
       effect('hand',x,y,.44,{target:t});
-      if(advanced())later(.19,()=>strike(t,d*.54,'dark'));
+      if(advanced())later(.19,'hand',t,d);
     } else if(advanced()){
       const other=S.minions.find(u=>u!==m && !u.temp && !u.big && !u.dead);
       if(other){
@@ -139,10 +211,7 @@ const PathAttacks = (() => {
     if(s.path==='entei'){
       effect('sun',x,y,.32,{r});
       around(x,y,r*2,e=>pull(e,x,y));
-      later(.26,()=>{
-        explodeAt(x,y,r*1.32,d,s.ty,{kb:30,visual:'fire'});
-        explodeAt(x,y,r*(advanced()? .66:.38),d*(advanced()? .48:.25),'fire',{kb:0});
-      });
+      later(.26,'sun',x,y,r,d,s.ty);
       return;
     }
     explodeAt(x,y,r,d,s.ty,{visual:s.path==='raitei'?'thunder':'ice'});
@@ -183,7 +252,7 @@ const PathAttacks = (() => {
         if(advanced())strike(e,d*.28,'dark');
       });
       effect('chains',x,y,.29,{chains,r});
-      later(.19,()=>{slam();explodeAt(x,y,r*.87,d*.55,'dark',{kb:0});});
+      later(.19,'chains',x,y,r,d,ty);
     }else if(P.evo.id==='seija'){
       slam();
       const L=r*2.25,w=r*.24;
@@ -191,25 +260,16 @@ const PathAttacks = (() => {
       around(x,y,L,e=>{
         if(Math.min(Math.abs(e.x-x),Math.abs(e.y-y))<w+e.r)strike(e,d*.39,'holy');
       });
-      if(advanced())later(.2,()=>explodeAt(x,y,r*.58,d*.33,'holy',{kb:0}));
+      if(advanced())later(.2,'cross',x,y,r,d);
     }else{
       q.shield=!q.shield;
       if(!q.shield){slam();return;}
       const X=P.x,Y=P.y;
       effect('shield',x,y,.34,{a,r});
       explodeAt(x,y,r*1.14,d,'blunt',{kb:290,fx:'slam'});
-      const block=()=>{
-        let count=0;
-        S.eshots=S.eshots.filter(b=>{
-          if(!b.ordinary || d2(X,Y,b.x,b.y)>(r*1.75)**2 || angDiff(a,Math.atan2(b.y-Y,b.x-X))>1.12)return true;
-          count++;effect('shieldHit',b.x,b.y,.2,{a});return false;
-        });
-        if(count && advanced() && !q.returned){
-          q.returned=true;
-          S.zones.push({k:'ring',x,y,r:0,R:r*1.7,life:.25,dmg:d*.45,ty:'blunt',hit:new Set()});
-        }
-      };
-      q.returned=false;block();later(.08,block);later(.16,block);
+      q.returned=false;
+      delayed.block(x,y,X,Y,r,a,d);
+      for(const delay of [.08,.16])later(delay,'block',x,y,X,Y,r,a,d);
     }
   }
   function weakest(r,skip) {
@@ -227,43 +287,17 @@ const PathAttacks = (() => {
     if(P.evo.id==='shokei'){
       effect('aim',t.x,t.y,.24,{target:t});
       if(![...hit].some(e=>e.dead))return;
-      const follow=n=>{
-        const e=weakest(R*1.45,hit);
-        if(!e)return;
-        hit.add(e);
-        effect('execution',e.x,e.y,.2,{a});
-        knifeStrike(e,.84);
-        if(e.dead && n>1)later(.075,()=>follow(n-1));
-      };
-      later(.06,()=>follow(advanced()?2:1));
+      later(.06,'follow',R,hit,a);
     }else if(P.evo.id==='yoru'){
       const x=t.x+Math.cos(a)*44,y=t.y+Math.sin(a)*44;
       effect('shadow',x,y,.27,{a,target:t});
-      later(.1,()=>{
-        const victim=t.dead?nearest(x,y,R):t;
-        if(!victim || d2(victim.x,victim.y,x,y)>(R+victim.r)**2)return;
-        strike(victim,d*.72,'dark');
-        if(advanced()){
-          const other=nearest(x,y,R,new Set([victim]));
-          if(other)strike(other,d*.5,'dark');
-        }
-      });
+      later(.1,'shadow',t,x,y,R,d);
     }else{
       for(const e of hit){
         if(e.fuse)continue;
         e.fuse=true;
         effect('tag',e.x,e.y,.52,{target:e});
-        later(.5,()=>{
-          e.fuse=false;
-          explodeAt(e.x,e.y,R*.63,d*.42,'fire',{kb:0});
-          if(advanced()){
-            const other=nearest(e.x,e.y,R*1.35,new Set([e]));
-            if(other){
-              effect('cinder',e.x,e.y,.2,{X:other.x,Y:other.y});
-              strike(other,d*.24,'fire');
-            }
-          }
-        });
+        later(.5,'fuse',e,R,d);
       }
     }
   }
@@ -271,16 +305,12 @@ const PathAttacks = (() => {
     const {x,y}=P,d=power(),X=x+Math.cos(a)*L,Y=y+Math.sin(a)*L;
     if(P.evo.id==='kengou'){
       for(const e of struck)if(!e.dead)effect('cut',e.x,e.y,.31,{a,target:e,double:advanced()});
-      later(.22,()=>{
-        for(const e of struck)strike(e,d*(advanced()? .56:.36),'slash');
-      });
+      later(.22,'cut',struck,d);
     }else if(P.evo.id==='raijin'){
       const life=advanced()?1.3:.86;
       effect('wire',x,y,life,{X,Y});
       const hit=new Set(struck);
-      for(let i=1;i<=Math.floor(life/.1);i++)later(i*.1,()=>{
-        along(x,y,X,Y,w,e=>{if(!hit.has(e)){hit.add(e);strike(e,d*.65,'thunder');}});
-      });
+      for(let i=1;i<=Math.floor(life/.1);i++)later(i*.1,'wire',x,y,X,Y,w,hit,d);
     }else{
       const rage=1-P.hp/P.st.maxHp, len=L*(.82+(advanced()? .4*rage:0));
       effect('oni',x,y,.34,{a,len,rage});
@@ -311,7 +341,7 @@ const PathAttacks = (() => {
       for(let i=0;i<count;i++){
         const a=i*TAU/count+S.t, X=x+Math.cos(a)*r,Y=y+Math.sin(a)*r,delay=.21+.045*i;
         effect('bomb',x,y,delay,{X,Y});
-        later(delay,()=>explodeAt(X,Y,r*.55,d*.23,'fire',{kb:20}));
+        later(delay,'bomb',X,Y,r,d);
       }
     }else if(s.path==='touki'){
       const pool=S.zones.find(z=>z.icePool && !z.dead && d2(x,y,z.x,z.y)<(z.r+r*.8)**2);
@@ -333,5 +363,7 @@ const PathAttacks = (() => {
       }
     }
   }
-  return {power,reach,bossFactor,tick,cleave,spiritTarget,spirit,arrow,spell,iceBloom,hammer,weakest,stab,iai,flask};
+  const validTimers=tasks=>Array.isArray(tasks)&&tasks.every(t=>
+    Number.isFinite(t.at)&&Object.hasOwn(delayed,t.kind)&&Array.isArray(t.args));
+  return {power,reach,bossFactor,tick,cleave,spiritTarget,spirit,arrow,spell,iceBloom,hammer,weakest,stab,iai,flask,validTimers};
 })();

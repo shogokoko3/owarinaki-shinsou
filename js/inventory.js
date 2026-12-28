@@ -231,6 +231,7 @@ function equipSel(){
   const i=Number(bagSel.split(':')[1]);
   P.bag[i]=P[it.slot];P[it.slot]=it;
   recalc();bagSel=null;lastTap=null;renderBag();sfx('equip');
+  writeSave();
   sayBag(it.name+'を装備しました');
 }
 
@@ -288,6 +289,7 @@ function commitSalvage(){
   const xp=salvXpTotal(items), materials=Forge.recover(items);
   P.bag=P.bag.filter(it=>!items.includes(it));gainXp(xp);
   bagSel=null;lastTap=null;renderBag();markBag();sfx('salvage');
+  writeSave();
   if(sortingForReturn()){closeBag();return;}
   sayBag(items.length+'個を分解しました　経験値 +'+xp+'　'+materials);
 }
@@ -332,6 +334,7 @@ function initInventory(){
       const it=selectedItem();
       if(!it||it.forged)return;
       it.locked=!it.locked;lastTap=null;
+      writeSave();
       updateItemLock();renderSalvage();
       sayBag(it.locked?'この冒険中は分解を防ぎます。換金・帰還の条件は同じです。':'分解ロックを解除しました');
     }else if(e.target.closest('#expandDetail')){

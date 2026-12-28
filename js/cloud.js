@@ -75,8 +75,9 @@ const CloudSave=(()=>{
     if(!current()||!active)return;
     if(conflict)throw Error('別の端末に最新の記録があります。設定から復元してください。');
     checked();
-    if(last===savedCopy)return;
-    const snap=savedCopy,identity=link;
+    // 戦闘の中断記録は端末専用。クラウドには永続データと持ち出した装備の控えだけを送る。
+    const snap=Adventure.portable(savedCopy),identity=link;
+    if(last===snap)return;
     const {key,aes}=await keys(link.code);
     const payload=await encrypt(aes,snap);
     const r=await send({op:'put',key,payload,version:identity.version,device:identity.device,stamp:secret()});
@@ -115,7 +116,7 @@ const CloudSave=(()=>{
   async function create(){
     if(SAVE.social?.pending||!SAVE.social?.id)throw Error('先にフレンドか市場で通信中の処理を更新してください。');
     checked();
-    const snapshot=savedCopy;
+    const snapshot=Adventure.portable(savedCopy);
     const initial=link?.version===0 ?link:{code:encode(random(24)),version:0,id:SAVE.social.id,device:secret(),stamp:secret()};
     keep(initial);
     const {key,aes}=await keys(initial.code);
@@ -150,7 +151,7 @@ const CloudSave=(()=>{
     active=false;
     keep({code,id,device,version:result.version,updated:result.updated});
     localStorage.removeItem(localKey+'-stage');
-    localStorage.setItem(SAVE_KEY,data);
+    Adventure.store(data);
     // 再読み込み中のpagehideで旧セーブを書き戻さない。
     saveReadProblem='引き継ぎ中';location.reload();
   }

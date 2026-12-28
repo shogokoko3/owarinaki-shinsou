@@ -11,6 +11,7 @@ const KEYS = new Set();
 const JOY = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
 let savedCopy=null, saveReadProblem='';
 let SAVE = AudioMix.settings(Training.load(loadSave()));
+if (typeof Adventure!=='undefined') Adventure.loaded(SAVE);
 let selCls = CLS[SAVE.last] ? SAVE.last : 'warrior';
 
 // ---------- セーブ（この端末のブラウザだけに残る）----------
@@ -35,6 +36,7 @@ function loadSave() {
       if (typeof s.voice !== 'boolean') o.voice = !!o.sound;
       // 以前の形（到達した道の id の配列）を、1段階目に到達した扱いで読み替える
       for (const k in o.evos) if (Array.isArray(o.evos[k])) o.evos[k] = Object.fromEntries(o.evos[k].map(id => [id, 1]));
+      if (typeof Adventure!=='undefined') Adventure.read(o);
       return o;
     }
     saveReadProblem='保存データの形式が不正です。';
@@ -61,21 +63,25 @@ function recordMonster(id, defeated = false) {
 addEventListener('pagehide', () => { Voices.stop(); if (P) writeSave(); });
 function writeSave(next=SAVE, checkCurrent=false) {
   // 読み込みに失敗した記録は、初期値やゲストプレイで上書きしない。
-  if(typeof saveReadProblem!=='undefined' && saveReadProblem)return false;
+  const runs=typeof Adventure!=='undefined' && Adventure;
+  if(typeof saveReadProblem!=='undefined' && saveReadProblem){
+    if(runs)runs.result(false);
+    return false;
+  }
+  if (runs && next===SAVE && !checkCurrent && runs.defer()) return true;
+  let ok=false;
   try {
     // 別のタブで成立した取引を古い所持数で上書きしない。
     const current=localStorage.getItem(SAVE_KEY);
-    if(current!==savedCopy){
-      const other=JSON.parse(current||'null');
-      const otherForge=JSON.stringify(other?.smithy)!==JSON.stringify(SAVE.smithy);
-      if(checkCurrent || otherForge || SAVE.social || other?.social || SAVE.chests || other?.chests || SAVE.abyss?.secured || other?.abyss?.secured)return false;
-    }
-    const json=JSON.stringify(next);
-    localStorage.setItem(SAVE_KEY,json);
+    if(current!==savedCopy)return false;
+    const json=runs?runs.serialize(next):JSON.stringify(next);
+    if(runs)runs.store(json);else localStorage.setItem(SAVE_KEY,json);
     savedCopy=json;
+    ok=true;
     if(typeof CloudSave!=='undefined')CloudSave.schedule();
     return true;
-  } catch (e) { return false; }
+  } catch (e) { return ok; }
+  finally { if(runs)runs.result(ok); }
 }
 
 // ---------- BGM・効果音・ボイスの設定 ----------
@@ -149,7 +155,8 @@ const Voices = (() => {
 })();
 function activateSkill() {
   unlockAudio();
-  if (useSkill()) { Voices.play(P.cls.id, true); if(typeof Voyage!=='undefined')Voyage.teach('skill'); }
+  const triggered=typeof Adventure==='undefined'?useSkill():Adventure.transaction(useSkill);
+  if (triggered) { Voices.play(P.cls.id, true); if(typeof Voyage!=='undefined')Voyage.teach('skill'); }
 }
 function audioChanged() {
   writeSave();
@@ -200,6 +207,7 @@ function fmtMod(m) {
 }
 function showScreen(name) {
   Voices.stop();
+  if (name==='title') Adventure.title();
   $('relicNotice').hidden = true;
   $('title').hidden = name !== 'title';
   $('home').hidden = name !== 'home';
@@ -539,20 +547,31 @@ function drawEndless(time){
   }
 }
 function startGame(id,trial=null,carried=null) {
+  if(Adventure.waiting())return;
   if(!carried && ForgeView.prepare(id,trial))return;
+  prepareRun(id);
+  SAVE.last=id;
+  Adventure.transaction(()=>{
+    newRun(id,trial,carried);
+    writeSave();
+  });
+  presentRun();
+}
+function prepareRun(id) {
   Art.prepare(id);
   Art.sheet('companions');
   Art.sheet('companions-strike');
   unlockAudio();
-  selCls = id; SAVE.last = id; writeSave();
+  selCls = id;
   showScreen('game');
   $('hud').inert = false;
   hudCache = {};
   $('moveHint').hidden = movedByTouch;
   $('toasts').replaceChildren();
-  newRun(id,trial,carried);
+}
+function presentRun() {
   Voyage.start();
-  Voices.prepare(id);
+  Voices.prepare(P.cls.id);
   $('skillName').textContent = P.cls.skill.name;
   $('btnSkill').classList.toggle('long-name', P.cls.skill.name.length > 4);
   renderSubIcons(); markBag();
@@ -796,10 +815,11 @@ function selectChoice(i) {
   $('luConfirm').textContent = cards[i].querySelector('b').textContent + 'に決定';
   $('luConfirm').disabled = !luReady;
 }
-function openLevelUp() {
-  S.mode = 'levelup'; S.pending--;
+function openLevelUp(restored) {
+  S.mode = 'levelup';
+  if(!restored) S.pending--;
   KEYS.clear(); JOY.on = false;
-  luChoices = rollChoices();
+  luChoices = restored || rollChoices();
   luLvNow = Math.min(P.lv,90) - S.pending;
   luSelected = -1; luReady = false;
   $('luLv').textContent = `Lv.${luLvNow - 1} → ${luLvNow}`;
@@ -829,8 +849,9 @@ function choose(i) {
   applyChoice(o);
   $('levelup').hidden = true;
   renderSubIcons();
-  if (canEvolve(luLvNow)) { openEvolve(evolve()); return; }
-  if (S.pending > 0) openLevelUp(); else S.mode = 'play';
+  if (canEvolve(luLvNow)) openEvolve(evolve());
+  else if (S.pending > 0) openLevelUp(); else S.mode = 'play';
+  writeSave();
 }
 
 // ---------- 進化 ----------
@@ -889,6 +910,7 @@ function closeEvolve() {
   const s = P.evoS;
   banner(`進化 ${EVO_ROMAN[s]}`, `${s > 1 ? evoName(P.evo, s - 1) : P.cls.name} → ${evoName(P.evo, s)}`, true);
   if (S.pending > 0) openLevelUp(); else S.mode = 'play';
+  writeSave();
 }
 
 function affinityReport(open=false){
@@ -986,6 +1008,7 @@ function openPause() {
   Relics.link($('pauseRelics'));
   $('pause').hidden = false;
   $('pauseBody').scrollTop = 0;
+  writeSave();
 }
 function resume() { $('pause').hidden = true; S.mode = 'play'; }
 
@@ -1009,6 +1032,7 @@ function onDeath(gaveUp) {
   Forge.settle(gaveUp || !!S.victory);
   const sale=Training.settle(gaveUp);
   Treasure.retainDrops();
+  Adventure.record(sale.total+S.bounty+S.chestGold+masteryBonus);
   const saved=writeSave();
   burst(P.x, P.y, P.cls.look.body, 30);
   if(!S.victory&&!gaveUp)sfx('dead');
@@ -1049,6 +1073,7 @@ function showOver(o) {
       $('openMarket').click();
     };
   }
+  Adventure.report($('runAnalysis'),true);
   Abyss.result();
   $('overMastery').innerHTML=`<div class="reward-title"><h3>${c.name}の熟練度</h3><b>+${S.gain}</b></div>
     ${masteryBar(m)}
@@ -1061,7 +1086,17 @@ function showOver(o) {
     </details>`;
   Relics.link($('overRelics'));
   Training.result(o.sale,o.gaveUp,o.masteryBonus);
-  if (!o.saved) $('saleTotal').insertAdjacentHTML('beforeend','<p>この端末に保存できません。</p>');
+  if (!o.saved) {
+    const retry=document.createElement('button');
+    retry.className='btn';retry.id='retrySave';
+    retry.textContent='結果を保存できませんでした。再試行';
+    retry.onclick=()=>{
+      if(!writeSave(SAVE,true))return;
+      retry.textContent='この端末に保存しました';
+      retry.disabled=true;
+    };
+    $('saleTotal').append(retry);
+  }
   $('btnRetry').textContent=S.realm?Abyss.label(S.realm)+'に再挑戦':S.trial?'W1から試練に再挑戦':'W1から再挑戦';
   $('retryEndless').hidden=!S.endless&&!!(S.realm || S.trial || S.cleared<Descent.end || !Journey.endlessForm(c.id,P.evo?.id));
   if(!$('retryEndless').hidden)$('btnRetry').textContent='通常編 W1から';
@@ -1145,6 +1180,7 @@ addEventListener('keyup', e => KEYS.delete(e.code));
 function pauseOnLeave() {
   KEYS.clear(); JOY.on = false;
   if (S && S.mode === 'play') openPause();
+  else if (Adventure.active()) writeSave();
 }
 addEventListener('blur', pauseOnLeave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOnLeave(); });
@@ -1173,9 +1209,11 @@ function frame(now) {
   if (S && !$('turnPhone').open) {
     if (S.mode === 'play') {
       readInput();
-      AutoSkill.tick();
-      update(dt);
-      if (S.mode === 'play' && S.pending > 0 && (!S.chest || S.breakT < .15)) openLevelUp();
+      Adventure.transaction(()=>{
+        AutoSkill.tick();
+        update(dt);
+        if (S.mode === 'play' && S.pending > 0 && (!S.chest || S.breakT < .15)) openLevelUp();
+      });
     } else if (S.mode === 'dead') updateFx(dt);
     if (S.mode === 'clue') Abyss.explain();
     if (!Voyage.frame(now)) { requestAnimationFrame(frame); return; }
@@ -1200,6 +1238,7 @@ function init() {
   if (saveReadProblem) {
     $('saveWarning').textContent=saveReadProblem+' 元の記録は上書きしません。今回は保存できません。';
     $('saveWarning').hidden=false;
+    Adventure.offerRecovery();
   }
   if ('ResizeObserver' in window) observeHUD();
   addEventListener('resize', syncOrientation);
@@ -1223,6 +1262,7 @@ function init() {
   $('btnStart').onclick = $('selBack').onclick = () => {
     // 自動再生が制限された端末では通常のゲーム開始操作で音声を有効にする。
     if(SND.ctx?.state!=='running')unlockAudio();
+    if(Adventure.restore())return;
     showScreen('home');
     $('btnDungeon').focus({preventScroll:true});
   };
@@ -1248,6 +1288,7 @@ function init() {
     $('openCloud').hidden=!account;
     document.querySelector('[data-jump="openCloud"]').hidden=!account;
     Voyage.options();
+    Adventure.report($('runHistory'));
     AutoSkill.refresh();
     $('settings').showModal();
     $('settings').scrollTop=0;
@@ -1284,6 +1325,7 @@ function init() {
   $('btnSkill').addEventListener('pointerdown', e => { e.preventDefault(); activateSkill(); });
   $('btnSkill').onclick = e => { if (e.detail === 0) activateSkill(); };
   $('btnResume').onclick = resume;
+  $('btnSuspend').onclick = () => Adventure.suspend();
   $('btnOpenBag').onclick = () => openBag('paused');
   syncSoundSettings();
   $('titleSound').onclick = $('btnSound').onclick = () => {

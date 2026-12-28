@@ -46,7 +46,7 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
           }finally{Math.random=rng;}
           clearWave();S.pending=0;
         };
-        SAVE.keepUp=false;SAVE.autoSalv=0;
+        SAVE.keepUp=false;SAVE.autoSalv=0;SAVE.detailHud=true; // 素材の内訳まで表示して通知を照合する
         testChests(6,[0,1,2,0,0,1,0,0,0,0,1,0,0],true);
         window.notices=[...$('toasts').children].map(el=>el.textContent);
         SAVE.keepUp=true;SAVE.autoSalv=-1;

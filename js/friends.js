@@ -469,11 +469,11 @@ const Friends = (() => {
   function init(){
     addEventListener('storage',e=>{
       if(e.key!==SAVE_KEY||e.newValue===savedCopy||$('staleSave'))return;
-      if(!config()&&!SAVE.chests&&!e.newValue?.includes('"social":')&&!e.newValue?.includes('"chests":'))return;
+      if(localStorage.getItem(SAVE_KEY)===savedCopy)return;
       if(S?.mode==='play')openPause();
       const notice=document.createElement('dialog');
       notice.id='staleSave';
-      notice.innerHTML='<p>別の画面でセーブが更新されました。交換結果を保護するため、この画面では保存を停止しました。</p><button type="button" class="btn primary">最新のセーブを読み込む</button>';
+      notice.innerHTML='<p>別の画面でセーブが更新されました。冒険や取引の記録を保護するため、この画面では保存を停止しました。</p><button type="button" class="btn primary">最新のセーブを読み込む</button>';
       notice.querySelector('button').onclick=()=>location.reload();
       notice.oncancel=event=>event.preventDefault();
       document.body.append(notice);
