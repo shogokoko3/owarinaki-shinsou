@@ -858,7 +858,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
-  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@fe769de74ff587d941d37e4c1e8f12849bf637f8/';
+  window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@8939cf44f65fb1ccd811f2e59605e6f5ce67c0df/';
   const integrity = {
     'js/guild.js?v=guildart1': 'sha256-T0ZpSEBa/YBUpOG5C3rCoSuR5H9p2We7ckHGO9lkAlI=',
     'js/guildwar.js?v=guildart1': 'sha256-ZIf5gNHEYTfcLrwKMeY+kyI0dZQdLxi46EHLbOlXKmI=',
