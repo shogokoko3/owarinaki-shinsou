@@ -77,6 +77,7 @@ const Descent = (() => {
     S.quota=p.quota; S.hunted=0; S.fieldT=5; S.fieldStep=0; S.eliteT=1;
     S.isBoss=p.k==='b';
     S.enchant=trial(S.rank);
+    if(S.festival?.bosses)S.enchant=trial(Math.floor((F-1)/5));
     if(S.realm)S.enchant.hp+=Abyss.boost(S.realm.depth)/100;
     S.ambushT=8; S.sealT=1;
   }
@@ -256,7 +257,7 @@ const Journey = (() => {
     if(typeof Voyage!=='undefined')Voyage.mark(boss);
     let first=0;
     if(S.festival){
-      if(f===5&&boss)Guild.crown();
+      if(boss)Guild.crown();
     }else if(S.realm){
       const i=S.realm.gate;
       SAVE.abyss.best[i]=Math.max(SAVE.abyss.best[i],f);

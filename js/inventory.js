@@ -25,6 +25,7 @@ function itemNotes(it) {
     if(it.seal)list.push(Forge.sealText(it.slot,it.plus,it.seal-1));
     if(it.plus>=6)list.push('深度同調 ・ W'+S.floor);
   }
+  else if(it.guildItem)list.push('ギルド限定 ・ W25まで成長。次回も支給（換金・分解報酬なし）');
   else if(it.issued)list.push('支給品（換金・分解報酬なし）');
   return list;
 }
@@ -159,7 +160,8 @@ function renderStats() {
     ['HP再生',s.regen.toFixed(1)+'/秒'],['移動速度',Math.round(s.spd)],
     ...(P.up.gateRevive!=null ? [['深淵の星門',P.up.gateRevive?'復活可能':'使用済み']] : [])
   ])+group('経験値・属性',[
-    ['獲得経験値','+'+pct(s.xp)],['得意属性のダメージ','×'+s.affMult.toFixed(2)],...affinities
+    ['獲得経験値','+'+pct(s.xp)],['得意属性のダメージ','×'+s.affMult.toFixed(2)],...affinities,
+    ...(P.guildRelic?[['ギルド秘宝',Guild.relicName(P.guildRelic)]]:[])
   ]);
 }
 function renderBag(){

@@ -443,6 +443,9 @@ h1, h2, h3, h4 { color: #edf0e8; }
 .home-links svg { width:1.42em; height:1.42em; stroke:#ffda94; stroke-width:1.7; fill:none; stroke-linejoin:round; stroke-linecap:round; }
 .home-links button { gap:.36em; }
 .home-links button:last-child { flex:.8; }
+#openMode:not(:disabled) small,#openMode:disabled svg { display:none; }
+#openMode:disabled { cursor:default; opacity:1; color:#b2bfc5; text-shadow:none; flex-direction:column; gap:3px; }
+#openMode:disabled small { font:700 clamp(10px,3cqw,13px)/1.55 var(--sans); border-radius:5px; border:1px solid #847352; background:#342e24; color:#f0d69c; padding:0 .28em; white-space:nowrap; }
 /* 冒険者ランキング */
 .home-links:has(#openRanking:not([hidden])) button { flex:1; flex-direction:column; font-size:clamp(12px,3.5cqw,16px); gap:3px; min-height:50px; white-space:nowrap; }
 #leaderboard {
@@ -3406,6 +3409,19 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 #guildTabs { position:sticky; top:70px; background:#192f39; display:grid; grid-template-columns:repeat(6,1fr); padding:0 0 8px; margin:0 -4px 12px; z-index:1; }
 #guildTabs button { min-height:44px; border:none; border-bottom:2px solid #41616d; background:transparent; font:700 14px var(--sans); padding:0; color:#cfdee2; }
 #guildTabs button[aria-pressed=true] { color:#ffe5b1; background:linear-gradient(#ffd89000,#ffd89020); border-color:#ffd890; }
+#guildWallet { margin:-5px 0 12px; color:#eddbac; font-size:14px; }
+#guildWallet b { color:#ffdc85; }
+#modeDialog #guildWallet .btn,#modeDialog .g-mile .btn { margin:0; width:auto; min-height:44px; padding-inline:10px; font-size:14px; }
+#modeDialog .g-box .btn small,.g-mile small { display:block; line-height:1.5; font-size:12px; }
+.g-grades { display:flex; gap:6px; margin-bottom:12px; }
+#modeDialog .g-grades .btn { flex:1; font-size:14px; padding-inline:3px; }
+.g-mile,.g-stage { border-top:1px solid #324f59; gap:7px; padding:9px 0; font-size:13px; display:flex; align-items:center; justify-content:space-between; }
+.g-stage b { min-width:2.4em; color:var(--accent); }
+.g-stage span { flex:1; }
+.g-stage em,.g-mile b { color:#ffdc92; font-style:normal; }
+#modeDialog.abyss-panel .g-prize { color:#a4e7d4; }
+#modeDialog .g-box .g-friend svg { flex:none; width:50px; height:50px; }
+.g-gem { filter:drop-shadow(0 1px 5px #040c12); }
 #modeDialog .g-box { margin:10px 0; border-color:#3c5863; background:linear-gradient(130deg,#1a313b,#0a1823); }
 #seasonRun .g-box { border-color:var(--accent); }
 #seasonRun h3 { color:var(--accent); }

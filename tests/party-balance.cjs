@@ -12,7 +12,7 @@ Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 const idle=()=>{},banner=idle,toast=idle,sfx=idle,markBag=idle,recordMonster=idle,writeSave=()=>true;
 const INPUT={x:0,y:0},JOY={},KEYS=new Set(),SND={ctx:null},$=()=>({}),onDeath=()=>{S.mode='dead';};
 let SAVE;
-const Guild={finish(){},meet(){},defeated(){}};
+const Guild={enabled:true,equip(){},finish(){},meet(){},defeated(){}};
 const median=a=>a.sort((a,b)=>a-b)[Math.floor(a.length/2)];
 const pairs={},all=[];
 for(const c of CLASSES)for(const ev of EVOS[c.id]){

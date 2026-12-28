@@ -192,8 +192,9 @@ function newRun(clsId, trial=null, carried=null) {
   const cls = CLS[clsId];
   const mlv = masteryLevel(clsId).lv;
   S = freshState('play');
-  S.festival=trial?.festival||null;
-  S.practice=trial?.practice||null;
+  const guildOpen=typeof Guild!=='undefined'&&Guild.enabled;
+  S.festival=guildOpen&&trial?.festival||null;
+  S.practice=guildOpen&&trial?.practice||null;
   S.realm=Abyss.destination(trial);
   S.trial=S.realm?null:Journey.plan(clsId,trial);
   S.bounty=0; S.firstPrize=0; S.cleared=0;
@@ -210,6 +211,7 @@ function newRun(clsId, trial=null, carried=null) {
     atkT: 0.4, skillT: 0, inv: 0, hurt: 0, dash: null, st: null, hp: null,
     stormShots: 0, stormDelay: 0,
   };
+  if(guildOpen)Guild.equip(P);
   recalc();
   P.hp = P.st.maxHp;
   if (mlv >= 9) {
@@ -309,6 +311,7 @@ function beginWave(F) {
   if (S.gift && F > S.gift.until) S.gift = null;
   S.floor = F; S.floorT = 0; S.floorKills = 0; S.breakT = 0;
   if(F>1 && S.carried && Forge.attune(P,F))recalc({healGrowth:true});
+  if(F>1 && P.guildKit && Guild.enabled)Guild.attune(P,F);
   S.boss = null; S.bossSpawned = false;
   Descent.setup(F);
   const th = S.phase.z.theme;
@@ -335,7 +338,7 @@ function checkFloor(dt) {
   if (chestWaiting()) return;
   if (S.breakT > 0) {
     if ((S.breakT -= dt) <= 0) {
-      if(S.festival&&S.floor===5){S.victory=true;onDeath(false);return;}
+      if(S.festival&&S.floor>=(S.festival.end||5)){S.victory=true;onDeath(false);return;}
       if (S.isBoss && Journey.finishArea()) return;
       beginWave(S.floor+1);
     }
@@ -467,7 +470,8 @@ function pickBoss(k) {
 }
 function spawnBoss(override) {
   S.bossHurt=false;
-  const F = S.floor, b = override || BOSS_BY_ID[S.festival?.boss] || Abyss.guardianFor(F) || (S.realm?BOSS_BY_ID[S.phase.z.boss]:pickBoss(Math.floor(F / 5) - 1));
+  const F=S.floor,seasonal=S.festival?.bosses?.[F/5-1]||S.festival?.boss;
+  const b=override || BOSS_BY_ID[seasonal] || Abyss.guardianFor(F) || (S.realm?BOSS_BY_ID[S.phase.z.boss]:pickBoss(Math.floor(F / 5) - 1));
   const pos = b.guardian!=null?Abyss.arrival():spawnPos();
   const e = {
     def: b, id: b.id, boss: true, x: pos.x, y: pos.y, r: b.r, spd: b.spd*S.enchant.speed,

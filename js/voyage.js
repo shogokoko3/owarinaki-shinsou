@@ -36,6 +36,7 @@ const Voyage=(()=>{
   const valid=k=>typeof k==='string'&&/^\d{4}-(0[1-9]|1[012])$/.test(k);
   const earned=(s=SAVE)=>Array.isArray(s.seasons?.earned)?s.seasons.earned.filter(valid):[];
   function mark(boss){
+    if(!Guild.enabled)return;
     const key=calendar();
     const log=SAVE.seasons??={};
     if(log.key!==key){log.key=key;log.counts=[0,0,0];}
@@ -59,10 +60,10 @@ const Voyage=(()=>{
   }
   function home(){
     const key=SAVE.seasons?.wear,el=$('seasonScene');
-    el.hidden=!earned().includes(key);
+    el.hidden=!Guild.enabled||!earned().includes(key);
     el.dataset.sky=el.hidden?'':month(key);
     el.innerHTML=el.hidden?'':scene(key);
-    $('openMode').classList.toggle('awarded',!!SAVE.seasons?.newScene);
+    $('openMode').classList.toggle('awarded',Guild.enabled&&!!SAVE.seasons?.newScene);
   }
   function decorate(key){
     if(key&&!earned().includes(key))return;
@@ -153,7 +154,11 @@ const Voyage=(()=>{
     $('guideEnabled').setAttribute('aria-checked',String(guide()));
   }
   function init(){
-    $('openMode').onclick=()=>{festival();Guild.tab(0);};
+    if(Guild.enabled){
+      $('openMode').disabled=false;
+      $('openMode').setAttribute('aria-haspopup','dialog');
+      $('openMode').onclick=()=>{festival();Guild.tab(0);};
+    }
     $('modeCancel').onclick=()=>$('modeDialog').close();
     $('frameMode').onchange=()=>{
       SAVE.frameMode=$('frameMode').value;low=false;resize();$('displaySaveError').hidden=writeSave();

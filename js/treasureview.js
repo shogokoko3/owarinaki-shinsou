@@ -19,7 +19,8 @@ const TreasureView = (() => {
   const bag=layer.querySelector('#chestBag'),retire=layer.querySelector('#chestReturn'),storeReturn=layer.querySelector('#packReturn');
   const bossReward=()=>S.isBoss&&S.cleared===S.floor;
   const gearRows=boxes=>boxes.flatMap(b=>b.loot).sort((a,b)=>b.item.rar-a.item.rar);
-  const continueLabel=()=>Journey.atGate()?'先へ進む':'次のウェーブへ';
+  const seasonEnd=()=>S.festival&&S.floor===(S.festival.end||5)&&bossReward();
+  const continueLabel=()=>seasonEnd()?'遠征を終えて帰還':Journey.atGate()?'先へ進む':'次のウェーブへ';
   const canVibrate=typeof navigator.vibrate==='function';
   // WebKitのスイッチはユーザーが直接操作したときだけ触覚フィードバックを返す。
   const tapOnly=!canVibrate && navigator.maxTouchPoints>0 && 'switch' in latch;
@@ -569,7 +570,7 @@ const TreasureView = (() => {
     if (b.opened && dt>=0 && stage.hidden) setup(b);
     tap.hidden=choice.hidden=grade.hidden=b.opened || t<.34;
     storeReturn.hidden=choice.hidden||!bossReward();
-    const packLabel=Journey.atGate()?'保管して進む':bossReward()?'保管して続行':'未開封で持ち帰る';
+    const packLabel=seasonEnd()?'保管して帰還':Journey.atGate()?'保管して進む':bossReward()?'保管して続行':'未開封で持ち帰る';
     if($('packChest').textContent!==packLabel)$('packChest').textContent=packLabel;
     next.hidden=!Treasure.ready(active);
     bag.hidden=rewards.hidden=next.hidden||!round||!!(b.relic&&!b.revealing);

@@ -46,7 +46,9 @@ const db={
       return {p,tap,shot};
     }
     const {p,tap,shot}=await device(320,568);
-    await tap('#openMode');await shot('event');await tap('#modeCancel');
+    assert(await p.isDisabled('#openMode'));
+    assert.match(await p.innerText('#openMode'),/実装予定/);
+    await shot('guild-planned');
     await tap('#openSettings');await shot('settings');
     await p.selectOption('#frameMode','eco');await tap('#closeSettings');
     assert.equal(await p.evaluate(()=>DPR),1.25);
@@ -61,17 +63,14 @@ const db={
     assert(await p.isVisible('#bossSeal.victory'));
     await p.evaluate(()=>{
       for(let f=6;f<=30;f++){S.floor=f;S.kills+=60;Journey.reward(f%5===0);}
-      const key=SAVE.seasons.key;Voyage.mark(true);
-      if(SAVE.seasons.earned.length!==1||key!==SAVE.seasons.earned[0])throw Error('season award');
+      if(SAVE.guild||SAVE.seasons||S.seasonAward)throw Error('unreleased guild progress');
+      // 以前に取得した背景・外装は削除せず、公開前は効果・通知を停止。
+      SAVE.guild={medals:19,weapon:0,wear:0,owned:{sun:true},loadout:{weapon:'sun'}};
+      SAVE.seasons={key:'2026-12',earned:['2026-12'],newScene:'2026-12',wear:'2026-12'};
       initDemo();showScreen('home');TreasureView.frame();
     });
-    await tap('#openMode');await tap('#wearScene');await tap('#modeCancel');await shot('theme');
-    assert(await p.isVisible('#seasonScene'));
-    assert(await p.evaluate(()=>{
-      const old=SAVE.seasons.key,now=Date.now;
-      try{Date.now=()=>now()+32*86400000;Voyage.mark(false);return old!==SAVE.seasons.key&&SAVE.seasons.earned.includes(old)&&SAVE.seasons.counts[0]===1;}
-      finally{Date.now=now;}
-    }));
+    assert(await p.isHidden('#seasonScene'));
+    assert(await p.evaluate(()=>!$('openMode').classList.contains('awarded')&&!$('homeJob').textContent.includes('初陣')));
     await tap('#openFriends');await p.fill('#friendName','テスト星灯');await tap('[data-do="join"]');
     await p.waitForFunction(()=>SAVE.social?.id&&!SAVE.social.pending);
     await tap('#friendsClose');await tap('#openSettings');await tap('#openCloud');await shot('cloud');
@@ -115,6 +114,7 @@ const db={
     await Promise.all([other.p.waitForEvent('domcontentloaded'),other.tap('#cloudTake')]);
     await other.p.waitForSelector('#btnStart:enabled');
     assert.deepEqual(await other.p.evaluate(()=>[SAVE.social.id,SAVE.gold,SAVE.frameMode,SAVE.seasons.earned.length]),[id,gold,'eco',1]);
+    assert.deepEqual(await other.p.evaluate(()=>[SAVE.guild.medals,SAVE.guild.weapon,SAVE.guild.friends]),[19,0,undefined]);
     await other.tap('#btnStart:enabled');await other.p.waitForSelector('#pause');
     assert.deepEqual(await other.p.evaluate(()=>[S.floor,P.lv,P.hp,P.xp,P.weapon.plus,P.weapon.seal,
       S.allies.length,S.boss.hp,S.enemies.includes(S.boss),S.chestQueue.length,S.chestLog.length,P.bag.length,Forge.stock('warrior')]),
@@ -127,6 +127,6 @@ const db={
     assert(!(await other.p.innerText('#friendStatus')).includes('引き継がれています'));
     assert(await p.evaluate(async()=>{SAVE.gold++;writeSave();try{await CloudSave.flush();return false;}catch{return true;}}));
     assert.deepEqual(errors,[]);
-    console.log(live?'Live client':'Local client','guide, eco, boss, seasons, compressed battle transfer, inventory, retry, stale preview and device OK');
+    console.log(live?'Live client':'Local client','guide, eco, boss, pending guild, saved cosmetics, compressed battle transfer, inventory, retry, stale preview and device OK');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

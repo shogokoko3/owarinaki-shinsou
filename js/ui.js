@@ -402,7 +402,7 @@ function allyInfo(cls, inRun = false, level = Allies.unlock, selected = 0) {
     <p>レベルはあなたと共通です。${ninjas ? '本体の' : ''}HPが尽きると${Allies.cooldown}秒間退場し、${rule}</p></div>`;
 }
 function renderDetail(reset) {
-  const c=CLS[selCls], m=masteryLevel(c.id), b=SAVE.best[c.id], s=Forge.outfit(c);
+  const c=CLS[selCls], m=masteryLevel(c.id), b=SAVE.best[c.id], s=Guild.outfit(c,Forge.outfit(c));
   const aff=Number(((m.lv>=3?AFF_DMG_M:AFF_DMG)+Training.bonuses(c.id).affdmg).toFixed(2));
   const stats=[['体力',c.base.hp,180],['防御',c.base.armor,7],['速さ',c.base.spd,175],['会心率',Math.round(c.base.crit*100),16]];
   $('classDetail').innerHTML=`
@@ -518,7 +518,7 @@ function openEndless(id,preferred) {
       go.textContent=legacy.length?'登録する進化先を選択':'進化先が未解放です';
       return;
     }
-    const kit=Forge.outfit(cls),gear=[kit.weapon,kit.armor,kit.acc],record=SAVE.journeys[id].records[ev.id];
+    const kit=Guild.outfit(cls,Forge.outfit(cls)),gear=[kit.weapon,kit.armor,kit.acc],record=SAVE.journeys[id].records[ev.id];
     $('endlessBuild').innerHTML=`<h3>W1　Lv.1　${cls.name} <span>${record?'最高突破 W'+record:'記録なし'}</span></h3>
       <p>初期装備で出発し、選んだ系統に進化します。</p>
       <div class="issued-gear">${gear.map(it=>`<div>${bagIcon(it)}<span>${it.name}</span></div>`).join('')}</div>
@@ -549,6 +549,7 @@ function drawEndless(time){
   }
 }
 function startGame(id,trial=null,carried=null) {
+  if((trial?.festival||trial?.practice)&&!Guild.enabled)return;
   if(Adventure.waiting())return;
   if(!carried && ForgeView.prepare(id,trial))return;
   prepareRun(id);
@@ -643,7 +644,7 @@ function updateHUD() {
   }
   setW('xpFill', P.xp / P.need); setTxt('xpTxt', `${Math.floor(P.xp)} / ${P.need}`);
   setTxt('lvTxt', `Lv.${P.lv}`);
-  setTxt('floorTxt', (S.endless?'∞ W':S.rank?'試'+S.rank+' W':'WAVE ')+S.floor); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
+  setTxt('floorTxt', S.festival?'W'+S.floor+'/'+(S.festival.end||5):(S.endless?'∞ W':S.rank?'試'+S.rank+' W':'WAVE ')+S.floor); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
   const b = S.boss;
   if (hudCache.boss !== !!b) {
     hudCache.boss = !!b;
@@ -1065,7 +1066,8 @@ function showOver(o) {
     </div><div class="run-extra"><span>ボス撃破 <b>${S.bossKills}体</b></span><span>得意属性で撃破 <b>${rate}%</b></span></div>
     ${affinityReport()}
     ${Forge.result()}
-    ${S.seasonAward?'<p class="scene-earned">季節の遠征を達成！ ホームの「遠征」から限定背景を飾れます。</p>':''}
+    ${Guild.enabled&&S.seasonAward?'<p class="scene-earned">月間目標を達成！ ギルドの「遠征」から限定背景を飾れます。</p>':''}
+    ${Guild.enabled&&S.guildMedals?'<p class="scene-earned">遠征報酬　ギルド徽章 ＋'+Number(S.guildMedals)+'枚</p>':''}
     ${S.huntAwards?.length?'<details class="fold hunt-result" open><summary>討伐称号を獲得　'+S.huntAwards.length+'種</summary>'+
       S.huntAwards.map(t=>'<p>'+honorFrame(t)+'<span>'+t.monster+' '+t.need.toLocaleString('ja-JP')+'体</span></p>').join('')+'</details>':''}
     ${TreasureView.history()}`;
@@ -1105,7 +1107,7 @@ function showOver(o) {
     };
     $('saleTotal').append(retry);
   }
-  $('btnRetry').textContent=S.festival?'季節の遠征へ':S.realm?Abyss.label(S.realm)+'に再挑戦':S.trial?'W1から試練に再挑戦':'W1から再挑戦';
+  $('btnRetry').textContent=S.festival?(Guild.enabled?'季節の遠征へ':'ホームへ戻る'):S.realm?Abyss.label(S.realm)+'に再挑戦':S.trial?'W1から試練に再挑戦':'W1から再挑戦';
   $('retryEndless').hidden=!S.endless&&!!(S.realm || S.trial || S.cleared<Descent.end || !Journey.endlessForm(c.id,P.evo?.id));
   if(!$('retryEndless').hidden)$('btnRetry').textContent='通常編 W1から';
   showScreen('over');
@@ -1376,7 +1378,7 @@ function init() {
   // 試聴用URLで起動したときはホーム曲を自動再生しない。
   AudioMix.arm();
   $('btnRetry').onclick = () => {
-    if(S.festival){initDemo();showScreen('home');$('openMode').click();return;}
+    if(S.festival){initDemo();showScreen('home');if(Guild.enabled)$('openMode').click();return;}
     startGame(P.cls.id,S.realm||S.trial);
   };
   $('btnResultHome').onclick=()=>{

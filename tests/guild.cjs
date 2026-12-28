@@ -2,7 +2,7 @@
 // 端末ごとに空のセーブを使う。公開版の確認でも外部取引・クラウド送信は許可しない。
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright-core');
-const live=process.env.RESUME_LIVE==='1',root=path.resolve(__dirname,'..');
+const live=process.env.RESUME_LIVE==='1',mobile=process.env.MOBILE_WEB,root=mobile||path.resolve(__dirname,'..');
 const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventure.test/';
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
@@ -23,8 +23,24 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       const shot=async id=>{
         if(process.env.RESUME_SHOTS)await page.screenshot({path:path.join(process.env.RESUME_SHOTS,'run-'+width+'-'+id+'.png')});
       };
-      await page.goto(url+'?mute=1',{waitUntil:'domcontentloaded'});
+      await page.goto(url+(mobile?'?mute=1&build=dev':'?mute=1'),{waitUntil:'domcontentloaded'});
       await tap('btnStart:enabled');
+      assert(await page.isDisabled('#openMode'));
+      assert.match(await page.innerText('#openMode'),/実装予定/);
+      assert(await read(()=>{
+        $('openMode').click();Guild.tab(1);
+        startGame('warrior',{festival:{}});startGame('warrior',{practice:{}});
+        return !Guild.enabled&&!GoldWallet.unlimited&&!$('modeDialog').open&&!SAVE.guild&&S.mode==='title';
+      }));
+      await shot('planned');
+      if(mobile){
+        await tap('btnDungeon');await tap('btnGo');
+        await page.waitForFunction(()=>S.mode==='play'&&S.t>0);
+        assert.deepEqual(errors,[]);console.log(width,'mobile release closed OK');await page.close();continue;
+      }
+      await page.goto(url+'?mute=1&build=dev',{waitUntil:'domcontentloaded'});
+      await tap('btnStart:enabled');
+      assert(await read(()=>Guild.enabled&&GoldWallet.unlimited&&typeof Friends==='undefined'));
       const tab=i=>page.tap('[data-tab="'+i+'"]');
       const act=op=>page.tap('[data-guild="'+op+'"]');
       await tap('openMode');
@@ -33,8 +49,11 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
         assert(await read(()=>{const d=$('modeDialog');return d.scrollWidth<=d.clientWidth+1;}),'overflow at '+i);
         await shot('guild'+i);
       }
-      await act('armor-1');await act('weapon-0');
-      assert.equal(await read(()=>SAVE.guild.armor),1);
+      assert(await page.isDisabled('[data-guild="armor-1"]'));
+      assert(await page.isDisabled('[data-guild="weapon-0"]'));
+      await act('shop');await shot('shop');
+      assert(await page.isDisabled('[data-guild="ask-sun"]'));
+      assert(await read(()=>{const d=$('modeDialog');return d.scrollWidth<=d.clientWidth+1;}));
       await read(()=>{
         SAVE.town.inn=1;
         const r=Allies.roles.warrior[0];
@@ -48,9 +67,59 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       const old=await read(()=>SAVE.gold);
       await act('claim-inn');
       assert.equal(await read(()=>SAVE.gold),old+180);
-      assert(await page.isDisabled('[data-guild="claim-inn"]'));
+      assert.equal(await page.locator('[data-guild="claim-inn"]').count(),0);
+      assert.equal(await read(()=>SAVE.guild.medals),2);
+      await read(()=>{
+        S.floor=6;
+        for(let i=0;i<50;i++)Guild.defeated({def:ENEMIES.slime,id:'slime',elite:i<5},'hero');
+      });
+      await act('grade-1');
+      await act('claim-inn:1');assert.equal(await read(()=>SAVE.smithy.iron),5);
+      await act('grade-2');await act('claim-inn:2');
+      assert.equal(await read(()=>SAVE.smithy.stone),3);
+      assert.equal(await read(()=>SAVE.guild.medals),10);
+      await tab(5);await act('armor-0');await act('weapon-0');
+      assert.equal(await read(()=>SAVE.guild.armor),0);
       await tab(2);
       assert.match(await page.innerText('#guildContent'),/30体撃破/);
+      await read(()=>Object.values(Allies.roles).flat().forEach(r=>Guild.meet(r.evo)));
+      await tab(2);await shot('album');
+      for(let i=0;i<7;i++)await act('album-'+i);
+      assert.equal(await read(()=>SAVE.guild.medals),110);
+      assert.equal(await page.locator('[data-guild^="album-"]').count(),0);
+      await act('shop');await act('ask-sun');await act('cancel');
+      assert.equal(await read(()=>SAVE.guild.medals),110);
+      await act('ask-sun');await act('buy-sun');await act('use-sun');
+      assert.equal(await read(()=>SAVE.guild.medals),46);
+      assert(await page.isDisabled('[data-guild="ask-wall"]'));
+      // 新しい週の全27件を満たし、一括受取後の数と翌週のリセットを検証する。
+      await read(()=>{
+        const old=Date.now;
+        try{
+          const day=86400000;Date.now=()=>old()+day*7;
+          Object.assign(SAVE.town,{inn:1,smith:1,market:1,stars:1,clock:1,portForge:1});
+          Guild.tab(1);S.floor=20;
+          for(const id of ['slime','bat','skeleton','goblin','ghost','wisp','orc','golem']){
+            for(let i=0;i<100;i++)Guild.defeated({id,def:ENEMIES[id],elite:true},'hero');
+          }
+          for(const id of ['slimequeen','skelking','goblinking','flamebeast'])Guild.defeated({id,def:BOSS_BY_ID[id],boss:true},'hero');
+          const wallet=()=>[SAVE.gold,SAVE.smithy.iron,SAVE.smithy.stone,SAVE.guild.medals];
+          const before=wallet();
+          Guild.tab(1);
+          const claim=document.querySelector('[data-guild="claim-all"]');
+          if(!claim?.textContent.includes('27件'))throw Error('not all tiers');
+          claim.click();claim.click();
+          if(wallet().map((n,i)=>n-before[i]).join()!=='3220,45,27,90')throw Error('weekly payout');
+          Date.now=()=>old()+day*14;Guild.tab(1);
+          if(Object.keys(SAVE.guild.week.progress).length||Object.keys(SAVE.guild.week.claimed).length)throw Error('week rollover');
+        }finally{Date.now=old;}
+      });
+      await read(()=>{SAVE.guild.medals=1000;});
+      await tab(4);await act('shop');
+      for(const id of ['wall','eye','bell','glass','mist','moon']){
+        await act('ask-'+id);await act('buy-'+id);await act('use-'+id);
+      }
+      assert.deepEqual(await read(()=>SAVE.guild.loadout),{weapon:'moon',armor:'mist',relic:'glass'});
       await tab(4);await act('badge-0');
       assert.match(await read(()=>$('homeJob').textContent),/初陣の証/);
       await tab(3);
@@ -72,13 +141,40 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       await page.waitForSelector('#practiceStats:visible');
       assert.match(await page.innerText('#practiceStats'),/討伐成功/);
       assert.equal(await read(()=>localStorage.getItem(SAVE_KEY)),before);
-      await tab(0);await act('season');
-      await tap('tripGo');
-      assert(await read(()=>!!S.festival&&!S.trial&&S.floor===1));
+      await tab(0);
       await read(()=>{
-        beginWave(5);spawnBoss();P.inv=50;
-        if(S.boss.id!==S.festival.boss)throw Error('wrong seasonal boss');
-        kill(S.boss,'slash');
+        const old=Date.now;
+        try{
+          for(const month of [0,3,6,9]){
+            Date.now=()=>Date.UTC(2027,month,10);Guild.tab(0);
+            const rows=document.querySelectorAll('#seasonRun .g-stage span');
+            if(new Set([...rows].map(e=>e.textContent)).size!==4)throw Error('seasonal boss selection');
+          }
+        }finally{Date.now=old;Guild.tab(0);}
+      });
+      await act('season');
+      await tap('tripGo');
+      assert(await read(()=>S.festival?.end===20&&!S.trial&&S.floor===1&&P.weapon.forged&&P.armor.guildItem==='mist'&&P.guildRelic==='glass'));
+      assert(await read(()=>P.up.skill===Training.bonuses('warrior').skill+.08));
+      await read(()=>{
+        beginWave(5);spawnBoss();P.inv=50;kill(S.boss,'slash');
+        S.chest=null;S.chestRound=null;S.pending=0;S.mode='play';S.breakT=.01;checkFloor(.05);
+        if(S.floor!==6||S.guildMedals!==3||S.firstPrize)throw Error('first chapter');
+        openPause();
+      });
+      await tap('btnSuspend');await page.reload({waitUntil:'domcontentloaded'});
+      await tap('btnStart:enabled');await page.waitForSelector('#pause');
+      assert(await read(()=>S.floor===6&&S.festival.end===20&&P.armor.guildItem==='mist'));
+      await read(()=>resume());
+      await read(()=>{
+        if(new Set(S.festival.bosses).size!==4)throw Error('seasonal roster');
+        for(const f of [10,15,20]){
+          beginWave(f);spawnBoss();P.inv=50;
+          if(S.boss.id!==S.festival.bosses[f/5-1])throw Error('wrong seasonal boss');
+          kill(S.boss,'slash');
+          Guild.crown();
+        }
+        if(S.guildMedals!==30)throw Error('medals');
         const gold=SAVE.gold;
         Guild.crown();
         if(!SAVE.guild.crowns[S.festival.index]||SAVE.gold!==gold||S.firstPrize!==800)throw Error('seasonal rewards');
@@ -88,6 +184,27 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       await page.waitForSelector('#btnRetry:visible');
       await tap('btnRetry');await tab(3);
       assert(await read(()=>!!$('gGear').querySelector('option[value=history]')));
+      await read(()=>{
+        const g=SAVE.guild;
+        for(const c of CLASSES) {
+          newRun(c.id);
+          if(!P.weapon.guildItem||!P.armor.guildItem||!P.weapon.name.endsWith(c.wkind))throw Error('guild loadout');
+          if(salvageXp(P.armor)||Forge.yieldFor([P.weapon]).iron)throw Error('salvage leak');
+          beginWave(25);const damage=P.weapon.dmg;
+          beginWave(35);if(P.weapon.dmg!==damage||damage>=legendWeaponMax(c,25))throw Error('guild cap');
+        }
+        for(const [id,stat,value] of [['bell','bond',.08],['eye','hunt',.05]]){
+          g.loadout.relic=id;newRun('warrior');
+          if(P.up[stat]!==Training.bonuses('warrior')[stat]+value)throw Error('relic');
+        }
+        for(let f=1;f<=30;f++){S.floor=f;S.kills+=60;Journey.reward(f%5===0);}
+        const key=SAVE.seasons.key;Voyage.mark(true);
+        if(SAVE.seasons.earned.length!==1||key!==SAVE.seasons.earned[0])throw Error('season award');
+        const old=Date.now;
+        try{Date.now=()=>old()+32*86400000;Voyage.mark(false);
+          if(key===SAVE.seasons.key||!SAVE.seasons.earned.includes(key)||SAVE.seasons.counts[0]!==1)throw Error('month');
+        }finally{Date.now=old;}
+      });
       assert.deepEqual(errors,[]);
       console.log(width,'guild OK');await page.close();
     }
