@@ -88,8 +88,11 @@ function drawEnemy(e, t) {
       Art.spark(g,e.ax*21,e.ay*21,r,'#ffefa6');
     }
   }
-  g.scale(left !== (d.guardian!=null||d.escort!=null) ? -1 : 1,1);
-  Art.monster(g,e,t,e.boss ? bossSpriteSize(e.r) : e.r*2.55);
+  if(e.horn&&S.practice?.war)GuildWar.horn(g,e);
+  else{
+    g.scale(left !== (d.guardian!=null||d.escort!=null) ? -1 : 1,1);
+    Art.monster(g,e,t,e.boss ? bossSpriteSize(e.r) : e.r*2.55);
+  }
   g.restore();
   if(e.brokenUntil>S.t&&e.alpha!==0){
     g.save();g.translate(e.x,e.y-lift);ElementFx.broken(e);g.restore();
@@ -944,6 +947,7 @@ function drawFighter(t) {
   const blink=P.inv>0&&!P.dash&&Math.floor(t*16)%2===0;
   g.globalAlpha=S.mode==='dead' ? .35:blink ? .82:1;
   if(typeof Guild!=='undefined')Guild.aura(g,t);
+  if(S.practice?.war)GuildWar.paint(g,t);
   Art.hero(g,id,P.x,P.y,size,face,t,P.evo,P.evoS,pose);
   g.globalAlpha=1;
 }

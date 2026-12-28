@@ -642,16 +642,19 @@ function updateHUD() {
     hudCache.low = hp < .3;
     $('hud').classList.toggle('critical', hudCache.low);
   }
-  setW('xpFill', P.xp / P.need); setTxt('xpTxt', `${Math.floor(P.xp)} / ${P.need}`);
   setTxt('lvTxt', `Lv.${P.lv}`);
-  setTxt('floorTxt', S.festival?'W'+S.floor+'/'+(S.festival.end||5):(S.endless?'∞ W':S.rank?'試'+S.rank+' W':'WAVE ')+S.floor); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
+  if(!S.practice?.war){
+    setW('xpFill', P.xp / P.need); setTxt('xpTxt', `${Math.floor(P.xp)} / ${P.need}`);
+    setTxt('floorTxt', S.festival?'W'+S.floor+'/'+(S.festival.end||5):(S.endless?'∞ W':S.rank?'試'+S.rank+' W':'WAVE ')+S.floor); setTxt('timeTxt', fmtTime(S.t)); setTxt('killTxt', `${S.kills}体`);
+  }
   const b = S.boss;
   if (hudCache.boss !== !!b) {
     hudCache.boss = !!b;
     $('bossBar').hidden = !b;
     $('waveGoal').hidden = !!b;
   }
-  if (b) {
+  if(S.practice?.war)GuildWar.hud();
+  else if (b) {
     setTxt('bossName', b.def.name); setW('bossFill', b.hp / b.maxHp);
   } else if (chestWaiting()) {
     setTxt('progTxt', S.chest.opened?'報酬を確認':'宝箱を選択'); setW('progFill', 1);
@@ -928,7 +931,7 @@ function affinityReport(open=false){
 // ---------- 一時停止 ----------
 // ボス報酬と一時停止で共通の確認。確定前は箱を開けず、セーブも変更しない。
 function confirmReturn(fromChest=false) {
-  if(S.practice){Guild.finish('訓練終了');return;}
+  if(S.practice){Guild.finish(S.practice.war?'挑戦終了':'訓練終了');return;}
   if($('returnDialog').open)return;
   if(fromChest){
     if(S.mode!=='play'||!S.isBoss||S.cleared!==S.floor||!chestWaiting())return;
@@ -1012,6 +1015,10 @@ function openPause() {
   $('btnSuspend').parentElement.hidden=!!S.practice;
   if(S.practice)$('pauseRisk').textContent='訓練中 ・ 所持品や冒険の進行には影響しません。';
   if(S.practice)$('pauseRisk').hidden=false;
+  if(S.practice?.war){
+    $('btnGiveUp').textContent='挑戦終了';
+    $('pauseRisk').textContent=S.practice.war.id?'ここまでの戦績を送信します。挑戦から30分で送信期限が切れます。':'練習中です。戦績や挑戦回数には影響しません。';
+  }
   Relics.link($('pauseRelics'));
   $('pause').hidden = false;
   $('pauseBody').scrollTop = 0;
@@ -1223,7 +1230,7 @@ function frame(now) {
       Adventure.transaction(()=>{
         AutoSkill.tick();
         update(dt);
-        if(S.practice&&S.t>=60)Guild.finish('60秒の訓練終了');
+        if(S.practice&&!S.practice.war&&S.t>=60)Guild.finish('60秒の訓練終了');
         if (S.mode === 'play' && S.pending > 0 && (!S.chest || S.breakT < .15)) openLevelUp();
       });
     } else if (S.mode === 'dead') updateFx(dt);

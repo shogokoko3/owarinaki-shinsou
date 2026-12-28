@@ -344,7 +344,8 @@ const Allies = (() => {
       // ★3の精霊・動物は攻撃時点で装備している霊杖・弓の威力も反映する。
       const base = role.power * lvGrow();
       const power = role.rank === 3 ? base * 1.2 + W().dmg * .2 : base;
-      asAttacker('ally:'+role.name,()=>role.act(u, t, power * (1+P.up.bond), ty, role));
+      const march=S.practice?.war?.plan===4 ? .15 : 0;
+      asAttacker('ally:'+role.name,()=>role.act(u, t, power * (1+P.up.bond+march), ty, role));
     }
   }
 

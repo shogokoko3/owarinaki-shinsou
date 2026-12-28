@@ -925,6 +925,7 @@ function hitEnemy(e, base, dtype, o = {}) {
   if (crit) d *= 2;
   d = Math.max(1, Math.round(d * rand(0.92, 1.08)));
   const owner=o.affinitySkill?'affinity':o.owner||attacking;
+  if(S.practice?.war)d=GuildWar.hit(e,d);
   countDamage(e,dtype,d,owner);
   e.hp -= d; e.flash = 0.1;
   if (S.gift?.kind === 'venom' && !o.dot && e.hp > 0) {
@@ -990,6 +991,7 @@ function hitEnemy(e, base, dtype, o = {}) {
 function kill(e, dtype,owner=attacking) {
   if (e.dead) return;
   e.dead = true;
+  if(S.practice?.war){GuildWar.kill(e);return;}
   if(S.practice){if(e.boss)Guild.finish('討伐成功');return;}
   if(typeof Guild!=='undefined')Guild.defeated(e,owner);
   Abyss.kill(e);
@@ -1883,6 +1885,7 @@ function update(dt) {
     return;
   }
   S.t += dt; S.floorT += dt;
+  if(S.practice?.war&&GuildWar.tick(dt))return;
   if (!S.bossSpawned && S.breakT <= 0 && (S.ambientT -= dt) <= 0) {
     sfx('ambient', S.phase.z.index);
     S.ambientT = 12 + (S.floor + S.phase.z.index) % 7;
@@ -1901,7 +1904,7 @@ function update(dt) {
   asAttacker('summon',()=>updateMinions(dt));
   if (P.evo) PathAttacks.tick(dt);
   if (S.allies.length) Allies.update(dt);
-  Descent.tick(dt);
+  if(!S.practice?.war)Descent.tick(dt);
   updateSpawns(dt);
   updateEnemies(dt);
   updateShots(dt);

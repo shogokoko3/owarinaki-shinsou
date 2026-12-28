@@ -140,6 +140,7 @@ const Guild=(()=>{
   }
   function home(){
     if(!enabled)return;
+    if(GoldWallet.unlimited)GuildWar.decorate();
     const b=badges[SAVE.guild?.wear],el=$('homeJob');
     el.style.color='';
     if(b&&b[2]()){
@@ -297,13 +298,26 @@ const Guild=(()=>{
       banner('訓練場', (b?.name||'訓練人形')+' ・ 60秒');markBag();
     }catch(err){finish('訓練の準備に失敗しました');throw err;}
   }
+  function battle(settings){
+    if(!enabled||!GoldWallet.unlimited||origin||Adventure.waiting())return;
+    const copy=structuredClone(SAVE);
+    origin={save:SAVE,selCls};
+    SAVE=copy;
+    $('modeDialog').close();
+    try{
+      startGame(CLASSES[settings.hero].id,{practice:{war:settings,team:[0,1]}},{});
+      GuildWar.setup();
+    }catch(err){finish('準備に失敗しました');throw err;}
+  }
   function finish(reason){
     if(!origin||S.mode==='dead')return;
     S.mode='dead';
-    const t=S.t,by=S.bySource||{};
+    const t=S.t,by=S.bySource||{},war=S.practice?.war;
     setTimeout(()=>{
       SAVE=origin.save;selCls=origin.selCls;origin=null;
-      $('pause').hidden=true;initDemo();showScreen('home');$('openMode').click();tab(3);
+      $('pause').hidden=true;initDemo();showScreen('home');$('openMode').click();
+      if(war){GuildWar.finish(war,t,reason);return;}
+      tab(3);
       const stats=$('practiceStats');
       stats.hidden=false;
       const dps=Object.values(by).reduce((a,n)=>a+n,0)/Math.max(t,.01);
@@ -312,8 +326,8 @@ const Guild=(()=>{
     },0);
   }
   const skins={
-    weapon:[['暁の大剣','fire'],['月影の霊杖','dark'],['霜夜の弓','ice'],['天光の戦槌','holy']],
-    armor:[['竜鱗の鎧','fire'],['魔導士のローブ','dark'],['旅人の外套','ice'],['聖別の鎧','holy']]
+    weapon:[['暁の大剣','fire'],['月影の霊杖','dark'],['霜夜の弓','ice'],['天光の戦槌','holy'],['王獣の雷牙','thunder']],
+    armor:[['竜鱗の鎧','fire'],['魔導士のローブ','dark'],['旅人の外套','ice'],['聖別の鎧','holy'],['永劫の夜衣','dark']]
   };
   // 徽章の交換品は売買用の秘宝台帳とは独立。装備した各部位の1品だけを取り込む。
   const goods=[
@@ -323,7 +337,8 @@ const Guild=(()=>{
     {id:'mist',slot:'armor',name:'夜霧の外套',price:84,color:'dark',mods:[['spd',.08],['cdr',.07]],desc:'移動速度＋8％、スキル短縮＋7％'},
     {id:'eye',slot:'relic',name:'竜狩りの琥珀',price:120,color:'#ffb759',effect:'hunt',amount:.05,desc:'精鋭・ボス特効＋5％'},
     {id:'bell',slot:'relic',name:'星獣の鈴',price:144,color:'#75e9c4',effect:'bond',amount:.08,desc:'仲間の最大HPと威力＋8％'},
-    {id:'glass',slot:'relic',name:'刻渡りの砂時計',price:180,color:'#c2a3ff',effect:'skill',amount:.08,desc:'スキル威力＋8％'}
+    {id:'glass',slot:'relic',name:'刻渡りの砂時計',price:180,color:'#c2a3ff',effect:'skill',amount:.08,desc:'スキル威力＋8％'},
+    {id:'prism',slot:'relic',name:'三門の星晶',exclusive:true,color:'#ffdc8b',effect:'plate',amount:.06,desc:'最大HP＋6％'}
   ];
   const goodName=(it,c)=>it.name+(it.slot==='weapon'?c.wkind:'');
   function selected(slot){
@@ -366,6 +381,7 @@ const Guild=(()=>{
   function rewardArt(g){
     if(g.slot!=='relic')return typeof equipmentIcon==='function'?equipmentIcon({name:goodName(g,CLS[job]),slot:g.slot,dtype:g.color}):'';
     const shape={
+      prism:'<path d="M13 34L17 15L27 26L38 15L43 34L28 43Z"/><path fill="currentColor" d="M28 10L34 20L28 30L22 20Z"/>',
       eye:'<path d="M9 29 Q26 8 47 27 Q27 48 9 29Z"/><path d="M28 17L33 27L28 38L23 27Z" fill="currentColor"/>',
       bell:'<path d="M17 34Q20 31 20 24Q20 16 28 16Q36 16 36 24Q36 31 39 34ZM25 37Q28 43 31 37M28 12V16"/><path d="M28 20L31 26L28 30L25 26Z" fill="currentColor"/>',
       glass:'<path d="M18 14H38M18 42H38M21 15Q20 24 28 28Q20 32 21 41M35 15Q36 24 28 28Q36 32 35 41"/><path d="M23 20H33L28 26ZM22 40L28 34L34 40Z" fill="currentColor"/>'
@@ -377,7 +393,7 @@ const Guild=(()=>{
     const g=data(),c=CLS[job];
     return '<h3>徽章交換所</h3><p>交換した品は全職業で何度でも使えます。各部位は1点まで。交換後に「装着」を押してください。</p>'+
       jobs()+'<p>武器は職業で姿が変わります。武器・防具はW25まで成長し、鍛冶装備を持ち込んだ部位では支給を休みます。</p>'+
-      goods.map(it=>{
+      goods.filter(it=>!it.exclusive||g.owned?.[it.id]).map(it=>{
         const own=g.owned?.[it.id],worn=selected(it.slot)===it,missing=it.price-balance(),asking=confirmItem===it.id;
         return (it.id==='eye'?'<h3>ギルド限定秘宝</h3><p>1つだけ装着可能。秘宝図鑑の収集数には含まれず、交換・出品はできません。</p>':'')+
           '<section class="g-box"><div class="g-friend">'+rewardArt(it)+'<div><small>'+(SLOT_NAME[it.slot]||'秘宝')+(worn?' ・ 装着中':'')+'</small><h3>'+goodName(it,c)+'</h3></div></div>'+
@@ -389,7 +405,7 @@ const Guild=(()=>{
   }
   function exchange(action,id){
     const g=data(),item=goods.find(it=>it.id===id);
-    if(view!==6||!item)return;
+    if(view!==6||!item||item.exclusive&&action!=='use')return;
     if(action==='use'&&g.owned?.[id]){
       const worn=selected(item.slot)===item;
       if(save({guild:{...g,loadout:{...g.loadout,[item.slot]:worn?null:id}}})){
@@ -409,6 +425,7 @@ const Guild=(()=>{
     armor:[['依頼報酬を3件受取',()=>data().completed>=3],['仲間5種類を発見',()=>found().length>=5],
       ['仲間10種類の進化を記録',()=>evolved()>=10],['通常編W100を踏破',badges[3][2]]]
   };
+  for(const slot of ['weapon','armor'])skinGoals[slot].push(['対抗戦の宝箱から獲得',()=>data().warSkins?.[slot]]);
   const unlocked=(slot,i)=>!!(data().legacySkins?.[slot]===i||skinGoals[slot]?.[i]?.[1]());
   function skin(it){
     if(!enabled)return it;
@@ -444,22 +461,25 @@ const Guild=(()=>{
     ctx.restore();
   }
   function tab(i,keep=false,confirm=''){
-    if(!enabled)return;
+    if(!enabled||i===7&&!GoldWallet.unlimited)return;
     confirmItem=confirm;
     if(!job)job=selCls;
     if(!options)options={level:50,team:[-1,-1],gear:'legend'};
     view=i;note();
     $('guildTabs').innerHTML=['遠征','依頼','仲間','訓練','実績','外装'].map((n,k)=>
       '<button type="button" data-tab="'+k+'" aria-pressed="'+(i===k)+'">'+n+'</button>').join('');
-    $('guildWallet').innerHTML='<span>ギルド徽章 <b>'+balance()+'枚</b></span>'+btn(i===6?'back':'shop',i===6?'‹ 依頼へ':'交換所 ›');
+    $('guildWallet').innerHTML='<span>徽章 <b>'+balance()+'枚</b></span>'+
+      (GoldWallet.unlimited?btn('wars','対抗戦',i===7):'')+btn(i===6?'back':'shop',i===6?'‹ 依頼へ':'交換所 ›');
     $('monthlyPanel').hidden=i!==0;
     $('seasonRun').innerHTML=i===0?season():'';
-    $('guildContent').innerHTML=i===0?'':[null,requests,collection,arena,achievements,wardrobe,shop][i]();
+    $('guildContent').innerHTML=i===0||i===7?'':[null,requests,collection,arena,achievements,wardrobe,shop][i]();
+    if(i===7)GuildWar.render();
     if(!keep)$('modeDialog').scrollTop=0;
   }
   function init(){
     if(!enabled)return;
     const dialog=$('modeDialog');
+    if(GoldWallet.unlimited)GuildWar.init(dialog);
     dialog.addEventListener('change',ev=>{
       if(view===3)options=readOptions();
       if(ev.target.id==='guildJob'){
@@ -473,7 +493,8 @@ const Guild=(()=>{
       const op=el.dataset.guild;
       if(!op)return;
       const [action,target]=op.split('-');
-      if(op==='shop'||op==='back')tab(op==='shop'?6:1);
+      if(op==='wars')GuildWar.open();
+      else if(op==='shop'||op==='back')tab(op==='shop'?6:1);
       else if(op==='cancel')tab(6,true);
       else if(['ask','buy','use'].includes(action))exchange(action,target);
       else if(action==='grade'&&grades[+target]){grade=+target;tab(1);}
@@ -492,5 +513,5 @@ const Guild=(()=>{
       }
     });
   }
-  return {enabled,outfit,equip,attune,relicName,init,home,tab,meet,defeated,crown,training:()=>!!origin,finish,contribution,skin,aura};
+  return {enabled,outfit,equip,attune,relicName,init,home,tab,meet,defeated,crown,training:()=>!!origin,finish,battle,contribution,skin,aura};
 })();

@@ -3467,6 +3467,62 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 #festivalTasks b,.scene-earned { color:#9cedda; }
 #modeDialog.abyss-panel #festivalPeriod { font-size:13px; color:#afd3db; }
 #modeDialog .btn:disabled { opacity:.7; }
+/* 三門争奪戦 ・ 開発リーグ */
+#modeDialog .war {font:14px/1.6 var(--sans);overflow-wrap:anywhere;color:#e1ecec;}
+#modeDialog .war h3 {margin:0;color:#ffe3a9;font:800 17px/1.5 var(--mincho);}
+#modeDialog .war p {margin:8px 0;line-height:1.65;}
+.war-title,.war-row,.war-pick {display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;}
+.war-title {padding:13px 10px;margin-bottom:9px;border:1px solid #94764d;border-radius:10px;background:linear-gradient(90deg,#081823f5,#0e1c29ab 72%,#11262b59),url(art/entrance.webp) center 45%/cover;}
+.war-title span,.war small {color:#b7cdd3;font-size:13px;}
+#modeDialog .war .btn {width:100%;margin:7px 0 0;padding:8px;min-height:44px;font-size:14px;}
+#modeDialog .war .war-title .btn,#modeDialog .war-pick .btn {margin:0;width:auto;flex:none;}
+.war nav,.war-gates,.war-choices {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+.war nav button,.war-gates button {background:#0a1923;border:1px solid #3c5e6d;color:#d9e8ed;min-height:44px;border-radius:7px;font:700 14px var(--sans);padding:4px 0;}
+.war nav button[aria-pressed=true] {color:#c1ffed;border-color:#81c6bd;background:#154444;}
+.war-gates {grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px;gap:6px;}
+.war-gates button {background:radial-gradient(ellipse at 50% 34%,#6d3432,#091723 75%);padding-bottom:10px;}
+.war-gates button:nth-child(2) {background:radial-gradient(ellipse at 50% 34%,#266455,#091723 75%);}
+.war-gates button:nth-child(3) {background:radial-gradient(ellipse at 50% 34%,#463677,#091723 75%);}
+.war-gates button[aria-pressed=true] {border-color:#ffda91;color:#ffe4ad;box-shadow:inset 0 0 0 1px #ffd887,0 0 10px #ffca6429;}
+.war-gates canvas {display:block;width:100%;aspect-ratio:1;}
+.war small {display:block;line-height:1.6;margin-top:3px;}
+.war-choices {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+#modeDialog .war label {display:block;color:#bfd1d7;min-width:0;margin:8px 0;}
+#modeDialog .war input,#modeDialog .war select {display:block;font:16px var(--sans);color:#f5f5ec;font-size:16px;background:#09151e;width:100%;min-width:0;max-width:100%;border:1px solid #4e7379;border-radius:7px;padding:6px;min-height:44px;margin-top:5px;box-sizing:border-box;}
+#modeDialog .war summary {color:#b6e9dd;padding:12px 0;cursor:pointer;}
+.war-row {padding:4px 0;}
+.war-row strong,.war-row b,.war-result {color:#ffdf95;}
+#modeDialog .war-note,#modeDialog .war-result {padding:10px 12px;border-radius:7px;background:#162e35;border-left:3px solid #ffdb8a;}
+#modeDialog .war-note {border-color:#91edcf;color:#bffbea;}
+.war-person,.war-pick {border-top:1px solid #40626a;padding:9px 2px;}
+.war-person small {display:inline;}
+.war-pick canvas {width:46px;height:46px;}
+.war-pick .avatar-art {width:76px;flex:none;--aura:#ffdb80;}
+.war-pick .avatar-art canvas {width:94%;height:auto;}
+.war-pick div {flex:1;}
+.war-beast,.war-loot {margin:8px 0;padding:12px;display:grid;justify-items:center;background:radial-gradient(ellipse,#4a706b,#0b1c29 72%);color:#ffe2a0;border-radius:8px;}
+.war-beast canvas {width:100px;}
+.war-beast.form2 canvas {filter:drop-shadow(0 0 10px #7af6ff);width:120px;}
+.war-beast.form3 canvas {filter:drop-shadow(0 0 12px #ffcf66);width:144px;}
+.war-beast.form3 {background:repeating-conic-gradient(from 20deg at 50% 43%,#ffe39f18 0deg,transparent 5deg 14deg),radial-gradient(ellipse,#a66d2e,#121c2b 75%);}
+.war-town {border-radius:7px;display:grid;align-content:end;min-height:90px;padding:12px;background:linear-gradient(transparent,#051018ec),var(--town,url(art/town-early.webp)) center/cover;}
+.war-town strong {font:800 19px var(--mincho);color:#ffde99;}
+.war-town.lv2 {--town:url(art/town-harbor.webp);}
+.war-town.lv3 {--town:url(art/town-fortress.webp);}
+.war-town.lv4 {--town:url(art/town-palace.webp);}
+.war-town.lv5 {--town:url(art/town-legend.webp);}
+.war-row .war-crown,.war .war-crown {color:#ffde80;}
+.war-crown::before {content:'♛ ';color:#ffdc84;display:inline-block;}
+.war-person.crowned {border:2px double #ffd380;border-radius:8px;padding:7px;background:linear-gradient(120deg,#51382177,#271d3200);}
+#home.war-winner .home-scene img {content:url(art/town-legend.webp);filter:sepia(.26) saturate(1.4);}
+#home.war-winner #seasonScene {display:none;}
+#home.war-winner #homeHero {filter:drop-shadow(0 0 10px #ffc759);}
+@media(prefers-reduced-motion:no-preference){
+  .war-crown::before {animation:war-glint 2s ease-in-out infinite alternate;}
+  .war-loot {animation:war-reveal .8s ease-out both;}
+  @keyframes war-glint {to{transform:translateY(-2px);text-shadow:0 0 9px #ffd878;}}
+  @keyframes war-reveal {from{opacity:0;transform:scale(.9);}45%{box-shadow:inset 0 0 42px #ffe1a4aa;}to{opacity:1;transform:none;}}
+}
 #guideStep { position:absolute; bottom:calc(22px + var(--sb)); left:calc(12px + var(--sl)); width:min(59%,210px); font:700 14px/1.5 var(--sans); color:#fff2ce; padding:7px 10px;
   background:linear-gradient(90deg,#071826f7,#102c37db); border-left:3px solid #e6c481; border-radius:4px 12px 12px 4px; }
 #bossSeal { position:relative; isolation:isolate; display:flex; align-items:center; justify-content:center; gap:8px; margin:6px auto;
