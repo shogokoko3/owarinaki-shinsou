@@ -462,23 +462,28 @@ const Guild=(()=>{
   }
   function tab(i,keep=false,confirm=''){
     if(!enabled||i===7&&!GoldWallet.unlimited)return;
+    const scroll=$('guildBody'),top=keep&&view===i?scroll.scrollTop:0;
     confirmItem=confirm;
     if(!job)job=selCls;
     if(!options)options={level:50,team:[-1,-1],gear:'legend'};
     view=i;note();
-    $('guildTabs').innerHTML=['遠征','依頼','仲間','訓練','実績','外装'].map((n,k)=>
-      '<button type="button" data-tab="'+k+'" aria-pressed="'+(i===k)+'">'+n+'</button>').join('');
-    $('guildWallet').innerHTML='<span>徽章 <b>'+balance()+'枚</b></span>'+
-      (GoldWallet.unlimited?btn('wars','対抗戦',i===7):'')+btn(i===6?'back':'shop',i===6?'‹ 依頼へ':'交換所 ›');
+    for(const el of $('guildTabs').children)el.setAttribute('aria-pressed',+el.dataset.tab===i);
+    $('guildBalance').textContent=balance().toLocaleString('ja-JP')+'枚';
+    $('guildWarBar').hidden=i!==7;
     $('monthlyPanel').hidden=i!==0;
     $('seasonRun').innerHTML=i===0?season():'';
-    $('guildContent').innerHTML=i===0||i===7?'':[null,requests,collection,arena,achievements,wardrobe,shop][i]();
     if(i===7)GuildWar.render();
-    if(!keep)$('modeDialog').scrollTop=0;
+    else $('guildContent').innerHTML=i===0?'':[null,requests,collection,arena,achievements,wardrobe,shop][i]();
+    scroll.scrollTop=top;
   }
   function init(){
     if(!enabled)return;
     const dialog=$('modeDialog');
+    const tabs=['遠征','依頼','仲間','訓練','実績','外装','交換所'];
+    if(GoldWallet.unlimited)tabs.push('対抗戦');
+    $('guildTabs').innerHTML=tabs.map((name,i)=>
+      '<button type="button" data-tab="'+i+'" aria-controls="guildBody"'+
+      (i===6?' data-guild="shop"':i===7?' data-guild="wars"':'')+'>'+name+'</button>').join('');
     if(GoldWallet.unlimited)GuildWar.init(dialog);
     dialog.addEventListener('change',ev=>{
       if(view===3)options=readOptions();
@@ -489,13 +494,15 @@ const Guild=(()=>{
     dialog.addEventListener('click',ev=>{
       const el=ev.target.closest('button');
       if(!el)return;
-      if(el.dataset.tab!=null){tab(+el.dataset.tab);return;}
+      if(el.dataset.tab!=null){
+        const target=+el.dataset.tab;
+        if(target===7)GuildWar.open();else tab(target);
+        return;
+      }
       const op=el.dataset.guild;
       if(!op)return;
       const [action,target]=op.split('-');
-      if(op==='wars')GuildWar.open();
-      else if(op==='shop'||op==='back')tab(op==='shop'?6:1);
-      else if(op==='cancel')tab(6,true);
+      if(op==='cancel')tab(6,true);
       else if(['ask','buy','use'].includes(action))exchange(action,target);
       else if(action==='grade'&&grades[+target]){grade=+target;tab(1);}
       else if(action==='album')collectPrize(+target);

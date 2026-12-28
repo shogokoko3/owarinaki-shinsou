@@ -193,15 +193,23 @@ const GuildWar=(()=>{
   }
   function render(){
     const c=state?.clock,stamp=c?(c.battle?'対戦中':'準備中')+' ・ '+day(c.battle?c.end:c.end-604800000)+' 0時まで':'開発リーグ';
+    const bar=$('guildWarBar');
+    if(!bar.childElementCount){
+      bar.innerHTML='<div class="war-title"><div><h3>深淵の三門争奪戦</h3><span></span></div>'+btn('read','更新')+'</div>'+
+        '<nav aria-label="ギルド対抗戦">'+tabs.map((label,i)=>'<button type="button" data-war="page:'+i+'" aria-controls="guildBody">'+label+'</button>').join('')+'</nav>';
+    }
+    bar.querySelector('.war-title span').textContent=stamp;
+    bar.querySelector('[data-war="read"]').textContent=busy?'通信中':where().pending?'再送':'更新';
+    bar.querySelectorAll('nav button').forEach((el,i)=>{
+      el.setAttribute('aria-pressed',i===page);
+      el.textContent=tabs[i]+(i===3&&state?.me?.rewards.length?' ●':'');
+    });
     $('guildContent').innerHTML='<div class="war">'+
-      '<div class="war-title"><div><h3>深淵の三門争奪戦</h3><span>'+stamp+'</span></div>'+btn('read',busy?'通信中':where().pending?'再送':'更新')+'</div>'+
-      '<nav>'+tabs.map((label,i)=>'<button type="button" data-war="page:'+i+'" aria-pressed="'+(i===page)+'">'+label+(i===3&&state?.me?.rewards.length?' ●':'')+'</button>').join('')+'</nav>'+
       (notice&&!showDrop?'<p class="war-note" role="status">'+notice+'</p>':'')+(result&&page===0?'<p class="war-result">'+result+'</p>':'')+
       [contest,lobby,town,reports][page]()+'</div>';
     const root=head();
-    root.querySelectorAll('button,select,input').forEach(el=>{
-      if(busy||where().pending&&el.dataset.war!=='read')el.disabled=true;
-    });
+    bar.querySelectorAll('button').forEach(el=>el.disabled=busy||!!where().pending&&el.dataset.war!=='read');
+    if(busy||where().pending)root.querySelectorAll('button,select,input').forEach(el=>el.disabled=true);
     root.querySelectorAll('canvas[data-member]').forEach(el=>{
       const entry=state.group.members[+el.dataset.member].best;
       const id=CLASSES[entry?.hero||0].id;

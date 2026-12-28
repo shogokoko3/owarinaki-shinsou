@@ -54,13 +54,27 @@ const db={
     const ready=async()=>p.waitForSelector('[data-war=read]:enabled');
     const shot=async s=>{
       if(process.env.WAR_SHOTS)await p.screenshot({path:path.join(process.env.WAR_SHOTS,s+'.png')});
-      assert(await p.evaluate(()=>$('modeDialog').scrollWidth<=$('modeDialog').clientWidth+1),'overflow '+s);
+      assert(await p.evaluate(()=>['modeDialog','guildBody','guildWarBar'].every(id=>$(id).scrollWidth<=$(id).clientWidth+1)),'overflow '+s);
     };
     await enter(false);
     assert(await p.evaluate(()=>typeof GuildWar==='undefined'&&!Guild.enabled&&$('openMode').disabled));
     assert.equal(posts,0);
     await enter(true);
     await p.tap('#openMode');await p.tap('[data-guild=wars]');await ready();
+    const frame=()=>p.evaluate(()=>[...document.querySelectorAll('#modeDialog,#guildTabs,#guildWarBar button,#guildBody')].map(el=>{
+      const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height];
+    }));
+    for(const [width,height] of [[320,568],[540,1080],[390,844]]){
+      await p.setViewportSize({width,height});
+      const initial=await frame();
+      for(const tab of [1,2,3,0]){
+        await p.evaluate(()=>{$('guildBody').scrollTop=$('guildBody').scrollHeight;});
+        assert.deepEqual(await frame(),initial,'controls moved during scroll');
+        await war('page:'+tab);
+        assert.deepEqual(await frame(),initial,'controls moved on tab '+tab);
+        assert.equal(await p.evaluate(()=>$('guildBody').scrollTop),0);
+      }
+    }
     await shot('gates');
     for(const k of [0,1,2]){
       await war('gate:'+k);await war('practice');

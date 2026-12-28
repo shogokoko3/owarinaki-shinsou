@@ -44,14 +44,29 @@ const url=live?'https://shogokoko3.github.io/owarinaki-shinsou/':'http://adventu
       const tab=i=>page.tap('[data-tab="'+i+'"]');
       const act=op=>page.tap('[data-guild="'+op+'"]');
       await tap('openMode');
+      const layout=()=>read(()=>[...document.querySelectorAll('#modeDialog,#modeTitle,#modeCancel,#guildTabs button,#guildBody')].map(el=>{
+        const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height];
+      }));
+      const frame=await layout();
+      assert.equal(await page.locator('#guildTabs button').count(),8);
+      const checkTab=async i=>{
+        assert.deepEqual(await layout(),frame,'moved after selecting '+i);
+        assert.equal(await page.locator('#guildTabs [aria-pressed=true]').getAttribute('data-tab'),String(i));
+        assert(await read(()=>{
+          const d=$('modeDialog'),body=$('guildBody');
+          return !body.scrollTop&&!d.scrollTop&&d.scrollWidth<=d.clientWidth+1&&body.scrollWidth<=body.clientWidth+1;
+        }),'scroll position or overflow at '+i);
+      };
       for(let i=0;i<6;i++){
         await tab(i);
-        assert(await read(()=>{const d=$('modeDialog');return d.scrollWidth<=d.clientWidth+1;}),'overflow at '+i);
+        await checkTab(i);
         await shot('guild'+i);
+        await read(()=>{$('guildBody').scrollTop=$('guildBody').scrollHeight;});
+        assert.deepEqual(await layout(),frame,'moved while scrolling '+i);
       }
       assert(await page.isDisabled('[data-guild="armor-1"]'));
       assert(await page.isDisabled('[data-guild="weapon-0"]'));
-      await act('shop');await shot('shop');
+      await act('shop');await checkTab(6);await shot('shop');
       assert(await page.isDisabled('[data-guild="ask-sun"]'));
       assert(await read(()=>{const d=$('modeDialog');return d.scrollWidth<=d.clientWidth+1;}));
       await read(()=>{

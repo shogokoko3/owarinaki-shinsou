@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=war1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=guildtabs1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -168,19 +168,25 @@
 </section>
 
 <dialog id="modeDialog" class="abyss-panel" aria-labelledby="modeTitle">
-  <header><h2 id="modeTitle">冒険者ギルド</h2><button type="button" class="btn" id="modeCancel">閉じる</button></header>
+  <header>
+    <h2 id="modeTitle">冒険者ギルド</h2>
+    <span id="guildWallet">徽章 <b id="guildBalance"></b></span>
+    <button type="button" class="btn" id="modeCancel">閉じる</button>
+  </header>
   <nav id="guildTabs" aria-label="ギルドの施設"></nav>
-  <div id="guildWallet" class="g-line"></div>
-  <div id="monthlyPanel">
-  <div id="festivalHero"><span id="monthName"></span><strong id="festivalName"></strong></div>
-  <div id="seasonRun"></div>
-  <p id="festivalPeriod"></p>
-  <section id="festivalTasks"></section>
-  <p id="festivalStatus" role="status"></p>
-  <button class="btn primary" type="button" id="wearScene">今月の風景を飾る</button>
-  <details><summary>獲得したホーム背景</summary><div id="sceneList"></div></details>
+  <div id="guildWarBar" class="war" hidden></div>
+  <div id="guildBody">
+    <div id="monthlyPanel">
+      <div id="festivalHero"><span id="monthName"></span><strong id="festivalName"></strong></div>
+      <div id="seasonRun"></div>
+      <p id="festivalPeriod"></p>
+      <section id="festivalTasks"></section>
+      <p id="festivalStatus" role="status"></p>
+      <button class="btn primary" type="button" id="wearScene">今月の風景を飾る</button>
+      <details><summary>獲得したホーム背景</summary><div id="sceneList"></div></details>
+    </div>
+    <div id="guildContent"></div>
   </div>
-  <div id="guildContent"></div>
   <p id="guildNote" role="status" hidden></p>
 </dialog>
 
@@ -845,8 +851,8 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/allies.js?v=war1', () => typeof Allies !== 'undefined'],
     ['js/autoskill.js?v=guild1', () => typeof AutoSkill !== 'undefined'],
     ['js/voyage.js?v=war1', () => typeof Voyage !== 'undefined'],
-    ['js/guild.js?v=war1', () => typeof Guild !== 'undefined'],
-    ...(PREVIEW_GOLD ? [['js/guildwar.js?v=war1', () => typeof GuildWar !== 'undefined']] : []),
+    ['js/guild.js?v=guildtabs1', () => typeof Guild !== 'undefined'],
+    ...(PREVIEW_GOLD ? [['js/guildwar.js?v=guildtabs1', () => typeof GuildWar !== 'undefined']] : []),
     ['js/adventure.js?v=guild1', () => typeof Adventure !== 'undefined'],
     ['js/ui.js?v=war1', () => typeof init === 'function']
   ];
@@ -854,8 +860,8 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
   window.GAME_MIRROR = 'https://cdn.jsdelivr.net/gh/shogokoko3/owarinaki-shinsou@448399e942a6905a6a80bf57d5283c09216d7700/';
   const integrity = {
-    'js/guild.js?v=war1': 'sha256-23iiPpt/3IGi1jqlhSOIrbvvT1FBLqjZkaahdHCbu7Q=',
-    'js/guildwar.js?v=war1': 'sha256-PlySkMyHRBnV1/3oXige2HclgtYC8GchnWyX8gpRkss=',
+    'js/guild.js?v=guildtabs1': 'sha256-0LyQKlIT6dc/K0krEWPJlgiM+jLi6xVifzTQE7m/WSw=',
+    'js/guildwar.js?v=guildtabs1': 'sha256-ypyQREWEan3pll3pwo5Eeo1uVhQSRdQksPJNWKhELNs=',
     'js/adventure.js?v=guild1': 'sha256-ZLPLtFQuHntYe4XS6pi2DtHeIxW9rAFMr8Ld6zT/nmQ=',
     'js/cloud.js?v=guild1': 'sha256-ritz2NrNfl00twcvYwcKIMomrrKSuFjFBRRlLFti9/c=',
     'js/voyage.js?v=war1': 'sha256-MDyotWHkT3G/A6qzMpSatqW5eXIt+d4kmY13nwoHf1g=',
@@ -872,7 +878,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/abyss.js?v=gatew21a': 'sha256-tDgVDDi3gLOF/Lw5g0zsOar2JDqpvDweHbmtdGv+D8Y=',
     'js/descent.js?v=guild2': 'sha256-Iu9rz7JNAMn4X4UfAUMMs+lqo2bfFCuT0Vz6e565oGg=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=war1': 'sha256-CviEUAEFuyVj+iu30RPw8fWAc9sgMG3nLukBSA8jJ1w=',
+    'style.css?v=guildtabs1': 'sha256-+TgDQPyqLR3lUr84csvf+B3cmvF0t9OaVthI56s8Pno=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
     'js/core.js?v=war1': 'sha256-2qZqrc3dXbbjBxoZAq5k+D0S5ZOJipXL1nooOP2XPmE=',

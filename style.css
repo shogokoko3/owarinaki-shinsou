@@ -3406,12 +3406,29 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 .moderation button { flex:1; min-height:44px; }
 .moderation select,#eraseConfirm { display:block; width:100%; margin:6px 0; padding:10px; background:#0c1922; border:1px solid #52717e; color:#e2efee; font-size:16px; border-radius:6px; }
 #eraseSection summary,#settings #eraseAccount,#settings #eraseStatus { color:#ffb397; }
-#guildTabs { position:sticky; top:70px; background:#192f39; display:grid; grid-template-columns:repeat(6,1fr); padding:0 0 8px; margin:0 -4px 12px; z-index:1; }
-#guildTabs button { min-height:44px; border:none; border-bottom:2px solid #41616d; background:transparent; font:700 14px var(--sans); padding:0; color:#cfdee2; }
-#guildTabs button[aria-pressed=true] { color:#ffe5b1; background:linear-gradient(#ffd89000,#ffd89020); border-color:#ffd890; }
-#guildWallet { margin:-5px 0 12px; color:#eddbac; font-size:14px; }
-#guildWallet b { color:#ffdc85; }
-#modeDialog #guildWallet .btn,#modeDialog .g-mile .btn { margin:0; width:auto; min-height:44px; padding-inline:10px; font-size:14px; }
+/* 施設と対抗戦で共通の枠を保ち、一覧だけをスクロールする。 */
+#modeDialog.abyss-panel[open] {
+  --guild-pad:clamp(10px,3.4vw,15px);
+  height:calc(100dvh - var(--play-top,14px) - var(--sb) - 16px);
+  display:grid; grid-template-rows:auto auto auto minmax(0,1fr) auto;
+  overflow:hidden; padding:0;
+}
+#modeDialog>header { position:static; padding:8px var(--guild-pad); gap:6px; background:transparent; }
+#modeDialog #modeTitle { font-size:clamp(16px,5vw,20px); white-space:nowrap; }
+#modeDialog #modeCancel { flex:none; min-height:44px; padding:6px 10px; }
+#guildWallet { margin-left:auto; padding:0 5px; color:#dfcfac; font-size:13px; line-height:1.4; text-align:center; }
+#guildBalance { color:#ffdc85; font-size:14px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+#guildTabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0 var(--guild-pad); gap:4px; }
+#guildTabs button { min-height:44px; padding:0; border:1px solid #496674; border-radius:7px; background:#0b1e29; font:700 15px var(--sans); color:#d6e5e9; }
+#guildTabs button[aria-pressed=true] { color:#30200d; background:linear-gradient(#fff0bc,#e6bb71); border-color:#ffdf91; }
+#guildWarBar { grid-row:3; padding:10px var(--guild-pad) 0; }
+#guildBody {
+  grid-row:4; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; touch-action:pan-y;
+  margin-top:10px; padding:0 var(--guild-pad) 14px; scrollbar-gutter:stable; scrollbar-width:thin;
+  scrollbar-color:#6a8a95 transparent; scroll-padding-block:6px 12px;
+}
+#modeDialog #guildContent>:first-child,#modeDialog #guildContent>.war>:first-child { margin-top:0; }
+#modeDialog .g-mile .btn { margin:0; width:auto; min-height:44px; padding-inline:10px; font-size:14px; }
 #modeDialog .g-box .btn small,.g-mile small { display:block; line-height:1.5; font-size:12px; }
 .g-grades { display:flex; gap:6px; margin-bottom:12px; }
 #modeDialog .g-grades .btn { flex:1; font-size:14px; padding-inline:3px; }
@@ -3437,7 +3454,7 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 .g-friend { justify-content:flex-start; padding:8px 0; }
 .g-friend+.g-friend,.g-box p+.g-friend { border-top:1px solid #35505e; }
 .g-friend .ally-pic,.g-friend strong { width:56px; height:56px; flex:none; display:grid; place-items:center; font-size:24px; }
-#modeDialog #guildNote:not([hidden]) { position:sticky; bottom:0; background:#163a3c; color:#b0f3d2; margin:0; padding:8px 10px; text-align:center; border-radius:8px; }
+#modeDialog #guildNote:not([hidden]) { grid-row:5; background:#163a3c; color:#b0f3d2; margin:0; padding:8px 10px; text-align:center; }
 #practiceStats { color:#f3d69d; }
 #practiceStats .run-report span { overflow-wrap:anywhere; }
 #settings #frameMode { font-size:16px; }
@@ -3476,6 +3493,22 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 .war-title span,.war small {color:#b7cdd3;font-size:13px;}
 #modeDialog .war .btn {width:100%;margin:7px 0 0;padding:8px;min-height:44px;font-size:14px;}
 #modeDialog .war .war-title .btn,#modeDialog .war-pick .btn {margin:0;width:auto;flex:none;}
+#modeDialog #guildWarBar .war-title .btn {width:67px;padding-inline:4px;}
+#modeDialog #guildWarBar .war-title {padding:9px 10px;margin-bottom:7px;}
+#modeDialog #guildWarBar .war-title span {display:block;font-size:13px;}
+@media (max-height:660px) {
+  #modeDialog>header {padding-block:5px;}
+  #modeDialog #guildWarBar .war-title {padding:4px 8px;margin-bottom:5px;}
+  #modeDialog #guildWarBar .war-title h3 {font-size:15px;}
+  #guildWarBar {padding-top:6px;}
+  #guildBody {margin-top:7px;}
+}
+@media (max-width:360px) {
+  #guildBalance {display:block;}
+  #guildWallet {padding:0;}
+  #modeDialog #modeCancel {padding-inline:7px;font-size:14px;}
+  #modeDialog #guildWarBar .war-title span {font-size:12px;}
+}
 .war nav,.war-gates,.war-choices {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
 .war nav button,.war-gates button {background:#0a1923;border:1px solid #3c5e6d;color:#d9e8ed;min-height:44px;border-radius:7px;font:700 14px var(--sans);padding:4px 0;}
 .war nav button[aria-pressed=true] {color:#c1ffed;border-color:#81c6bd;background:#154444;}
