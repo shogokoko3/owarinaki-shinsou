@@ -20,7 +20,7 @@ const Voyage=(()=>{
       }
     }
     if(now+.6<deadline)return false;
-    const fps=playing?(limited()?30:60):(S?.mode==='paused'||S?.mode==='bag'?12:30);
+    const fps=playing?(limited()?30:60):(S?.mode==='paused'||S?.mode==='bag'?6:limited()?18:30);
     const step=1000/fps;
     deadline=now-deadline>step?now+step:deadline+step;
     return true;
@@ -119,9 +119,12 @@ const Voyage=(()=>{
       if(S.floor===1&&S.t>1.6&&(P.moving||S.t>5)&&hint('move','攻撃は自動。動きながら敵を狙えます'))$('moveHint').hidden=true;
       else if(S.floor<=2&&S.t>6&&P.skillT<=0&&!SAVE.autoSkill)hint('skill','右下をタップして「'+P.cls.skill.name+'」を発動');
       else if(P.bag.length&&S.floor>=2&&S.floor<5)hint('gear','右上の装備で ▲ の品を確認');
-      else if(S.floor===5&&!S.boss)hint('dodge','赤い予告の外へ移動');
+      else if(S.floor===3)hint('growth','強化は同じ系統を選ぶと進化先を狙えます');
+      else if(S.floor===4)hint('bossPrep','次はボス戦。装備を整えて挑みましょう');
+      else if(S.floor===5&&!S.boss)hint('dodge','赤い予告が出たら範囲の外へ移動');
+      else if(S.floor===5&&S.boss&&S.hz.length)hint('bossTell','光る地面から離れて攻撃をかわそう');
     }
-    const hide=!prompt||S.t>=expires||S.mode!=='play'||chestWaiting()||!!S.boss||S.breakT>0;
+    const hide=!prompt||S.t>=expires||S.mode!=='play'||chestWaiting()||S.practice||S.boss&&S.floor!==5||S.breakT>0;
     if($('guideStep').hidden!==hide)$('guideStep').hidden=hide;
     if(!seal)return;
     const age=performance.now()-seal.start;
@@ -150,7 +153,7 @@ const Voyage=(()=>{
     $('guideEnabled').setAttribute('aria-checked',String(guide()));
   }
   function init(){
-    $('openMode').onclick=festival;
+    $('openMode').onclick=()=>{festival();Guild.tab(0);};
     $('modeCancel').onclick=()=>$('modeDialog').close();
     $('frameMode').onchange=()=>{
       SAVE.frameMode=$('frameMode').value;low=false;resize();$('displaySaveError').hidden=writeSave();

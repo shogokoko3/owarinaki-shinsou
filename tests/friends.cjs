@@ -319,9 +319,10 @@ async function run(handle){
     await y.rank('#rankBody nav button[data-value="2"]');
     assert.equal(await y.page.locator('.rank-self strong').innerText(),'800 G');
     assert.equal(await y.page.locator('.rank-jobs').count(),0);
-    await y.page.evaluate(()=>{SAVE.gold=9876543210;writeSave();});
+    // 長い桁の表示。1時間の持込上限内の値を使い、上限超過はサーバー単体で検証する。
+    await y.page.evaluate(()=>{SAVE.gold=98765432;writeSave();});
     await y.rank('#rankRefresh');
-    assert.equal(await y.page.locator('.rank-self strong').innerText(),'9,876,543,210 G');
+    assert.equal(await y.page.locator('.rank-self strong').innerText(),'98,765,432 G');
     assert(await y.page.locator('.rank-self .rank-honor').evaluate(e=>e.scrollWidth<=e.clientWidth));
     await y.snap('list-gold320');
     const filter=(u,group)=>u.page.selectOption('#honorFilter',group);
@@ -648,6 +649,22 @@ async function run(handle){
   await a.fill('friendID',id2);await a.act('request');assert((await a.info()).includes('送り'),await a.info());
   await d.act('reload');await d.snap('request');await d.act('approve');
   await a.act('reload');await a.snap('roster');
+  if(process.env.TEST_SAFETY){
+    a.page.on('dialog',dialog=>dialog.accept());
+    for(const op of ['report','block','unblock']){
+      if(op!=='unblock')await a.tap('.moderation summary');
+      await a.tap('[data-safe="'+op+'"]');
+      await a.page.waitForFunction(()=>$('friends').getAttribute('aria-busy')!=='true');
+      assert.match(await a.info(),{report:/通報を受け付け/,block:/ブロックしました/,unblock:/ブロックを解除/}[op]);
+    }
+    await a.tap('#friendsClose');await a.tap('#openSettings');await a.tap('#eraseSection summary');
+    await a.tap('#eraseAccount');assert.match(await a.page.innerText('#eraseStatus'),/確認欄/);
+    await a.fill('eraseConfirm','削除');
+    await Promise.all([a.page.waitForEvent('domcontentloaded'),a.tap('#eraseAccount')]);
+    await a.page.waitForSelector('#btnStart:enabled');
+    assert(await a.page.evaluate(()=>!SAVE.social&&!localStorage.getItem(SAVE_KEY+'-recovery')?.includes('"token":')));
+    assert.deepEqual(errors,[]);console.log('Report, block, unblock, deletion and local clearance OK');return;
+  }
   // Both players start private. Restore the square, save the design and visit from a second device.
   await a.tap('#friendsClose');await a.tap('#openTown');await a.tap('#townSpace');
   assert(await a.page.isVisible('#townSheet'));assert(await a.page.isHidden('#courtyard'));

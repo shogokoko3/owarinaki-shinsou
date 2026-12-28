@@ -62,6 +62,7 @@ function recordMonster(id, defeated = false) {
 }
 addEventListener('pagehide', () => { Voices.stop(); if (P) writeSave(); });
 function writeSave(next=SAVE, checkCurrent=false) {
+  if(typeof Guild!=='undefined'&&Guild.training())return true;
   // 読み込みに失敗した記録は、初期値やゲストプレイで上書きしない。
   const runs=typeof Adventure!=='undefined' && Adventure;
   if(typeof saveReadProblem!=='undefined' && saveReadProblem){
@@ -216,6 +217,7 @@ function showScreen(name) {
     creditPastMastery();
     Abyss.home();
     $('homeJob').textContent = CLS[selCls].name;
+    Guild.home();
     $('homeMastery').textContent = saveReadProblem ? '保存不可' : '熟練 Lv.' + masteryLevel(selCls).lv;
     Training.balance();
     paintHero($('homeHero'), selCls);
@@ -925,6 +927,7 @@ function affinityReport(open=false){
 // ---------- 一時停止 ----------
 // ボス報酬と一時停止で共通の確認。確定前は箱を開けず、セーブも変更しない。
 function confirmReturn(fromChest=false) {
+  if(S.practice){Guild.finish('訓練終了');return;}
   if($('returnDialog').open)return;
   if(fromChest){
     if(S.mode!=='play'||!S.isBoss||S.cleared!==S.floor||!chestWaiting())return;
@@ -1004,7 +1007,10 @@ function openPause() {
   ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('pauseEvo').innerHTML = affinityReport()+TreasureView.history() + (S.allies.length ? allyInfo(P.cls, true) : '') + evoMeterHtml() + (P.trs.length
     ? `<div class="evometer pausetr"><p class="evohead">進化の特性</p>${P.trs.map(t => `<p class="small">・${evoTrText(t)}</p>`).join('')}</div>` : '');
-  $('btnGiveUp').textContent=Journey.atGate()?'帰還':'途中帰還';
+  $('btnGiveUp').textContent=S.practice?'訓練終了':Journey.atGate()?'帰還':'途中帰還';
+  $('btnSuspend').parentElement.hidden=!!S.practice;
+  if(S.practice)$('pauseRisk').textContent='訓練中 ・ 所持品や冒険の進行には影響しません。';
+  if(S.practice)$('pauseRisk').hidden=false;
   Relics.link($('pauseRelics'));
   $('pause').hidden = false;
   $('pauseBody').scrollTop = 0;
@@ -1014,6 +1020,7 @@ function resume() { $('pause').hidden = true; S.mode = 'play'; }
 
 // ---------- 力尽きたとき ----------
 function onDeath(gaveUp) {
+  if(S?.practice){Guild.finish('戦闘不能');return;}
   if (!S || S.mode === 'dead') return;
   Voices.stop();
   S.mode = 'dead'; S.gaveUp=gaveUp;
@@ -1025,7 +1032,7 @@ function onDeath(gaveUp) {
   const id = P.cls.id;
   const {before,after,gold:masteryBonus}=grantMastery(SAVE,id,S.gain);
   const b = SAVE.best[id];
-  const rec = S.endless?S.endlessBest:!S.realm && (!b || S.floor > b.floor || (S.floor === b.floor && (b.legacy||S.t > b.time)));
+  const rec = S.endless?S.endlessBest:!S.realm && !S.festival && (!b || S.floor > b.floor || (S.floor === b.floor && (b.legacy||S.t > b.time)));
   if(S.endless)SAVE.journeys[id].reached=Math.max(SAVE.journeys[id].reached,S.floor);
   else if (rec) SAVE.best[id] = { floor: Math.min(S.floor,Descent.end), time: Math.round(S.t), lv: P.lv, kills: S.kills };
   // 戦闘不能が確定した時点で一度だけ換金。結果の再表示では加算しない。
@@ -1045,6 +1052,7 @@ function showOver(o) {
   const name=P.evo?evoName(P.evo,P.evoS):c.name;
   $('recordMark').hidden=!o.rec;
   $('overTitle').textContent=S.victory?(S.rank?'試練達成':S.realm||S.finds?'深淵から帰還':'深淵踏破'):o.gaveUp?'冒険を終了':'冒険の結果';
+  if(S.festival&&S.victory)$('overTitle').textContent=S.festival.name+' 踏破';
   $('overSub').innerHTML=`<small>${S.theme.name} ・ ${o.gaveUp||S.victory?'帰還':'力尽きた'}</small>
     <h3>${name} <span>Lv.${P.lv}</span></h3>
     <p>${P.evo?c.name+' ・ 進化 '+EVO_ROMAN[P.evoS]:'Lv.'+EVO_LVS[0]+'で初進化'}</p>`;
@@ -1097,7 +1105,7 @@ function showOver(o) {
     };
     $('saleTotal').append(retry);
   }
-  $('btnRetry').textContent=S.realm?Abyss.label(S.realm)+'に再挑戦':S.trial?'W1から試練に再挑戦':'W1から再挑戦';
+  $('btnRetry').textContent=S.festival?'季節の遠征へ':S.realm?Abyss.label(S.realm)+'に再挑戦':S.trial?'W1から試練に再挑戦':'W1から再挑戦';
   $('retryEndless').hidden=!S.endless&&!!(S.realm || S.trial || S.cleared<Descent.end || !Journey.endlessForm(c.id,P.evo?.id));
   if(!$('retryEndless').hidden)$('btnRetry').textContent='通常編 W1から';
   showScreen('over');
@@ -1206,12 +1214,14 @@ let last = performance.now(), lastPaintAt=last;
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
+  if(document.hidden){requestAnimationFrame(frame);return;}
   if (S && !$('turnPhone').open) {
     if (S.mode === 'play') {
       readInput();
       Adventure.transaction(()=>{
         AutoSkill.tick();
         update(dt);
+        if(S.practice&&S.t>=60)Guild.finish('60秒の訓練終了');
         if (S.mode === 'play' && S.pending > 0 && (!S.chest || S.breakT < .15)) openLevelUp();
       });
     } else if (S.mode === 'dead') updateFx(dt);
@@ -1251,6 +1261,7 @@ function init() {
   const unlimited=GoldWallet.unlimited;
   $('homeTitle').textContent=unlimited?'開発版':'ホーム';
   Voyage.init();
+  Guild.init();
   if(typeof CloudSave!=='undefined')CloudSave.init();
   Market.init();
   if(typeof Friends!=='undefined')Friends.init();
@@ -1290,6 +1301,8 @@ function init() {
     document.querySelector('[data-jump="openCloud"]').hidden=!account;
     Voyage.options();
     Adventure.report($('runHistory'));
+    $('eraseSection').hidden=!account||$('home').hidden||!SAVE.social?.id||typeof Friends==='undefined';
+    $('eraseSection').open=false;$('eraseConfirm').value='';$('eraseStatus').textContent='';
     AutoSkill.refresh();
     $('settings').showModal();
     $('settings').scrollTop=0;
@@ -1362,7 +1375,10 @@ function init() {
   SoundRoom.init();
   // 試聴用URLで起動したときはホーム曲を自動再生しない。
   AudioMix.arm();
-  $('btnRetry').onclick = () => startGame(P.cls.id,S.realm||S.trial);
+  $('btnRetry').onclick = () => {
+    if(S.festival){initDemo();showScreen('home');$('openMode').click();return;}
+    startGame(P.cls.id,S.realm||S.trial);
+  };
   $('btnResultHome').onclick=()=>{
     initDemo();showScreen('home');$('btnDungeon').focus({preventScroll:true});
   };

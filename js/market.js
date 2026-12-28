@@ -139,7 +139,7 @@ const Market=(()=>{
       '<p class="friend-hint">フレンドと共通の冒険者登録です。市場には商品情報と価格だけが表示されます。</p>'+
       '<label for="marketName">冒険者名</label><input id="marketName" maxlength="12" autocomplete="off" placeholder="12文字以内・変更不可">'+
       '<p class="friend-hint">名前とIDはフレンド申請時に表示されます。本名は避けてください。所持金・秘宝の個数・取引する宝箱の在庫・フレンド・取引履歴をサーバーに保存します。このブラウザのセーブを削除すると登録を復元できません。</p>'+
-      button('join','登録して始める','','wide primary')+button('vault','保管庫に戻る','','wide ghost'));
+      Friends.consent+button('join','規約に同意して登録','','wide primary')+button('vault','保管庫に戻る','','wide ghost'));
   }
   function priceForm(initial=''){
     render(summary(sellKey,isRelic(sellKey)?'出品数 1個':'未開封 ・ 1個')+benefits(sellKey)+'<label for="boxPrice">販売価格（G）</label>'+

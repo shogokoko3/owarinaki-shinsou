@@ -13,7 +13,17 @@ const PathAttacks = (() => {
     seija:.97, jousai:1, kurokishi:1.10, shokei:1.15, yoru:1, shinobi:.91,
     kengou:.86, raijin:.64, shura:1.31, bakuha:.78, touki:1.29, ougon:.84,
   };
-  const bossFactor = (id,stage,guardian) => 1+((bossRates[id] ?? 1)-1)*stage/EVO_MAX*(guardian ? 1 : .55);
+  // 無限編W25・仲間進化後の守護者戦にだけ適用。通常のボスや道中には影響しない。
+  const guardianRates = {
+    kensei:.91,hakai:1.09,maken:1,seirei:.90,shiryou:.97,raiyrei:.79,
+    sogeki:.94,hyouka:1.09,arashi:.92,entei:1.06,raitei:.88,hyoushou:1.06,
+    seija:1.22,jousai:1.6,kurokishi:1.22,shokei:.68,yoru:.91,shinobi:1,
+    kengou:.95,raijin:.93,shura:1.12,bakuha:1.17,touki:1.07,ougon:1.18,
+  };
+  const bossFactor = (id,stage,guardian) => {
+    const rate=(bossRates[id]??1)*(guardian?(guardianRates[id]??1):1);
+    return 1+(rate-1)*stage/EVO_MAX*(guardian?1:.55);
+  };
   function effect(kind,x,y,dur,props={}) {
     const a=state().effects;
     if (a.length<72) a.push({kind,x,y,t:0,dur,peak:P.evoS===EVO_MAX,...props});

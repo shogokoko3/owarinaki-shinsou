@@ -248,5 +248,7 @@ const CloudSave=(()=>{
     if(conflict)$('openCloud').click();
     return conflict;
   }
-  return {init,device,schedule,flush,blocked};
+  async function stop(){active=false;clearTimeout(timer);timer=null;await chain;}
+  function restart(){active=true;schedule();}
+  return {init,device,schedule,flush,blocked,stop,restart};
 })();

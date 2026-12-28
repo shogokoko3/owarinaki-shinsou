@@ -192,6 +192,8 @@ function newRun(clsId, trial=null, carried=null) {
   const cls = CLS[clsId];
   const mlv = masteryLevel(clsId).lv;
   S = freshState('play');
+  S.festival=trial?.festival||null;
+  S.practice=trial?.practice||null;
   S.realm=Abyss.destination(trial);
   S.trial=S.realm?null:Journey.plan(clsId,trial);
   S.bounty=0; S.firstPrize=0; S.cleared=0;
@@ -329,9 +331,11 @@ function makeDecor() {
 }
 const chestWaiting=()=>S.chest&&!S.chest.done;
 function checkFloor(dt) {
+  if(S.practice)return;
   if (chestWaiting()) return;
   if (S.breakT > 0) {
     if ((S.breakT -= dt) <= 0) {
+      if(S.festival&&S.floor===5){S.victory=true;onDeath(false);return;}
       if (S.isBoss && Journey.finishArea()) return;
       beginWave(S.floor+1);
     }
@@ -397,6 +401,7 @@ function spawnPos() {
   return { x: P.x < ROOM / 2 ? ROOM - 40 : 40, y: P.y < ROOM / 2 ? ROOM - 40 : 40 };
 }
 function spawnEnemy(id, o = {}) {
+  if(!id&&S.festival&&Math.random()<.55)id=pick(S.festival.foes);
   id = id || pickType();
   const d = ENEMIES[id], F = S.floor;
   const pos = o.pos || spawnPos();
@@ -428,6 +433,7 @@ function difficulty(F,index) {
 const hpScale = F => difficulty(F,1)*(S?.enchant?.hp||1);
 const dmgScale = F => difficulty(F,2)*(S?.enchant?.dmg||1);
 function updateSpawns(dt) {
+  if(S.practice)return;
   if (S.breakT > 0) return; // ウェーブの合間は湧かない
   if ((S.spawnT -= dt*(S.clue?1.25:1)) > 0) return;
   const F = S.floor;
@@ -459,8 +465,9 @@ function pickBoss(k) {
   S.bossSeen.push(id);
   return BOSS_BY_ID[id];
 }
-function spawnBoss() {
-  const F = S.floor, b = Abyss.guardianFor(F) || (S.realm?BOSS_BY_ID[S.phase.z.boss]:pickBoss(Math.floor(F / 5) - 1));
+function spawnBoss(override) {
+  S.bossHurt=false;
+  const F = S.floor, b = override || BOSS_BY_ID[S.festival?.boss] || Abyss.guardianFor(F) || (S.realm?BOSS_BY_ID[S.phase.z.boss]:pickBoss(Math.floor(F / 5) - 1));
   const pos = b.guardian!=null?Abyss.arrival():spawnPos();
   const e = {
     def: b, id: b.id, boss: true, x: pos.x, y: pos.y, r: b.r, spd: b.spd*S.enchant.speed,
@@ -735,17 +742,18 @@ function updateEnemies(dt) {
       const venom = e.venom;
       venom.time += .5;
       if (!--venom.ticks) e.venom = null;
-      hitEnemy(e, venom.damage, 'dark', {dot:true, kb:0});
+      hitEnemy(e, venom.damage, 'dark', {dot:true, kb:0,owner:'gift'});
       if (e.dead) continue;
     }
     if (e.burn > 0) {
       e.burn -= dt;
       const bd = e.burnDps * dt;
-      countDamage(e,'fire',bd);
+      countDamage(e,'fire',bd,e.burnOwner);
       e.hp -= bd; e.burnAcc += bd;
       if (e.burnAcc >= 4) { addText(e.x, e.y - e.r, '' + Math.round(e.burnAcc), DT.fire.c, 11); e.burnAcc = 0; }
-      if (e.hp <= 0) { kill(e, 'fire'); continue; }
+      if (e.hp <= 0) { kill(e, 'fire',e.burnOwner); continue; }
     }
+    if(e.targetDummy){e.hp=e.maxHp;continue;}
     const target = guarding && !e.boss ? Allies.guardTarget(e, party) : P;
     let dx = target.x - e.x, dy = target.y - e.y;
     const dd = Math.hypot(dx, dy) || 1;
@@ -873,9 +881,22 @@ function castAffinitySkills() {
   }
 }
 // とどめで残りHPを超えた分は戦績に含めない。
-function countDamage(e,type,amount) {
+let attacking='hero';
+// 飛び道具・時間差攻撃も発生元へ集計。本人の一撃中に発生する得意技は別に数える。
+function asAttacker(id,fn) {
+  const previous=attacking, start=S.zones.length;
+  attacking=id;
+  try{return fn();}
+  finally{
+    for(let i=start;i<S.zones.length;i++)S.zones[i].owner??=id;
+    attacking=previous;
+  }
+}
+function countDamage(e,type,amount,owner=attacking) {
+  const actual=Math.max(0,Math.min(e.hp,amount)),sources=S.bySource??={};
+  sources[owner]=(sources[owner]||0)+actual;
   const total=S.damageByType??={};
-  total[type]=(total[type]||0)+Math.max(0,Math.min(e.hp,amount));
+  total[type]=(total[type]||0)+actual;
 }
 function hitEnemy(e, base, dtype, o = {}) {
   if (e.dead) return 0;
@@ -899,7 +920,8 @@ function hitEnemy(e, base, dtype, o = {}) {
   const crit = Math.random() < st.crit + (o.crit || 0);
   if (crit) d *= 2;
   d = Math.max(1, Math.round(d * rand(0.92, 1.08)));
-  countDamage(e,dtype,d);
+  const owner=o.affinitySkill?'affinity':o.owner||attacking;
+  countDamage(e,dtype,d,owner);
   e.hp -= d; e.flash = 0.1;
   if (S.gift?.kind === 'venom' && !o.dot && e.hp > 0) {
     // 連続命中しても次の毒ダメージを先送りしない。
@@ -911,7 +933,10 @@ function hitEnemy(e, base, dtype, o = {}) {
       t:0, dur:crit ? 0.31 : (dtype==='ice'||dtype==='dark') ? 0.26 : 0.18, crit, r:e.r, affinitySkill:o.affinitySkill });
   }
   if (!o.ninjutsu && dtype === 'ice') e.slow = Math.max(e.slow, 2);
-  if (!o.ninjutsu && dtype === 'fire' && !o.dot) { e.burnDps = e.burn > 0 ? Math.max(e.burnDps, d * 0.2) : d * 0.2; e.burn = 2.5; }
+  if (!o.ninjutsu && dtype === 'fire' && !o.dot) {
+    if(e.burn<=0||d*.2>=e.burnDps){e.burnDps=d*.2;e.burnOwner=owner;}
+    e.burn=2.5;
+  }
   const kb = (o.kb != null ? o.kb : dtype === 'blunt' ? 150 : 40) * e.kbRes;
   if (kb > 0) {
     const src = o.from || P;
@@ -955,12 +980,14 @@ function hitEnemy(e, base, dtype, o = {}) {
     }
   }
   if (!o.dot) sfx(crit ? 'critical' : 'hit', dtype, e);
-  if (e.hp <= 0) kill(e, dtype);
+  if (e.hp <= 0) kill(e, dtype,owner);
   return d;
 }
-function kill(e, dtype) {
+function kill(e, dtype,owner=attacking) {
   if (e.dead) return;
   e.dead = true;
+  if(S.practice){if(e.boss)Guild.finish('討伐成功');return;}
+  if(typeof Guild!=='undefined')Guild.defeated(e,owner);
   Abyss.kill(e);
   recordMonster(e.id, true);
   Relics.roll(S.floor);
@@ -1033,7 +1060,9 @@ function gainXp(x) {
 function incomingDamage(afterDefense, maxHp) {
   const hit = Math.max(1, Math.round(afterDefense));
   if (S.boss?.def.guardian == null) return hit;
-  return Math.min(hit, Math.max(1, Math.floor(maxHp / 5)));
+  // 独立した無限編では以前より低レベルで遭遇する。W25からW105まで段階的に従来の上限へ。
+  const limit=5+18*Math.max(0,Math.min(1,(105-S.floor)/80));
+  return Math.min(hit, Math.max(1, Math.floor(maxHp / limit)));
 }
 function hurtPlayer(d,source='敵の攻撃') {
   if (P.inv > 0 || P.dash || S.mode !== 'play') return;
@@ -1053,6 +1082,7 @@ function hurtPlayer(d,source='敵の攻撃') {
     addText(P.x,P.y-55,'護封',DT.holy.c,17);
   }
   P.hp -= d; P.inv = 0.55; P.hurt = 0.3;
+  if(S.boss&&!S.boss.dead)S.bossHurt=true;
   S.shake = Math.min(12, S.shake + 6);
   addText(P.x, P.y - 28, '-' + d, '#ff5a4a', 17);
   sfx('hurt');
@@ -1129,7 +1159,7 @@ function updatePlayer(dt) {
 
 // ---------- 通常攻撃（職業ごと）----------
 function aimAt(t) { P.aim = Math.atan2(t.y - P.y, t.x - P.x); P.swing = 0.25; return P.aim; }
-function shoot(o) { S.shots.push(Object.assign({ life: 1.2, r: 5, pierce: 0, hit: new Set(), k: 'arrow' }, o)); }
+function shoot(o) { S.shots.push(Object.assign({ owner:attacking, life: 1.2, r: 5, pierce: 0, hit: new Set(), k: 'arrow' }, o)); }
 // 速射の主矢も雷の追撃も、発射後は向きを変えず射線上の敵を一度ずつ貫く。
 function shootThrough(a, storm = false) {
   const speed = 1000;
@@ -1623,6 +1653,7 @@ function updateEvo(dt) {
 // ---------- 弾・範囲 ----------
 function updateShots(dt) {
   for (const s of S.shots) {
+    attacking=s.owner||'hero';
     if (s.focus && s.focus.dead) { s.dead = true; continue; }
     if (s.k === 'lob') {
       s.t += dt;
@@ -1632,7 +1663,7 @@ function updateShots(dt) {
         s.dead = true;
         explodeAt(s.gx, s.gy, s.boom, s.dmg, s.ty, {visual:s.visual});
         if (s.path) PathAttacks.flask(s);
-        if (s.pool) S.zones.push({ k:'area', x:s.gx, y:s.gy, r:s.boom*.8, life:2.2, tick:.45, tt:.3,
+        if (s.pool) S.zones.push({ owner:attacking, k:'area', x:s.gx, y:s.gy, r:s.boom*.8, life:2.2, tick:.45, tt:.3,
           dmg:s.dmg*.25, ty:s.path==='touki' ? 'ice' : s.ty, visual:s.visual, icePool:s.path==='touki' });
       }
       continue;
@@ -1668,7 +1699,7 @@ function updateShots(dt) {
         if (s.path) PathAttacks.spell(s,e);
         else explodeAt(s.x, s.y, s.boom, s.dmg, s.ty);
         if (s.spirit === 'eclipse' && !S.breakT) {
-          S.zones.push({ k:'delay', x:s.x, y:s.y, r:105, delay:.36, t:0, dmg:s.dmg*.5, ty:s.ty, spirit:s.spirit });
+          S.zones.push({ owner:attacking, k:'delay', x:s.x, y:s.y, r:105, delay:.36, t:0, dmg:s.dmg*.5, ty:s.ty, spirit:s.spirit });
         }
         s.dead = true; break;
       }
@@ -1684,9 +1715,11 @@ function updateShots(dt) {
     }
   }
   S.shots = S.shots.filter(s => !s.dead);
+  attacking='hero';
 }
 function updateZones(dt) {
   for (const z of S.zones) {
+    attacking=z.owner||'hero';
     z.t = (z.t || 0) + dt;
     if (z.k === 'ring') {
       z.r = z.R * Math.min(1, z.t / z.life);
@@ -1716,6 +1749,7 @@ function updateZones(dt) {
     }
   }
   S.zones = S.zones.filter(z => !z.dead);
+  attacking='hero';
 }
 
 // ---------- 拾い物 ----------
@@ -1857,10 +1891,10 @@ function update(dt) {
     const echo = P.trs.find(t => t.k === 'echo');
     if (echo && Math.random() < echo.p) P.atkT = 0.1;
   }
-  updateSubs(dt);
+  if(P.subs.length)asAttacker('sub',()=>updateSubs(dt));
   updateEvo(dt);
-  if (S.gift && !S.breakT) Treasure.tick(dt);
-  updateMinions(dt);
+  if (S.gift && !S.breakT) asAttacker('gift',()=>Treasure.tick(dt));
+  asAttacker('summon',()=>updateMinions(dt));
   if (P.evo) PathAttacks.tick(dt);
   if (S.allies.length) Allies.update(dt);
   Descent.tick(dt);
@@ -1870,7 +1904,7 @@ function update(dt) {
   updateEShots(dt);
   updateHazards(dt);
   updateZones(dt);
-  castAffinitySkills();
+  asAttacker('affinity',castAffinitySkills);
   updatePickups(dt);
   updateFx(dt);
   S.enemies = S.enemies.filter(e => !e.dead);

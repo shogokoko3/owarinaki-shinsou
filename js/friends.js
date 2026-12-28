@@ -13,6 +13,22 @@ const Friends = (() => {
   const validValues=q=>Array.isArray(q)&&q.length===37&&q.every(n=>Number.isSafeInteger(n)&&n>=0);
   const validAsset=n=>Number.isInteger(n)&&n!==0&&n>=-36&&n<=999999999;
   const config=()=>SAVE.social;
+  const consent='<p class="community-note"><a href="support.html#terms" target="_blank" rel="noopener">利用規約</a>・<a href="support.html#privacy" target="_blank" rel="noopener">プライバシー</a>をご確認ください。嫌がらせや連絡先の掲載は禁止です。</p>';
+  function controls(id){
+    if(!idOK(id))return '';
+    return '<details class="fold moderation"><summary>通報・ブロック</summary>'+
+      '<select aria-label="通報理由"><option value="name">不適切な名前</option><option value="bio">不適切な自己紹介</option><option value="trade">不正な取引</option><option value="other">その他の迷惑行為</option></select>'+
+      '<div><button type="button" class="btn" data-safe="report" data-peer="'+id+'">通報する</button>'+
+      '<button type="button" class="btn" data-safe="block" data-peer="'+id+'">ブロック</button></div></details>';
+  }
+  function moderate(e,send){
+    const b=e.target.closest('button[data-safe]');
+    if(!b||busy)return;
+    const {safe:op,peer}=b.dataset;
+    const reason=b.closest('details')?.querySelector('select')?.value;
+    const text=op==='block'?'フレンド関係と申請を解除し、進行中の個人取引を取り消してブロックしますか？':op==='report'?'この冒険者のプロフィールと選択した理由を運営に通報しますか？':'ブロックを解除しますか？';
+    if(confirm(text))send({op,peer,reason},op==='block'?'ブロックしました。':op==='report'?'通報を受け付けました。':'解除しました。');
+  }
   function myCard(){
     const best=c=>Journey.overall(c.id);
     const job=CLASSES.reduce((a,c)=>best(c)>best(a)?c:a,CLS[SAVE.last]||CLASSES[0]);
@@ -121,6 +137,7 @@ const Friends = (() => {
     let s=config();
     if(!s){
       if(command?.op!=='join')fail('最初に名前を登録してください。');
+      if(/https?:|www\.|@|運営公式|公式運営|管理者|死ね|殺す|自殺しろ|レイプ|児童ポルノ|ばか野郎|admin|moderator/i.test(command.name.normalize('NFKC').replace(/[・_ー-]/g,'')))fail('別の冒険者名をお試しください。');
       reserve({token:random(32),seq:0},{...command,wallet:balance()});
     }else if(!s.pending){
       const delta=balance().map((v,i)=>v-s.base[i]);
@@ -242,7 +259,7 @@ const Friends = (() => {
       <label for="friendName">冒険者名</label>
       <input id="friendName" maxlength="12" autocomplete="off" placeholder="12文字以内・あとから変更不可">
       <p class="friend-hint">本名は避けてください。名前とIDは申請相手に表示されます。登録すると、所持金・秘宝の個数・フレンド・取引履歴がサーバーに保存されます。</p>
-      ${button('join','登録して始める','primary wide')}
+      ${consent}${button('join','規約に同意して登録','primary wide')}
       <p class="friend-hint">登録後にホームの設定でクラウド保存を連携すると、同じIDで機種変更できます。未連携の記録はこのブラウザだけに残ります。</p>`;
   }
   function profile(){
@@ -272,12 +289,12 @@ const Friends = (() => {
   function roster(){
     const rows=kind=>contacts(kind).map(([id,v])=>{
       if(kind!=='friend')return '<div class="friend-line">'+person(id,v.name)+
-        (kind==='in'?button('approve','承認','primary',id):'')+button('remove',kind==='in'?'辞退':'取消','ghost',id)+'</div>';
+        (kind==='in'?button('approve','承認','primary',id):'')+button('remove',kind==='in'?'辞退':'取消','ghost',id)+'</div>'+controls(id);
       const c=cardFor(id), info=c&&Town.describe(c.city);
       return '<section class="friend-entry"><div class="friend-line">'+
         (c?Town.crest(c.city):'')+person(id,v.name)+button('remove','解除','ghost',id)+'</div>'+
         (c?'<p><b>'+(c.floor?Journey.waveLabel(c.floor):'記録なし')+'</b>　'+(c.city.name||info.district)+' ・ '+info.pop+'人</p>':'<p>進捗は非公開です</p>')+
-        '<div class="friend-choices">'+(c?button('record','進捗・街を見る','',id):'')+button('pick','秘宝を取引','primary',id)+'</div></section>';
+        '<div class="friend-choices">'+(c?button('record','進捗・街を見る','',id):'')+button('pick','秘宝を取引','primary',id)+'</div>'+controls(id)+'</section>';
     }).join('');
     const friends=contacts('friend'),inbox=pending().filter(t=>!t.out).length;
     return (inbox?button('inbox','届いた取引 '+inbox+' 件を確認','wide primary'):'')+
@@ -290,7 +307,9 @@ const Friends = (() => {
       heading('フレンド申請')+'<div class="friend-search"><input id="friendID" aria-label="相手の冒険者ID" placeholder="相手のIDを入力" maxlength="22" autocomplete="off">'+
       button('request','申請','primary')+'</div>'+
       '<p class="friend-hint">「IDコピー」で自分のIDを相手に伝えられます。</p>'+
-      (contacts('out').length?heading('申請中')+rows('out'):'');
+      (contacts('out').length?heading('申請中')+rows('out'):'')+
+      (Object.keys(state.blocked||{}).length?heading('ブロック中')+Object.entries(state.blocked)
+        .filter(([id,name])=>idOK(id)&&nameOK(name)).map(([id,name])=>'<div class="friend-line">'+person(id,name)+'<button type="button" class="btn" data-safe="unblock" data-peer="'+id+'">解除</button></div>').join(''):'');
   }
   const relicLabel=i=>Relics.number(i)+(SAVE.relics[i]?' '+Relics.label(i):' 未入手')+(i>=Relics.normalTotal?'・神秘':'');
   function asset(a){
@@ -383,6 +402,7 @@ const Friends = (() => {
       if(quiet&&previous===JSON.stringify(state)){if($('friendStatus').textContent.startsWith('通信'))status('');return;}
       const label={join:'登録しました。自分のIDをフレンドに伝えましょう。',request:'フレンド申請を送りました。',approve:'フレンドになりました。',remove:'登録・申請を解除しました。',
         offer:'申し込みました。相手の承認をお待ちください。',accept:'取引が成立しました。',cancel:'取り消しました。預けた分を返却しました。',decline:'取引を辞退しました。',
+        report:'通報を受け付けました。',block:'ブロックしました。',unblock:'ブロックを解除しました。',
         reception:state.closed?'新しい申請を停止しました。届いている申請は個別に辞退できます。':'申請の受付を再開しました。',
         share:state.card?'フレンドに進捗を共有しました。':'フレンド向けの進捗を非公開にしました。'};
       const op=m?.op||resumed;
@@ -467,6 +487,28 @@ const Friends = (() => {
     update(null,true);
   }
   function init(){
+    $('friends').addEventListener('click',e=>moderate(e,m=>update(m)));
+    $('eraseAccount').onclick=async()=>{
+      const s=config(),error=$('eraseStatus');
+      if(!s?.id||busy||$('home').hidden)return;
+      if(s.pending){error.textContent='フレンド画面を更新し、通信中の処理を完了してください。';return;}
+      if($('eraseConfirm').value!=='削除'){error.textContent='確認欄に「削除」と入力してください。';return;}
+      if(!confirm('ID '+s.id+' のアカウント・クラウド・この端末の進行を完全に削除しますか？ 元には戻せません。'))return;
+      busy=true;$('settings').inert=true;error.textContent='削除しています…';
+      try{
+        if(typeof CloudSave!=='undefined')await CloudSave.stop();
+        const res=await fetch(api,{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(18000),
+          body:JSON.stringify({op:'erase',token:s.token,device:CloudSave.device(),confirm:s.id})});
+        const result=await res.json();
+        if(!res.ok||!result.deleted)throw Error(result.error||'削除を確認できません。');
+        saveReadProblem='アカウント削除済み';
+        if(localStorage.getItem(SAVE_KEY)===savedCopy){
+          for(const k of [SAVE_KEY+'-recovery','owarinaki-cloud-v1-previous','owarinaki-cloud-v1-stage','owarinaki-cloud-v1',SAVE_KEY])localStorage.removeItem(k);
+        }
+        location.reload();
+      }catch(e){error.textContent=e.message+'　接続を確認して再試行してください。';CloudSave.restart();}
+      finally{busy=false;$('settings').inert=false;}
+    };
     addEventListener('storage',e=>{
       if(e.key!==SAVE_KEY||e.newValue===savedCopy||$('staleSave'))return;
       if(localStorage.getItem(SAVE_KEY)===savedCopy)return;
@@ -535,5 +577,5 @@ const Friends = (() => {
     $('friends').onclick=e=>click(e.target.closest('button[data-do],button[data-tab]')).catch(e=>status(e.message));
     $('friends').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   }
-  return {init,market,ranking};
+  return {init,market,ranking,moderate,controls,consent};
 })();

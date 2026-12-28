@@ -3398,6 +3398,32 @@ dialog.abyss-panel,#modeDialog.abyss-panel {
 #cloudPanel :is(#cloudNote.failed,#cloudSecret p,#cloudPreview p) { color:#ffc6a0; white-space:pre-line; }
 #openCloud { width:100%; margin-bottom:12px; scroll-margin-top:120px; color:#ffdf9d; }
 #cloudStatus { margin-left:5px; color:var(--mint); }
+.community-note a { color:#a8eddf; text-decoration:underline; line-height:2; }
+.moderation>div { display:flex; gap:8px; margin:6px 0; }
+.moderation button { flex:1; min-height:44px; }
+.moderation select,#eraseConfirm { display:block; width:100%; margin:6px 0; padding:10px; background:#0c1922; border:1px solid #52717e; color:#e2efee; font-size:16px; border-radius:6px; }
+#eraseSection summary,#settings #eraseAccount,#settings #eraseStatus { color:#ffb397; }
+#guildTabs { position:sticky; top:70px; background:#192f39; display:grid; grid-template-columns:repeat(6,1fr); padding:0 0 8px; margin:0 -4px 12px; z-index:1; }
+#guildTabs button { min-height:44px; border:none; border-bottom:2px solid #41616d; background:transparent; font:700 14px var(--sans); padding:0; color:#cfdee2; }
+#guildTabs button[aria-pressed=true] { color:#ffe5b1; background:linear-gradient(#ffd89000,#ffd89020); border-color:#ffd890; }
+#modeDialog .g-box { margin:10px 0; border-color:#3c5863; background:linear-gradient(130deg,#1a313b,#0a1823); }
+#seasonRun .g-box { border-color:var(--accent); }
+#seasonRun h3 { color:var(--accent); }
+#modeDialog .g-box p { font-size:14px; }
+#modeDialog .g-box.locked,#modeDialog .g-friend.locked { color:#9cb4c0; background:#0c1a25; }
+#modeDialog .g-box.locked h3 { color:#aec2cb; }
+#modeDialog .g-box .btn { display:flex; align-items:center; justify-content:center; gap:9px; }
+#modeDialog .g-box svg { width:38px; height:38px; }
+.g-select,.g-line,.g-friend { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.g-line progress { flex:1; min-width:0; height:9px; accent-color:#9cdecf; }
+.g-select { min-height:50px; font-size:14px; }
+.g-select select { min-height:44px; width:72%; padding:5px; background:#071724; border:1px solid #476673; border-radius:8px; color:#f9ebc7; font:16px var(--sans); }
+.g-friend { justify-content:flex-start; padding:8px 0; }
+.g-friend+.g-friend,.g-box p+.g-friend { border-top:1px solid #35505e; }
+.g-friend .ally-pic,.g-friend strong { width:56px; height:56px; flex:none; display:grid; place-items:center; font-size:24px; }
+#modeDialog #guildNote:not([hidden]) { position:sticky; bottom:0; background:#163a3c; color:#b0f3d2; margin:0; padding:8px 10px; text-align:center; border-radius:8px; }
+#practiceStats { color:#f3d69d; }
+#practiceStats .run-report span { overflow-wrap:anywhere; }
 #settings #frameMode { font-size:16px; }
 #settings #guideNote { font-size:13px; margin-top:5px; }
 #settings .settings-jump button { font-size:13px; white-space:nowrap; }

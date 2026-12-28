@@ -2,7 +2,7 @@
 // この端末の冒険は永続データと同じ書き込みで更新する。復元時に所持品を再加算しない。
 const Adventure = (() => {
   const modes = new Set(['play','paused','bag','levelup','evolve','clue','gate']);
-  const active = () => !!P && modes.has(S.mode);
+  const active = () => !!P && !S.practice && modes.has(S.mode);
   let parked = null, warning = '', batching = false, dirty = false, nextAt = 0;
   let lastMode = '', lastWave = 0, lastTime = 0, failed = false;
 
@@ -94,7 +94,7 @@ const Adventure = (() => {
     if ((reserve && (!reserve.gear||!save.smithy?.gear||reserve.id!==player.cls.id)) ||
         JSON.stringify(state.carried||{})!==JSON.stringify(reserve?.gear||{})) throw Error('持込情報の相違');
     return {record,job:player.cls.name,wave:state.floor,lv:player.lv,
-      route:state.endless?'無限編':state.realm?'深淵の門':state.trial?'試練':'通常編',hp:Math.ceil(player.hp)};
+      route:state.festival?'季節の遠征':state.endless?'無限編':state.realm?'深淵の門':state.trial?'試練':'通常編',hp:Math.ceil(player.hp)};
   }
   // 持ち出し時から精算まで、倉庫から外した分の控えを残す。
   // 端末移行・出発直後の終了・復元不能時も、鍛冶装備と刻印を保護する。
@@ -243,10 +243,11 @@ const Adventure = (() => {
   }
   function record(gold) {
     const job=P.evo?evoName(P.evo,P.evoS):P.cls.name;
-    const route=S.realm?Abyss.label(S.realm):S.trial?'試練':S.endless?'無限編':'通常編';
+    const route=S.festival?.name||(S.realm?Abyss.label(S.realm):S.trial?'試練':S.endless?'無限編':'通常編');
     const outcome=S.victory?'踏破・帰還':S.gaveUp?'途中帰還':'戦闘不能';
     const row={time:Date.now(),job,route,outcome,wave:S.floor,lv:P.lv,seconds:Math.floor(S.t),
-      kills:S.kills,gold,defeat:S.defeat,damage:S.damageByType};
+      kills:S.kills,gold,defeat:S.defeat,damage:S.damageByType,bySource:S.bySource,
+      cls:P.cls.id,stage:P.evoS,gear:[P.weapon,P.armor,P.acc],bosses:S.bossKills};
     SAVE.runHistory=[row,...history().slice(0,9)];
   }
   function report(container,latest=false) {
@@ -272,6 +273,13 @@ const Adventure = (() => {
         line(panel,'p',fmt(r.kills)+'体撃破　＋'+fmt(r.gold)+' G');
       }
       if(r.defeat)line(panel,'p','敗因　'+r.defeat.source+'（−'+fmt(r.defeat.damage)+' HP）').className='fatal';
+      if(Array.isArray(r.gear)){
+        line(panel,'p','ボス '+fmt(r.bosses)+'体 ・ '+(r.stage?'進化 '+EVO_ROMAN[r.stage]:'初期の姿'));
+        const gear=line(panel,'details','');
+        line(gear,'summary','最終装備');
+        for(const it of r.gear)if(it&&SLOT_NAME[it.slot])line(gear,'p',SLOT_NAME[it.slot]+'　'+it.name);
+      }
+      Guild.contribution(panel,r.bySource);
       const types=DT_KEYS.filter(k=>number(r.damage?.[k])).sort((a,b)=>r.damage[b]-r.damage[a]);
       const sum=types.reduce((n,k)=>n+number(r.damage[k]),0);
       line(panel,'p','与ダメージ　'+fmt(sum)+'（味方を含む）');

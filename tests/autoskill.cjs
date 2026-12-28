@@ -22,6 +22,17 @@ function game(sale,save={autoSkill:true}){
 }
 (async()=>{
   const free=game(false,{});
+  assert(free.nodes.storePanel.hidden);
+  const test=game(true);
+  let claimed=false;
+  const bridge=test.env.window.AbyssStore;
+  bridge.getVerifiedPurchase=async()=>claimed?owned:null;
+  bridge.purchase=async()=>owned;
+  bridge.restore=async product=>{assert.equal(product,owned.productId);claimed=true;};
+  await test.api.refresh();
+  await test.nodes.buyAuto.onclick();assert(test.nodes.autoSkill.disabled);
+  await test.nodes.restoreAuto.onclick();assert(!test.nodes.autoSkill.disabled);
+  claimed=false;await test.api.refresh();assert(test.nodes.autoSkill.disabled);
   await free.api.refresh();
   assert(!free.nodes.autoSkill.disabled);assert.match(free.nodes.autoHint.textContent,/無料開放中/);
   assert.equal(free.nodes.autoSkill['aria-checked'],'false');assert(free.nodes.skillAuto.hidden);

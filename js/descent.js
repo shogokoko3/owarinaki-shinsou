@@ -92,7 +92,7 @@ const Descent = (() => {
   function subtitle() {
     const {z,k,label}=S.phase;
     const rule=k==='seal'?'光る陣に入って封印':k==='s'?'生存 '+S.quota+'秒':k==='h'?'精鋭を'+S.quota+'体倒す':k==='b'?'ボス戦':label;
-    return z.name+' ・ '+rule;
+    return S.practice?'訓練場 ・ 制限時間60秒':(S.festival?.name||z.name)+' ・ '+rule;
   }
   // 発動時の位置を狙う。着弾まで1秒以上の予告を表示する。
   function cast(type,x,y,damage,c,step) {
@@ -255,7 +255,9 @@ const Journey = (() => {
     S.cleared=f;
     if(typeof Voyage!=='undefined')Voyage.mark(boss);
     let first=0;
-    if(S.realm){
+    if(S.festival){
+      if(f===5&&boss)Guild.crown();
+    }else if(S.realm){
       const i=S.realm.gate;
       SAVE.abyss.best[i]=Math.max(SAVE.abyss.best[i],f);
     }else if(S.endless){

@@ -5,6 +5,7 @@ let noticeTimer;
 const lockMark='<svg class="lock-mark" viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.3" d="M5 10V6a5 5 0 0 1 10 0v4"/><rect x="2" y="8" width="16" height="11" rx="2" fill="currentColor"/><path stroke="#372410" stroke-width="2" d="M10 11v5"/></svg>';
 // 画像の配信障害があっても名前と品質だけで操作できるようにする。
 function bagIcon(it) {
+  if(P&&P[it.slot]===it&&typeof Guild!=='undefined')it=Guild.skin(it);
   return typeof equipmentIcon === 'function' ? equipmentIcon(it) : '';
 }
 function tile(it,key) {

@@ -133,7 +133,7 @@ const Ranking=(()=>{
     return '<section class="rank-intro"><h3>冒険者の記録</h3><p>総合4部門と無限編の進化先別ランキングを見られます。総合4部門では次の2週間に役立つ称号を獲得できます。</p>'+
       '<label for="rankName">冒険者名</label><input id="rankName" maxlength="12" autocomplete="off" placeholder="12文字以内・変更不可">'+
       '<p>フレンド・市場と共通の登録です。本名は避けてください。登録すると所持金、秘宝の個数、フレンド、取引履歴がサーバーに保存されます。この端末のセーブを消すと復元できません。</p>'+
-      wide('join','登録してランキングを見る')+'<p>登録後に参加を選ぶまで、記録は掲載されません。</p></section>';
+      Friends.consent+wide('join','規約に同意して登録')+'<p>登録後に参加を選ぶまで、記録は掲載されません。</p></section>';
   }
   function badge(p){
     const n=p.rank;
@@ -469,6 +469,7 @@ const Ranking=(()=>{
         p.stats.map((v,k)=>'<div><dt>'+metrics[k]+'</dt><dd>'+format(k,v)+'</dd></div>').join('')+'</dl>':
         '<p>現在は非公開です。ランキングに参加するとプロフィールと戦績が公開されます。</p>')+
       '<section class="rank-awards"><h3>入賞称号と効果</h3>'+(awards(p.titles).join('')||'<p>前期の入賞称号はありません。</p>')+'</section>'+(own?call:'');
+    if(!own)body().insertAdjacentHTML('beforeend',Friends.controls(id));
     drawCard(p);
     body().scrollTop=0;
   }
@@ -502,6 +503,7 @@ const Ranking=(()=>{
     }finally{busy=false;$('leaderboard').removeAttribute('aria-busy');}
   }
   function click(e){
+    if(!busy&&e.target.closest('[data-safe]'))return Friends.moderate(e,(cmd,msg)=>{if(cmd.op==='block')focus='';refresh(cmd,msg,true);});
     const b=e.target.closest('[data-rank]');if(!b||busy)return;
     const {rank:op,value}=b.dataset;status();
     if(op==='edit'&&focus===state.id)return editProfile();

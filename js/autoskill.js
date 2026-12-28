@@ -7,7 +7,30 @@ const AutoSkill = (() => {
   let owned=false, revision=0;
   const available=()=>!onSale || owned;
   const active=()=>available() && SAVE.autoSkill===true;
+  let pending=false;
+  function storeControls(){
+    const store=window.AbyssStore;
+    $('storePanel').hidden=!onSale||!store;
+    $('buyAuto').disabled=!onSale||owned||pending||typeof store?.purchase!=='function';
+    $('restoreAuto').disabled=!onSale||pending||typeof store?.restore!=='function';
+  }
+  async function request(method){
+    const store=window.AbyssStore;
+    if(!onSale||pending||typeof store?.[method]!=='function'||(owned&&method==='purchase'))return;
+    pending=true;storeControls();
+    const msg=$('storeMessage');
+    msg.textContent='ストアに接続しています…';
+    try{
+      const result=await store[method](productId);
+      await refresh();
+      msg.textContent=owned?'購入を確認しました。':result?.cancelled?'キャンセルしました。':
+        result?.pending?'ストアの承認を待っています。':'有効な購入を確認できませんでした。';
+    }catch{
+      msg.textContent='ストアに接続できません。通信を確認してから購入を復元してください。';
+    }finally{pending=false;storeControls();}
+  }
   function sync(status) {
+    storeControls();
     for(const toggle of [$('autoSkill'),$('pauseAutoSkill')]){
       toggle.disabled=!available();
       toggle.setAttribute('aria-checked',String(active()));
@@ -49,6 +72,8 @@ const AutoSkill = (() => {
       SAVE.autoSkill=next.autoSkill;sync();
     };
     if(onSale){
+      $('buyAuto').onclick=()=>request('purchase');
+      $('restoreAuto').onclick=()=>request('restore');
       window.addEventListener('abyss-purchase-changed',refresh);
       document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
     }

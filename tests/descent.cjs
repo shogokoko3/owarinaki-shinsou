@@ -1333,6 +1333,9 @@ function checkEscorts(){
 checkEscorts();
 // 手がかりの守護者だけが長期戦の対象。攻撃が重なっても既存の無敵時間を守る。
 function checkGuardianEndurance(){
+  SAVE=empty();newRun('warrior');beginWave(25);S.clue={id:0,target:25};spawnBoss();
+  assert.equal(incomingDamage(300,460),20);
+  assert.equal(incomingDamage(11,460),11);
   const fullHP=[3949029,4065177,4239399];
   for(const wave of [105,150,305])for(const id of [0,1,2]){
     SAVE=empty();newRun('warrior');beginWave(wave);S.enemies=[];

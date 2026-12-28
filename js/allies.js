@@ -116,8 +116,9 @@ const Allies = (() => {
     const id = P.cls.id, list = roles[id];
     // 同時復帰も1枠ずつ解決する。退場中の相方は抽選の対象から外さない。
     const other = S.allies[1 - slot.i];
-    const chosen = pools[id] ? pick(list.filter(r => !other.unit || r.tile !== other.role.tile)) : list[slot.i];
+    const chosen = list[S.practice?.team?.[slot.i]] || (pools[id] ? pick(list.filter(r => !other.unit || r.tile !== other.role.tile)) : list[slot.i]);
     slot.role = form(chosen, P.lv);
+    if(typeof Guild!=='undefined')Guild.meet(slot.role);
     slot.ty = slot.role.ty;
     const hp = maxHp(slot.role);
     slot.unit = { ...entryPoint(slot.i), r:12, lv:P.lv, hp, maxHp:hp,
@@ -132,6 +133,7 @@ const Allies = (() => {
     if (P.lv < unlock) return;
     if (!S.allies.length) {
       S.allies = ['#7bf0c2','#9dcaff'].map((color, i) => ({ i, color, unit:null }));
+      if(S.practice?.team)S.allies.length=Math.min(S.allies.length,S.practice.team.length);
       for (const slot of S.allies) deploy(slot);
       return;
     }
@@ -140,6 +142,7 @@ const Allies = (() => {
       if (!unit) continue;
       slot.role = form(role, P.lv);
       if (slot.role !== role) {
+        if(typeof Guild!=='undefined')Guild.meet(slot.role);
         S.fx.push({ k:'ring', x:unit.x, y:unit.y, R:64, c:slot.color, t:0, dur:.7 });
         burst(unit.x, unit.y, slot.color, 16);
       }
@@ -222,7 +225,7 @@ const Allies = (() => {
   // 索敵時にだけ攻撃位置を選ぶ。近接は踏み込み、遠距離は射程を活かして間合いを取る。
   function attackOffset(slot, e) {
     const { unit:u, role, i } = slot;
-    const other = S.allies[1-i].unit;
+    const other = S.allies[1-i]?.unit;
     const reach = Math.min(role.range * .86, Math.max(role.range * .68, e.r + u.r + 14));
     const angle = Math.atan2(u.y - e.y, u.x - e.x);
     let best = Infinity, offset;
@@ -341,7 +344,7 @@ const Allies = (() => {
       // ★3の精霊・動物は攻撃時点で装備している霊杖・弓の威力も反映する。
       const base = role.power * lvGrow();
       const power = role.rank === 3 ? base * 1.2 + W().dmg * .2 : base;
-      role.act(u, t, power * (1+P.up.bond), ty, role);
+      asAttacker('ally:'+role.name,()=>role.act(u, t, power * (1+P.up.bond), ty, role));
     }
   }
 
