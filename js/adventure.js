@@ -93,7 +93,12 @@ const Adventure = (() => {
     const {state,player}=unpack(record);
     if ((reserve && (!reserve.gear||!save.smithy?.gear||reserve.id!==player.cls.id)) ||
         JSON.stringify(state.carried||{})!==JSON.stringify(reserve?.gear||{})) throw Error('持込情報の相違');
-    return {record,job:player.cls.name,wave:state.floor,lv:player.lv,
+    return summary(record,state,player);
+  }
+  function summary(record,state,player) {
+    const path=state.endless && EVOS[player.cls.id].find(e=>e.id===state.endless);
+    const detail=path?evoName(path,EVO_MAX):player.evo?evoName(player.evo,player.evoS):'';
+    return {record,job:player.cls.name,wave:state.floor,lv:player.lv,detail,
       route:state.festival?'季節の遠征':state.endless?'無限編':state.realm?'深淵の門':state.trial?'試練':'通常編',hp:Math.ceil(player.hp)};
   }
   // 持ち出し時から精算まで、倉庫から外した分の控えを残す。
@@ -203,12 +208,13 @@ const Adventure = (() => {
   function title() {
     const note=$('suspendInfo');
     note.hidden=!parked&&!warning;
-    note.textContent=parked?parked.job+' Lv.'+parked.lv+' ・ W'+parked.wave+'\n'+clock(parked.record.time):warning;
+    note.textContent=parked?parked.route+(parked.detail?' ・ '+parked.detail:'')+'　W'+parked.wave+
+      '\n'+parked.job+' Lv.'+parked.lv+'　'+clock(parked.record.time):warning;
     $('btnStart').querySelector('span').textContent=parked?'冒険を再開':'ゲームスタート';
   }
   function suspend() {
     if (S.mode!=='paused'||!writeSave(SAVE,true)) return;
-    parked={record:JSON.parse(savedCopy).adventure,job:P.cls.name,wave:S.floor,lv:P.lv};
+    parked=summary(JSON.parse(savedCopy).adventure,S,P);
     initDemo(); showScreen('title');
     if(typeof CloudSave!=='undefined')CloudSave.flush().catch(()=>{});
     $('btnStart').focus({preventScroll:true});

@@ -295,7 +295,7 @@ function commitSalvage(){
   bagSel=null;lastTap=null;renderBag();markBag();sfx('salvage');
   writeSave();
   if(sortingForReturn()){closeBag();return;}
-  sayBag(items.length+'個を分解しました　経験値 +'+xp+'　'+materials);
+  sayBag(items.length+'個を分解　経験値 +'+xp+(materials?'\n'+materials:''));
 }
 function initInventory(){
   const options=levels=>levels.map(r=>`<option value="${r}">${r<0?'しない':r===4?'すべての品質':RARITY[r].name+(r?'以下':'のみ')}</option>`).join('');
@@ -340,7 +340,7 @@ function initInventory(){
       it.locked=!it.locked;lastTap=null;
       writeSave();
       updateItemLock();renderSalvage();
-      sayBag(it.locked?'この冒険中は分解を防ぎます。換金・帰還の条件は同じです。':'分解ロックを解除しました');
+      sayBag(it.locked?'この冒険中は分解を防ぎます\n換金・帰還の条件は同じです':'分解ロックを解除しました');
     }else if(e.target.closest('#expandDetail')){
       const box=$('itemDetail');
       box.classList.toggle('expanded');

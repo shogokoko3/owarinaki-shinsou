@@ -131,14 +131,22 @@ const TreasureView = (() => {
     const bonuses=opened.filter(b=>!b.field).map(b=>'<p>'+b.bonus+(b.power?' ・ '+b.power.desc:'')+'</p>').join('');
     const drops=relics.map(({relic:r})=>'<div class="wave-relic">'+Relics.icon(r.id)+'<span>'+Relics.rarity(r.id)+' ・ '+(r.first?'初入手':'再入手')+
       '<b>'+Relics.label(r.id)+'</b>'+(r.bonus||'')+'</span></div>').join('');
-    const items=gear.map(({item,salvage,comparison},i)=>{
+    // 表示だけを強化幅順に並べ、比較ボタンは元の報酬を参照する。
+    const rows=gear.map(({item,salvage,comparison},i)=>{
       const worn=P[item.slot]===item;
       const available=interactive&&!salvage&&(worn||P.bag.includes(item));
+      const score=available?upRatio(item):0;
+      return {item,salvage,comparison,i,worn,available,score};
+    });
+    if(interactive)rows.sort((a,b)=>Number(b.available)-Number(a.available)||b.score-a.score);
+    const remaining=rows.filter(r=>r.available).length;
+    const items=rows.map(({item,salvage,comparison,i,worn,available},position)=>{
       const label=salvage||(interactive?(worn?'装備中':available?'比較':'分解済み'):'');
       const value=interactive?(available&&!worn?upPercent(item):''):comparison;
       const text=equipmentIcon(item)+'<span><small>'+RARITY[item.rar].name+'</small>'+item.name+'</span>'+
         '<b class="loot-value">'+(value||'')+'<small>'+label+(available?' ›':'')+'</small></b>';
-      return '<div style="color:'+RARITY[item.rar].c+'">'+(available?
+      const divider=interactive&&position===remaining?'<h3>分解済み　'+(gear.length-remaining)+'点</h3>':'';
+      return divider+'<div style="color:'+RARITY[item.rar].c+'">'+(available?
         '<button type="button" data-wave-action="gear" data-index="'+i+'">'+text+'</button>':text)+'</div>';
     }).join('');
     return '<div class="wave-report"><div class="wave-gold"><span>宝箱ゴールド</span><b>+'+money(gold)+'</b></div>'+
@@ -147,7 +155,9 @@ const TreasureView = (() => {
         (displaced.length?'（かばんから入れ替え '+displaced.length+'点）':'')+
         '<br>経験値 +'+xp+(materials?'　'+materials:'')+'</p>':'')+
       (displaced.length?'<details><summary>入れ替えで分解した装備</summary>'+displaced.map(it=>'<p>'+RARITY[it.rar].name+' ・ '+it.name+'</p>').join('')+'</details>':'')+
-      '<h3>獲得装備　'+gear.length+'点</h3><p>総合評価 ・ '+(interactive?'現在の装備と比較':'獲得時の装備と比較')+'</p><div class="wave-gear">'+items+'</div></div>';
+      (interactive?(remaining?'<h3>手元の装備　'+remaining+'点</h3><p>現在の装備と比較 ・ 上昇率順</p>':''):
+        '<h3>獲得装備　'+gear.length+'点</h3><p>総合評価 ・ 獲得時の装備と比較</p>')+
+      '<div class="wave-gear">'+items+'</div></div>';
   }
   // 長い冒険では、詳細を開いたウェーブのアイコンと報酬だけを描画する。
   document.addEventListener('toggle',event=>{

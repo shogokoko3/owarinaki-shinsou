@@ -380,7 +380,7 @@ const Journey = (() => {
     if(f<=end) {
       const bonus=n?n>stage(job,f,k):!cleared(job,f);
       const pay=Array.from({length:5},(_,i)=>payout(f+i,n)).reduce((a,b)=>a+b,0);
-      $('trialHint').textContent+='　5戦で '+amount(pay)+(bonus?' ＋ 初回 '+amount(prize(f+4,n)):'');
+      $('trialHint').textContent+='\n5戦で '+amount(pay)+(bonus?' ＋ 初回 '+amount(prize(f+4,n)):'');
     }
     if(Town.blessing.active)$('trialHint').textContent+='　'+Town.blessing.name+'で突破G +'+Town.blessing.gold+'%'+(f<=end?'（反映済み）':'');
     $('applyRoute').textContent=f>end?'無限編の進化先を選ぶ':n?'W'+f+'〜'+(f+4)+'の試練を設定':planned?'通常攻略に戻す':'地図を閉じる';
@@ -391,7 +391,9 @@ const Journey = (() => {
     const all=CLASSES.reduce((sum,c)=>sum+path(c.id).stars.reduce((a,b)=>a+b,0),0);
     const limit=ranks*zones.length*kinds.length;
     const title=count===limit?'星環の覇者':count>=600?'深淵の征服者':count>=200?'試練の達人':count>=50?'試練の騎士':last>end?'深淵の踏破者':'探索者';
-    $('routeProgress').innerHTML=`<div>踏破 ${last-1} / 100　・　試練 ${count} / ${limit}</div><small>${title}　・　全職業の試練 ${all.toLocaleString('ja-JP')} / ${(CLASSES.length*limit).toLocaleString('ja-JP')}</small>`;
+    const line=(label,n,max)=>'<div><span>'+label+'</span><b>'+n.toLocaleString('ja-JP')+' / '+max.toLocaleString('ja-JP')+'</b></div>';
+    $('routeProgress').innerHTML='<strong>'+title+'</strong>'+line('踏破',last-1,end)+
+      line('この職業の試練',count,limit)+line('全職業の試練',all,CLASSES.length*limit);
     $('routeList').innerHTML=[...zones,null].map((z,i)=>{
       const f=1+i*5, locked=f>last, done=f<last;
       const name=z?z.name:'無限編';

@@ -142,9 +142,10 @@ const Voyage=(()=>{
     if(win)$('treasure').append(el);else $('banner').after(el);
     el.className=(win?'victory':'arrival')+(calm?' still':'');
     el.style.setProperty('--sigil',win?'#f7d681':d.c);
-    el.querySelector('strong').textContent=d.name;
+    const defender=!win && d.guardian!=null && !!S.clue;
+    el.querySelector('strong').textContent=defender?'守護者出現':d.name;
     const location=S.practice?.war?(S.practice.war.gate===1?'王獣の門':'血戦の門'):'W'+S.floor;
-    el.querySelector('small').textContent=location+'　'+(win?'討伐達成':d.guardian!=null?'守護者出現':d.title);
+    el.querySelector('small').textContent=defender?Abyss.key(d.guardian):location+'　'+(win?'討伐達成':d.guardian!=null?'守護者出現':d.title);
     el.hidden=false;
     $('treasure').classList.toggle('won',win&&!calm);
     if(!win)$('banner').classList.remove('show');

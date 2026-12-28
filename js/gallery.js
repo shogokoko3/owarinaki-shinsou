@@ -246,7 +246,7 @@ const Gallery = (() => {
     iconsReady=false;
     const seen=seenCount();
     const beaten=monsters.filter(id=>SAVE.bestiary[id]>0).length;
-    $('bookHeading').innerHTML='魔物図鑑 <small>遭遇 '+seen+'　撃破 '+beaten+' / '+monsters.length+'</small>';
+    $('bookHeading').innerHTML='魔物図鑑 <small>遭遇 '+seen+'種　撃破 '+beaten+' / '+monsters.length+'種</small>';
     for(const b of $('bookGrid').children) {
       const id=b.dataset.monster, n=SAVE.bestiary[id];
       b.dataset.record=n?'✓':n===0?'◆':'';

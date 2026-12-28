@@ -37,14 +37,16 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
     assert.equal(await page.evaluate(()=>SAVE.chests?.['5:0']||0),0);
     await page.evaluate(()=>{SAVE.chests={'5:0':3};writeSave();});
     await tap('#home [data-train]');
+    await tap('#trainList [data-up="0"]');
     for(const v of [.99,0]){
-      await tap('#trainList [data-up="0"]');
       assert(await page.isEnabled('#trainBuy'));
       await page.evaluate(v=>{
         const rand=Math.random;
         try{ Math.random=()=>v; $('trainBuy').click(); }finally{Math.random=rand;}
       },v);
       assert.equal(await page.evaluate(()=>SAVE.training.all.hp),v===0?1:0);
+      assert.equal(await page.getAttribute('#trainList [data-up="0"]','aria-pressed'),'true');
+      assert.match(await page.innerText('#trainInfo'),v===0?/強化成功/:/強化失敗/);
       assert.equal(await page.evaluate(()=>SAVE.gold),0);
     }
     await tap('#closeTrain');
@@ -123,6 +125,7 @@ const local=process.env.DEV_GOLD_URL||'http://127.0.0.1:4176/';
         [normalKey,'0 G',0,0,'object']);
       assert(await page.isVisible('#openFriends')&&await page.isVisible('#openRanking'));
       await tap('#home [data-train]');await tap('#trainList [data-up="0"]');
+      assert.match(await page.innerText('#trainList [data-up="0"]'),/あと 35 G/);
       assert(await page.isDisabled('#trainBuy'));await tap('#closeTrain');
       await tap('#openTown');await tap('#pin-inn');
       assert(await page.isDisabled('#townBuild'));

@@ -175,37 +175,44 @@ const Training = (() => {
     const base=masteryLevel(job).lv>=3 ? AFF_DMG_M : AFF_DMG;
     return '×'+(base+lv*u.step).toFixed(2);
   }
-  function list(message='') {
+  function list(message='',keep=null) {
     const target=scope==='all'||scope==='forge'?'すべての職業':CLS[job].name;
     $('trainForge').setAttribute('aria-pressed',scope==='forge');
     $('trainCommon').setAttribute('aria-pressed',scope==='all');
     $('trainJob').setAttribute('aria-pressed',scope===job);
-    $('trainIntro').textContent=target+'が対象。毎回、表示された成功率で抽選します。失敗してもレベルと成功率は変わりません。';
+    $('trainIntro').textContent=target+'が対象。'+(GoldWallet.unlimited?'開発用 ・ 消費なし':'失敗時も費用を消費します。');
+    if(!keep) {
+      $('training').querySelector('.train-body').scrollTop=0;
+      $('training').querySelector('.train-rules').open=false;
+    }
     $('trainList').innerHTML=options(scope).map((u,i)=>{
       const lv=SAVE.training[scope][u.key], max=cap(scope,u), cost=price(scope,u,lv);
-      const rate=odds(scope,u,lv);
+      const rate=odds(scope,u,lv), short=lv<max&&!GoldWallet.canPay(cost);
       return `<button type="button" data-up="${i}" aria-pressed="false" style="--tone:${u.color||Art.accent(job)}" ${lv===max?'disabled':''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${marks[u.icon]}"/></svg>
         <span class="train-stat"><b>${u.name}</b><span>Lv.${lv} / ${max}</span>
           <span class="train-bar" aria-hidden="true">${Array.from({length:Math.min(max,20)},(_,j)=>j<Math.floor(lv*Math.min(max,20)/max)?'<i class="filled"></i>':'<i></i>').join('')}</span>
           <span class="train-gain">${preview(u,lv)}${lv<max?' → <b>'+preview(u,lv+1)+'</b>':''}</span>
         </span>
-        <strong class="${!GoldWallet.canPay(cost)&&lv<max?'short':''}">${lv===max?'最大':money(cost)+'<small>成功 '+rate+'%</small>'}</strong>
+        <strong class="${short?'short':''}">${lv===max?'最大':money(cost)+'<small>成功 '+rate+'%</small>'}${short?'<small>あと '+money(cost-SAVE.gold)+'</small>':''}</strong>
       </button>`;
     }).join('');
     selected=null;
     $('trainInfo').textContent=message || '成功した強化は次の冒険から反映されます。';
     $('trainBuy').disabled=true;
     $('trainBuy').textContent=options(scope).every(u=>SAVE.training[scope][u.key]>=cap(scope,u))?'すべて最大レベルです':'強化する項目を選択';
+    if(keep && SAVE.training[scope][keep.key]<cap(scope,keep)) {
+      chooseUpgrade($('trainList').children[options(scope).indexOf(keep)],message);
+    }
   }
-  function chooseUpgrade(button) {
+  function chooseUpgrade(button,message='') {
     const u=options(scope)[Number(button.dataset.up)];
     const lv=SAVE.training[scope][u.key], cost=price(scope,u,lv);
     selected=u;
     for(const el of $('trainList').children) el.setAttribute('aria-pressed',el===button);
     const rate=odds(scope,u,lv);
-    $('trainInfo').textContent=u.name+'　'+preview(u,lv)+' → '+preview(u,lv+1)+'\n'+
-      (GoldWallet.unlimited?'開発用 ・ ゴールド消費なし':'失敗しても '+money(cost)+' を消費します');
+    $('trainInfo').textContent=(message?message+'\n次回　':u.name+'　')+preview(u,lv)+' → '+preview(u,lv+1)+
+      (message?'':GoldWallet.unlimited?'\n開発用 ・ ゴールド消費なし':'\n失敗しても '+money(cost)+' を消費します');
     $('trainBuy').disabled=!GoldWallet.canPay(cost) || lv>=cap(scope,u);
     $('trainBuy').textContent=!GoldWallet.canPay(cost) ? 'あと '+money(cost-SAVE.gold)+' 必要' :
       (GoldWallet.unlimited?'挑戦する':money(cost)+' で挑戦')+'（'+rate+'%）';
@@ -228,9 +235,9 @@ const Training = (() => {
     if(!outcome)return;
     const {success,lv,saved,cost}=outcome;
     balance();
-    const msg=success ? u.name+' 強化成功　Lv.'+lv+'（'+value(u,lv)+'）' :
-      u.name+' 強化失敗　'+(GoldWallet.unlimited?'消費なし':'−'+money(cost))+'　成功率 '+odds(scope,u,lv)+'%';
-    list(msg+(saved?'':'　端末に保存できません。今回のみ有効です。'));
+    const msg=success ? u.name+' 強化成功　Lv.'+lv+'（'+preview(u,lv)+'）'+(lv===cap(scope,u)?' 最大':'') :
+      u.name+' 強化失敗　'+(GoldWallet.unlimited?'消費なし':'−'+money(cost));
+    list(msg+(saved?'':'　端末に保存できません。今回のみ有効です。'),u);
     if(success) {
       sfx('lvl');
       if (!$('select').hidden) {renderDetail(false);renderTypeChart();}
@@ -246,7 +253,6 @@ const Training = (() => {
         $('trainJob').textContent=CLS[job].name+'専用';
         list();
         $('training').showModal();
-        $('training').querySelector('.train-body').scrollTop=0;
       };
     }
     $('closeTrain').onclick=()=>$('training').close();

@@ -170,6 +170,7 @@ function audioChanged() {
 }
 function syncSoundSettings() {
   $('muteAll').setAttribute('aria-checked',String(AudioMix.muted()));
+  $('muteHint').hidden=!AudioMix.muted();
   $('pauseSettings').textContent=AudioMix.muted()?'設定・消音中':'設定';
   for(const key of ['music','sound','voice']){
     $(key+'Volume').value=SAVE.levels[key];

@@ -608,7 +608,7 @@ const Town = (() => {
         focusSite(portForge);
         return;
       }
-      const goal='星灯りの街の全5施設をLv.5にすると、月凪の港で鍛冶屋を復興できます。';
+      const goal='港の解放条件　星灯りの街の全5施設をLv.5にすると、月凪の港で鍛冶屋を復興できます。';
       const done=buildings.filter(b=>level(b)===max).length;
       const {next,lv,fee,milestone,reached}=smithGoal();
       const short=GoldWallet.canPay(fee)?'今すぐ着工できます':'あと '+gold(fee-SAVE.gold);
@@ -617,7 +617,7 @@ const Town = (() => {
         return '<div>'+name+'<span data-iron="'+need+'">鍛鉄 '+(GoldWallet.unlimited?'∞':SAVE.smithy.iron)+' / '+need+'</span></div>';
       }).join('');
       sheet('港の鍛冶屋　未解放','<p>'+goal+'</p>'+
-        '<section class="smith-goal"><b>次の目標　全施設 Lv.'+milestone+'　'+reached+' / '+buildings.length+'</b>'+
+        '<section class="smith-goal"><b>'+(milestone===max?'最終目標':'途中目標')+'　Lv.'+milestone+'以上　'+reached+' / '+buildings.length+'施設</b>'+
         '<progress max="5" value="'+reached+'"></progress><strong>'+next.name+' Lv.'+(lv+1)+'　'+gold(fee)+'</strong>'+
         '<p>'+next.effect+' '+value(next,lv)+' → '+value(next,lv+1)+'<br>'+short+'</p></section>'+
         '<details><summary>'+CLS[selCls].name+'の作成準備</summary>'+supply+
@@ -633,7 +633,7 @@ const Town = (() => {
         $('town').showModal();
         visit(districts[0]);
         focusSite(next);
-        $('townNews').textContent='月凪の港への目標　全施設 Lv.'+milestone+'　'+reached+' / '+buildings.length;
+        $('townNews').textContent='港の解放は全施設Lv.5　・　現在Lv.'+milestone+'以上 '+reached+'/'+buildings.length+'施設';
         $('townNews').scrollIntoView({block:'nearest'});
       };
     };

@@ -152,6 +152,24 @@ const root=path.resolve(__dirname,'..'),live=!!process.env.CHESTS_LIVE;
       const summary=await page.locator('#waveChests .smith-result').innerText();
       assert(summary.includes('分解 '+payout.count+'点（かばんから入れ替え '+payout.capacity+'点）'));
       assert(summary.includes('経験値 +'+payout.xp+'　鍛鉄 +'+payout.iron+'　強化石 +'+payout.stone));
+      // 画面の並び順と、各ボタンに紐づく装備の両方を確認する。
+      assert(await page.evaluate(()=>{
+        const rows=[...document.querySelectorAll('#waveChests .wave-gear>div')];
+        const kept=S.chestRound.boxes.filter(b=>b.opened).flatMap(b=>b.loot)
+          .map(r=>r.item).filter(it=>P.bag.includes(it)||P[it.slot]===it);
+        kept.sort((a,b)=>upRatio(b)-upRatio(a));
+        return kept.length>1 && rows.length>kept.length && rows.every((row,i)=>{
+          const button=row.querySelector('button');
+          return i<kept.length ? button?.innerText.includes(upPercent(kept[i])) : !button;
+        });
+      }));
+      await tap('#waveChests .wave-gear button');
+      assert(await page.evaluate(()=>{
+        const items=S.chestRound.boxes.filter(b=>b.opened).flatMap(b=>b.loot)
+          .map(r=>r.item).filter(it=>P.bag.includes(it));
+        return items.includes(selectedItem()) && upRatio(selectedItem())===Math.max(...items.map(upRatio));
+      }));
+      await tap('#bagClose');
       await shot('result');
       const last=page.locator('#waveChests .wave-gear>div').last();
       await last.scrollIntoViewIfNeeded();

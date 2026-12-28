@@ -28,7 +28,7 @@ const Market=(()=>{
     const count=kind==='relic'?Object.values(SAVE.relics).reduce((n,r)=>n+r.owned-1,0):
       Treasure.entries().reduce((n,[,qty])=>n+qty,0);
     const inventory=tab==='sales'?'所持ゴールド':kind==='relic'&&tab==='browse'?
-      '収集済み <b>'+Object.keys(SAVE.relics).length+' / '+Relics.total+'種</b>':
+      '通常＋神秘 <b>'+Object.keys(SAVE.relics).length+' / '+Relics.total+'種</b>':
       (kind==='relic'?'重複した秘宝':'保管中の宝箱')+' <b>'+number(count)+'個</b>';
     const selector=categories?'<div class="market-filter" role="group" aria-label="商品の種類">'+
       [['box','宝箱'],['relic','秘宝']].map(([k,label])=>'<button type="button" data-market="'+k+'" aria-pressed="'+(kind===k)+'">'+label+'</button>').join('')+'</div>':'';
@@ -137,7 +137,7 @@ const Market=(()=>{
   function registration(){
     render('<div class="box-empty">'+(kind==='relic'?Gallery.seal:art(1))+'<h3>市場で売買を始める</h3></div>'+
       '<p class="friend-hint">フレンドと共通の冒険者登録です。市場には商品情報と価格だけが表示されます。</p>'+
-      '<label for="marketName">冒険者名</label><input id="marketName" maxlength="12" autocomplete="off" placeholder="12文字以内・変更不可">'+
+      Friends.nameField('marketName')+
       '<p class="friend-hint">名前とIDはフレンド申請時に表示されます。本名は避けてください。所持金・秘宝の個数・取引する宝箱の在庫・フレンド・取引履歴をサーバーに保存します。このブラウザのセーブを削除すると登録を復元できません。</p>'+
       Friends.consent+button('join','規約に同意して登録','','wide primary')+button('vault','保管庫に戻る','','wide ghost'));
   }

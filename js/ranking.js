@@ -131,7 +131,7 @@ const Ranking=(()=>{
   function status(s=''){$('rankMessage').hidden=!s;$('rankMessage').textContent=s;}
   function welcome(){
     return '<section class="rank-intro"><h3>冒険者の記録</h3><p>総合4部門と無限編の進化先別ランキングを見られます。総合4部門では次の2週間に役立つ称号を獲得できます。</p>'+
-      '<label for="rankName">冒険者名</label><input id="rankName" maxlength="12" autocomplete="off" placeholder="12文字以内・変更不可">'+
+      Friends.nameField('rankName')+
       '<p>フレンド・市場と共通の登録です。本名は避けてください。登録すると所持金、秘宝の個数、フレンド、取引履歴がサーバーに保存されます。この端末のセーブを消すと復元できません。</p>'+
       Friends.consent+wide('join','規約に同意して登録')+'<p>登録後に参加を選ぶまで、記録は掲載されません。</p></section>';
   }

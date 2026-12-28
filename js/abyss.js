@@ -255,6 +255,7 @@ const Abyss=(()=>{
     const b=guardians[S.clue.id];
     const status=hint?'<b style="color:'+b.c+'">'+b.skill+'</b> '+b.hint+(rally?' <b>＋'+rageCount+'体</b>':''):
       rally?'<b>守護者激昂</b> 取り巻き＋'+rageCount+'体':
+      S.boss?.def===b?'<b>'+(rage?'守護者激昂':'魔物活発化')+'</b> 討伐で手がかりを確保':
       '<b>'+(rage?'守護者激昂':'魔物活発化')+'</b> W'+S.clue.target+'・'+b.name;
     el.innerHTML=icon(S.clue.id)+status;
   }
