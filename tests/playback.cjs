@@ -64,8 +64,8 @@ const shots=process.env.BGM_SHOTS;
       assert(await page.evaluate(()=>!SND.ctx));
       await tap('#btnStart');await check('#home');
       assert(await page.evaluate(()=>$('home').scrollHeight<=$('home').clientHeight));
-      assert.deepEqual(await page.locator('.home-menu button:visible').allTextContents().then(a=>a.map(t=>t.trim())),
-        ['戦いの準備をする','育成','街の復興','鍛冶屋','魔物図鑑','秘宝図鑑','ランキング','市場','フレンド','開発版へ','設定']);
+      assert.deepEqual(await page.locator('.home-menu button:visible').allTextContents().then(a=>a.map(t=>t.replace(/\s/g,''))),
+        ['戦いの準備をする','育成','街の復興','鍛冶屋','魔物図鑑','秘宝図鑑','ランキング','市場','フレンド','実装予定ギルド','設定']);
       assert.equal(await page.textContent('#home [data-balance]'),'1,234 G');
       await snap('home');
       await tap('#openTown');await page.waitForSelector('#town[open]');
@@ -80,6 +80,9 @@ const shots=process.env.BGM_SHOTS;
       await tap('#homeBack');await page.waitForSelector('#title');
       await tap('#btnStart');
       await tap('#openSettings');await check('#settings');
+      await tap('#testSound');
+      assert.match(await page.innerText('#soundResult'),/効果音をオン/);
+      assert(await page.evaluate(()=>!SND.ctx && !SAVE.sound));
       assert.equal(await page.inputValue('#homeMusic'),'homeM');
       assert.equal(await page.locator('#homeMusic option:checked').textContent(),'月影の回廊（標準）');
       await page.waitForTimeout(150);

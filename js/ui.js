@@ -160,6 +160,7 @@ function activateSkill() {
   if (triggered) { Voices.play(P.cls.id, true); if(typeof Voyage!=='undefined')Voyage.teach('skill'); }
 }
 function audioChanged() {
+  $('soundResult').hidden=true;
   writeSave();
   AudioMix.refresh();
   if(!AudioMix.enabled('music'))GameMusic.pause();
@@ -167,6 +168,26 @@ function audioChanged() {
   if(!AudioMix.enabled('voice'))Voices.stop();
   unlockAudio();
   syncSoundSettings();
+}
+async function testSound(){
+  const button=$('testSound'),note=$('soundResult');
+  const show=message=>{note.textContent=message;note.hidden=false;};
+  if(AudioMix.muted())return show('「すべて消音」を解除してください。');
+  if(!AudioMix.enabled('sound'))return show('効果音をオンにして音量を上げてください。');
+  if(!SND.effects)return show('効果音を読み込めません。ゲームを開き直してください。');
+  unlockAudio();
+  button.disabled=true;
+  show('効果音を準備中…');
+  try{
+    if(!await SND.effects.prepare(SND.ctx,true))throw Error('load');
+    if(!$('settings').open || !AudioMix.enabled('sound'))return;
+    if(SND.ctx.state!=='running')return show('再生が停止中です。もう一度お試しください。');
+    if(!SND.effects.play('equip'))return show('少し待ってもう一度お試しください。');
+    AudioMix.duck(.55,.25);
+    show('装備を着ける音を再生しました。');
+  }catch(_){
+    show('効果音を読み込めませんでした。もう一度押すと再試行します。');
+  }finally{button.disabled=false;}
 }
 function syncSoundSettings() {
   $('muteAll').setAttribute('aria-checked',String(AudioMix.muted()));
@@ -1305,7 +1326,8 @@ function init() {
 
   $('btnStart').onclick = $('selBack').onclick = ev => {
     // 自動再生が制限された端末では通常のゲーム開始操作で音声を有効にする。
-    if(SND.ctx?.state!=='running')unlockAudio();
+    // 自動再生でBGMが始まっていても、最初の戦闘の前に効果音を準備する。
+    unlockAudio();
     if(typeof CloudSave!=='undefined'&&CloudSave.blocked())return;
     if(Adventure.restore())return;
     showScreen('home');
@@ -1339,6 +1361,7 @@ function init() {
     field.scrollIntoView({block:'start'});
   };
   $('openSettings').onclick = $('pauseSettings').onclick = () => {
+    $('soundResult').hidden=true;
     const account=typeof CloudSave!=='undefined'&&!!window.crypto?.subtle&&(!$('home').hidden||!!SAVE.social?.id);
     $('openCloud').hidden=!account;
     document.querySelector('[data-jump="openCloud"]').hidden=!account;
@@ -1351,6 +1374,7 @@ function init() {
     $('settings').scrollTop=0;
   };
   $('muteAll').onclick=()=>{ AudioMix.toggleMute(); audioChanged(); };
+  $('testSound').onclick=testSound;
   for(const key of ['music','sound','voice']){
     const slider=$(key+'Volume');
     slider.oninput=()=>{

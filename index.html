@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=journeyfit1" id="gameStyle">
+<link rel="stylesheet" href="style.css?v=iosse1" id="gameStyle">
 </head>
 <body>
 <main id="game">
@@ -417,7 +417,11 @@
   <label class="home-choice">ホームBGM
     <select id="homeMusic"><option value="auto">進行に合わせる（自動）</option></select>
   </label>
-  <button class="btn" type="button" id="listen">楽曲を試聴する</button>
+  <div class="sound-tests">
+    <button class="btn" type="button" id="listen">楽曲を試聴</button>
+    <button class="btn" type="button" id="testSound" aria-describedby="soundResult">効果音を試す</button>
+  </div>
+  <p id="soundResult" role="status" hidden></p>
   <div class="chest-feedback">
     <button type="button" id="chestHaptics" role="switch" aria-checked="true" aria-describedby="chestHint">宝箱の振動<span aria-hidden="true"></span></button>
     <button type="button" class="btn ghost" id="testHaptics" hidden>試す</button>
@@ -835,7 +839,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/music.js?v=melody1', () => typeof bgmTick === 'function'],
     ['js/soundtrack.js?v=hunter1', () => typeof SoundRoom !== 'undefined'],
     ['js/playback.js?v=opening1', () => typeof GameMusic !== 'undefined' && typeof AudioMix !== 'undefined'],
-    ['js/sfx.js?v=chest1', () => typeof SoundEffects !== 'undefined', true],
+    ['js/sfx.js?v=iosse1', () => typeof SoundEffects !== 'undefined', true],
     ['js/gallery.js?v=journeyfit1', () => typeof Gallery !== 'undefined'],
     ['js/equipment.js?v=five1', () => typeof equipmentIcon === 'function', true],
     ['js/inventory.js?v=journeyfit1', () => typeof initInventory === 'function'],
@@ -860,7 +864,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     ['js/guild.js?v=guildfit1', () => typeof Guild !== 'undefined'],
     ...(PREVIEW_GOLD ? [['js/guildwar.js?v=guildart1', () => typeof GuildWar !== 'undefined']] : []),
     ['js/adventure.js?v=journeyfit1', () => typeof Adventure !== 'undefined'],
-    ['js/ui.js?v=journeyfit1', () => typeof init === 'function']
+    ['js/ui.js?v=iosse1', () => typeof init === 'function']
   ];
   // 公開元で空の応答が続いた場合だけ、同じリポジトリの固定版を使う。
   // 版の違うファイルを混ぜないよう、URL（キャッシュ用の版を含む）ごとに内容を照合。
@@ -880,11 +884,11 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/courtyard.js?v=garden1': 'sha256-MfYurz04qFltzNhmeU9vGkw1YRPDstzaZs3tGu9Pt9o=',
     'js/friends.js?v=journeyfit1': 'sha256-s6wuO1Y1LRmcEAx52AEC32o7KgyKbrHVRN7ihUWMxjc=',
     'js/playback.js?v=opening1': 'sha256-uqoQaSwDXAj7y30pi3RpzeaHjKSbnDtYoJEnMkIbwzc=',
-    'js/sfx.js?v=chest1': 'sha256-Bwsb/FtMM9VxdgxLYEUblqE/ykdueTsa/Vb/RWuwrYo=',
+    'js/sfx.js?v=iosse1': 'sha256-mcRVp0hM+UbSMpKe/qLK/DBbssFRYCJDqGG895Kusao=',
     'js/abyss.js?v=journeyfit1': 'sha256-zIWHA/OT9hml5d/VFDW9uneYoQMRcs1L5eAWqdnzNsA=',
     'js/descent.js?v=journeyfit1': 'sha256-9G74euFAKkBiCMQ50XAJnDAoROKosi2O2DN7oAnR3Dg=',
     'js/soundtrack.js?v=hunter1': 'sha256-PWfLXRSYFStuDAEwPbgbq4xXj2RXpjiovPo8C7P3rFg=',
-    'style.css?v=journeyfit1': 'sha256-t1FPrEqb6X7nW0ihoKSAI6rrnc0d+b4zA4ujVm8J+aM=',
+    'style.css?v=iosse1': 'sha256-l4d14N2oMxBYcIirgqgIOBKs1kIMAe5rDvPqBCn/mDs=',
     'js/equipment.js?v=five1': 'sha256-6B6QYthNRTxrttc4wNeYwwowgwWv0coSSedGk1oWFzc=',
     'js/art.js?v=arcana1': 'sha256-+g+Sfzc+uMLZ+OCtrfiEtnD+ofpEii178HyCn+luq8w=',
     'js/core.js?v=guildfit1': 'sha256-m84RAdzy87b67uQg+FZVmxCrFqT7ISyA3G9rUVZfsGg=',
@@ -903,7 +907,7 @@ const PREVIEW_GOLD = new URLSearchParams(location.search).get('build') === 'dev'
     'js/forgeview.js?v=hearth1': 'sha256-pe5HQQgooOK4ENj9YQjzTaNImv6MbxrfSVMYkLUQLik=',
     'js/training.js?v=journeyfit1': 'sha256-OMbvTtf3FX+FnNFHvLCOVgwxXiEvYXfmnbd5ZFimW/M=',
     'js/allies.js?v=war1': 'sha256-dI2A5UEQHdelUC1mCxuTM7biXqGIyO2Ho9jtxGdmgtY=',
-    'js/ui.js?v=journeyfit1': 'sha256-58ITJrbo8lc9tvzVXQtfR3Slic6rCRWN2Svg18vSaSY='
+    'js/ui.js?v=iosse1': 'sha256-smjWnJyEqOjlpx1YrJZP4t3bD3Jf8wFghqFJrfqNII4='
   };
   for (const [href] of scripts) {
     const link = document.createElement('link');

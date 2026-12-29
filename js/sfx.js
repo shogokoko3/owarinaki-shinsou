@@ -19,35 +19,68 @@ const SoundEffects = (() => {
     return seed / 4294967296; // 戦闘・ドロップと独立した乱数
   }
   async function read(file) {
-    const res = await fetch('audio/dungeon.' + file + '?v=hall2');
-    if (!res.ok) throw new Error(String(res.status));
-    return file === 'json' ? res.json() : res.arrayBuffer();
+    const url='audio/dungeon.'+file+(file==='bin'?'':'?v=hall2');
+    const res=await fetch(url);
+    if(!res.ok)throw new Error(String(res.status));
+    return file==='json'?res.json():res.arrayBuffer();
   }
-  function prepare(ctx) {
-    if (bank || !ctx || !SAVE.sound || document.hidden || Date.now() < retryAt) return;
+  function samples(cues,rate,data,shift) {
+    for(const [start,ms,count] of Object.values(cues)) {
+      const end=start+(ms+80)*count-80;
+      if(start<100 || ms<=0 || count<1 || Math.round(end*rate/1000)+shift>data.length)throw new Error('length');
+    }
+    return {cues,rate,data,shift,clips:new Map()};
+  }
+  async function loadBank(ctx) {
+    const packed=globalThis.BUNDLED_SE;
+    // 同梱版はビルド時に同期済み。WebViewのMP3デコーダーを経由しない。
+    if(packed) {
+      try {
+        const pcm=new Int16Array(await read('bin'));
+        if(pcm.length!==packed.samples)throw new Error('incomplete PCM');
+        return samples(packed.cues,packed.rate,pcm,0);
+      }catch(_){ /* 同梱ファイルが欠けた場合は従来のMP3を使用 */ }
+    }
+    const [cues,buffer]=await Promise.all([packed?.cues||read('json'),read('mp3').then(data=>ctx.decodeAudioData(data))]);
+    // デコーダーが先頭の短い同期信号を除去した場合にも、全SEを破棄しない。
+    const data=buffer.getChannelData(0), rate=buffer.sampleRate;
+    let marker=0;
+    for(let i=1;i<rate*.115;i++)if(Math.abs(data[i])>Math.abs(data[marker]))marker=i;
+    const delta=marker-Math.round(rate*.031);
+    const shift=Math.abs(data[marker])>=.05 && Math.abs(delta)<=rate*.065?delta:0;
+    return {...samples(cues,rate,data,shift),buffer};
+  }
+  // 長い音源を毎回シークせず、各テイクを最初の再生時にだけ切り出す。
+  function clip(ctx,start,ms) {
+    const {data,rate,shift,clips}=bank;
+    if(!clips.has(start)){
+      const offset=Math.round(start*rate/1000)+shift, length=Math.round(ms*rate/1000);
+      const buffer=ctx.createBuffer(1,length,rate), dest=buffer.getChannelData(0);
+      if(data instanceof Int16Array){
+        for(let i=0;i<length;i++)dest[i]=data[offset+i]/32768;
+      }else dest.set(data.subarray(offset,offset+length));
+      if(clips.size>=32)clips.delete(clips.keys().next().value);
+      clips.set(start,buffer);
+    }
+    return clips.get(start);
+  }
+  function prepare(ctx,retry=false) {
+    if(bank)return true;
+    if(!ctx || !SAVE.sound || document.hidden || (!retry&&Date.now()<retryAt))return false;
     if (!loading) {
-      loading = Promise.all([read('json'), read('mp3').then(data => ctx.decodeAudioData(data))])
-        .then(([cues, buffer]) => {
-          // 一部の端末でMP3の先頭に残る無音を、再生範囲外の同期信号で補正。
-          const data = buffer.getChannelData(0), rate = buffer.sampleRate;
-          let marker = 0;
-          for (let i=1; i<rate*.115; i++) if (Math.abs(data[i]) > Math.abs(data[marker])) marker = i;
-          const shift = marker/rate - .031;
-          if (Math.abs(data[marker]) < .05 || Math.abs(shift) > .065) throw new Error('sync');
-          for (const [start, ms, count] of Object.values(cues)) {
-            if (start < 100 || ms <= 0 || count < 1 || (start+(ms+80)*count-80)/1000+shift > buffer.duration) {
-              throw new Error('length');
-            }
-          }
-          bank = {cues, buffer, shift};
+      loading = loadBank(ctx)
+        .then(loaded => {
+          bank = loaded;
           const pending = waiting;
           waiting = null;
           if (pending && ctx === SND.ctx && performance.now() < pending.until) {
             play(pending.name, pending.variant);
           }
+          return true;
         }).catch(() => {
           waiting = null;
           retryAt = Date.now()+10000;
+          return false;
         }).finally(() => { loading = null; });
     }
     return loading;
@@ -144,7 +177,7 @@ const SoundEffects = (() => {
     const take=prev[key]==null ? Math.floor(random()*count) : (prev[key]+1+Math.floor(random()*(count-1)))%count;
     prev[key]=take;
     const source=ctx.createBufferSource(), gain=ctx.createGain();
-    source.buffer=bank.buffer;
+    source.buffer=clip(ctx,first+take*(ms+80),ms);
     const speed=count>1 ? .962+.076*random() : 1;
     source.playbackRate.value=speed;
     const incidental=['attack','hit','kill','ambient','item','heal','salvage'].includes(name);
@@ -165,13 +198,13 @@ const SoundEffects = (() => {
       side.pan.value=pan; gain.connect(side); side.connect(target);
     } else gain.connect(target);
     if (name!=='hit' && name!=='kill') gain.connect(room);
-    const offset=(first+take*(ms+80))/1000+bank.shift;
-    source.start(now+delay,offset);
+    source.start(now+delay);
+    source.stop(now+delay+ms/1000/speed);
     if(typeof AudioMix!=='undefined'){
       if(name==='defeatBoss')AudioMix.duck(.7);
       else if(name==='evolve'||name==='boss'||name==='rare'&&variant>=4)AudioMix.duck(.5,.58);
     }
-    source.stop(now+delay+ms/1000/speed);
+    return true;
   }
   return {prepare,play,silence};
 })();

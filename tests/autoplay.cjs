@@ -45,7 +45,7 @@ async function check(allowed){
       const ready=page.waitForEvent('console',{predicate:m=>m.text().startsWith('title-ready')});
       await page.goto('http://audio.test/'+suffix,{waitUntil:'domcontentloaded'});
       const message=await ready;
-      assert.equal(message.text(),'title-ready false btnStart');
+      assert.equal(message.text(),'title-ready false titleCloud,btnStart');
     }
     async function playing(){
       await page.waitForFunction(()=>SND.ctx?.state==='running' && loops.length>0);
@@ -86,6 +86,9 @@ async function check(allowed){
       await page.tap('#btnStart');
       await page.tap('#openSettings');
       assert.equal(await page.getAttribute('#muteAll','aria-checked'),'true');
+      await page.tap('#testSound');
+      assert.match(await page.innerText('#soundResult'),/すべて消音/);
+      assert(await page.evaluate(()=>!SND.ctx));
       await page.tap('#closeSettings');
       await page.tap('#btnDungeon');
       await page.tap('#classGrid [data-id="ranger"]');
@@ -103,6 +106,9 @@ async function check(allowed){
         ['music','sound','voice'].every(k=>!AudioMix.enabled(k)) &&
         JSON.parse(localStorage.getItem(SAVE_KEY)).muted===false));
       assert.deepEqual(files,[]);
+      // 次の起動では中断復帰ではなくホームから音量設定を確認する。
+      await page.tap('#btnGiveUp');await page.tap('#returnConfirm');
+      await page.waitForSelector('#over');
       await open();
       await playing();
       assert.deepEqual(files,['M.mp3']);
